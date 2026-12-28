@@ -34,7 +34,7 @@ def _open_repo():
 
     repo_path = pygit2.discover_repository('.')
     if not repo_path:
-        raise ValueError("Not in a git repository")
+        raise RequestValidationError("Not in a git repository")
     return pygit2.Repository(repo_path)
 
 
@@ -176,7 +176,7 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
     if ':' in resource and '@' not in resource:
         # Likely wrong format: "HEAD~1:file.py" instead of "file.py@HEAD~1"
         parts = resource.split(':', 1)
-        raise ValueError(
+        raise RequestValidationError(
             f"Git URI format error. Got '{resource}' but expected 'path@ref' format.\n"
             f"Hint: Use 'git://{parts[1]}@{parts[0]}' instead of 'git://{resource}'\n"
             f"Example: 'git://app.py@HEAD~1' (not 'git://HEAD~1:app.py')"
@@ -184,7 +184,7 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
 
     # Simple check: if no @ and no / in resource, it's likely just a ref without path
     if '@' not in resource and '/' not in resource and resource:
-        raise ValueError(
+        raise RequestValidationError(
             f"Git URI must be in format 'path@REF' or '.@REF'. "
             f"Got: '{resource}'. Example: 'main.py@HEAD' or '.@main'"
         )

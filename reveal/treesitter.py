@@ -835,7 +835,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # get_structure() -- reading self.tree there parsed every file on a hit.
         structure['_has_errors'] = self._has_recovery_artifacts()
         if not self._outline_only:
-            structure['_dropped_function_values'] = self._dropped_function_values()
+            # A tuple, so no reader of the dict takes it for a list of elements (BACK-3213).
+            structure['_dropped_function_values'] = tuple(self._dropped_function_values())
 
         # A failure the file's content did not cause (BACK-2136) leaves the stat key unchanged, so
         # the structure built around it is returned and disclosed but not stored (BACK-2138).

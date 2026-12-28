@@ -1,6 +1,6 @@
 """Renderer for markdown:// query results."""
 
-from typing import Any, Dict
+from typing import Any, Dict, Sequence
 
 from reveal.utils import print_json_result
 from reveal.utils.results import uncut_total
@@ -239,8 +239,8 @@ def _render_single_file(data: Dict[str, Any], output_format: str) -> None:
         print("No front matter found")
 
 
-def _render_result_row(result: Dict[str, Any]) -> None:
-    """Print a single markdown query result row with tags/topics."""
+def _render_result_row(result: Dict[str, Any], columns: Sequence[str] = ()) -> None:
+    """Print a single markdown query result row with tags/topics; *columns* are the fields --columns asked for."""
     path = result.get('relative_path', result.get('path', '?'))
     parts = [path]
     if result.get('type'):
@@ -250,11 +250,9 @@ def _render_result_row(result: Dict[str, Any]) -> None:
     if result.get('title'):
         parts.append(f"- {result['title']}")
 
-    # Append extra_fields as key=value pairs on the same line
-    extra_fields = result.get('_extra_fields') or []
-    _INLINE_FIELDS = {'type', 'status', 'title', 'tags', 'topics'}
-    for field in extra_fields:
-        if field in _INLINE_FIELDS:
+    # Append the asked-for fields as key=value pairs on the same line
+    for field in columns:
+        if field in ('type', 'status', 'title'):  # printed above
             continue
         value = result.get(field)
         if value is not None:
@@ -273,7 +271,7 @@ def _render_result_row(result: Dict[str, Any]) -> None:
         print(line + (f"; in headings: {heads})" if heads else ")"))
 
     for field in ['tags', 'topics']:
-        if field in result and field not in extra_fields:
+        if field in result and field not in columns:
             values = result[field]
             if isinstance(values, list):
                 print(f"      {field}: {', '.join(str(v) for v in values)}")
@@ -300,7 +298,7 @@ def _render_query_results(data: Dict[str, Any], output_format: str) -> None:
         print("No matching files found.")
 
     for result in results:
-        _render_result_row(result)
+        _render_result_row(result, data.get('columns') or ())
     _print_rules(data)  # the ranking rule of a body match (BACK-2599)
 
     # Show hints (e.g. low match rate front matter warning)

@@ -290,16 +290,21 @@ def run_check(args: Namespace) -> None:
             handle_recursive_check(path, args)
     else:
         _require_single_file_sinks(args)
+        from reveal.cli.routing.declared import PathReadRefused
         from reveal.file_handler import _get_analyzer_or_exit, _build_file_cli_overrides
         from reveal.checks import run_pattern_detection
         from reveal.config import RevealConfig
         allow_fallback = getattr(args, 'fallback', None) is not False
         # An unreadable file could not be checked: exit 3 like a recursive check
         # of the same file, or 0 under --exit-zero (BACK-1424).
-        analyzer = _get_analyzer_or_exit(
-            str(path), allow_fallback,
-            unreadable_exit_code=0 if getattr(args, 'exit_zero', False) else 3,
-        )
+        try:
+            analyzer = _get_analyzer_or_exit(
+                str(path), allow_fallback,
+                unreadable_exit_code=0 if getattr(args, 'exit_zero', False) else 3, refusal_args=args,
+            )
+        except PathReadRefused as refused:
+            refused.answer.result['type'] = 'check'  # this command's answer, as the refusal of a missing file is
+            refused.answer.emit()
         cli_overrides = _build_file_cli_overrides(args)
         config = RevealConfig.get(start_path=path.parent, cli_overrides=cli_overrides or None)
         violations, degraded, artifact_failed = run_pattern_detection(

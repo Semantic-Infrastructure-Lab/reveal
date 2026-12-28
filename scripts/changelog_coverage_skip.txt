@@ -85,3 +85,13 @@ BACK-3239  security batch: programs named by a repository's git config; its grou
 BACK-3313  security batch, as BACK-3239: a tree entry named '..'
 BACK-3314  security batch, as BACK-3239: the size limit on every xlsx part
 BACK-3159  security batch, as BACK-3239: schema checks run from an allow-list; SECURITY.md corrected
+BACK-3163  freeze batch: failed requests answer their JSON document; its grouped entry is written when the batch closes
+BACK-3164  freeze batch, as BACK-3163: lost output is exit 3
+BACK-3192  freeze batch, as BACK-3163: an upper-case scheme
+BACK-3213  freeze batch, as BACK-3163: no private key in a JS outline
+BACK-3223  freeze batch, as BACK-3163: route methods
+BACK-3245  freeze batch, as BACK-3163: invalid requests exit 2
+BACK-3295  freeze batch, as BACK-3163: markdown --columns
+BACK-3299  freeze batch, as BACK-3163: xlsx sheet names
+BACK-3304  freeze batch, as BACK-3163: contracts languages
+BACK-3356  freeze batch, as BACK-3163: diff exits

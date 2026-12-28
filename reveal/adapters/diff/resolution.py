@@ -9,7 +9,7 @@ from .analysis import file_structure
 from .git import resolve_git_ref, resolve_git_adapter, read_git_text
 from ..base import get_adapter_class
 from ...diff.structure_diff import element_categories, element_label
-from ...errors import NotApplicableError, PathNotFoundError
+from ...errors import NotApplicableError, PathNotFoundError, RequestValidationError
 from ...registry import get_analyzer
 from ...utils.path_utils import HiddenTally, OnHidden, _walk_code_files, failure_of
 from reveal.utils.lines import split_lines
@@ -85,7 +85,7 @@ def _resolve_structure(uri: str) -> Dict[str, Any]:
             # Common mistake: git://REF:path instead of git://path@REF
             # Detect and provide helpful error
             parts = resource.split(':', 1)
-            raise ValueError(
+            raise RequestValidationError(
                 f"Git URI format error. Got 'git://{resource}' but git:// URIs must use:\n"
                 f"  1. Modern format:  git://path@ref  (e.g., git://app.py@HEAD~1)\n"
                 f"  2. Legacy format:  git://ref/path  (e.g., git://HEAD~1/app.py)\n"
@@ -126,7 +126,7 @@ def _resolve_structure(uri: str) -> Dict[str, Any]:
     # Get registered adapter
     adapter_class = get_adapter_class(scheme)
     if not adapter_class:
-        raise ValueError(f"Unsupported URI scheme: {scheme}://")
+        raise RequestValidationError(f"Unsupported URI scheme: {scheme}://")
 
     # Instantiate and get structure
     adapter = instantiate_adapter(adapter_class, scheme, resource)

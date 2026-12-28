@@ -663,7 +663,7 @@ def _flatten_structure(file_path: str, structure: Dict[str, Any], analyzer, outl
     if structure.get('_has_errors'):
         result['parse_recovered'] = True  # BACK-1847: the tree has syntax it could not read
     if structure.get('_dropped_function_values'):
-        result['function_values_dropped'] = structure['_dropped_function_values']  # BACK-2229
+        result['function_values_dropped'] = list(structure['_dropped_function_values'])  # BACK-2229
 
     for category, items in structure.items():
         if not isinstance(items, list):

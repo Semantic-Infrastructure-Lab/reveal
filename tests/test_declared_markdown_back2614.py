@@ -74,7 +74,7 @@ def test_zero_limit_is_no_cap_and_one_is_one_row(docs):
 def test_columns_have_one_owner_and_json_fields_keep_projection(docs):
     a = answer(docs, 'markdown', '.', '--columns', 'owner')
     assert {row['owner'] for row in a['results']} == {'Alice', 'Bob'}
-    assert all(row['_extra_fields'] == ['owner'] for row in a['results'])
+    assert a['columns'] == ['owner']
     projected = answer(docs, 'markdown', '.', '--fields', 'type')
     assert 'results' not in projected and projected['type'] == 'markdown_query'
 

@@ -101,12 +101,12 @@ class TestCLIFlags(unittest.TestCase):
         self.assertNotIn("usage:", result.stdout.splitlines()[0])
 
     def test_no_path_with_flags_shows_help(self):
-        """A flag combo with no path and no special-mode match still falls
-        back to argparse usage, distinct from a truly bare invocation."""
+        """A flag combo with no path and no special-mode match is an
+        invalid request (exit 2, BACK-3245), distinct from a truly bare invocation."""
         result = self.run_reveal("--format", "json")
 
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("usage:", result.stdout)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("name what to read", result.stderr)
 
 
 class TestErrorMessages(unittest.TestCase):

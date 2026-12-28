@@ -468,7 +468,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'ts')
+        self.assertEqual(report.get('language'), 'typescript')
         self.assertEqual(len(report['interfaces']), 1)
         self.assertEqual(report['interfaces'][0]['name'], 'IReader')
 
@@ -494,7 +494,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'ts')
+        self.assertEqual(report.get('language'), 'typescript')
         self.assertEqual(len(report['abstract_classes']), 1)
         self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
@@ -636,7 +636,7 @@ class TestScanContractsJavaScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'ts')
+        self.assertEqual(report.get('language'), 'javascript')
         impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('Concrete', impl_names)
         bases = next(c for c in report['implementers'] if c['name'] == 'Concrete')['bases']

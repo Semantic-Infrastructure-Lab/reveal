@@ -139,7 +139,7 @@ def handle_explain_file(path: str, verbose: bool = False):
     """
     if path is None:
         print("Usage: reveal help://capabilities/PATH", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     from ...introspection import explain_file
     print(explain_file(path, verbose=verbose))
     sys.exit(0)
@@ -154,7 +154,7 @@ def handle_capabilities(path: str):
     from ...introspection import get_capabilities
     if path is None:
         print("Usage: reveal help://capabilities/PATH", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     _print_json(get_capabilities(path))
     sys.exit(0)
 
@@ -166,7 +166,7 @@ def handle_show_ast(path: str, max_depth: int = 10):
     """
     if path is None:
         print("Usage: reveal <file> --show-ast", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     from ...introspection import show_ast
     print(show_ast(path, max_depth=max_depth))
     sys.exit(0)

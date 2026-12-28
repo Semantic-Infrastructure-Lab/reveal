@@ -16,6 +16,7 @@ from ..routing.subcommand import emit_subcommand_result
 from ...config import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
 from ...utils.path_utils import failure_of
+from ...utils.uri import lower_scheme
 from ...utils.request_masking import note_request, request_masking
 
 
@@ -238,6 +239,7 @@ def _requested_targets(args: Namespace) -> List[str]:
         refuse_request('health', '.', 'name a target: reveal health ssl://example.com, mysql://host, sqlite://app.db or '
                                       'an nginx .conf file; --stdin reads a list; --all checks the ones .reveal.yaml '
                                       'lists', args)
+    targets = [lower_scheme(target) for target in targets]
     for target in targets:
         note_request(target)
     if getattr(args, 'expiring_within', None) and not any(t.startswith('ssl://') for t in targets):

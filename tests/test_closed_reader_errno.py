@@ -4,7 +4,7 @@ import types
 
 import pytest
 
-from reveal.cli.routing import declared
+from reveal.cli import lost_output
 
 pytestmark = pytest.mark.unit
 
@@ -19,5 +19,5 @@ pytestmark = pytest.mark.unit
     ('nt', ValueError('bad'), False),
 ])
 def test_is_closed_reader(monkeypatch, os_name, exc, expected):
-    monkeypatch.setattr(declared, 'os', types.SimpleNamespace(name=os_name))
-    assert declared.is_closed_reader(exc) is expected
+    monkeypatch.setattr(lost_output, 'os', types.SimpleNamespace(name=os_name))
+    assert lost_output.is_closed_reader(exc) is expected

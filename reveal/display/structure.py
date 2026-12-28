@@ -437,7 +437,7 @@ def _enrich_structure(structure: Dict[str, Any], file_path: str) -> Dict[str, An
     for category, items in structure.items():
         if category == '_has_errors':  # published as meta.parse_recovered (BACK-1729)
             continue
-        if category == '_imports_failed':  # published as a meta warning (BACK-1852)
+        if category in ('_imports_failed', '_dropped_function_values'):  # published as a meta warning (BACK-1852, 2229)
             continue
         # A cut is the envelope's meta.warnings entry (_render_json_output), not also the
         # structure's; a meta that held only cuts (a tree-sitter result's) goes.

@@ -27,6 +27,7 @@ from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_
 from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_discovery_flags,
                              refused_noun_row,
                              note_path_read_flags, record_typed_spellings, retirement_note)
+from .cli.lost_output import detach_stdout, is_closed_reader, settle_stdout
 from .config import disable_breadcrumbs_permanently
 
 
@@ -253,7 +254,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     exit_code = 0
     exited = None
     try:
-        exited = run_contained(invocation)
+        exited = _settled(run_contained(invocation))
         exit_code = exited or 0
     except BaseException:  # boundary-ok: broad-except -- records the exit code for telemetry and re-raises; nothing is swallowed
         exit_code = 1
@@ -263,6 +264,15 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             _log_perf(start, list(invocation.argv), exit_code)
     if exited is not None:
         raise SystemExit(exited)
+
+
+def _settled(exited: Optional[int]) -> Optional[int]:
+    """The run's exit code once its output is out: 3 when stdout could not take it (a full disk), whatever it was."""
+    lost = settle_stdout()
+    if lost is None:
+        return exited
+    print(lost, file=sys.stderr)  # boundary-ok: print -- the requested output could not be written
+    return 3
 
 
 def run_contained(invocation: Invocation) -> Optional[int]:
@@ -285,6 +295,15 @@ def _run_to_exit(invocation: Invocation) -> Optional[int]:
         return 2
     except ConfigLoadError as exc:  # test_layout's required source included (TestLayoutConfigError)
         print(f'error: {exc}', file=sys.stderr)  # boundary-ok: print -- required selected configuration failure
+        return 3
+    except OSError as exc:
+        if is_closed_reader(exc):  # `reveal --help | head`: the parser printed it, before anything ran
+            detach_stdout()
+            return 0
+        lost = settle_stdout(exc)
+        if lost is None:  # some other file's error
+            raise
+        print(lost, file=sys.stderr)  # boundary-ok: print -- the requested output could not be written
         return 3
     except SystemExit as e:
         if e.code is None or isinstance(e.code, int):
@@ -324,7 +343,6 @@ def _dispatch_and_run(invocation: Invocation, admit: Optional[Callable[[Namespac
             # with "Exception ignored ... BrokenPipeError" and exit 120 (BACK-1510).
             sys.stdout.flush()
         except OSError as exc:
-            from .cli.routing.declared import detach_stdout, is_closed_reader
             if not is_closed_reader(exc):
                 raise
             detach_stdout()
@@ -591,18 +609,18 @@ def _handle_at_file(file_path: str, args):
     path = Path(file_path)
     if not path.exists():
         print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     try:
         with open(path, 'r', encoding='utf-8') as f:
             lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
     except (OSError, ValueError) as e:  # unreadable or not UTF-8
         print(f"Error reading {file_path}: {failure_of(e).cause}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(3)
 
     if not lines:
         print(f"Error: No URIs found in {file_path}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     # `reveal @list` is `reveal --stdin < list`: one path for both, so a URI that fails
     # is reported and counted the same way (BACK-1556; this had its own copy that
@@ -670,8 +688,7 @@ def _main_impl(invocation: Invocation, parser: Any, args: Namespace) -> None:
     if not args.path:
         if invocation.bare:
             handle_agent_help()
-        parser.print_help()
-        sys.exit(1)
+        parser.error('name what to read: a path, a URI or a command (reveal --help)')
 
     # Handle @file syntax - read URIs from file
     if args.path.startswith('@'):

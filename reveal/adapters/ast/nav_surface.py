@@ -102,12 +102,11 @@ def _process_function_def(
 
         if _is_http_route(deco_str) and _http_route_has_provenance(decorator, aliases, http_apps):
             path_arg = _extract_first_arg(decorator)
-            methods = _extract_kwarg(decorator, 'methods')
             surfaces['http'].append({
                 'type': 'route',
                 'name': node.name,
                 'path': path_arg or '?',
-                'methods': methods or _infer_http_method(deco_str),
+                'methods': _declared_methods(decorator) or _infer_http_method(deco_str),
                 'decorator': deco_str,
                 'file': file_path,
                 'line': node.lineno,
@@ -194,6 +193,17 @@ def _is_http_route(deco: str) -> bool:
         if method in deco_lower:
             return True
     return False
+
+
+def _declared_methods(decorator: ast.expr) -> Optional[str]:
+    """``methods=['GET', 'POST']`` as ``GET|POST``, the spelling of every scanner (BACK-3223); ``ANY`` when the value is
+    not written out here, None when none is given."""
+    value = next((kw.value for kw in getattr(decorator, 'keywords', ()) if kw.arg == 'methods'), None)
+    if value is None:
+        return None
+    items = value.elts if isinstance(value, (ast.List, ast.Tuple, ast.Set)) else [value]
+    verbs = [item.value.upper() if isinstance(item, ast.Constant) and isinstance(item.value, str) else 'ANY' for item in items]
+    return 'ANY' if 'ANY' in verbs or not verbs else '|'.join(dict.fromkeys(verbs))
 
 
 def _infer_http_method(deco: str) -> str:

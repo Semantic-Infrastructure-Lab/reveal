@@ -178,7 +178,7 @@ def handle_decorator_stats(path: str):
 
     if not target_path.exists():
         print(f"Error: {path} not found", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     # Scan files and collect statistics
     decorator_counts, decorator_files, total_files, total_decorated = _scan_python_files(target_path)

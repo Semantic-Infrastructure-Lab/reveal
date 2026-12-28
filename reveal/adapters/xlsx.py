@@ -156,7 +156,7 @@ class XlsxRenderer:
             if 'rows' in sheet:
                 print(f"  [{i}]  {name}{dim_str} - {rows} rows, {cols} cols{formula_str}")
             else:
-                print(f"  [{i}]  {name}")
+                print(f"  [{i}]  {name} - {sheet.get('error', 'size not known')}")
 
         banner = result.get('powerpivot_banner')
         if banner:
@@ -946,6 +946,20 @@ class XlsxAdapter(ResourceAdapter):
         }
         return handlers[view]()
 
+    @staticmethod
+    def _sheet_row(sheet: Dict[str, Any]) -> Dict[str, Any]:
+        """A sheet as the overview lists it, from the analyzer's facts: its label was parsed back before, so a name
+        with '(' in it, as Excel gives a copied sheet, lost its size (BACK-3299). A sheet that was not read has no size."""
+        row: Dict[str, Any] = {'name': sheet['name'], 'line': sheet['line_start']}
+        if sheet.get('too_large'):
+            row['error'] = f"too large to parse ({sheet['size_mb']} MB)"
+        elif sheet.get('parse_failed'):
+            row['error'] = 'could not parse (corrupt or malformed XML)'
+        else:
+            row.update(dimension=sheet.get('dimension') or '', rows=sheet['rows'], cols=sheet['cols'],
+                       formulas=sheet.get('formulas') or 0)
+        return row
+
     def _get_workbook_overview(self) -> Dict[str, Any]:
         """Get overview of all sheets in workbook."""
         if self.analyzer is None:
@@ -955,7 +969,6 @@ class XlsxAdapter(ResourceAdapter):
                 error="Analyzer not initialized"
             )
         structure = self.analyzer.get_structure()
-        sheets_data = structure.get('sheets', [])
         # BACK-1166: fold the analyzer's own meta (e.g. a sheet_parse_failed
         # warning for a corrupt internal XML part) into this adapter's
         # composed meta -- previously discarded, so a corrupt sheet and a
@@ -966,35 +979,7 @@ class XlsxAdapter(ResourceAdapter):
                 result_type='xlsx_workbook', source=self.file_path or Path('unknown'),
                 error=structure['error'], meta=dict(self.composed_meta() or {})))
 
-        # Enhance with sheet metadata
-        enhanced_sheets = []
-        for sheet_info in sheets_data:
-            # Parse the name to extract metadata
-            name = sheet_info.get('name', '')
-            # Name format: "Sheet Name (A1:Z100) - 100 rows, 26 cols, 5 formulas"
-            match = re.match(r'([^(]+?)(?:\s*\(([^)]+)\))?\s*-\s*(\d+)\s*rows,\s*(\d+)\s*cols(?:,\s*(\d+)\s*formulas)?', name)
-
-            if match:
-                sheet_name = match.group(1).strip()
-                dimension = match.group(2) or ''
-                rows = int(match.group(3))
-                cols = int(match.group(4))
-                formulas = int(match.group(5)) if match.group(5) else 0
-
-                enhanced_sheets.append({
-                    'name': sheet_name,
-                    'dimension': dimension,
-                    'rows': rows,
-                    'cols': cols,
-                    'formulas': formulas,
-                    'line': sheet_info.get('line')
-                })
-            else:
-                # Fallback if parsing fails
-                enhanced_sheets.append({
-                    'name': name,
-                    'line': sheet_info.get('line')
-                })
+        enhanced_sheets = [self._sheet_row(sheet) for sheet in self.analyzer.sheet_facts]
 
         # Build result data
         result_data = {

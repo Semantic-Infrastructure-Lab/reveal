@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from functools import partial
-from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple, cast
+from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple, Union, cast
 
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, WarningEntry
 
@@ -137,6 +137,42 @@ _CONTRACT_LANGUAGES: Tuple[Tuple[str, Callable[[Path], bool]], ...] = (
 )
 
 
+def _family_language(file: Union[str, Path], typescript: bool) -> str:
+    """The registry key of a file the shared scanner reads. A .tsx file is TypeScript, and so is JavaScript beside it: a
+    config file in a TypeScript project does not make it a project in two languages."""
+    language = _language_for_path(Path(file)) or ''
+    if language not in JS_TS_LANGUAGES:
+        return language
+    return 'typescript' if typescript or language != 'javascript' else 'javascript'
+
+
+def _family_languages(path: Path) -> List[str]:
+    """The languages in *path* the shared TypeScript-shaped scanner reads, as a report names them (BACK-3304)."""
+    # A folder this walk cannot list is already reported by _has_files, which walks the same tree.
+    found = {_language_for_path(file) for file in _walk_matching(path, _is_interface_family_file)}
+    typescript = bool(found & {'typescript', 'tsx'})
+    return sorted({'typescript' if name in JS_TS_LANGUAGES and typescript else str(name) for name in found if name})
+
+
+def _by_family_language(report: Dict[str, Any], languages: List[str]) -> Dict[str, Dict[str, Any]]:
+    """The shared scanner's one report as one per language: its rows go with the language of their file, and an
+    implementation in another language (a Kotlin class of a Java interface) stays listed under what it implements."""
+    typescript = 'typescript' in languages
+    groups = {}
+    for language in languages:
+        rows = {kind: [row for row in report[kind] if _family_language(row['file'], typescript) == language] for kind in _GROUPS}
+        groups[language] = {**report, **rows, 'language': language,
+                            'total_contracts': sum(len(rows[kind]) for kind in _FAMILY_CONTRACT_KINDS)}
+    return groups
+
+
+def _reports_by_language(active: List[str], family: List[str], run: Callable[[str], Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    reports: Dict[str, Dict[str, Any]] = {}
+    for name in active:
+        reports.update(_by_family_language(run(name), family) if name == 'ts' else {name: run(name)})
+    return reports
+
+
 def _record_traversal_error(failures: List[PathFailure], error: OSError) -> None:
     failures.append(failure_of(error))
 
@@ -211,6 +247,7 @@ def _scan_contracts(
     traversal_failures: List[PathFailure] = []
     on_error = partial(_record_traversal_error, traversal_failures)
     active = [name for name, matches in _CONTRACT_LANGUAGES if _has_files(path, matches, on_error=on_error)]
+    family = _family_languages(path) if 'ts' in active else []
     # The source files a scanner actually read (COMMAND_MODEL 'Total loss'): the independent coverage census can count
     # a file no scanner reached, so it cannot say whether anything was analyzed.
     read: List[str] = []  # files a native scanner read
@@ -290,15 +327,15 @@ def _scan_contracts(
             return _scan_contracts_cpp(path, abstract_only, show_implementations, on_error=on_error, read=read)
         return _scan_contracts_python(path, _structures(), abstract_only, show_implementations)
 
-    if len(active) == 1:
-        result = _run(active[0])
+    if len(active) == 1 and len(family) < 2:
+        result = next(iter(_reports_by_language(active, family, _run).values()))
         result['coverage'] = coverage_dict
         result['_traversal_failures'] = traversal_failures
         result['_coverage_failures'] = coverage_failures
         result['_files_read'] = len(set(read)) + sum(walked)
         return _with_analysis_skipped(result, analysis_skipped, recovered=recovered_files)
 
-    by_language = {name: _run(name) for name in active}
+    by_language = _reports_by_language(active, family, _run)
     for group in by_language.values():
         group.pop('language', None)  # by_language's keys name the languages
         analysis_skipped.extend(group.pop('analysis_skipped', []))
@@ -512,7 +549,7 @@ def _scan_contracts_ts(
         'models': [],
         'path_heuristic': [],
         'unsupported_language': '',
-        'language': 'ts',
+        'language': 'typescript',  # the scanner's caller names the files' own (_family_languages)
     }
 
 
@@ -943,6 +980,7 @@ def _contract_identity_valid(row: Any) -> bool:
 
 
 # The kinds a report (or each language's, under by_language) lists its contracts by.
+_FAMILY_CONTRACT_KINDS = ('abstract_classes', 'interfaces', 'typed_dicts')
 _GROUPS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
 _TEXT_KIND_ROWS = 25  # of each kind, in text: a report has up to six, per language
 

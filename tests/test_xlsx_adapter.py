@@ -1521,8 +1521,8 @@ class TestXlsxCorruptInternalXml:
 
         sheets = result.get('sheets', [])
         assert sheets, "expected one sheet entry"
-        assert 'could not parse' in sheets[0]['name']
-        assert '0 rows, 0 cols' not in sheets[0]['name']
+        assert 'could not parse' in sheets[0]['error']
+        assert 'rows' not in sheets[0]
 
     def test_corrupt_sheet_lowers_confidence_and_warns(self, tmp_path):
         path = _make_xlsx_with_corrupt_sheet(tmp_path)

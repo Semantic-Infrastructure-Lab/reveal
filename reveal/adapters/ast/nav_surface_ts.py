@@ -289,11 +289,15 @@ def _is_express_constructor_call(call_node: Any, content_bytes: bytes, default_n
         return False
     callee = children[0]
     ck = callee.type
+    if _get_require_call_module(callee, content_bytes) == _EXPRESS_PACKAGE:  # require('express')()
+        return True
     if ck == 'identifier':
         name = _get_text(callee, content_bytes)
         return name == default_name or name in router_names
     if ck == 'member_expression':
         parts = _children(callee)
+        if len(parts) >= 2 and _get_require_call_module(parts[0], content_bytes) == _EXPRESS_PACKAGE:
+            return _get_text(parts[-1], content_bytes) == 'Router'  # require('express').Router()
         if len(parts) >= 2 and parts[0].type == 'identifier':
             obj_name = _get_text(parts[0], content_bytes)
             prop_name = _get_text(parts[-1], content_bytes)
@@ -400,9 +404,10 @@ def _collect_express_instances(tree: Any, content_bytes: bytes) -> set:
     while stack:
         node = stack.pop()
         kind = node.type
-        if kind == 'variable_declarator' and (default_name or router_names):
+        if kind in ('variable_declarator', 'assignment_expression'):
             children = _children(node)
-            if children and children[0].type == 'identifier':
+            # `const app = ...`, `app = ...` and `this.app = ...`; a route call names the same text before its verb
+            if children and children[0].type in ('identifier', 'member_expression'):
                 value = children[-1]
                 if value.type == 'call_expression' and _is_express_constructor_call(
                     value, content_bytes, default_name, router_names
@@ -609,6 +614,22 @@ def _get_call_first_arg_string(node: Any, content_bytes: bytes) -> Optional[str]
     return None
 
 
+def _express_methods(node: Any, method: str, content_bytes: bytes) -> str:
+    """The verbs an Express route answers, as every scanner spells them (BACK-3223): ``app.all`` is ``ANY``, and
+    ``app.route('/r').get(h).post(h)`` names its verbs in the calls chained to it."""
+    if method != 'route':
+        return 'ANY' if method == 'all' else method.upper()
+    verbs: List[str] = []
+    member = node.parent
+    while member is not None and member.type == 'member_expression' and member.parent is not None \
+            and member.parent.type == 'call_expression':
+        name = _get_text(_children(member)[-1], content_bytes)
+        if name in _HTTP_METHODS and name != 'route':
+            verbs.append('ANY' if name == 'all' else name.upper())
+        member = member.parent.parent
+    return 'ANY' if 'ANY' in verbs or not verbs else '|'.join(dict.fromkeys(verbs))
+
+
 def _process_call(
     node: Any,
     file_path: str,
@@ -689,7 +710,7 @@ def _process_call(
                 'type': 'route',
                 'name': f'{obj}.{method}',
                 'path': path_arg,
-                'methods': method.upper(),
+                'methods': _express_methods(node, method, content_bytes),
                 'file': file_path,
                 'line': line,
             })

@@ -601,10 +601,25 @@ def handle_file(path: str, element: Optional[str], show_meta: bool,
             ``handle_uri`` hands its answers (the Python API, BACK-2325).
     """
     from .cli.routing.declared import PathReadRefused  # noqa: I006 — circular avoidance
+    from .errors import NavRequestValidationError  # noqa: I006 — circular avoidance
     try:
         _handle_file(path, element, show_meta, output_format, args, element_request, answer_consumer)
     except PathReadRefused as refused:
         _answered(refused.answer, answer_consumer)  # the site's text, its document in JSON, its exit
+    except (NavRequestValidationError, NavSourceFailure) as failure:
+        # The caller says the failure on stderr and exits; a JSON reader gets its document too (BACK-3163).
+        if answer_consumer is None and getattr(args, 'format', None) == 'json':
+            _print_failed_view(path, failure, args)
+        raise
+
+
+def _print_failed_view(path: str, failure: Exception | NavSourceFailure, args) -> None:
+    """The document of an element view that could not be answered, as the element read's (``path_read_refusal``)."""
+    from .cli.routing.declared import path_read_refusal  # noqa: I006 — circular avoidance
+    from .utils.json_utils import print_json_result  # noqa: I006 — circular avoidance
+    text = failure.public_diagnostic if isinstance(failure, NavSourceFailure) else str(failure)
+    lost = isinstance(failure, NavSourceFailure) and failure.code == 3
+    print_json_result(path_read_refusal(path, text, args, cause=FailureCause.ANALYSIS if lost else None).result)
 
 
 def _answered(answer, answer_consumer) -> None:

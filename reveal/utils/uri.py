@@ -72,6 +72,12 @@ class ParsedURI:
                 self.element = parts[0]
 
 
+def lower_scheme(uri: str) -> str:
+    """*uri* with its scheme in lower case, which is the same scheme (RFC 3986, 3.1): ``JSON://f`` is ``json://f``."""
+    scheme, separator, rest = uri.partition('://')
+    return scheme.lower() + separator + rest if separator and scheme.isascii() else uri
+
+
 def parse_resource_uri(
     uri: str,
     default_port: Optional[int] = None,

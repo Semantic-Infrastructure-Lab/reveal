@@ -671,11 +671,10 @@ class TestMarkdownAdapterExtraFields:
         assert 'book' not in gamma
         assert 'cohort' not in gamma
 
-    def test_extra_fields_marker_stored_in_item(self, fields_docs):
+    def test_the_columns_asked_for_are_named_once(self, fields_docs):
         adapter = MarkdownQueryAdapter(str(fields_docs), query='fields=book')
         result = adapter.get_structure()
-        alpha = next(r for r in result['results'] if 'alpha' in r['path'])
-        assert alpha.get('_extra_fields') == ['book']
+        assert result['columns'] == ['book']
 
     def test_fields_combined_with_filter(self, fields_docs):
         adapter = MarkdownQueryAdapter(str(fields_docs), query='type=guide&fields=book')

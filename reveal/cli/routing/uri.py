@@ -23,6 +23,7 @@ from ...utils import print_json_result, write_also_json
 from ...utils.invocation_log import current_log
 from ...utils.json_utils import attach_provenance, write_requested_artifact
 from ...utils.path_utils import to_posix
+from ...utils.uri import lower_scheme
 from ...utils.warning_render import render_meta_warnings
 from ...display.formatting import print_result_control_notes
 from ...utils.results import (ExecutionFacts, FailureCause, Outcome, ResultBuilder, echo_source,
@@ -404,6 +405,8 @@ def handle_uri(uri: str, element: Optional[str], args: 'Namespace',
     own, which MCP then labelled twice).
     """
     from .declared import answer_retired_spelling, declared_adapter_class, run_declared_uri
+
+    uri = lower_scheme(uri)
 
     def refusal(text: str) -> Answer:
         return _retired_spelling_refusal(uri, text, args)

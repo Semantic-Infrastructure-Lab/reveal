@@ -12,7 +12,7 @@ OLD = {'abcs', 'protocols', 'typeddicts', 'basemodels'}
 
 SOURCES = {
     'python': ('a.py', 'from abc import ABC, abstractmethod\nclass A(ABC):\n    @abstractmethod\n    def m(self): ...\nclass B(A):\n    def m(self): ...\n'),
-    'ts': ('a.ts', 'interface I { m(): void }\nclass C implements I { m() {} }\n'),
+    'typescript': ('a.ts', 'interface I { m(): void }\nclass C implements I { m() {} }\n'),
     'ruby': ('a.rb', 'module M\n  def m; end\nend\nclass C\n  include M\nend\n'),
     'go': ('a.go', 'package main\ntype S interface{ M() }\ntype T struct{}\nfunc (T) M() {}\n'),
     'rust': ('a.rs', 'trait Tr { fn m(&self); }\nstruct S;\nimpl Tr for S { fn m(&self) {} }\n'),

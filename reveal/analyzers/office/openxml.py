@@ -281,6 +281,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
             return self._error_result('xlsx_structure', 'No sheets found')
 
         sheets: List[Dict[str, Any]] = []
+        self.sheet_facts = sheets  # each sheet's own name and size, for a reader that needs more than the label
 
         for idx, sheet in enumerate(sheets_elem.findall(f'{{{xl}}}sheet')):
             sheet_name = sheet.get('name', f'Sheet{idx + 1}')

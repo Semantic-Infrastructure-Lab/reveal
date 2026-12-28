@@ -154,6 +154,8 @@ def get_structure(
     )
     response['analysis'] = results.source_analysis(len(all_files), len(collected.failed), len(discovery))
     response['body_search'] = bool(body_contains)
+    if extra_fields:
+        response['columns'] = list(extra_fields)  # what --columns asked for, once and not in each row (BACK-3295)
     if body_contains and not result_control.sort_field:
         note_known_limits(response, results.RANKING_RULES)  # the envelope's meta (BACK-2991)
 

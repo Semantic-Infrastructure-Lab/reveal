@@ -9,7 +9,13 @@ from ...utils.warning_render import meta_warning_lines
 
 _LANGUAGE_LABELS: Dict[str, str] = {
     'python': 'Python',
-    'ts': 'TypeScript / Java / C# / PHP / Swift / Kotlin / JS',
+    'typescript': 'TypeScript',
+    'javascript': 'JavaScript',
+    'java': 'Java',
+    'kotlin': 'Kotlin',
+    'csharp': 'C#',
+    'php': 'PHP',
+    'swift': 'Swift',
     'ruby': 'Ruby',
     'go': 'Go',
     'rust': 'Rust',
@@ -17,7 +23,9 @@ _LANGUAGE_LABELS: Dict[str, str] = {
 }
 
 # Fixed render order for the polyglot (`by_language`) case — arbitrary but stable.
-_LANGUAGE_RENDER_ORDER: List[str] = ['python', 'ts', 'ruby', 'go', 'rust', 'cpp']
+_LANGUAGE_RENDER_ORDER: List[str] = list(_LANGUAGE_LABELS)
+# The languages one scanner reads, whose contracts have TypeScript's kinds.
+_INTERFACE_FAMILY = frozenset({'typescript', 'javascript', 'java', 'kotlin', 'csharp', 'php', 'swift'})
 
 def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, total: Callable[[str], int]) -> List[str]:
     """Render one language's contract groups under its own labels/groupings."""
@@ -26,7 +34,7 @@ def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, t
     def group(label: str, kind: str, *, show_methods: bool, show_impls: bool) -> List[str]:
         return _render_group(label, report[kind], show_methods, show_impls, impls_cap, total=total(kind))
 
-    if mode == 'ts':
+    if mode in _INTERFACE_FAMILY:
         lines += group("Abstract Classes", 'abstract_classes', show_methods=False, show_impls=True)
         lines += group("Interfaces", 'interfaces', show_methods=False, show_impls=True)
         lines += group("Type Aliases", 'typed_dicts', show_methods=False, show_impls=False)
@@ -67,7 +75,7 @@ def _has_contract_rows(report: Dict[str, Any]) -> bool:
 
 
 def _no_contracts_hint(mode: str) -> str:
-    if mode == 'ts':
+    if mode in _INTERFACE_FAMILY:
         return "  Try widening the path or checking for interface/abstract class usage."
     if mode == 'ruby':
         return "  Try widening the path or checking for module/include/extend (mixin) usage."

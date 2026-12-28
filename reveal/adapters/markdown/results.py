@@ -82,7 +82,6 @@ def build_result_item(
             for key in extra_fields:
                 if key in frontmatter and key not in result:
                     result[key] = frontmatter[key]
-            result['_extra_fields'] = extra_fields
 
     return result
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import errno
 import os
 import sys
 from contextlib import contextmanager, nullcontext
@@ -21,6 +20,8 @@ from ...utils.path_utils import to_posix
 from ...adapters.factory import predicted_result_type, scope_path_of
 from ...registry import get_markdown_extensions
 from ...utils.query_parser import ParamSpec
+from ...utils.uri import lower_scheme
+from ..lost_output import detach_stdout, is_closed_reader, settle_stdout
 from ..invocation import RetiredSpellingError, typed_spelling
 
 
@@ -522,7 +523,7 @@ def declared_uri_request(argv, main_modes=()) -> Optional[tuple]:
     index = _target_index(argv)
     if index is None or '://' not in argv[index]:
         return None
-    uri = argv[index]
+    uri = lower_scheme(argv[index])  # an upper-case one skipped this route, and with it --view (BACK-3192)
     noun, _, resource = uri.partition('://')
     spec = COMMANDS.get(noun)
     if spec is None or not spec.declared_adapter:
@@ -1539,23 +1540,6 @@ def _invalid_answer(adapter, name, path, message, args, cause=None, *, result_ty
                   request_error=error if isinstance(error, RequestValidationError) else None)
 
 
-def is_closed_reader(exc: BaseException) -> bool:
-    """A write failed because the reader closed (`| head`). Windows reports a closed pipe as
-    EINVAL (WinError 232) where POSIX raises BrokenPipeError."""
-    if isinstance(exc, BrokenPipeError):
-        return True
-    return os.name == 'nt' and isinstance(exc, OSError) and exc.errno in (errno.EINVAL, errno.EPIPE)
-
-
-def detach_stdout() -> None:
-    """Point stdout at the null device so buffered output and interpreter exit stop failing."""
-    fd = os.open(os.devnull, os.O_WRONLY)
-    try:
-        os.dup2(fd, sys.stdout.fileno())
-    finally:
-        os.close(fd)
-
-
 def _write_declared_body(result: Any, output_format: str, renderer_owns_json: bool,
                          json_document: Any, render: Callable, render_kwargs: Dict[str, Any]) -> None:
     from ...display.formatting import print_result_control_notes
@@ -1606,6 +1590,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
             detach_stdout()
         else:
             print(f'Error: Requested output failed: {exc}', file=sys.stderr)
+            settle_stdout(exc)  # said above; what stdout still holds must not fail again at exit
             facts = merge_execution_facts(facts, failure_execution_facts(FailureCause.OUTPUT))
             if execution_answer is not None:
                 execution_answer.exception = exc

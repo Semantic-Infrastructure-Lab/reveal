@@ -19,7 +19,7 @@ def handle_scaffold_adapter(name: str, uri: str, force: bool = False) -> None:
         print(f"Error: {result['error']}", file=sys.stderr)
         if 'existing_files' in result:
             print(f"Existing files: {', '.join(result['existing_files'])}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     print(f"✓ Created adapter scaffolding for '{name}'")
     print("\nFiles created:")
@@ -45,7 +45,7 @@ def handle_scaffold_analyzer(name: str, extension: str, force: bool = False) -> 
         print(f"Error: {result['error']}", file=sys.stderr)
         if 'existing_files' in result:
             print(f"Existing files: {', '.join(result['existing_files'])}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     print(f"✓ Created analyzer scaffolding for '{name}'")
     print("\nFiles created:")
@@ -72,7 +72,7 @@ def handle_scaffold_rule(code: str, name: str, category: str = 'custom', force: 
         print(f"Error: {result['error']}", file=sys.stderr)
         if 'existing_files' in result:
             print(f"Existing files: {', '.join(result['existing_files'])}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     print(f"✓ Created rule scaffolding for '{code}'")
     print("\nFiles created:")

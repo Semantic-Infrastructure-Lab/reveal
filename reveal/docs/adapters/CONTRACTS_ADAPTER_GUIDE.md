@@ -81,8 +81,9 @@ counts local traits, so a project can list implementing types with `total_contra
 when the trait is declared in another crate; the text output still shows those rows.
 
 Every report lists its contracts under the same keys, whatever the language, and `language`
-names the one language a single-language report covers (`python`, `ts`, `ruby`, `go`, `rust`,
-`cpp`; under `by_language` the keys name them):
+names the one language a single-language report covers: `python`, `typescript`, `javascript`,
+`java`, `kotlin`, `csharp`, `php`, `swift`, `ruby`, `go`, `rust` or `cpp`. Under `by_language` the keys
+name them. JavaScript files beside TypeScript ones count as `typescript`:
 
 | Key | What it holds |
 |---|---|

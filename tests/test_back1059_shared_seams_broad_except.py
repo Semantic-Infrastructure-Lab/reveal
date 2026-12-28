@@ -193,13 +193,13 @@ def test_scan_one_does_not_swallow_a_bug(tmp_path, monkeypatch):
 
 # -- main @file ------------------------------------------------------------------------
 
-def test_at_file_unreadable_exits_1(tmp_path, capsys):
+def test_at_file_unreadable_exits_3(tmp_path, capsys):
     from reveal import main as main_mod
     d = tmp_path / "list.txt"
     d.mkdir()  # exists, but open() raises IsADirectoryError
     with pytest.raises(SystemExit) as exc:
         main_mod._handle_at_file(str(d), SimpleNamespace())
-    assert exc.value.code == 1
+    assert exc.value.code == 3
     assert "Error reading" in capsys.readouterr().err
 
 

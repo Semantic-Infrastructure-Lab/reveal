@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn,
 from ...utils.path_utils import failure_of
 
 from ..invocation import Invocation, current_invocation, is_command_word
+from ...utils.invocation_log import json_answer_running, record_warning
 from ...utils.request_cache import host_request
 from ...utils.request_masking import note_request, request_masking
 from ...utils.results import outcome_of
@@ -113,6 +114,15 @@ def _process_stdin_uri(target: str, args: 'Namespace') -> int:
     return 0
 
 
+def _note_skipped(message: str, lost: bool = False) -> None:
+    """A listed path that was not answered: said on stderr, and in ``meta.warnings`` of the run's JSON document
+    (BACK-3163). *lost*: it is there and could not be read, so the answer is incomplete."""
+    print(f'Warning: {message}', file=sys.stderr)
+    if json_answer_running():
+        kind = 'analysis_failed' if lost else 'input_skipped'
+        record_warning({'type': kind, 'code': kind, 'message': message})
+
+
 def _process_stdin_file(
     target: str, args: 'Namespace', handle_file_func, is_check_mode: bool = False,
     collect: Optional['CheckSinkCollection'] = None,
@@ -140,23 +150,24 @@ def _process_stdin_file(
 
     # Skip if path doesn't exist (graceful degradation)
     if not path.exists():
-        print(f"Warning: {target} not found, skipping", file=sys.stderr)
+        _note_skipped(f"{target} not found, skipping")
         return 0, False, False
 
     # Skip directories (only process files)
     if path.is_dir():
-        print(f"Warning: {target} is a directory, skipping (use reveal {target}/ directly)", file=sys.stderr)
+        _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
         return 0, False, False
 
     # Process the file
     if not path.is_file():
+        _note_skipped(f"{target} is not a regular file, skipping")
         return 0, False, False
 
     # An unreadable file is skipped, but unlike a missing one (a deleted path from
     # `git diff --name-only`, BACK-1426) it is required input the answer lacks: the run
     # is degraded (exit 3) without ending the whole batch (BACK-1424, BACK-2527).
     if not os.access(path, os.R_OK):
-        print(f"Warning: {target} is not readable, skipping", file=sys.stderr)
+        _note_skipped(f"{target} is not readable, skipping", lost=True)
         return 0, True, False
 
     if is_check_mode:
@@ -363,12 +374,12 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
 
 
 def _refuse_patch_input(first_line: str) -> None:
-    """Detect the common mistake of piping a git diff patch instead of file names (exit 1)."""
+    """Detect the common mistake of piping a git diff patch instead of file names (exit 2)."""
     if first_line.startswith('diff --git ') or first_line.startswith('--- a/'):
         print("Error: stdin looks like a git diff patch, not a list of file paths.\n"
               "Use 'git diff --name-only' to get file names:\n"
               "  git diff --name-only | reveal --stdin", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 def _stdin_line_entry(target: str, args: 'Namespace',
@@ -424,13 +435,13 @@ def _stdin_path_entry(target: str, args: 'Namespace', run_line: Callable[[Invoca
     file is required input the answer lacks (exit 3, BACK-2527)."""
     path = Path(target)
     if not path.exists():
-        print(f"Warning: {target} not found, skipping", file=sys.stderr)
+        _note_skipped(f"{target} not found, skipping")
         return None
     if path.is_dir():
-        print(f"Warning: {target} is a directory, skipping (use reveal {target}/ directly)", file=sys.stderr)
+        _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
         return None
     if not os.access(path, os.R_OK):
-        print(f"Warning: {target} is not readable, skipping", file=sys.stderr)
+        _note_skipped(f"{target} is not readable, skipping", lost=True)
         return {'request': target, 'exit_code': 3, 'outcome': 'failed', 'data': None, 'error': f'{target} is not readable'}
     return _stdin_entry(target, [target], args, run_line)
 
