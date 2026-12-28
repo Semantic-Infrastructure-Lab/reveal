@@ -75,3 +75,4 @@ BACK-3215  regression since 0.136.0, never released: ast rows print the name of 
 BACK-3308  regression since 0.136.0, never released: help search keeps two-letter words; covered by the help://search entry
 BACK-3363  regression since 0.136.0, never released: nginx file audits read --only-failures again
 BACK-3303  regression since 0.136.0, never released: pack --against --content shows a non-UTF-8 file again
+BACK-3312  regression since 0.136.0, never released: run from the home folder, the user plugins load again

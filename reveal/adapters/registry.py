@@ -198,11 +198,14 @@ def discover_adapter_plugins(cwd: Optional[Path] = None) -> None:
         base / '.reveal' / 'adapters',
         Path.home() / '.reveal' / 'adapters',
     ]
+    if plugin_dirs[0] == plugin_dirs[1]:
+        del plugin_dirs[0]  # run from the home folder: one directory, the user's own, loaded once (BACK-3312)
     for plugin_dir in plugin_dirs:
         if not plugin_dir.is_dir():
             continue
         entries = [e for e in sorted(plugin_dir.iterdir()) if e.is_dir()]
-        if plugin_dir == plugin_dirs[0] and not project_plugins_trusted(base):
+        is_project = len(plugin_dirs) == 2 and plugin_dir == plugin_dirs[0]
+        if is_project and not project_plugins_trusted(base):
             if any((e / '__init__.py').exists() for e in entries):
                 _adapter_plugin_notes.note(untrusted_warning('adapter', plugin_dir), logging.WARNING,
                                            'Project adapter plugins not loaded (untrusted): %s', plugin_dir)

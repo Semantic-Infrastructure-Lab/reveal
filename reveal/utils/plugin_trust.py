@@ -42,7 +42,8 @@ def _trusted_roots() -> List[str]:
 
 
 def project_plugins_trusted(project_root: Path) -> bool:
-    """True when the user trusted *project_root* (the directory holding ``.reveal/``) or a parent."""
+    """True when the user trusted *project_root* (the directory holding ``.reveal/``) or a parent, or when it
+    is the user's home folder, whose ``.reveal`` is the user's own directory."""
     roots = _trusted_roots()
     if any(r.strip().lower() in _ALL for r in roots):
         return True
@@ -50,6 +51,12 @@ def project_plugins_trusted(project_root: Path) -> bool:
         here = project_root.resolve()
     except OSError:
         return False
+    try:
+        # Run from the home folder, "the project's" .reveal is the user's own ~/.reveal (BACK-3312).
+        if here == Path.home().resolve():
+            return True
+    except (OSError, RuntimeError):
+        pass
     for root in roots:
         try:
             trusted = Path(root).expanduser().resolve()

@@ -92,3 +92,37 @@ def test_trust_roots_from_env_file_and_all(tmp_path, monkeypatch):
     trust_file().parent.mkdir(parents=True)
     trust_file().write_text(f'# mine\n{proj}\n', encoding='utf-8')
     assert project_plugins_trusted(proj) and not project_plugins_trusted(tmp_path / 'other')
+
+
+# -- BACK-3312: the user's own ~/.reveal is theirs wherever reveal runs, the home folder included --
+
+def _home_with_plugins(home: Path) -> Path:
+    home.mkdir()
+    _clone_with_plugins(home)
+    return home
+
+
+def test_the_home_folder_is_the_users_own_directory(tmp_path, monkeypatch):
+    home = _home_with_plugins(tmp_path / 'home')
+    monkeypatch.setenv('HOME', str(home))
+    monkeypatch.setenv('USERPROFILE', str(home))
+    monkeypatch.delenv(TRUST_ENV, raising=False)
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(home / '.config'))
+    assert project_plugins_trusted(home)
+    (home / 'clone').mkdir()
+    assert not project_plugins_trusted(home / 'clone'), 'a folder under home is still a project'
+
+
+def test_run_from_home_the_users_adapters_load_once(tmp_path):
+    # Run from the home folder, the project entry and the user entry are one directory: it was refused as an
+    # untrusted project ("they run code from this project"), so the user's own adapters did not load.
+    home = _home_with_plugins(tmp_path / 'home')
+    (home / '.reveal' / 'adapters' / 'p' / '__init__.py').write_text(
+        'with open("LOADS_adapter", "a") as f:\n    f.write("x")\n', encoding='utf-8')
+    env = {k: v for k, v in os.environ.items() if k != TRUST_ENV}
+    env['HOME'] = env['USERPROFILE'] = str(home)
+    env['XDG_CONFIG_HOME'] = str(home / '.config')
+    done = subprocess.run([sys.executable, '-m', 'reveal', 'help://quick'], cwd=home, env=env,
+                          capture_output=True, text=True, encoding='utf-8', timeout=120)
+    assert 'were not loaded' not in done.stdout + done.stderr, done.stderr
+    assert (home / 'LOADS_adapter').read_text(encoding='utf-8') == 'x', 'loaded once, not once per list entry'
