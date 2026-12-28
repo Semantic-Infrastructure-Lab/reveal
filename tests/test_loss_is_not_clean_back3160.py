@@ -237,7 +237,8 @@ def test_the_suggestion_fits_what_is_wrong_and_an_ignored_rule_is_silent(run, tm
     assert said in run('a.md', '--validate-schema', 'mkdocs', '--ignore', 'F004')[1]
 
 
-@pytest.mark.parametrize('text', ['---\n# Title\n\ntext\n', '---\n\ntext\n\n---\n# Title\n', '---\n\n# Title\n'], ids=['rule', 'two-rules', 'heading'])
+@pytest.mark.parametrize('text', ['---\n# Title\n\ntext\n', '---\n\ntext\n\n---\n# Title\n', '---\n\n# Title\n', '---\n@x is not YAML\n---\n'],
+                         ids=['rule', 'two-rules', 'heading', 'not-yaml'])
 def test_a_page_that_starts_with_a_rule_has_no_front_matter(run, tmp_path, text):
     write(tmp_path, {'a.md': text, 'none.md': '# Title\n'})
     code, out, _ = run('a.md', '--validate-schema', 'mkdocs')

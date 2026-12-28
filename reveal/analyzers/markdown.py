@@ -16,6 +16,7 @@ from ..structure_options import StructureOptions
 from ..core import node_children as _children
 from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import GrammarUnavailable
+from ..utils.front_matter import opens_front_matter
 from ..utils.github_anchors import heading_anchors, html_anchor_ids
 from ..utils.results import ResultBuilder
 from ..utils.lines import split_lines
@@ -903,8 +904,13 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
 
         return inline_blocks
 
-    # (line, reason) of front matter that opens and cannot be read, set by _extract_frontmatter; None otherwise.
-    frontmatter_problem: Optional[Tuple[int, str]] = None
+    # (line, reason, what to do) of front matter that opens and cannot be read, set by _extract_frontmatter; None otherwise.
+    frontmatter_problem: Optional[Tuple[int, str, str]] = None
+
+    def _note_front_matter(self, content: str, line: int, reason: str, fix: str) -> None:
+        """Record front matter that cannot be read; a page that starts with a horizontal rule has none (BACK-3263)."""
+        if opens_front_matter(content):
+            self.frontmatter_problem = (line, reason, fix)
 
     def _extract_frontmatter(self) -> Optional[Dict[str, Any]]:
         """Extract YAML front matter from markdown file.
@@ -937,7 +943,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             end_marker = content.find('\n---', 3)
             if end_marker == -1 or end_marker + 4 < len(content):
                 # Not at end of file, invalid front matter
-                self.frontmatter_problem = (1, 'it has no closing ---')
+                self._note_front_matter(content, 1, 'it has no closing ---', 'End the front matter with a line that holds only ---')
                 return None
 
         try:
@@ -952,7 +958,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
                 metadata = {}
             elif not isinstance(metadata, dict):
                 # Invalid front matter (not a dict)
-                self.frontmatter_problem = (1, f'it is a {type(metadata).__name__}, not a mapping')
+                self._note_front_matter(content, 1, f'it is a {type(metadata).__name__}, not a mapping', 'Write it as `key: value` lines')
                 return None
 
             # Calculate line range
@@ -976,7 +982,10 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             # collections.
             logging.debug(f"Failed to parse YAML frontmatter: {e}")
             mark = getattr(e, 'problem_mark', None)
-            self.frontmatter_problem = (mark.line + 2 if mark else 1, getattr(e, 'problem', None) or str(e) or type(e).__name__)
+            self._note_front_matter(
+                content, mark.line + 2 if mark else 1, getattr(e, 'problem', None) or str(e) or type(e).__name__,
+                'Quote a value that holds a colon, and close every bracket' if isinstance(e, yaml.YAMLError) else
+                'Correct the value, or quote it to keep it as text')
             return None
 
     def _normalize_related_entry(self, entry: Any) -> Optional[str]:

@@ -17,6 +17,7 @@ Should be:
 """
 
 from typing import List, Dict, Any, Optional
+from ...utils.front_matter import opens_front_matter
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 
 
@@ -50,10 +51,9 @@ class F001(BaseRule):
         if not content:
             return detections
 
-        # Check raw content directly - front matter starts with '---\n'
-        # This is more reliable than structure-based detection which requires
+        # Check raw content directly. This is more reliable than structure-based detection which requires
         # the analyzer to be called with extract_frontmatter=True
-        has_frontmatter = content.startswith('---\n') or content.startswith('---\r\n')
+        has_frontmatter = opens_front_matter(content)
 
         if not has_frontmatter:
             detections.append(self.create_detection(

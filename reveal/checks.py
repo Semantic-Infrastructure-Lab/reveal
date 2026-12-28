@@ -828,11 +828,12 @@ def collect_schema_detections(analyzer: FileAnalyzer, path: str, schema: dict,
         detections = RuleRegistry.check_file(
             path, structure, analyzer.content, select=select, ignore=ignore, errors=errors)
         problem = getattr(analyzer, 'frontmatter_problem', None)
-        if problem:
-            # Whatever rules were selected: none of them can judge front matter that cannot be read (BACK-3263).
+        if problem and F001 in RuleRegistry.get_rules(ignore=ignore):
+            # Whatever rules --select names: none of them can judge front matter that cannot be read. An --ignore of
+            # F001 is a request not to hear it (BACK-3263).
             detections.insert(0, F001().create_detection(
                 file_path=path, line=problem[0], message=f'Failed to parse front matter YAML: {problem[1]}',
-                severity=Severity.HIGH, suggestion='Quote a value that holds a colon, and close every bracket'))
+                severity=Severity.HIGH, suggestion=problem[2]))
         return detections, structure_parse_degraded(structure), errors
     finally:
         clear_validation_context()
