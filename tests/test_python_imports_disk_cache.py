@@ -170,6 +170,6 @@ def test_max_files_env_override(monkeypatch):
     monkeypatch.setenv("REVEAL_IMPORTS_CACHE_MAX_FILES", "5")
     assert py_imports_mod._IMPORTS_CACHE.max_files() == 5
     monkeypatch.setenv("REVEAL_IMPORTS_CACHE_MAX_FILES", "not-a-number")
-    assert py_imports_mod._IMPORTS_CACHE.max_files() == py_imports_mod._IMPORTS_CACHE._default_max_files
+    assert py_imports_mod._IMPORTS_CACHE.max_files() == 100_000
     monkeypatch.delenv("REVEAL_IMPORTS_CACHE_MAX_FILES")
-    assert py_imports_mod._IMPORTS_CACHE.max_files() == py_imports_mod._IMPORTS_CACHE._default_max_files
+    assert py_imports_mod._IMPORTS_CACHE.max_files() == 100_000

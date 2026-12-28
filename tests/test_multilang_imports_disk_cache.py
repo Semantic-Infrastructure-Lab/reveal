@@ -207,9 +207,9 @@ def test_max_files_env_override(monkeypatch):
     monkeypatch.setenv("REVEAL_IMPORTS_CACHE_MAX_FILES", "5")
     assert js_mod._IMPORTS_CACHE.max_files() == 5
     monkeypatch.setenv("REVEAL_IMPORTS_CACHE_MAX_FILES", "not-a-number")
-    assert js_mod._IMPORTS_CACHE.max_files() == js_mod._IMPORTS_CACHE._default_max_files
+    assert js_mod._IMPORTS_CACHE.max_files() == 100_000
     monkeypatch.delenv("REVEAL_IMPORTS_CACHE_MAX_FILES")
-    assert js_mod._IMPORTS_CACHE.max_files() == js_mod._IMPORTS_CACHE._default_max_files
+    assert js_mod._IMPORTS_CACHE.max_files() == 100_000
 
 
 class TestGenericExtractorConstantIndexBypass:

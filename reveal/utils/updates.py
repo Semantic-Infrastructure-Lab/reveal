@@ -1,8 +1,9 @@
 """Update checking utilities for reveal."""
 
-import os
 import sys
 from datetime import datetime, timedelta
+
+from .env_settings import env_on
 
 
 def _parse_version(v: str) -> tuple:
@@ -70,7 +71,7 @@ def check_for_updates():
     from ..version import __version__
     from ..config import get_cache_path
 
-    if os.environ.get('REVEAL_NO_UPDATE_CHECK'):
+    if env_on('REVEAL_NO_UPDATE_CHECK'):
         return
     if _update_check_disabled_in_config():
         return

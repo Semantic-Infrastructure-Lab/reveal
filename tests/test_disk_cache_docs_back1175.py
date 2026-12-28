@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from reveal.core import disk_cache
+from reveal.utils.env_settings import ENV_VARS
 
 pytestmark = pytest.mark.component
 
@@ -39,7 +40,7 @@ def test_env_vars_are_documented(guide):
 
 
 def test_every_disabling_value_is_documented(guide):
-    for value in sorted(disk_cache._DISABLED_VALUES - {''}):
+    for value in sorted(set(ENV_VARS['REVEAL_DISK_CACHE'].off) - {''}):
         assert f'`{value}`' in guide, f'REVEAL_DISK_CACHE={value} is not listed'
 
 

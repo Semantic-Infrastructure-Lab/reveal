@@ -55,11 +55,8 @@ class ImportsDiskCache:
     disk-cache bucket with an independent prune cap.
     """
 
-    def __init__(self, namespace: str, env_var: str = "REVEAL_IMPORTS_CACHE_MAX_FILES",
-                 default_max_files: int = 100_000):
+    def __init__(self, namespace: str):
         self.namespace = namespace
-        self._env_var = env_var
-        self._default_max_files = default_max_files
         # Persist the complete artifact, including future diagnostic fields. One entry per
         # absolute path, holding the (mtime_ns, size) it answers for: an edit replaces it
         # rather than adding one (BACK-2093; it grew by one entry per edit).
@@ -71,9 +68,9 @@ class ImportsDiskCache:
         register_request_cache(f'{__name__}.{namespace}', self.clear)
 
     def max_files(self) -> int:
-        """Read the entry cap, honoring this cache's env var override."""
-        from ...utils.invocation_log import read_env_int
-        return read_env_int(self._env_var, self._default_max_files)
+        """Read the entry cap, honoring REVEAL_IMPORTS_CACHE_MAX_FILES."""
+        from ...utils.env_settings import read_env_int
+        return read_env_int('REVEAL_IMPORTS_CACHE_MAX_FILES')
 
     def fingerprint(self, path_str: str, mtime_ns: int) -> Optional[str]:
         """Disk-cache key for one file's extracted imports, or None to skip caching."""

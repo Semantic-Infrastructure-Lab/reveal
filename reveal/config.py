@@ -15,6 +15,7 @@ YAML is the primary format. TOML support via pyproject.toml [tool.reveal] sectio
 """
 
 from .utils.request_cache import register_request_cache, in_host_request
+from .utils.env_settings import ENV_VARS, EnvVar, env_on, env_text, parse_env_int, switch_state
 from .utils.invocation_log import record_warning
 from pathlib import Path
 import os
@@ -45,8 +46,6 @@ logger = logging.getLogger(__name__)
 # Source selectors: they choose which files are merged rather than setting a value.
 NO_CONFIG_ENV = 'REVEAL_NO_CONFIG'
 CUSTOM_CONFIG_ENV = 'REVEAL_CONFIG'
-
-_EnvApplier = Callable[[Dict[str, Any], str, str], None]
 
 # A configuration problem that leaves the answer's settings known is a ``meta.warnings`` entry of this
 # type (BACK-2659, COMMAND_MODEL "Transports"): the answer carries it in its JSON, and says it once on
@@ -120,70 +119,42 @@ def require_selected_config() -> None:
     """A request selects its config file through ``REVEAL_CONFIG``; one that does not exist is an invalid request
     on every noun, whether or not its answer reads a setting (COMMAND_MODEL "Configuration failures", BACK-2677).
     The declared request path calls this before analysis; ``RevealConfig.require`` says the same to any reader."""
-    if os.getenv(NO_CONFIG_ENV) == '1':
+    if env_on(NO_CONFIG_ENV):
         return
-    selected = os.getenv(CUSTOM_CONFIG_ENV)
+    selected = env_text(CUSTOM_CONFIG_ENV)
     if selected and not os.path.exists(selected):
         raise ConfigValidationError(_missing_selected_message(selected))
 
 
-def _env_csv(value: str) -> List[str]:
-    return [part.strip() for part in value.split(',')]
+# The env layer: the variables that set a config value, in the order applied. `_load_from_env` reads exactly
+# these and reveal://config lists exactly these plus the two selectors above, so a variable cannot be read
+# without being shown, nor shown without being read (BACK-2275; tests/test_config_sources_back2275.py checks
+# both ways).
+_ENV_LAYER: Tuple[EnvVar, ...] = tuple(row for row in ENV_VARS.values() if row.config_key)
+
+CONFIG_ENV_VARS: Tuple[str, ...] = (NO_CONFIG_ENV, CUSTOM_CONFIG_ENV) + tuple(row.name for row in _ENV_LAYER)
 
 
-def _env_rules_disable(config: Dict[str, Any], _name: str, value: str) -> None:
-    config['rules'] = {'disable': _env_csv(value)}
-
-
-def _env_rules_select(config: Dict[str, Any], _name: str, value: str) -> None:
-    config.setdefault('rules', {})['select'] = _env_csv(value)
-
-
-def _env_format(config: Dict[str, Any], _name: str, value: str) -> None:
-    config['output'] = {'format': value}
-
-
-def _env_ignore(config: Dict[str, Any], _name: str, value: str) -> None:
-    config['ignore'] = _env_csv(value)
-
-
-def _env_int_rule(rule_key: str, field_key: str) -> _EnvApplier:
-    """An applier that sets config['rules'][rule_key][field_key] to the variable's integer."""
-    def apply(config: Dict[str, Any], name: str, value: str) -> None:
-        try:
-            config.setdefault('rules', {})[rule_key] = {field_key: int(value)}
-        except ValueError:
-            entry = config_warning('config_env_invalid', f"{name}={value!r} is not an integer", name, key='rules')
-            _note_invalid_value(name, 'rules', entry)
-            _config_note(entry, logging.WARNING, "Invalid %s value: %s", name, value)
-    return apply
-
-
-def _env_breadcrumbs(config: Dict[str, Any], _name: str, value: str) -> None:
-    # 0/false/no turn breadcrumbs off; any other value turns them on
-    config.setdefault('display', {})['breadcrumbs'] = value.lower() not in ('0', 'false', 'no')
-
-
-# The env layer: every REVEAL_* variable it reads and how a set value lands in the merged config,
-# in the order applied. `_load_from_env` reads exactly these and reveal://config lists exactly
-# these plus the two selectors above, so a variable cannot be read without being shown, nor shown
-# without being read (BACK-2275; tests/test_config_sources_back2275.py checks both ways).
-_ENV_LAYER: Tuple[Tuple[str, _EnvApplier], ...] = (
-    ('REVEAL_RULES_DISABLE', _env_rules_disable),
-    ('REVEAL_RULES_SELECT', _env_rules_select),
-    ('REVEAL_FORMAT', _env_format),
-    ('REVEAL_IGNORE', _env_ignore),
-    ('REVEAL_C901_THRESHOLD', _env_int_rule('C901', 'threshold')),
-    ('REVEAL_E501_MAX_LENGTH', _env_int_rule('E501', 'max_length')),
-    ('REVEAL_BREADCRUMBS', _env_breadcrumbs),
-)
-
-CONFIG_ENV_VARS: Tuple[str, ...] = (NO_CONFIG_ENV, CUSTOM_CONFIG_ENV) + tuple(name for name, _ in _ENV_LAYER)
+def _env_layer_value(row: EnvVar, raw: str) -> Any:
+    """The config value the env-layer variable *row* gives for *raw*; None, with the problem noted, when it is no value."""
+    if row.kind == 'list':
+        return [part.strip() for part in raw.split(',')]
+    if row.kind == 'switch':
+        return switch_state(row, raw)
+    if row.kind == 'integer':
+        value, why = parse_env_int(row, raw)
+        if value is None:  # an answer that reads the key fails (BACK-2677)
+            key = row.config_key[0]
+            entry = config_warning('config_env_invalid', f"{row.name}={raw!r} {why}", row.name, key=key)
+            _note_invalid_value(row.name, key, entry)
+            _config_note(entry, logging.WARNING, "Invalid %s value: %s", row.name, raw)
+        return value
+    return raw
 
 
 def config_env_vars() -> Dict[str, str]:
     """The configuration variables that are set to a non-empty value, in CONFIG_ENV_VARS order."""
-    return {name: value for name in CONFIG_ENV_VARS if (value := os.environ.get(name, ''))}
+    return {name: value for name in CONFIG_ENV_VARS if (value := env_text(name))}
 
 
 @dataclass(frozen=True)
@@ -669,7 +640,7 @@ class RevealConfig:
             RevealConfig instance
         """
         # Check REVEAL_NO_CONFIG environment variable
-        if os.getenv(NO_CONFIG_ENV) == '1':
+        if env_on(NO_CONFIG_ENV):
             no_config = True
 
         if start_path is None:
@@ -680,7 +651,7 @@ class RevealConfig:
         if start_path.is_file():
             start_path = start_path.parent
 
-        selected_custom = os.getenv(CUSTOM_CONFIG_ENV) if not no_config else None
+        selected_custom = env_text(CUSTOM_CONFIG_ENV) if not no_config else None
 
         # Check cache (unless no_config mode)
         if not no_config:
@@ -761,7 +732,7 @@ class RevealConfig:
         """
         if in_host_request():
             return (), None, None
-        custom = os.getenv(CUSTOM_CONFIG_ENV)
+        custom = env_text(CUSTOM_CONFIG_ENV)
         custom_identity = os.path.abspath(custom) if custom else None
         user_identity = os.path.abspath(cls._get_user_config_path()) if not custom else None
         return tuple(config_env_vars().items()), custom_identity, user_identity
@@ -839,7 +810,7 @@ class RevealConfig:
 
         if not no_config:
             # Check for REVEAL_CONFIG environment variable
-            custom_config_path = os.getenv(CUSTOM_CONFIG_ENV)
+            custom_config_path = env_text(CUSTOM_CONFIG_ENV)
 
             if custom_config_path:
                 # Load only the specified config file
@@ -1107,9 +1078,15 @@ class RevealConfig:
             export REVEAL_BREADCRUMBS=0
         """
         config: Dict[str, Any] = {}
-        for name, apply in _ENV_LAYER:
-            if value := os.getenv(name):
-                apply(config, name, value)
+        for row in _ENV_LAYER:
+            raw = env_text(row.name)
+            value = None if raw is None else _env_layer_value(row, raw)
+            if value is None:
+                continue
+            section = config
+            for part in row.config_key[:-1]:
+                section = section.setdefault(part, {})
+            section[row.config_key[-1]] = value
         return config
 
     def get_file_config(self, file_path: Path) -> FileConfig:

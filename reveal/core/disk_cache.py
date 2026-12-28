@@ -46,6 +46,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..utils.env_settings import env_on, env_text
 from ..version import __version__
 
 logger = logging.getLogger(__name__)
@@ -75,8 +76,6 @@ _MAX_BUILDS = 4
 # upgrade. Located via find_spec, so fingerprinting never imports them.
 _BUILD_PACKAGES = (("reveal", True), ("tree_sitter", False), ("tree_sitter_language_pack", False))
 
-_DISABLED_VALUES = {"0", "false", "no", "off", ""}
-
 # Build dirs whose mtime this process has already refreshed (see _mark_used).
 _used_build_dirs: set = set()
 
@@ -92,15 +91,12 @@ _RESYNC_DIVISOR = 8
 
 def is_enabled() -> bool:
     """True unless REVEAL_DISK_CACHE is explicitly set to a falsey value."""
-    raw = os.environ.get("REVEAL_DISK_CACHE")
-    if raw is None:
-        return True
-    return raw.strip().lower() not in _DISABLED_VALUES
+    return env_on("REVEAL_DISK_CACHE")
 
 
 def cache_root() -> Path:
     """Base cache directory (``REVEAL_CACHE_DIR`` overrides ``~/.reveal/cache``)."""
-    override = os.environ.get("REVEAL_CACHE_DIR")
+    override = env_text("REVEAL_CACHE_DIR")
     if override:
         return Path(override)
     return Path.home() / ".reveal" / "cache"

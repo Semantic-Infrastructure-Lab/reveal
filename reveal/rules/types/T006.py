@@ -55,7 +55,6 @@ _project_index: Dict[Path, Dict[str, Any]] = {}
 # BACK-1051 pattern: project_root -> why its cross-module scan was skipped
 _project_skip_reasons: Dict[Path, str] = {}
 
-_DEFAULT_MAX_PROJECT_FILES = 5000
 _REMOTE_MIN_SHARED_KEYS = 4
 _EMPTY_FACTS: Dict[str, Any] = {'typeddicts': [], 'dict_aliases': frozenset()}
 
@@ -228,8 +227,8 @@ def _find_project_root(path: Path) -> Optional[Path]:
 
 
 def _max_project_files() -> int:
-    from ...utils.invocation_log import read_env_int
-    return read_env_int('REVEAL_T006_MAX_FILES', _DEFAULT_MAX_PROJECT_FILES, minimum=1)
+    from ...utils.env_settings import read_env_int
+    return read_env_int('REVEAL_T006_MAX_FILES')
 
 
 def _build_index(project_root: Path) -> Dict[str, Any]:

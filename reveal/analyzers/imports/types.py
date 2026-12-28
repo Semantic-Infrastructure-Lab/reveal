@@ -185,7 +185,7 @@ class ImportGraph:
     lost_files: List[Path] = field(default_factory=list)
     # BACK-1051: set (a one-line human-readable reason) when the scan that
     # produced this graph was skipped/truncated by a safety ceiling — e.g.
-    # I002's _DEFAULT_MAX_GRAPH_FILES or _DEFAULT_CYCLE_DETECTION_MAX_FILES.
+    # I002's REVEAL_I002_MAX_FILES or REVEAL_I002_CYCLE_LIMIT.
     # None means "the scan ran to completion", not "no cap exists". Carried
     # on the graph (like failed_files) so it survives the module-level cache
     # and callers can disclose a silent skip instead of presenting an empty

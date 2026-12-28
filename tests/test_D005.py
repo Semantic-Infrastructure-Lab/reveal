@@ -11,7 +11,7 @@ import pytest
 
 from reveal.rules.duplicates.D005 import (
     D005, _clear_index, _canonical_key, _find_project_root,
-    _max_project_files, _build_index, _DEFAULT_MAX_PROJECT_FILES,
+    _max_project_files, _build_index,
 )
 
 # BACK-1149: component-layer test -- single rule/module in isolation, no subprocess/CLI/MCP
@@ -283,7 +283,7 @@ class TestD005Ceiling(unittest.TestCase):
     def test_default_ceiling(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop('REVEAL_D005_MAX_FILES', None)
-            self.assertEqual(_max_project_files(), _DEFAULT_MAX_PROJECT_FILES)
+            self.assertEqual(_max_project_files(), 5000)
 
     def test_env_override(self):
         with mock.patch.dict(os.environ, {'REVEAL_D005_MAX_FILES': '99'}):
@@ -291,7 +291,7 @@ class TestD005Ceiling(unittest.TestCase):
 
     def test_invalid_env_falls_back_to_default(self):
         with mock.patch.dict(os.environ, {'REVEAL_D005_MAX_FILES': 'not-a-number'}):
-            self.assertEqual(_max_project_files(), _DEFAULT_MAX_PROJECT_FILES)
+            self.assertEqual(_max_project_files(), 5000)
 
     def test_build_index_bails_over_ceiling(self):
         """A tree exceeding the ceiling returns an empty index without parsing."""

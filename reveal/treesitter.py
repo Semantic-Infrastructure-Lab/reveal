@@ -109,13 +109,10 @@ _FUNCTION_CALL_LINES_KEY = "_function_call_lines"
 # disk_cache's default 64-entry-per-namespace prune cap would thrash on any
 # real repo — every file evicted before it's ever reused. Override with
 # REVEAL_STRUCTURE_CACHE_MAX_FILES for monorepos past this ceiling.
-_DEFAULT_STRUCTURE_CACHE_MAX_FILES = 100_000
-
-
 def _structure_cache_max_files() -> int:
     """Read the structure-cache entry cap, honoring REVEAL_STRUCTURE_CACHE_MAX_FILES."""
-    from .utils.invocation_log import read_env_int
-    return read_env_int('REVEAL_STRUCTURE_CACHE_MAX_FILES', _DEFAULT_STRUCTURE_CACHE_MAX_FILES)
+    from .utils.env_settings import read_env_int
+    return read_env_int('REVEAL_STRUCTURE_CACHE_MAX_FILES')
 
 
 # =============================================================================

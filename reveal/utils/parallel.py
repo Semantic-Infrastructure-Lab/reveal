@@ -9,6 +9,7 @@ import threading
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from ..logging_setup import child_start, cwd_reaches_children, worker_init
+from .env_settings import read_env_int
 from .invocation_log import current_log, record_warning, task_log
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Sequence
@@ -31,8 +32,7 @@ def pool_worker_count(default: int) -> int:
     """
     if cwd_reaches_children():
         return 1
-    from .invocation_log import read_env_int
-    return read_env_int('REVEAL_MAX_WORKERS', max(1, default), clamp_min=1)
+    return read_env_int('REVEAL_MAX_WORKERS', max(1, default))
 
 
 def submit_each(executor, fn, items: Iterable) -> list[Future]:

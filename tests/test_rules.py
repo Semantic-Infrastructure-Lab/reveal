@@ -1727,11 +1727,9 @@ class TestI002ProjectRootBACK338(unittest.TestCase):
         """A non-integer REVEAL_I002_CYCLE_LIMIT falls back to the default threshold."""
         import os
         from unittest import mock
-        from reveal.rules.imports.I002 import (
-            _cycle_detection_max_files, _DEFAULT_CYCLE_DETECTION_MAX_FILES,
-        )
+        from reveal.rules.imports.I002 import _cycle_detection_max_files
         with mock.patch.dict(os.environ, {'REVEAL_I002_CYCLE_LIMIT': 'not-a-number'}):
-            self.assertEqual(_cycle_detection_max_files(), _DEFAULT_CYCLE_DETECTION_MAX_FILES)
+            self.assertEqual(_cycle_detection_max_files(), 5000)
 
     def test_standalone_tmp_file_does_not_scan_system_tmp_root(self):
         """A direct /tmp file must not make I002 scan every source file under /tmp."""

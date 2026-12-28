@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from conftest import _run_reveal_direct
-from reveal.rules.imports.I002 import _DEFAULT_CYCLE_DETECTION_MAX_FILES
+from reveal.rules.imports.I002 import _cycle_detection_max_files
 
 
 def _make_project(tmp_path: Path, n_files: int = 4) -> Path:
@@ -17,8 +17,9 @@ def _make_project(tmp_path: Path, n_files: int = 4) -> Path:
     return tmp_path / 'mod_0.py'
 
 
-def test_default_cycle_limit_is_5000():
-    assert _DEFAULT_CYCLE_DETECTION_MAX_FILES == 5000
+def test_default_cycle_limit_is_5000(monkeypatch):
+    monkeypatch.delenv('REVEAL_I002_CYCLE_LIMIT', raising=False)
+    assert _cycle_detection_max_files() == 5000
 
 
 def test_single_file_check_skips_i002_by_scope_and_exits_0(tmp_path, monkeypatch):

@@ -91,13 +91,10 @@ _STABLE_NAME_PATTERNS = {
 # on first check, so a huge tree is skipped (with a logged warning) rather than
 # stalling an interactive --check. Override with REVEAL_D005_MAX_FILES for large
 # monorepos that genuinely want the scan. Mirrors I002's REVEAL_I002_MAX_FILES.
-_DEFAULT_MAX_PROJECT_FILES = 5000
-
-
 def _max_project_files() -> int:
     """Read the scan ceiling, honoring REVEAL_D005_MAX_FILES."""
-    from ...utils.invocation_log import read_env_int
-    return read_env_int('REVEAL_D005_MAX_FILES', _DEFAULT_MAX_PROJECT_FILES, minimum=1)
+    from ...utils.env_settings import read_env_int
+    return read_env_int('REVEAL_D005_MAX_FILES')
 
 
 # ── Helpers (module-level, no self) ──────────────────────────────────────────

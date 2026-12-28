@@ -6,6 +6,10 @@ reads (REVEAL_C905_MAX_DEPTH, REVEAL_M101_THRESHOLD, REVEAL_CONFIG_DEBUG) and le
 does read (REVEAL_RULES_SELECT, REVEAL_IGNORE, REVEAL_FORMAT, REVEAL_BREADCRUMBS); the text view
 dropped ``rules.select``. `reveal dev inspect-config` read attributes RevealConfig does not
 define, so it always ended with "Using all default settings.".
+
+The variables are declared in one table, ``reveal/utils/env_settings.ENV_VARS``: the guards at the end fail on a
+``REVEAL_*`` name read anywhere in ``reveal/`` that the table lacks, on a row nothing reads, and on a new read that
+goes round the table (BACK-3265).
 """
 
 import ast
@@ -19,6 +23,10 @@ import pytest
 
 import reveal.config as config_module
 from reveal.config import RevealConfig
+from reveal.errors import ConfigValidationError
+from reveal.utils import env_settings
+from reveal.utils.env_settings import ENV_VARS
+from reveal.utils.invocation_log import invocation_warnings, log_scope
 
 from conftest import _run_reveal_direct
 
@@ -51,16 +59,13 @@ def _view():
     return get_config(Path('.'))
 
 
-def _config_module_env_names():
-    """Every REVEAL_* string constant in reveal/config.py outside docstrings: the names the
-    config loader reads."""
-    tree = ast.parse(Path(config_module.__file__).read_text(encoding='utf-8'))
-    docstrings = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.body and isinstance(node.body[0], ast.Expr) \
-                    and isinstance(node.body[0].value, ast.Constant):
-                docstrings.add(id(node.body[0].value))
+def _reveal_names(tree: ast.AST) -> set:
+    """Every string in *tree* that is a whole REVEAL_* name, docstrings left out."""
+    docstrings = {
+        id(node.body[0].value) for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.body and isinstance(node.body[0], ast.Expr)
+    }
     return {
         node.value for node in ast.walk(tree)
         if isinstance(node, ast.Constant) and isinstance(node.value, str)
@@ -109,8 +114,9 @@ def test_env_vars_the_loader_never_reads_are_not_listed_as_config(isolated, monk
 
 
 def test_every_variable_config_py_reads_is_listed_when_set(isolated, monkeypatch, tmp_path):
-    """Guard: a REVEAL_* variable read by reveal/config.py but missing from reveal://config fails."""
-    names = _config_module_env_names()
+    """Guard: a REVEAL_* variable the config loader reads but reveal://config leaves out fails."""
+    names = {name for name, row in ENV_VARS.items() if row.config_key} | _reveal_names(
+        ast.parse(Path(config_module.__file__).read_text(encoding='utf-8')))
     assert 'REVEAL_RULES_DISABLE' in names  # positive control for the scan
     custom = tmp_path / 'custom.yaml'
     custom.write_text('rules:\n  disable: [X1]\n', encoding='utf-8')
@@ -170,13 +176,16 @@ _SAMPLE_VALUES = {
 
 
 def test_listed_variables_are_exactly_the_ones_config_py_reads():
-    """Read but not listed, or listed but not read anywhere in config.py: either fails here."""
-    assert set(config_module.CONFIG_ENV_VARS) == _config_module_env_names()
+    """Read but not listed, or listed but not read: config.py names the two selectors, the table's rows with a
+    config key are the rest."""
+    named = _reveal_names(ast.parse(Path(config_module.__file__).read_text(encoding='utf-8')))
+    assert named == {'REVEAL_NO_CONFIG', 'REVEAL_CONFIG'}
+    assert set(config_module.CONFIG_ENV_VARS) == named | {n for n, row in ENV_VARS.items() if row.config_key}
 
 
 def test_every_env_layer_variable_changes_the_config(isolated, monkeypatch):
     """Listed but never read: each env-layer variable, set alone, must change the env layer."""
-    layer_names = [name for name, _ in config_module._ENV_LAYER]
+    layer_names = [row.name for row in config_module._ENV_LAYER]
     assert set(layer_names) == set(_SAMPLE_VALUES), 'add a sample value for a new variable'
     assert RevealConfig._load_from_env() == {}
     for name in layer_names:
@@ -247,3 +256,150 @@ def test_paths_are_posix_whatever_the_os(isolated, monkeypatch):
     assert view['sources']['user_config'] == 'C:/u/reveal/config.yaml'
     assert view['sources']['load_failures'] == [
         {'path': 'C:/proj/sub/.reveal.yaml', 'reason': 'ValueError: bad'}]
+
+
+# --- guards on the one table (reveal.utils.env_settings.ENV_VARS) --------------------------------
+
+_PACKAGE = Path(config_module.__file__).parent
+
+# Reads of a declared variable that still call os.environ themselves. The set only shrinks: a new reader uses
+# env_on, env_text or read_env_int.
+_DIRECT_READS = {
+    ('adapters/claude/adapter.py', 'REVEAL_CLAUDE_DIR'),
+    ('adapters/claude/adapter.py', 'REVEAL_CLAUDE_HOME'),
+    ('adapters/claude/adapter.py', 'REVEAL_CLAUDE_JSON'),
+    ('adapters/claude/adapter.py', 'REVEAL_SESSIONS_DIR'),
+    ('adapters/claude/handlers/system.py', 'REVEAL_CLAUDE_DIR'),
+    ('adapters/claude/handlers/system.py', 'REVEAL_CLAUDE_HOME'),
+    ('adapters/claude/handlers/system.py', 'REVEAL_CLAUDE_JSON'),
+    ('adapters/claude/handlers/system.py', 'REVEAL_SESSIONS_DIR'),
+    ('adapters/codex/adapter.py', 'REVEAL_CODEX_DB'),
+    ('adapters/codex/adapter.py', 'REVEAL_CODEX_HOME'),
+    ('adapters/reveal/config.py', 'REVEAL_CONFIG'),
+    ('adapters/reveal/config.py', 'REVEAL_NO_CONFIG'),
+    ('adapters/stats/queries.py', 'REVEAL_NO_CONFIG'),  # with its own words: 1, true, yes
+    ('cli/parser.py', 'REVEAL_FORMAT'),
+    ('cli/routing/formats.py', 'REVEAL_FORMAT'),
+    ('cli/routing/uri.py', 'REVEAL_CLAUDE_BASE_PATH'),
+    ('main.py', 'REVEAL_MAX_WORKERS'),
+    ('main.py', 'REVEAL_PERF_LOG'),
+    ('main.py', 'REVEAL_PERF_LOG_PATH'),
+    ('mcp_server.py', 'REVEAL_MCP_ACCESS_LOG'),
+    ('mcp_server.py', 'REVEAL_MCP_ACCESS_LOG_PATH'),
+    ('rules/validation/V032.py', 'REVEAL_RELEASE_GAP_DAYS'),
+    ('rules/validation/utils.py', 'REVEAL_DEV_ROOT'),
+    ('utils/plugin_trust.py', 'REVEAL_TRUST_PROJECT_PLUGINS'),
+}
+
+
+def _environment_key(node: ast.AST):
+    """The key expression when *node* reads one variable: ``os.environ.get(K)``, ``os.getenv(K)``, ``os.environ[K]``."""
+    if isinstance(node, ast.Call) and node.args:
+        if ast.unparse(node.func) in ('os.environ.get', 'os.getenv', 'environ.get', 'getenv', 'os.environ.pop'):
+            return node.args[0]
+    if isinstance(node, ast.Subscript) and ast.unparse(node.value) in ('os.environ', 'environ'):
+        return node.slice
+    return None
+
+
+def _direct_reads(tree: ast.AST, constants: dict) -> set:
+    """The REVEAL_* names *tree* reads from the environment itself; a key that is neither a string nor a known
+    module constant comes back as its source text, so a computed name cannot hide a read."""
+    found = set()
+    for node in ast.walk(tree):
+        key = _environment_key(node)
+        if key is None:
+            continue
+        spelled = ast.unparse(key)
+        name = key.value if isinstance(key, ast.Constant) else constants.get(spelled.rsplit('.', 1)[-1], spelled)
+        if name.startswith('REVEAL_') or not isinstance(key, ast.Constant):
+            found.add(name)
+    return found
+
+
+def _named_constants(tree: ast.AST) -> dict:
+    """``NAME = 'REVEAL_X'`` assignments of a module."""
+    return {
+        target.id: node.value.value for node in ast.walk(tree)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str) and _ALL_REVEAL_VARS.match(node.value.value)
+        for target in node.targets if isinstance(target, ast.Name)
+    }
+
+
+@pytest.fixture(scope='module')
+def package_trees():
+    """{path in the package: its syntax tree}, without the table itself."""
+    table = Path(env_settings.__file__)
+    return {
+        path.relative_to(_PACKAGE).as_posix(): ast.parse(path.read_text(encoding='utf-8'))
+        for path in sorted(_PACKAGE.rglob('*.py')) if path != table
+    }
+
+
+def test_every_variable_named_in_the_package_is_declared(package_trees):
+    undeclared = {(where, name) for where, tree in package_trees.items() for name in _reveal_names(tree)
+                  if name not in ENV_VARS}
+    assert undeclared == set(), 'declare it in reveal/utils/env_settings.py'
+
+
+def test_every_declared_variable_is_read(package_trees):
+    named = set().union(*(_reveal_names(tree) for tree in package_trees.values()))
+    unread = {name for name, row in ENV_VARS.items() if name not in named and not row.config_key}
+    assert unread == set(), 'a row nothing reads'
+
+
+def test_no_read_goes_round_the_table(package_trees):
+    constants = {}
+    for tree in package_trees.values():
+        constants.update(_named_constants(tree))
+    found = {(where, name) for where, tree in package_trees.items() for name in _direct_reads(tree, constants)}
+    assert found == _DIRECT_READS, 'read it with env_on, env_text or read_env_int'
+
+
+@pytest.mark.parametrize('source, expected', [
+    ("import os\nos.environ.get('REVEAL_NEW')", {'REVEAL_NEW'}),
+    ("import os\nos.getenv('REVEAL_NEW', '1')", {'REVEAL_NEW'}),
+    ("import os\nos.environ['REVEAL_NEW']", {'REVEAL_NEW'}),
+    ("import os\nKEY = 'REVEAL_NEW'\nos.getenv(KEY)", {'REVEAL_NEW'}),
+    ("import os\nos.getenv('REVEAL_' + 'NEW')", {"'REVEAL_' + 'NEW'"}),
+    ("import os\nos.getenv('HOME')", set()),
+])
+def test_the_scan_sees_each_way_to_read(source, expected):
+    """Control for the scan above."""
+    tree = ast.parse(source)
+    assert _direct_reads(tree, _named_constants(tree)) == expected
+
+
+@pytest.mark.parametrize('name', [name for name, row in ENV_VARS.items() if row.kind == 'integer'])
+def test_a_bad_integer_does_what_its_row_says(isolated, monkeypatch, name):
+    row = ENV_VARS[name]
+    monkeypatch.setenv(name, 'abc')
+    if row.bad_value == env_settings.FAILS:
+        with pytest.raises(ConfigValidationError, match=name):
+            RevealConfig.get().require(row.config_key[0])
+        return
+    if row.bad_value == env_settings.SILENT:
+        assert (name, row.default) == ('REVEAL_RELEASE_GAP_DAYS', 3)  # V032 reads it itself
+        from reveal.rules.validation.V032 import V032
+        assert V032()._threshold_days() == 3
+        return
+    assert row.bad_value == env_settings.WARNS
+    with log_scope(to_stderr=False):
+        assert env_settings.read_env_int(name, 7) == 7
+        assert [entry['message'] for entry in invocation_warnings()] == [
+            f"{name}='abc' is not an integer; using default 7"]
+
+
+@pytest.mark.parametrize('name', [name for name, row in ENV_VARS.items() if row.kind == 'switch'])
+def test_a_switch_lists_the_words_of_one_state(monkeypatch, name):
+    row = ENV_VARS[name]
+    assert bool(row.on) != bool(row.off)
+    listed = bool(row.on)
+    for word in row.on or row.off:
+        monkeypatch.setenv(name, word)
+        assert env_settings.env_on(name) is listed, word
+    monkeypatch.setenv(name, 'bogus')
+    assert env_settings.env_on(name) is not listed
+    monkeypatch.delenv(name)
+    assert env_settings.env_on(name) is bool(row.default)

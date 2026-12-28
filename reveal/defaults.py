@@ -2,7 +2,7 @@
 
 All magic numbers and thresholds should be defined here.
 Rule settings can be overridden by config files; the REVEAL_* variables that
-override them are listed once, in ``reveal/config.py`` ``_ENV_LAYER``.
+override them are listed once, in ``reveal/utils/env_settings.py``.
 
 Usage:
     from reveal.defaults import RuleDefaults

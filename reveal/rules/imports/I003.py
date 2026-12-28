@@ -26,13 +26,13 @@ layer to those files plus the listed prefixes; omit it for no allow list. `deny_
 """
 
 import logging
-import os
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...analyzers.imports.python import extract_python_imports
 from ...analyzers.imports.resolver import resolve_python_import
+from ...utils.env_settings import env_on
 from ...utils.request_cache import register_request_cache
 from ...utils.invocation_log import json_answer_running
 from ...utils.path_utils import failure_of, to_posix
@@ -158,7 +158,7 @@ class I003(BaseRule):
             LayerConfigError: the layers are unusable (an invalid request, exit 2)
             ConfigLoadError: the file could not be read or parsed (exit 3)
         """
-        if os.getenv(NO_CONFIG_ENV) == '1':
+        if env_on(NO_CONFIG_ENV):
             return (None, None)  # no config file is read in no-config mode
 
         cache_key = start_path if start_path.is_dir() else start_path.parent

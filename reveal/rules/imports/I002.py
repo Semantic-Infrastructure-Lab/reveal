@@ -42,6 +42,13 @@ _graph_cache: Dict[Path, 'ImportGraph'] = {}
 # The analysis service's own default cap, so an unchanged default shares imports://'s build.
 _DEFAULT_MAX_GRAPH_FILES = import_analysis.DEFAULT_FILE_CAP
 
+
+def _max_graph_files() -> int:
+    """Read the import-graph file ceiling, honoring REVEAL_I002_MAX_FILES."""
+    from ...utils.env_settings import read_env_int
+    return read_env_int('REVEAL_I002_MAX_FILES', _DEFAULT_MAX_GRAPH_FILES)
+
+
 # BACK-615 (BACK-536 opt 3): a *legitimate*, correctly-detected root can still
 # be big enough that whole-project cycle detection dominates `check`'s wall
 # time with zero progress feedback — measured 2m30s on a real 3,661-file repo
@@ -50,27 +57,18 @@ _DEFAULT_MAX_GRAPH_FILES = import_analysis.DEFAULT_FILE_CAP
 # mis-detection ceiling above, so nothing warns the user before they sit
 # through it. This is a separate, lower threshold with separate semantics:
 # _DEFAULT_MAX_GRAPH_FILES means "this root is probably wrong, abort";
-# this one means "this root is right but big, skip by default and say so"
+# REVEAL_I002_CYCLE_LIMIT means "this root is right but big, skip by default and say so"
 # (the same honest-decline convention used elsewhere in reveal rather than a
 # flag nobody would find in time — see BACK-547/capabilities.py precedent).
 # Override with REVEAL_I002_CYCLE_LIMIT to force the scan on a big tree.
 # Raised from 2,000 to 5,000 (BACK-2853, matching D005/T006): 2,352 files now
 # runs in ~6 s parallel (~36.5 s cold serial) after import-graph optimizations.
-_DEFAULT_CYCLE_DETECTION_MAX_FILES = 5000
-
-
-def _max_graph_files() -> int:
-    """Read the import-graph file ceiling, honoring REVEAL_I002_MAX_FILES."""
-    from ...utils.invocation_log import read_env_int
-    return read_env_int('REVEAL_I002_MAX_FILES', _DEFAULT_MAX_GRAPH_FILES, minimum=1)
-
-
 def _cycle_detection_max_files() -> int:
     """Read the cycle-detection auto-skip threshold (BACK-615), honoring
     REVEAL_I002_CYCLE_LIMIT. Set to 0 (or a value >= REVEAL_I002_MAX_FILES)
     to disable the auto-skip entirely and always run full cycle detection."""
-    from ...utils.invocation_log import read_env_int
-    return read_env_int('REVEAL_I002_CYCLE_LIMIT', _DEFAULT_CYCLE_DETECTION_MAX_FILES, minimum=0)
+    from ...utils.env_settings import read_env_int
+    return read_env_int('REVEAL_I002_CYCLE_LIMIT')
 
 
 def _find_project_root(path: Path) -> Optional[Path]:
