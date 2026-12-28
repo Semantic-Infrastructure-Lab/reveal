@@ -96,6 +96,18 @@ def test_crow_methods_are_the_verbs_chained_to_the_route(run):
 ''') == {'/two': 'GET|POST', '/upper': 'PUT', '/variable': 'ANY', '/bare': 'ANY'}
 
 
+def test_axum_methods_are_the_verbs_of_the_method_router(run):
+    assert routes(run, 'm.rs', '''fn main() {
+    let app = Router::new()
+        .route("/two", get(list).post(create))
+        .route("/three", get(a).put(b).layer(auth()).delete(c))
+        .route("/one", post(create))
+        .route("/every", any(h))
+        .route("/variable", handlers);
+}
+''') == {'/two': 'GET|POST', '/three': 'GET|PUT|DELETE', '/one': 'POST', '/every': 'ANY', '/variable': 'ANY'}
+
+
 @pytest.mark.parametrize('made', [
     "const app = require('express')();", "const app = require('express').Router();",
     "const express = require('express'); let app; app = express();"])
