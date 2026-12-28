@@ -82,9 +82,10 @@ not compared, so its filters do not run either. When reveal cannot list a reposi
 2.26) or switch one off (a filter name holding `=`), it does not compare the files, and the answer says so.
 
 A partial clone (`git clone --filter=...`) lacks some objects, and git would fetch them through the ssh or
-upload program its config names. Reveal turns off git's own transports, so a command that needs such an object
-fails instead. Two things can still allow a fetch: a `GIT_ALLOW_PROTOCOL` variable you set yourself, and a git
-remote helper you installed (`git-remote-NAME`) that the repository's config both names and allows.
+upload program its config names. Reveal turns off git's own transports, so a git command that needs such an
+object fails, and reveal reports that, instead of fetching it. Two things can still allow a fetch: a
+`GIT_ALLOW_PROTOCOL` variable you set yourself, and a git remote helper you installed (`git-remote-NAME`)
+that the repository's config both names and allows.
 
 ## Prompt Injection via Source Content (LLM/Agent Consumers)
 
