@@ -66,3 +66,5 @@ BACK-2079 import scope scoring for Rust in the recall gate; GDScript property bo
 BACK-3130 agent guide json example corrected; documentation only
 BACK-3133 two stale agent guide lines; documentation only
 BACK-3149 agreement tests only; no user-visible change
+BACK-3357  release tooling: pre-release-check.sh called a spelling 1.0 removed
+BACK-3483  CI gates: the B006 ratchet and the transcript check passed on a failed or unread scan

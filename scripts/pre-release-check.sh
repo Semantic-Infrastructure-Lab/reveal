@@ -55,7 +55,7 @@ check_step "Self-Validation Code Quality (V007, V009, V011)" 2 12
 
 for file in V007 V009 V011; do
     echo "Checking reveal/rules/validation/${file}.py..."
-    if reveal "reveal/rules/validation/${file}.py" --check --select C901,C902,E501; then
+    if reveal check "reveal/rules/validation/${file}.py" --select C901,C902,E501; then
         echo -e "${GREEN}✓ ${file}.py passed${NC}"
     else
         echo -e "${YELLOW}⚠ ${file}.py has quality issues (review manually)${NC}"
@@ -101,7 +101,7 @@ check_step "Documentation Links (No Broken Links)" 5 12
 for doc in README.md CHANGELOG.md ROADMAP.md; do
     if [ -f "$doc" ]; then
         echo "Checking $doc..."
-        if reveal "$doc" --check --select L001; then
+        if reveal check "$doc" --select L001; then
             echo -e "${GREEN}✓ $doc links valid${NC}"
         else
             echo -e "${RED}✗ $doc has broken links${NC}"
