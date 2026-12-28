@@ -281,6 +281,10 @@ def _record_scan(result: GrepResult, path: Path, outcome: Path | PathFailure | N
         result.append(path)
 
 
+def _scans_in_process(n_files: int, workers: int) -> bool:
+    return n_files < _PARALLEL_THRESHOLD or workers <= 1 or cwd_reaches_children()
+
+
 def _grep_sequential(paths: list[Path], needles: tuple[bytes, ...], inconclusive=None,
                      stop_when_found: bool = False) -> GrepResult:
     result = GrepResult()
@@ -367,7 +371,7 @@ def grep_files(
         return GrepResult(paths_list)  # no constraints → everything matches
 
     # Sequential fast path for small inputs.
-    if len(paths_list) < _PARALLEL_THRESHOLD or workers <= 1 or cwd_reaches_children():
+    if _scans_in_process(len(paths_list), workers):
         return _grep_sequential(paths_list, needles, inconclusive, stop_when_found)
 
     # Parallel scan, one future per file, read in input order. A file lost to a
