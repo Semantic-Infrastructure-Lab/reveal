@@ -226,7 +226,7 @@ def test_front_matter_that_cannot_be_read_is_not_valid(run, tmp_path, front, sai
 
 @pytest.mark.parametrize('front, said, fix', [
     ('title: a: b\n---\n', 'mapping values', 'Quote a value that holds a colon'), ('title: x\n# a\n', 'no closing ---', 'a line that holds only ---'),
-    ('- a\n---\n', 'not a mapping', '`key: value`'), ('date: 2001-02-30\n---\n', 'out of range', 'Correct the value')],
+    ('- a\n---\n', 'not a mapping', '`key: value`'), ('date: 2001-02-30\n---\n', 'Failed to parse front matter YAML: day', 'Correct the value')],
     ids=['yaml', 'unclosed', 'list', 'value'])
 def test_the_suggestion_fits_what_is_wrong_and_an_ignored_rule_is_silent(run, tmp_path, front, said, fix):
     write(tmp_path, {'a.md': f'---\n{front}'})
