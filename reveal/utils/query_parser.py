@@ -1101,12 +1101,17 @@ def _first_operator(part: str) -> Optional[Tuple[int, int, str]]:
     return None
 
 
+def is_range(value: str) -> bool:
+    """Whether a value is a range, ``a..b`` with either end left open; a parent path (``../x``) and an ellipsis are text."""
+    return '..' in value and '...' not in value and not value.startswith('../')
+
+
 def _parse_equals_special_cases(field: str, value: str) -> Optional[QueryFilter]:
     """Parse special cases for = operator (wildcards, ranges)."""
     if '*' in value:
         return QueryFilter(field, '*', value)
 
-    if '..' in value:
+    if is_range(value):
         return QueryFilter(field, '..', value)
 
     return None

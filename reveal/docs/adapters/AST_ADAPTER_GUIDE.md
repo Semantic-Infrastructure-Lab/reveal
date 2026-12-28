@@ -316,7 +316,7 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 - **Numeric parameters** (`lines`, `complexity`): Support all comparison operators
 - **String parameters** (`name`, `decorator`): Support wildcards, regex, negation
 - **Type parameter**: Supports OR logic for multiple types
-- **All parameters**: Can be combined with AND logic using `&`
+- **All parameters**: Combine with AND logic by repeating `--where`
 
 ---
 
@@ -334,7 +334,7 @@ Used with numeric parameters (`lines`, `complexity`):
 | `<=` | Less than or equal | `complexity<=10` |
 | `==` | Equal to | `lines==50` |
 | `!=` | Not equal to; also lists elements that lack the field (imports and classes have no complexity) | `complexity!=0` |
-| `..` | Range (inclusive) (NEW) | `lines=50..200` |
+| `..` | Range (inclusive; either end may be left open) | `lines=50..200` |
 
 ### String Operators
 
@@ -362,7 +362,7 @@ Combine multiple conditions:
 
 | Operator | Meaning | Example |
 |----------|---------|---------|
-| `&` | AND - all conditions must match, including two on the same key | `lines>50&complexity>10`, `type=function&type!=method` |
+| repeated `--where` | AND - all conditions must match, including two on the same field | `--where 'lines>50' --where 'complexity>10'`, `--where kind=function --where 'kind!=method'` |
 | `\|` or `,` | OR - any condition matches (type only) | `type=class\|function` |
 
 ---

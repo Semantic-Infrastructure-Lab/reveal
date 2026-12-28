@@ -241,12 +241,12 @@ These operators work in **all 5 core adapters** (JSON, Markdown, Stats, AST, Git
 | `=` | Exact match | `author=John` | Ignores case, except on AST |
 | `=` with `*` | Wildcard over the whole value | `name=test_*` | `*` is any run of characters |
 | `!=` | Not equals | `status!=draft` | - |
-| `>` | Greater than | `lines>50` | Numeric comparison |
-| `<` | Less than | `complexity<10` | Numeric comparison |
-| `>=` | Greater or equal | `priority>=5` | Numeric comparison |
-| `<=` | Less or equal | `functions<=20` | Numeric comparison |
+| `>` | Greater than | `lines>50` | Numbers and dates |
+| `<` | Less than | `complexity<10` | Numbers and dates |
+| `>=` | Greater or equal | `priority>=5` | Numbers and dates |
+| `<=` | Less or equal | `functions<=20` | Numbers and dates |
 | `~=` | Regex match | `message~=bug.*fix` | Uses Python `re` module |
-| `..` | Range (inclusive) | `lines=50..200` | Works with numbers and strings |
+| `..` | Range (inclusive) | `lines=50..200` | Numbers, dates and text; either end may be left open |
 
 **Single source of truth**: All operators use the same comparison logic, so behavior is consistent everywhere.
 

@@ -6,6 +6,7 @@ from ...utils.query_binding import boolean_value, given_controls, unread_by_data
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams,
                                    parse_query_params, peek_query_items, legacy_check, legacy_slices, required_value)
 from ...utils.query_control import parse_result_control
+from ...utils.filter_values import ANY, check_filters
 from ...utils.query_parser import parse_where_filters
 
 VIEWS = ('value', 'schema', 'flatten', 'type', 'keys', 'length')
@@ -82,7 +83,8 @@ def validate_request(params: QueryParams, args=None) -> None:
     values = dict(peek_query_items(params))
     if VIEW.validate(values.get('view')) == 'value':
         try:
-            parse_where_filters(WHERE.read(params), record=False)
+            check_filters(parse_where_filters(WHERE.read(params), record=False), kind_of=lambda field: ANY,
+                          help_topic='json')
         except ValueError as exc:
             raise RequestValidationError(str(exc)) from exc
 

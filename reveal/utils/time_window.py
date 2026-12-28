@@ -8,10 +8,12 @@ keeps its own comparison (Claude and Codex compare text through ``window_start``
 Metrics from the bound's start, ``bound_start``), and ``resolve_today`` gives ``today`` one meaning, the local date.
 The rule lives on the declaration, never in the binder keyed on the word: Pack's ``since`` is a git ref.
 
-The grammar is the one Git's ``date`` where terms are compared in (BACK-2277, BACK-2300, BACK-2309).
+The grammar is the one ``where`` terms on a date are written in (BACK-2277, BACK-2300, BACK-2309), and the period rule they
+are compared by is here too: ``meets_period``, for git's commit dates and, through ``compare_date``, for dates in data.
 """
 import re
 from datetime import date, datetime, timezone
+from functools import lru_cache
 from typing import Any, Callable, Dict, Optional, Tuple, overload
 
 from .query_parser import CliBinding, ParamSpec, ParamValueError, one_value
@@ -42,7 +44,7 @@ def _is_day(year: int, month: int, day: int) -> bool:
 
 def is_time_bound(value: Any) -> bool:
     """Whether *value* is written in the grammar and names a real day and time (``2026-02-30`` does not)."""
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.isascii():  # \d matches every script's digits
         return False
     if value == TODAY:
         return True
@@ -126,9 +128,8 @@ def local_time(zoned: 're.Match[str]', *, utc: bool = False) -> str:
         whole, fraction = clock.split('.', 1)
         # Normalize to exactly six digits (datetime's microsecond precision).
         clock = f'{whole}.{fraction[:6]:0<6}'
-    zone = '+00:00' if zone.upper() == 'Z' else f'{zone[:3]}:{zone[-2:]}'
     try:
-        moment = datetime.fromisoformat(f'{day}T{clock}{zone}').astimezone(timezone.utc if utc else None)
+        moment = datetime.fromisoformat(f'{day}T{clock}{_offset(zone)}').astimezone(timezone.utc if utc else None)
     except ValueError as error:  # not a calendar time: month 13, hour 25
         raise ValueError(f"date bound {zoned.group(0)!r} is not a time: {error}") from error
     except (OverflowError, OSError) as error:  # before 1970 on Windows, past year 9999
@@ -136,6 +137,55 @@ def local_time(zoned: 're.Match[str]', *, utc: bool = False) -> str:
                          f"converts to local time") from error
     fraction = f'.{moment.microsecond:06d}' if moment.microsecond else ''
     return moment.strftime('%Y-%m-%d %H:%M:%S') + fraction
+
+
+def _offset(zone: str) -> str:
+    return '+00:00' if zone.upper() == 'Z' else f'{zone[:3]}:{zone[-2:]}'
+
+
+def _clock_text(text: str) -> str:
+    """A date or a time as written, its zone dropped, in the one form that orders as text: ``YYYY-MM-DD HH:MM:SS[.f]``. A
+    day is its start, and so are a year and a month."""
+    zoned = ZONED.fullmatch(text)
+    day, clock = zoned.group(1, 2) if zoned else (bound_start(text)[:10], text[11:] or '00:00')
+    whole, _, fraction = clock.partition('.')
+    fraction = fraction.rstrip('0')
+    return f"{day} {whole}{':00' if len(whole) == 5 else ''}{'.' + fraction if fraction else ''}"
+
+
+def _data_order(text: str, bound: str) -> int:
+    """``period_order`` of a date found in data: two times with a zone compare as instants, any other pair by the clock
+    as it is written, the zone of either one left out."""
+    bound = resolve_today(bound)
+    zoned = ZONED.fullmatch(text), ZONED.fullmatch(bound)
+    if zoned[0] and zoned[1]:
+        at, limit = (datetime.fromisoformat(f'{day}T{clock}{_offset(zone)}') for day, clock, zone in
+                     (zoned[0].groups(), zoned[1].groups()))
+        return (at > limit) - (at < limit)
+    return period_order(_clock_text(text), bound if PERIOD.fullmatch(bound) else _clock_text(bound))
+
+
+@lru_cache(maxsize=256)
+def _are_bounds(operator: str, target: str) -> bool:
+    ends = [end.strip() for end in target.split('..', 1)] if operator == '..' else [target]
+    return any(ends) and all(is_time_bound(end) for end in ends if end)
+
+
+def compare_date(value: Any, operator: str, target: str) -> Optional[bool]:
+    """Whether a date in data (a YAML date, or text that is wholly a date or a time) meets ``operator target`` by the
+    period rule git's commit dates have (``meets_period``), or None when either one is no date (BACK-3252).
+
+    ``=P`` asks for a date inside P, so a value that names a longer period (the month ``2026-02``) is not equal to one of
+    its days, though it orders as its start.
+    """
+    if not _are_bounds(operator, target):
+        return None
+    text = str(value)
+    if text == TODAY or not is_time_bound(text):
+        return None
+    if operator == '=' and PERIOD.fullmatch(text) and len(text) < len(resolve_today(target)):
+        return False
+    return meets_period(operator, target, lambda bound: _data_order(text, bound))
 
 
 def window_start(bound: str, *, utc: bool) -> str:

@@ -3,6 +3,7 @@ from typing import Any
 
 from ...utils.query_binding import boolean_value, detail_level, legacy_switch, switch_value, verbose_legacy
 from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ParamValueError, nonempty_scalar, nonnegative_display_limit, legacy_check, legacy_slices
+from ...utils.filter_values import DATE, NUMBER, TEXT, check_filters
 from ...utils.time_window import time_window_param
 
 
@@ -25,10 +26,15 @@ def predicates(value):
                 if not separator or not text.strip():
                     raise ParamValueError('content predicate requires nonempty literal text')
             else:
-                for parsed in parse_where_filters([term], record=False):
+                filters = parse_where_filters([term], record=False)
+                for parsed in filters:
                     if parsed.field == 'content':  # any other operator, or none: content is a text match only
                         raise ParamValueError(f"content is a changed-line text match: it takes only = or ~= "
                                               f"(content~=TEXT), not '{parsed.op}'")
+                # a misspelled field is refused by its name (COMMIT_FILTER_FIELDS), and a bare field has no value
+                check_filters((parsed for parsed in filters
+                               if parsed.field in COMMIT_FILTER_FIELDS and parsed.op not in ('?', '!')),
+                              kind_of=lambda name: _FIELD_KINDS.get(name, TEXT), help_topic='git')
     except ValueError as exc:
         raise ParamValueError(str(exc)) from exc
     return terms
@@ -72,6 +78,9 @@ COMMIT_FILTER_FIELDS = {
     'content': ('string', 'Changed-line pickaxe: commits whose diff added or removed a line containing the literal '
                           'text (content~=TEXT; flat history or repository recent commits only)'),
 }
+
+
+_FIELD_KINDS = {'date': DATE, 'timestamp': NUMBER}  # what a where value on the field must be; the others are text
 
 
 def string(name, description, *, examples=(), legacy=(), choices=(), role=None, answers=()):

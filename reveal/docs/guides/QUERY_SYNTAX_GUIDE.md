@@ -141,7 +141,7 @@ All 5 nouns support these operators in `--where` through the unified `compare_va
 | `<=` | Less or equal | `functions<=20` | 1, 10, 20 |
 | `~=` | Regex match (ignores case; case-sensitive on ast) | `message~=bug.*fix` | "Bug fix", "fixed bug fix" |
 | `!~` | Regex does not match | `email!~@company.com` | any email not at company.com |
-| `..` | Range (inclusive) | `lines=50..200` | 50, 100, 200 |
+| `..` | Range (inclusive; either end may be left open) | `lines=50..200` | 50, 100, 200 |
 
 `~=` and `!~` ignore case on json, markdown, git and metrics, and are case-sensitive on
 ast (code is case-sensitive; start the pattern with `(?i)` there to ignore case). The negated regex is `!~`; `!~=` is
@@ -155,13 +155,15 @@ A value is the text you typed; the field's own value decides how it is read.
 - On a number field, `n=5` and `n=5.0` both match 5
 - `>`, `<` and a range read text that is a number as one: `"50"` meets `s>25`
 - Whole numbers compare exactly at any size, so an id such as `9007199254740993` matches only itself
-- Non-numeric strings fail gracefully (no match)
+- A bound that is neither a number nor a date (`age>m`) exits 2: nothing could meet it
 
 **String comparison**:
 - Text is equal to the text you typed and to nothing else: `zip=123` does not match `"00123"`, nor `version=1.1` the
   text `"1.10"`
 - `=` ignores case, except on ast
 - git: `author=John` matches "john", "John", "JOHN" (the whole author name)
+
+**Dates**: see [Dates](#dates).
 
 **Booleans** (a field whose value is `true` or `false`):
 - `true`, `yes` and `1` match true; `false`, `no` and `0` match false, in any case
@@ -253,9 +255,8 @@ reveal markdown docs/ --where created=2026-01-01..2026-12-31   # Created in 2026
 reveal markdown docs/ --where updated=2026-01-01..2026-02-28   # January-February 2026
 ```
 
-Frontmatter dates compare as ISO strings: `created>2026-01-01` and a range with full `YYYY-MM-DD`
-bounds both work. A short bound such as `2026-02` excludes every February date
-(`"2026-02-01" > "2026-02"`).
+A front matter date, quoted or not, compares by period as a commit date does: `created=2026-02` is any day in February,
+and `created>2026-02` starts in March. See [Dates](#dates).
 
 **Priority and sorting**:
 ```bash
@@ -471,11 +472,25 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 **Number comparison**:
 - Type coercion attempts numeric conversion
 - `lines>50` matches 51, 100, 200
-- Fails gracefully if not numeric (no match)
 
-**No string fallback**: `>`, `<`, `>=`, `<=` compare numbers. A value that is not a number
-matches nothing (no lexicographic fallback): `name>m` returns no rows. Use a range
-(`name=a..n`) for string ordering; ranges compare strings when the bounds are not numbers.
+**No text order**: `>`, `<`, `>=`, `<=` compare numbers and dates. A field value that is neither matches nothing, and a
+bound that is neither (`name>m`) exits 2 on every noun. Use a range (`name=m..`) for text order. A `true` or `false` value has
+no order.
+
+---
+
+### Dates
+
+A date is a YAML date in front matter, a commit's `date`, or text that is wholly a date or a time (`2026-02-01`,
+`2026-02-01T12:00:00Z`). A bound is `today`, a period (`2026`, `2026-02`, `2026-02-01`) or a time.
+
+- A period bound means the whole period, `P`: `F=P` is any time in it, `F>P` after its end, `F<P` before its start; `F>=P`,
+  `F<=P` and a range include all of it
+- A time bound compares the time. When the value and the bound both have a zone (`Z`, `+02:00`), they compare as instants;
+  otherwise, and for every period bound, the clock is read as it is written: `2026-02-01T23:30:00+02:00` is in `2026-02-01`
+- A value without a time orders as its start, and a month (`2026-02`) as its first day
+- git writes commit dates in the local time of the machine, so a git bound with a zone is converted to that time first
+- `date` on git takes only a date, `today`, a range of them or a wildcard; any other value exits 2
 
 ---
 
@@ -505,15 +520,21 @@ matches nothing (no lexicographic fallback): `name>m` returns no rows. Use a ran
 **Numeric ranges**:
 - Inclusive on both ends
 - `lines=50..200` matches 50, 150, 200
-- Type coercion enabled
 
-**String ranges**:
-- Lexicographic comparison
+**Date ranges**: whole periods, both included: `created=2026-01..2026-02` is January and February.
+
+**Text ranges**:
+- Text order, ignoring case except on ast
 - `name=a..n` matches "alice", "bob", "mike" (`a..m` would drop "mike", since "mike" > "m")
+- Text that is no number is in text order even when the ends are numbers, so `priority=5..` also lists "high"; write
+  `priority>=5` for numbers only
+
+**Open ranges**: leave out either end: `lines=100..`, `created=..2025`, `name=n..`.
 
 **Syntax**:
-- Use with `=` operator: `field=min..max`
+- Use with `=` operator: `field=min..max`; `!=` lists what is outside the range
 - Example: `age=25..35`, `lines=100..500`
+- A value that starts with `../` or holds `...` is text, not a range: `path=../lib`, `title=wait...`
 
 ---
 
@@ -541,6 +562,8 @@ reveal ast src/ --where 'lines>100' --where 'complexity>15' --kind function
 **Behavior**:
 - Filters are ANDed together
 - Each filter narrows results
+- One `--where` is one condition, and its value is the text as typed: `--where 'age>25&status=active'` is not two
+  conditions, and exits 2 because `25&status=active` is no number
 - A field may repeat and every condition applies: `reveal ast src/ --kind function --where 'kind!=method'`,
   `reveal json data.json --where 'age>30' --where 'age<40'`
 - No general OR operator: ast's `--kind` accepts `'function|method'`; elsewhere use a regex `~=(foo|bar)`
@@ -601,7 +624,7 @@ reveal metrics src/ --where lines=100..500 --sort=-complexity
 reveal ast src/ --where lines=20..50 --sort=-complexity
 
 # Commits from January, newest first
-reveal git . --where date=2026-01..2026-02 --sort=-date
+reveal git . --where date=2026-01 --sort=-date
 ```
 
 ---

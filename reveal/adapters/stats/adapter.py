@@ -13,7 +13,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ..help_data import load_help_data
-from ...utils.filter_values import check_filter_value
+from ...utils.filter_values import NUMBER, TEXT, check_filters
 from ...utils.query import (
     parse_result_control,
     unknown_sort_field_warning,
@@ -251,9 +251,8 @@ def _check_where_values(terms: List[str]) -> None:
     """Every where field but the path is a number: a word compared with one matched no file and
     answered "Files: 0" (BACK-2943)."""
     try:
-        for term in parse_where_filters(terms):  # a term that does not parse is an invalid request too
-            check_filter_value(term.field, {'op': term.op, 'value': term.value},
-                               numeric=term.field != 'file', help_topic='metrics')
+        check_filters(parse_where_filters(terms),  # a term that does not parse is an invalid request too
+                      kind_of=lambda field: TEXT if field == 'file' else NUMBER, help_topic='metrics')
     except ValueError as error:
         raise RequestValidationError(str(error)) from error
 

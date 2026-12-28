@@ -227,13 +227,13 @@ def get_help() -> Dict[str, Any]:
         'anti_patterns': get_anti_patterns(),
         'operators': {
             'field=value': 'Exact match (case-insensitive for strings)',
-            'field>value': 'Greater than (numeric)',
-            'field<value': 'Less than (numeric)',
-            'field>=value': 'Greater than or equal (numeric)',
-            'field<=value': 'Less than or equal (numeric)',
+            'field>value': 'Greater than (a number or a date)',
+            'field<value': 'Less than (a number or a date)',
+            'field>=value': 'Greater than or equal (a number or a date)',
+            'field<=value': 'Less than or equal (a number or a date)',
             'field!=value': 'Not equal, a missing field included (a list field matches when no item is equal)',
             'field~=pattern': 'Regex match',
-            'field=min..max': 'Range (inclusive, numeric or string)',
+            'field=min..max': 'Range (inclusive; a number, a date or text; either end may be left open)',
         },
         'result_control': {
             'sort=field': 'Sort by field ascending',

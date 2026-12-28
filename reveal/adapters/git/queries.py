@@ -5,6 +5,7 @@ from typing import Any, Dict
 
 from ...utils import query_eval
 from ...utils.query_eval import compare_values
+from ...utils.query_parser import is_range
 from ...utils.time_window import T_SEPARATED, ZONED, local_time, meets_period, period_order, resolve_today
 
 
@@ -35,7 +36,7 @@ def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
     an equality or a range compares by period (``time_window.meets_period``), never as a number (BACK-1192). ``!=`` is
     not ``=``, and a regex or a wildcard reads the text."""
     if operator == '!=':
-        return not compare_commit_date(commit_date, '..' if '..' in target else '=', target)
+        return not compare_commit_date(commit_date, '..' if is_range(target) else '=', target)
     if operator in ('~=', '!~') or '*' in target:
         return compare_values(commit_date, operator, target)
     clock = commit_clock(commit_date)

@@ -1,8 +1,8 @@
 """Query parsing and formatting for AST adapter."""
 
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from ...utils.filter_values import check_filter_value
-from ...utils.query_parser import coerce_value, parse_where_filters
+from ...utils.filter_values import NUMBER, TEXT, check_filter_value
+from ...utils.query_parser import coerce_value, is_range, parse_where_filters
 
 
 # A key given more than once (``type=function&type!=method``, ``lines>3&lines<8``) holds
@@ -22,8 +22,8 @@ _FIELD_SPELLINGS = {'depth': 'nesting_depth'}
 def validate_filter_values(query: Dict[str, Any]) -> None:
     """Reject a filter value that can never match (``utils.filter_values``, BACK-2531)."""
     for key, condition in condition_pairs(query):
-        check_filter_value(_FIELD_SPELLINGS.get(key, key), condition,
-                           numeric=key in NUMERIC_FILTER_KEYS, help_topic='ast')
+        check_filter_value(_FIELD_SPELLINGS.get(key, key), condition['op'], condition['value'],
+                           kind=NUMBER if key in NUMERIC_FILTER_KEYS else TEXT, help_topic='ast')
 
 
 def condition_pairs(query: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]]]:
@@ -74,7 +74,7 @@ def _condition(op: str, value: Any) -> Dict[str, Any]:
         return {'op': 'glob', 'value': _split_alternatives(value) if has_alternatives else value}
     if op == '=':
         # The unified parser leaves "lines=10..100" as op '=' with value '10..100'
-        if isinstance(value, str) and '..' in value:
+        if isinstance(value, str) and is_range(value):
             return {'op': '..', 'value': value}
         # AST adapter historically used '==' for all equality checks
         return {'op': '==', 'value': value}

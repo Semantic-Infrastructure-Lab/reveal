@@ -321,6 +321,7 @@ def test_text_that_is_no_date_is_left_to_the_other_rules(listed):
     values = ['2026-02-30', '2026-02-01 and on', 'today', '20260201', 'v2026-02-01']
     assert listed(values, '>2026-01-01') == []
     assert listed(values, '=today') == ['today']
+    assert listed(['\uff12026-02-01T00:00:00Z'], '<2027-01-01T00:00:00Z') == []  # a full-width 2 is a digit to a regex
 
 
 @pytest.mark.parametrize('noun', NOUNS)

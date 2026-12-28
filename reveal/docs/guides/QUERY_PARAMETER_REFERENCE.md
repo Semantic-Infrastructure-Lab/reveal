@@ -245,8 +245,8 @@ reveal git . --view history --where 'author~=john' --where 'message~=fix'
 - `=` - Exact match (case-insensitive on json)
 - `~=` - Regex search (ignores case)
 - `!~` - Regex does not match
-- `>`, `<`, `>=`, `<=` - Numeric comparison (a non-numeric value matches nothing)
-- `..` - Range (e.g., `age=25..35`; string bounds compare as strings)
+- `>`, `<`, `>=`, `<=` - Number or date comparison (a value that is neither matches nothing; a bound that is neither exits 2)
+- `..` - Range (e.g., `age=25..35`; either end may be left open, and text compares in text order)
 - `!field` - Field absent or empty (e.g. `--where '!draft'`; on json `draft=null` also matches a missing key or a null value)
 - `*` - Wildcard over the whole value (`name=john*` starts with john, `name=*john*` contains it); `!=` negates it
 
@@ -258,7 +258,7 @@ reveal git . --view history --where 'author~=john' --where 'message~=fix'
 
 **Options**:
 
-Same as **json** - markdown filters by frontmatter fields with the same `--where` expressions. Frontmatter dates compare as ISO strings (`created>2026-01-01`, or a range with full dates), and `--sort` works only on result fields (`path`, `modified`, `status`, ...), not on arbitrary frontmatter keys.
+Same as **json** - markdown filters by frontmatter fields with the same `--where` expressions. Frontmatter dates compare by period (`created=2026-02` is any day in February), and `--sort` works only on result fields (`path`, `modified`, `status`, ...), not on arbitrary frontmatter keys.
 
 **Examples**:
 ```bash
@@ -707,9 +707,9 @@ The following operators work in `--where` on the nouns that filter fields (json,
 | `=` | Exact match (ignores case; case-sensitive on ast) | `status=published` |
 | `~=` | Regex search (ignores case; case-sensitive on ast) | `title~=python` |
 | `!~` | Regex does not match | `role!~admin` |
-| `>`, `<` | Comparison | `count>100` |
+| `>`, `<` | Comparison of numbers and dates | `count>100` |
 | `>=`, `<=` | Comparison (inclusive) | `age>=18` |
-| `..` | Range (inclusive) | `lines=50..200` |
+| `..` | Range (inclusive; either end may be left open) | `lines=50..200` |
 | `!` | Field absence | `!draft` (no draft field) |
 | `*` | Wildcard over the whole value | `name=*john*` |
 

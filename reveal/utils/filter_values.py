@@ -1,21 +1,22 @@
 """A filter value that can never match is an invalid request, not an empty answer (BACK-2531).
 
-One check for the nouns with number fields (``ast``, ``metrics``): ``complexity>abc`` or ``name>a``
-matches no row, which reads as "there are none".
+One check for every noun with ``--where`` field filters: ``complexity>abc``, ``name>a`` or ``age>25&status=active`` matches no
+row, which reads as "there are none" (ruling S2, BACK-3252, BACK-3354).
 """
 
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, Iterable, List, Tuple
+
+from .query_parser import QueryFilter, is_range
+from .time_window import is_time_bound
 
 _ORDERING_OPS = frozenset({'>', '<', '>=', '<='})
-_TEXT_OPS = frozenset({'~=', '!~', '*', 'glob'})
 _EQUALITY_OPS = frozenset({'=', '==', '!='})
+_TEXT_OPS = frozenset({'~=', '!~', '*', 'glob'})
 
 
 def _is_number(value: Any) -> bool:
     if isinstance(value, bool):
         return False
-    if isinstance(value, (int, float)):
-        return True
     try:
         float(value)
     except (TypeError, ValueError):
@@ -23,26 +24,40 @@ def _is_number(value: Any) -> bool:
     return True
 
 
-def _non_numbers(op: Any, value: Any) -> List[str]:
-    """The parts of one condition's value that are not numbers."""
-    if op == '..' or op in _EQUALITY_OPS and '..' in str(value):
-        return [end for end in str(value).split('..') if end and not _is_number(end)]
-    if op == 'in':
-        return [str(part) for part in value or () if not _is_number(part)]
-    return [] if _is_number(value) else [str(value)]
+# What a noun declares a field to hold: a kind whose every value has that form ('number', 'date'), 'text', or 'any' where
+# only the data tells (json, front matter).
+NUMBER, DATE, TEXT, ANY = 'number', 'date', 'text', 'any'
+# kind -> (whether a value can be compared, what an ordering takes)
+_COMPARABLE: Dict[str, Tuple[Callable[[Any], bool], str]] = {
+    NUMBER: (_is_number, 'numbers'), TEXT: (_is_number, 'numbers'), DATE: (is_time_bound, 'dates'),
+    ANY: (lambda value: _is_number(value) or is_time_bound(value), 'numbers and dates')}
 
 
-def check_filter_value(field: str, condition: Dict[str, Any], *, numeric: bool, help_topic: str) -> None:
-    """Raise ValueError (the adapter reports it as exit 2) when *condition* on *field* can never
-    match: a number field (*numeric*), or an ordering comparison of any field, given a non-number."""
-    op = condition.get('op')
-    if op in _EQUALITY_OPS and '*' in str(condition.get('value')):
-        return  # a wildcard reads the number's text
-    if op in _TEXT_OPS or not (numeric or op in _ORDERING_OPS):
+def _values(op: Any, value: Any) -> List[Any]:
+    """The values of one condition that are compared: a range's two ends, each alternative, or the value."""
+    if op == '..' or op in _EQUALITY_OPS and is_range(str(value)):
+        return [end.strip() for end in str(value).split('..', 1) if end.strip()]
+    return list(value or ()) if op == 'in' else [value]
+
+
+def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic: str) -> None:
+    """Raise ValueError (the adapter reports it as exit 2) when ``field op value`` can never match: a value of another
+    kind on a number or date field, or an ordering of any field by what has no order. ``~=``, ``!~`` and a wildcard read
+    the field's text, so they take any value."""
+    typed = kind in (NUMBER, DATE)
+    if op in _TEXT_OPS or op in _EQUALITY_OPS and '*' in str(value) or not (typed or op in _ORDERING_OPS):
         return
-    bad = _non_numbers(op, condition.get('value'))
-    if bad:
-        what = f'{field} is a number' if numeric else f"'{op}' compares numbers"
-        raise ValueError(
-            f"filter on {field!r}: {what}, and {', '.join(repr(b) for b in bad)} is not, "
-            f"so it would match nothing. See: reveal help://{help_topic}")
+    comparable, ordered = _COMPARABLE[kind]
+    bad = [str(part) for part in _values(op, value) if not comparable(part)]
+    if not bad:
+        return
+    what = f'{field} is a {kind}' if typed else f"'{op}' compares {ordered}"
+    also = '; repeat --where for a second condition' if any('&' in part for part in bad) else ''
+    raise ValueError(f"filter on {field!r}: {what}, and {', '.join(map(repr, bad))} is {'neither' if kind == ANY else 'not'}, "
+                     f"so it would match nothing{also}. See: reveal help://{help_topic}")
+
+
+def check_filters(filters: Iterable[QueryFilter], *, kind_of: Callable[[str], str], help_topic: str) -> None:
+    """``check_filter_value`` of each parsed term, *kind_of* naming what the noun declares a field to hold."""
+    for term in filters:
+        check_filter_value(term.field, term.op, term.value, kind=kind_of(term.field), help_topic=help_topic)

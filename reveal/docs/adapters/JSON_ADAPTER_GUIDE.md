@@ -437,13 +437,13 @@ Used with arrays of objects:
 | Parameter | Type | Description | Example |
 |-----------|------|-------------|---------|
 | `field=value` | filter | Exact match (case-insensitive for strings) | `status=active` |
-| `field>value` | filter | Greater than (numeric) | `age>25` |
-| `field<value` | filter | Less than (numeric) | `price<100` |
+| `field>value` | filter | Greater than (a number or a date) | `age>25` |
+| `field<value` | filter | Less than (a number or a date) | `price<100` |
 | `field>=value` | filter | Greater than or equal | `score>=80` |
 | `field<=value` | filter | Less than or equal | `age<=65` |
 | `field!=value` | filter | Not equal | `status!=inactive` |
 | `field~=pattern` | filter | Regex match | `name~=^John` |
-| `field=min..max` | filter | Range (inclusive) | `price=10..50` |
+| `field=min..max` | filter | Range (inclusive; number, date or text; either end may be left open) | `price=10..50` |
 
 **Field names** can use dot notation: `metadata.verified=true`
 
@@ -462,7 +462,7 @@ Used with arrays of objects:
 
 ### Filter Operators
 
-**Comparison operators** (numeric values):
+**Comparison operators** (numbers and dates; a bound that is neither exits 2):
 
 ```bash
 # Greater than
@@ -476,6 +476,9 @@ reveal json://data.json/scores --where 'value>=80'
 
 # Less than or equal
 reveal json://data.json/users --where 'age<=65'
+
+# Dates compare by period: after the end of January 2026
+reveal json://data.json/users --where 'created>2026-01'
 ```
 
 **Equality operators** (any value type):
@@ -499,15 +502,16 @@ reveal json://data.json/users --where 'email~=@gmail'     # Contains "@gmail"
 reveal json://data.json/products --where 'sku~=^ABC'      # SKU starts with "ABC"
 ```
 
-**Range operator** (numeric or string):
+**Range operator** (number, date or text):
 
 ```bash
 # Numeric range
 reveal json://data.json/products --where price=10..50
 reveal json://data.json/users --where age=18..65
 
-# String range (alphabetical)
-reveal json://data.json/users --where name=A..M        # Names starting A-M
+# Text range (alphabetical, any case)
+reveal json://data.json/users --where name=A..M        # From A up to M itself: "Mary" sorts after "M"
+reveal json://data.json/users --where name=N..         # From N on
 ```
 
 ### Combined Filters
@@ -552,13 +556,13 @@ reveal json://data.json/products --where 'details.weight>10'
 | `<=` | Less than or equal | `age<=65` |
 | `!=` | Not equal to, a null or missing field included (on a list: no item is equal) | `status!=inactive` |
 | `~=` | Regex match | `name~=^John` |
-| `..` | Range (inclusive) | `price=10..50` |
+| `..` | Range (inclusive; either end may be left open) | `price=10..50`, `price=10..` |
 
 ### Logic Operators
 
 | Operator | Meaning | Example |
 |----------|---------|---------|
-| `&` | AND - all filters must match | `age>25&status=active` |
+| repeated `--where` | AND - all filters must match | `--where 'age>25' --where status=active` |
 
 **Note**: OR logic not currently supported. Use multiple queries or jq for OR operations.
 

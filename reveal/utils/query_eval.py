@@ -1,11 +1,12 @@
 """Filter evaluation: compare_values, apply_filter, apply_filters."""
 
 import re
-from datetime import date, datetime
+from datetime import date
 from functools import lru_cache
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Union
 
-from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter
+from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter, is_range
+from .time_window import compare_date
 
 # The words a bool field is compared with; on any other field they are text (BACK-3250).
 _BOOL_WORDS = {'true': True, 'yes': True, '1': True, 'false': False, 'no': False, '0': False}
@@ -26,17 +27,24 @@ def read_number(value: Any) -> Union[int, float, None]:
 
 
 def _in_range(field_value: Any, target: str, case_sensitive: bool) -> bool:
-    """``a..b``: between the two ends, both included; as numbers when all three read as numbers, else as text."""
-    if '..' not in target:
+    """``a..b``: between the two ends, both included, either one left open. A number is compared as a number and a date by
+    period; text as a number when it and both ends read as one, else in text order. A bool has no order."""
+    if isinstance(field_value, bool) or not is_range(target):
         return False
-    min_val, max_val = (end.strip() for end in target.split('..', 1))
-    min_num = read_number(min_val) if min_val else float('-inf')
-    max_num = read_number(max_val) if max_val else float('inf')
-    if min_num is not None and max_num is not None:
-        field_num = read_number(field_value)
-        if field_num is not None:
-            return min_num <= field_num <= max_num
-    return min_val <= str(field_value) <= max_val
+    low, high = (end.strip() for end in target.split('..', 1))
+    by_period = None if isinstance(field_value, (int, float)) else compare_date(field_value, '..', target)
+    if by_period is not None:
+        return by_period
+    number = read_number(field_value)
+    ends = (read_number(low) if low else float('-inf'), read_number(high) if high else float('inf'))
+    if number is not None and ends[0] is not None and ends[1] is not None:
+        return ends[0] <= number <= ends[1]
+    if isinstance(field_value, (int, float)):
+        return False
+    text = str(field_value)
+    if not case_sensitive:
+        text, low, high = text.lower(), low.lower(), high.lower()
+    return low <= text and (not high or text <= high)
 
 
 @lru_cache(maxsize=256)
@@ -71,18 +79,20 @@ def _matches_regex(field_value: Any, target: str, case_sensitive: bool) -> bool:
 
 
 def _is_equal(field_value: Any, target: str, case_sensitive: bool) -> bool:
-    """``=``: the typed text read by the kind of the field's value: a bool by the bool words, a number as a number, and
-    text as text, so the text ``00123`` is not 123 (BACK-3250)."""
+    """``=``: the typed text read by the kind of the field's value: a bool by the bool words, a number as a number, a
+    date by the period the term names (``2026-02`` is any day of it), and text as text, so the text ``00123`` is not 123
+    (BACK-3250)."""
     if '*' in target:
         return _matches_wildcard(field_value, target, case_sensitive)
-    if '..' in target:
+    if is_range(target):
         return _in_range(field_value, target, case_sensitive)
     if isinstance(field_value, bool):
         return _BOOL_WORDS.get(target.lower()) is field_value
     if isinstance(field_value, (int, float)) and read_number(target) == field_value:
         return True
     field_str = str(field_value)
-    return field_str == target or not case_sensitive and field_str.lower() == target.lower()
+    return (field_str == target or not case_sensitive and field_str.lower() == target.lower()
+            or isinstance(field_value, (str, date)) and bool(compare_date(field_value, '=', target)))
 
 
 ORDERED_OPS: Dict[str, Callable[[Any, Any], bool]] = {
@@ -94,9 +104,13 @@ ORDERED_OPS: Dict[str, Callable[[Any, Any], bool]] = {
 
 
 def _is_ordered(field_value: Any, operator: str, target: str) -> bool:
-    """``>``, ``<``, ``>=``, ``<=`` between two numbers, or a YAML date and ISO date text."""
-    if isinstance(field_value, (date, datetime)):
-        return ORDERED_OPS[operator](str(field_value), target)
+    """``>``, ``<``, ``>=``, ``<=``: two numbers (text that is one included), or a date against the period or time the bound
+    names. Nothing else has an order; a bound that is neither is refused before (``filter_values``)."""
+    if isinstance(field_value, bool):
+        return False
+    by_period = None if isinstance(field_value, (int, float)) else compare_date(field_value, operator, target)
+    if by_period is not None:
+        return by_period
     target_num = read_number(target)
     field_num = None if target_num is None else read_number(field_value)
     return field_num is not None and ORDERED_OPS[operator](field_num, target_num)
