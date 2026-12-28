@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from ..utils.causes import failure_cause
-from ..utils.plugin_trust import project_plugins_trusted, untrusted_warning
+from ..utils.plugin_trust import project_plugin_dir, project_plugins_trusted, untrusted_warning
 from ..utils.plugin_warnings import DiscoveryNotes, plugin_warning
 
 logger = logging.getLogger(__name__)
@@ -194,18 +194,12 @@ def discover_adapter_plugins(cwd: Optional[Path] = None) -> None:
     _adapter_plugin_notes.clear()
 
     base = cwd if cwd is not None else Path.cwd()
-    plugin_dirs = [
-        base / '.reveal' / 'adapters',
-        Path.home() / '.reveal' / 'adapters',
-    ]
-    if plugin_dirs[0] == plugin_dirs[1]:
-        del plugin_dirs[0]  # run from the home folder: one directory, the user's own, loaded once (BACK-3312)
-    for plugin_dir in plugin_dirs:
-        if not plugin_dir.is_dir():
+    project_dir = project_plugin_dir(base, 'adapters')
+    for plugin_dir in (project_dir, Path.home() / '.reveal' / 'adapters'):
+        if plugin_dir is None or not plugin_dir.is_dir():
             continue
         entries = [e for e in sorted(plugin_dir.iterdir()) if e.is_dir()]
-        is_project = len(plugin_dirs) == 2 and plugin_dir == plugin_dirs[0]
-        if is_project and not project_plugins_trusted(base):
+        if plugin_dir is project_dir and not project_plugins_trusted(base):
             if any((e / '__init__.py').exists() for e in entries):
                 _adapter_plugin_notes.note(untrusted_warning('adapter', plugin_dir), logging.WARNING,
                                            'Project adapter plugins not loaded (untrusted): %s', plugin_dir)
