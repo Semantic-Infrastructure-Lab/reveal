@@ -8,14 +8,13 @@ execution path.
 import io
 import logging
 import re
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Set, Tuple
 
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.registry import get_code_extensions
-from reveal.utils.git_range import shallow_hint
+from reveal.utils.git_range import changed_paths, git_toplevel, names_commit, shallow_hint
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..analyzers.imports import service as import_analysis
@@ -23,7 +22,6 @@ from ..analyzers.imports.types import LAZY_INCLUDE
 from ..conventions import conventions_for_path
 from ..errors import AnalysisFailedError, MissingResourceError, RequestValidationError
 from ..rendering.adapters.pack import RELEVANCE_NOT_REQUESTED, PackRenderer
-from ..utils.git_command import git_argv
 from ..utils.path_utils import (
     DISPLAY,
     HiddenTally,
@@ -98,56 +96,26 @@ _DATA_MARKUP_EXTENSIONS = {
 }
 
 
-def _run_git(args: List[str], cwd: str) -> 'subprocess.CompletedProcess[str]':
-    try:
-        # surrogateescape, as os.fsdecode does: a non-UTF-8 file name decodes to the same str the walk produces for that
-        # file, so it is marked changed; errors='replace' turned it into U+FFFD, which no file is (BACK-1763).
-        return subprocess.run(git_argv(*args), capture_output=True, text=True, cwd=cwd, timeout=10,
-                              encoding='utf-8', errors='surrogateescape')
-    except FileNotFoundError as error:
-        raise AnalysisFailedError('--against: git not found') from error
-    except subprocess.TimeoutExpired as error:
-        raise AnalysisFailedError(f'--against: git {args[0]} timed out') from error
-
-
 def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
     """Return absolute paths of files changed since *since_ref* via git diff.
 
-    Uses ``git diff --name-only <ref>...HEAD`` (triple-dot = since branch point).
+    Reads ``<ref>...HEAD`` (triple-dot = since branch point).
     A request that cannot be compared never answers "nothing changed" (BACK-2857): outside a
     repository or for a ref that names no commit it is invalid (exit 2); a git that fails on a
     commit it does name (no merge base, absent, timed out) is a failed analysis (exit 3).
     """
-    cwd = str(path.parent if path.is_file() else path)
-    # Find git root (may be above path)
-    root_result = _run_git(['rev-parse', '--show-toplevel'], cwd)
-    if root_result.returncode != 0:
-        raise RequestValidationError(f"--against: Not a git repository: {to_posix(path)}")
-    git_root = Path(root_result.stdout.strip())
-
-    # --end-of-options: since_ref is caller-controlled (MCP reveal_pack's `since`
-    # param) -- without it, a ref starting with '-' is parsed as a git option
-    # (e.g. '--output=/path' writes an arbitrary file) instead of a revision.
-    # -z: NUL-terminated and unquoted, so a name with a non-ASCII character or a line
-    # separator other than \n (U+2028, NEL, form feed) is read as git wrote it (BACK-1731).
-    diff_result = _run_git(['diff', '--name-only', '-z', '--end-of-options', f'{since_ref}...HEAD'], str(git_root))
-    if diff_result.returncode != 0:
-        named = _run_git(['rev-parse', '--verify', '--quiet', '--end-of-options', f'{since_ref}^{{commit}}'],
-                         str(git_root))
-        if named.returncode != 0:
-            raise MissingResourceError(f"--against: Cannot resolve ref: {since_ref}{shallow_hint(cwd=str(git_root))}")
-        reason = diff_result.stderr.strip().split('\n')[0] or f'exit {diff_result.returncode}'
-        reason = reason.encode('utf-8', 'replace').decode('utf-8')  # a message, not a path: printable
-        raise AnalysisFailedError(f"--against: git diff {since_ref}...HEAD failed: {reason}")
-
-    changed: Set[str] = set()
-    for rel in diff_result.stdout.split('\0'):
-        if not rel:
-            continue
-        abs_path = git_root / rel
-        changed.add(str(abs_path.resolve()))
-
-    return changed
+    try:
+        git_root = git_toplevel(str(path.parent if path.is_file() else path))
+        if git_root is None:
+            raise RequestValidationError(f"--against: Not a git repository: {to_posix(path)}")
+        try:
+            return {str(changed) for changed in changed_paths(f'{since_ref}...HEAD', git_root)}
+        except AnalysisFailedError:
+            if names_commit(since_ref, str(git_root)):
+                raise
+        raise MissingResourceError(f"--against: Cannot resolve ref: {since_ref}{shallow_hint(cwd=str(git_root))}")
+    except AnalysisFailedError as error:
+        raise AnalysisFailedError(f'--against: {error}') from error
 
 
 def _build_pack_import_graph(

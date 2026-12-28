@@ -7,6 +7,7 @@ import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.utils.git_command import git_argv
+from reveal.utils import git_range
 from reveal.adapters import pack
 
 pytestmark = pytest.mark.component
@@ -124,20 +125,21 @@ def test_non_git_directory_is_an_invalid_request(tmp_path):
 
 
 def test_option_like_ref_uses_read_only_git_boundary_without_writing_output(repo, tmp_path, monkeypatch):
-    real_run = pack.subprocess.run
+    real_run = git_range.subprocess.run
     calls = []
     def observed(command, *args, **kwargs):
         calls.append((command, kwargs))
         return real_run(command, *args, **kwargs)
-    monkeypatch.setattr(pack.subprocess, 'run', observed)
+    monkeypatch.setattr(git_range.subprocess, 'run', observed)
     artifact = tmp_path / 'must-not-exist'
     with pytest.raises(ValueError, match='Cannot resolve ref'):
         pack._get_changed_files(repo, '--output=' + str(artifact))
     assert not artifact.exists()
     assert calls[0][0] == git_argv('rev-parse', '--show-toplevel')
     assert calls[0][1]['cwd'] == str(repo)
-    assert calls[1][0] == git_argv('diff', '--name-only', '-z', '--end-of-options', '--output=' + str(artifact) + '...HEAD')
-    assert calls[1][1]['cwd'] == str(repo) and calls[0][1]['timeout'] == calls[1][1]['timeout'] == 10
+    diff, = [call for call in calls if 'diff' in call[0]]  # beside the repository's filter lookup (BACK-3239)
+    assert diff[0] == git_argv('diff', '--name-only', '-z', '--end-of-options', '--output=' + str(artifact) + '...HEAD')
+    assert diff[1]['cwd'] == str(repo) and {call[1]['timeout'] for call in calls} == {10}
 
 
 def test_existing_relative_directory_and_directory_symlink_git_discovery_are_unchanged(repo, tmp_path, monkeypatch):

@@ -970,7 +970,7 @@ class TestGetChangedFiles(unittest.TestCase):
         MCP reveal_pack tool's `since` param: an unsanitized ref embedded as
         `f'{since_ref}...HEAD'` let a caller pass e.g. '--output=/some/path' and
         have git write to that path instead of erroring on an unknown ref.
-        `--end-of-options` (adapters/pack.py) closes it -- confirm the injected
+        `--end-of-options` (utils/git_range.py) closes it -- confirm the injected
         flag produces an ordinary "bad ref" error, not a git-side effect.
         """
         with tempfile.TemporaryDirectory() as d:
@@ -983,7 +983,7 @@ class TestGetChangedFiles(unittest.TestCase):
     def test_diff_subprocess_called_with_timeout(self):
         """git diff/rev-parse must not be able to hang this call forever."""
         from unittest.mock import patch, MagicMock
-        with patch('reveal.adapters.pack.subprocess.run') as mock_run:
+        with patch('reveal.utils.git_range.subprocess.run') as mock_run:
             mock_run.return_value = MagicMock(returncode=0, stdout='/tmp/repo\n', stderr='')
             _get_changed_files(Path(__file__).parent, 'main')
             for call in mock_run.call_args_list:
@@ -992,7 +992,7 @@ class TestGetChangedFiles(unittest.TestCase):
     def test_rev_parse_timeout_is_a_failed_analysis(self):
         import subprocess as sp
         from unittest.mock import patch
-        with patch('reveal.adapters.pack.subprocess.run', side_effect=sp.TimeoutExpired(cmd='git', timeout=10)):
+        with patch('reveal.utils.git_range.subprocess.run', side_effect=sp.TimeoutExpired(cmd='git', timeout=10)):
             with self.assertRaisesRegex(RuntimeError, 'timed out'):
                 _get_changed_files(Path(__file__).parent, 'main')
 

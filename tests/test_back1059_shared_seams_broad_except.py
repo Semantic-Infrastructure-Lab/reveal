@@ -217,7 +217,7 @@ def test_at_file_does_not_swallow_a_bug(tmp_path, monkeypatch):
 def test_changed_files_git_missing_is_lost_analysis(monkeypatch):
     from reveal.utils import git_range
     monkeypatch.setattr(git_range.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git")))
-    with pytest.raises(AnalysisFailedError, match='git diff a..b failed'):
+    with pytest.raises(AnalysisFailedError, match='git not found'):
         git_range.changed_files("a..b")
 
 
@@ -227,7 +227,7 @@ def test_changed_files_timeout_is_lost_analysis(monkeypatch):
     def slow(*a, **k):
         raise subprocess.TimeoutExpired("git", 10)
     monkeypatch.setattr(git_range.subprocess, "run", slow)
-    with pytest.raises(AnalysisFailedError, match='git diff a..b failed'):
+    with pytest.raises(AnalysisFailedError, match='timed out'):
         git_range.changed_files("a..b")
 
 
