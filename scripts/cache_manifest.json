@@ -342,6 +342,9 @@
   "reveal/utils/patterns.py::compile_pattern": {
    "owner": "pure"
   },
+  "reveal/utils/query_eval.py::_wildcard_pattern": {
+   "owner": "pure"
+  },
   "reveal/utils/request_cache.py::_RESETTERS": {
    "owner": "process-exempt",
    "reason": "the request-cache registry itself"
@@ -353,6 +356,9 @@
   "reveal/utils/request_cache.py::_VALIDATED": {
    "owner": "process-exempt",
    "reason": "the validated-cache registry itself"
+  },
+  "reveal/utils/time_window.py::_are_bounds": {
+   "owner": "pure"
   }
  }
 }
