@@ -200,31 +200,8 @@ Variables are automatically grouped into categories:
 
 ### 2. Sensitive Value Detection
 
-Variables are flagged as **sensitive** when one of these keywords appears in the name as a
-whole `_`-delimited word, singular or plural (`CREDENTIAL` and `CREDENTIALS` both match):
-- `PASSWORD`
-- `SECRET`
-- `TOKEN`
-- `KEY`
-- `CREDENTIAL`
-- `API_KEY`
-- `AUTH`
-- `PRIVATE`
-- `PASSPHRASE`
-- `PASSWD` and `PGPASSWORD`
-- `DATABASE_URL`
-- `DSN`
-- `CONNECTION_STRING` and `CONNSTR`
-- a name ending in `_PWD` (`MYSQL_PWD`; a bare `PWD` is the working directory and is not sensitive)
-
-A variable is also sensitive, whatever its name, when its value holds a credential: a URL with
-embedded credentials (`scheme://user:password@host...`, also `jdbc:mysql://u:pw@host`, quoted or
-not, e.g. `REDIS_URL=redis://u:pw@cache:6379`), a `password=`, `passwd=` or `pwd=` parameter in a
-URL or connection string (`...?password=x`, `Server=x;User Id=u;Password=p;`).
-
-**Case-insensitive** - `password`, `Password`, `PASSWORD` all match. A keyword joined to
-another word is not matched: `MYPASSWORD`, `APIKEY`, `SECRETKEY` and `AUTHOR_NAME` are not
-sensitive.
+A variable is **sensitive** when its name says it holds a secret, or when its value looks like
+one whatever the name. [Detection Patterns](#detection-patterns) lists both, with examples.
 
 **Redaction behavior**:
 - Sensitive values shown as `***` in output
@@ -390,25 +367,30 @@ Environment adapter provides **current runtime environment**:
 
 ### Detection Patterns
 
-Variables are flagged as **sensitive** when one of these keywords appears in the name as a
-whole `_`-delimited word, singular or plural (case-insensitive):
+Names are matched in any case.
 
-| Pattern | Examples |
+| A name is masked when it | Examples |
 |---------|----------|
-| `PASSWORD` | `DB_PASSWORD`, `ADMIN_PASSWORD` |
-| `SECRET` | `JWT_SECRET`, `SESSION_SECRET`, `OAUTH_SECRET` |
-| `TOKEN` | `API_TOKEN`, `GITHUB_TOKEN`, `NPM_TOKEN` |
-| `KEY` | `API_KEY`, `PRIVATE_KEY`, `ENCRYPTION_KEY`, `API_KEYS` |
-| `CREDENTIAL` | `AWS_CREDENTIALS`, `DB_CREDENTIALS`, `GCP_CREDENTIAL_FILE` |
-| `API_KEY` | `STRIPE_API_KEY`, `SENDGRID_API_KEY` |
-| `AUTH` | `AUTH_TOKEN` |
-| `PRIVATE` | `PRIVATE_KEY`, `PRIVATE_TOKEN` |
-| `PASSPHRASE` | `GPG_PASSPHRASE`, `SSH_PASSPHRASE` |
-| `DATABASE_URL` | `DATABASE_URL`, `READONLY_DATABASE_URL` |
-| `DSN` | `SENTRY_DSN`, `DB_DSN` |
-| `PASSWD`, `PGPASSWORD`, `CONNECTION_STRING`, `CONNSTR`, a `_PWD` suffix | `PGPASSWORD`, `MYSQL_PWD`, `SQLSERVER_CONNECTION_STRING` |
-| (value) a URL with `user:password@`, or a `password=`/`pwd=` parameter | `REDIS_URL=redis://u:pw@cache:6379`, `DB_CONN=postgres://user:pass@host`, `X=Server=s;Password=p;` |
-| **Not detected** (joined forms) | `MYPASSWORD`, `APIKEY`, `SECRETKEY`, `GITHUB_PAT`; a URL without credentials (`REDIS_URL=redis://cache:6379`) |
+| holds `PASSW`, `SECRET`, `TOKEN`, `CREDENTIAL`, `AUTH`, `BEARER` or `PASSPHRASE` anywhere, joined to another word or not | `DB_PASSWORD`, `MYPASSWORD`, `JWT_SECRET`, `SECRETKEY`, `GITHUB_TOKEN`, `AWS_CREDENTIALS`, `OAUTH_CODE`, `GPG_PASSPHRASE` |
+| holds `API_KEY`, `ACCESS_KEY` or `PRIVATE_KEY`, with or without the `_` | `STRIPE_API_KEY`, `APIKEY`, `AWS_ACCESS_KEY_ID` |
+| has `KEY`, `PAT`, `PASS`, `SK`, `JWT`, `COOKIE`, `PRIVATE`, `DSN`, `DATABASE_URL`, `CONNECTION_STRING` or `CONNSTR` as a whole `_`-delimited word, plural too | `ENCRYPTION_KEY`, `SIGNING_KEYS`, `GITHUB_PAT`, `DB_PASS`, `SESSION_COOKIE`, `SSH_PRIVATE`, `SENTRY_DSN`, `READONLY_DATABASE_URL` |
+| has `PASS` after `DB`, `PG`, `SMTP`, `SSH`, `FTP`, `REDIS`, `ROOT`, `ADMIN`, `USER` or `MY` | `PGPASS`, `SMTPPASS` |
+| ends in `_PWD`, `WEBHOOK` or `WEBHOOK_URL` | `MYSQL_PWD`, `SLACK_WEBHOOK_URL` |
+
+| A name is printed when it | Examples |
+|---------|----------|
+| ends in `_FILE`, `_PATH`, `_DIR`, `_COUNT`, `_LIMIT` or `_BUDGET`: it says where a secret is, or how many | `AWS_CREDENTIAL_FILE`, `SSL_KEY_PATH`, `TOKEN_LIMIT` |
+| only resembles a masked one | `AUTHOR_NAME`, `KEYBOARD_LAYOUT`, `PWD`, `SSH_ASKPASS`, `MONKEY` |
+
+| Whatever its name, a value is masked when it | Examples |
+|---------|----------|
+| is a URL with `user:password@` | `REDIS_URL=redis://u:pw@cache:6379`, `DB_CONN=jdbc:mysql://u:pw@host/db` |
+| carries a `password=`, `pwd=`, `token=` or similar parameter | `X=Server=s;User Id=u;Password=p;` |
+| is a chat or automation webhook address | `NOTIFY=https://hooks.slack.com/services/T0/B0/abc` |
+| starts as a published token format does (`ghp_`, `github_pat_`, `sk-`, `sk_live_`, `AKIA`, `AIza`, `xoxb-`, `glpat-`, `npm_`) | `CI_LOGIN=glpat-...` |
+
+Detection goes by name and look, so it cannot be complete: a password in a variable called `DB_CONN`
+or `LOGIN` that is only the password still prints. Read the output before you share it.
 
 ### Redaction Behavior
 
@@ -1094,13 +1076,12 @@ reveal env://MY_VAR
 
 **Symptom**: Variable holds a secret but is not flagged as sensitive
 
-**Cause**: No keyword is a whole `_`-delimited word in the name (e.g. `MYPASSWORD`, `APIKEY`),
-and the value is not a URL with `user:password@`
+**Cause**: Nothing in the name says it holds a secret (`DB_CONN`), and the value alone does not
+look like one ([Detection Patterns](#detection-patterns))
 
-**Solution**: Name it with a sensitive keyword as its own word. Rename if possible:
+**Solution**: Give it a name that says so. Rename if possible:
 ```bash
 # Not detected
-MYPASSWORD=hunter2
 DB_CONN=hunter2
 
 # Detected
@@ -1236,24 +1217,9 @@ reveal env://MY_VAR  # Verify
 
 ### Q2: Why is my sensitive variable not redacted?
 
-**A**: The variable name must contain a sensitive keyword as a whole word (delimited by `_` or string boundaries), singular or plural. Keywords: `PASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN`. A value that is a URL with `user:password@` is sensitive whatever the name.
-```bash
-# ❌ Not detected (no whole-word keyword, value is not a URL with credentials)
-DB_CONN="hunter2"
-MYPASSWORD="hunter2"                       # keyword joined to another word
-
-# ✅ Detected (contains "PASSWORD" as whole word)
-DB_PASSWORD="hunter2"
-
-# ✅ Detected (CREDENTIALS: plural of a keyword)
-AWS_CREDENTIALS="..."
-
-# ✅ Detected (value is a URL with user:password@)
-REDIS_URL="redis://user:pass@cache:6379"
-
-# ✅ Detected (DATABASE_URL is itself a keyword)
-DATABASE_URL="postgres://db.internal/app"
-```
+**A**: Neither its name nor the look of its value says it holds a secret. The rule, with examples of both
+sides, is in [Detection Patterns](#detection-patterns). A name that ends in `_FILE`, `_PATH` or `_LIMIT` is
+printed on purpose: `AWS_CREDENTIAL_FILE` says where the secret is.
 
 ### Q3: Can I customize categories or sensitive patterns?
 

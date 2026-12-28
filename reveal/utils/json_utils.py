@@ -8,6 +8,7 @@ import sys
 from datetime import datetime, date
 
 from .query_parser import attach_input_warnings
+from .request_masking import masked_file
 
 
 class DateTimeEncoder(json.JSONEncoder):
@@ -131,7 +132,7 @@ def write_also_json(result, args, render=None, *, json_document=None, **render_k
     for fmt, path in file_sinks(args):
         try:
             if fmt == 'json':
-                with open(path, 'w', encoding='utf-8') as f:
+                with masked_file(open(path, 'w', encoding='utf-8')) as f:
                     print_json_result(json_document(result) if json_document else result, file=f)
             elif render is None:
                 raise ValueError(f'{path}: this output cannot be rendered as {fmt}')
@@ -159,7 +160,7 @@ def write_text_artifact(path, text) -> None:
     first = None
     for one in paths:
         try:
-            with open(one, 'w', encoding='utf-8') as f:
+            with masked_file(open(one, 'w', encoding='utf-8')) as f:
                 f.write(text)
         except ARTIFACT_WRITE_ERRORS as exc:
             first = first or exc

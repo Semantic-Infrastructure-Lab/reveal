@@ -77,3 +77,7 @@ BACK-3363  regression since 0.136.0, never released: nginx file audits read --on
 BACK-3303  regression since 0.136.0, never released: pack --against --content shows a non-UTF-8 file again
 BACK-3312  regression since 0.136.0, never released: run from the home folder, the user plugins load again
 BACK-3446  regression since 0.136.0, never released: components give one answer when a source file is also reachable through a symlink
+BACK-3276  security batch: a password in a target address is printed nowhere; its grouped entry is written when the batch closes
+BACK-3249  security batch, as BACK-3276
+BACK-3331  security batch, as BACK-3276
+BACK-3305  docs: the env guide states the masking rule the code has

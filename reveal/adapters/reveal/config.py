@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 
 from ...utils.path_utils import TestLayout, to_posix
+from ...utils.secrets import redact_secrets
 
 
 def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
@@ -62,11 +63,11 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
             'root': config._config.get('root', False),
             'overrides': config._config.get('overrides', []),
             'architecture': config._config.get('architecture', {}),
-            'adapters': config._config.get('adapters', {}),
+            'adapters': redact_secrets(config._config.get('adapters', {})),
         },
         'sources': {
-            'env_vars': env_vars,
-            'other_env_vars': other_env_vars,
+            'env_vars': redact_secrets(env_vars),
+            'other_env_vars': redact_secrets(other_env_vars),
             'custom_config': custom_config,
             'project_configs': project_configs,
             'user_config': read_file('user'),

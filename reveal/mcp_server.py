@@ -54,7 +54,9 @@ except ModuleNotFoundError as missing:
 
 from .cli.defaults import _default_args
 from .utils.path_utils import failure_of
+from .utils.request_masking import masked, request_masking
 from .utils.results import NavSourceFailure
+from .utils.secrets import mask_url_passwords
 from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, NavRequestValidationError,
                      TestLayoutValidationError)
 
@@ -98,7 +100,7 @@ def _log_mcp_access(tool_name: str, kwargs: dict) -> None:
         }
         _MCP_ACCESS_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
         with open(_MCP_ACCESS_LOG_PATH, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(record, default=str) + '\n')
+            f.write(mask_url_passwords(json.dumps(record, default=str)) + '\n')
     except (OSError, ValueError):  # unwritable log dir, or a circular kwarg json.dumps rejects
         pass
 
@@ -250,7 +252,7 @@ def _raised_failure(captured: _Captured) -> str | None:
     if exc is None:
         return None
     from .cli.invocation import RetiredSpellingError
-    return _tool_failure(str(exc), public=isinstance(exc, (OSError, NavRequestValidationError, TestLayoutValidationError,
+    return _tool_failure(masked(str(exc)), public=isinstance(exc, (OSError, NavRequestValidationError, TestLayoutValidationError,
                                                           ConfigValidationError, ConfigLoadError, InputParseError,
                                                           RetiredSpellingError)),
                          exception=exc)
@@ -307,7 +309,7 @@ def _declared_failure(answer) -> str | None:
             # CLI prints it; str(OSError) is a Python spelling with the path in it (BACK-2249).
             return _tool_failure(answer.public_diagnostic, exception=exc)
         # A parse failure of a file the caller named is reveal's own sentence, public (D23, BACK-2831).
-        return _tool_failure(str(exc), public=isinstance(exc, (OSError, ConfigLoadError, InputParseError)), exception=exc)
+        return _tool_failure(masked(str(exc)), public=isinstance(exc, (OSError, ConfigLoadError, InputParseError)), exception=exc)
     if answer.public_diagnostic is not None:
         return _tool_failure(answer.public_diagnostic)
     authored = analysis_failure_text(answer.result) if execution_exit_code(facts) == 3 else None
@@ -679,7 +681,7 @@ def _run_command(args: list[str]) -> str:
     from .utils.json_utils import set_provenance_enabled
 
     invocation = Invocation.parse(['reveal', *args])
-    with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
+    with _capture_lock, request_masking(args), invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
         try:
             captured = _capture(_dispatch_and_run, invocation, _admit_run)
             log = current_log()
@@ -688,7 +690,8 @@ def _run_command(args: list[str]) -> str:
             # The request's process-global flags end with it (the provenance flag's reset, plus --no-gitignore).
             set_provenance_enabled(False)
             set_gitignore_enabled(True)
-    return _run_outcome(captured, answer)
+        captured.out, captured.err = masked(captured.out), masked(captured.err)
+        return _run_outcome(captured, answer)
 
 
 @mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Token-Budgeted Context Pack')

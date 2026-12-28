@@ -16,6 +16,7 @@ from ..routing.subcommand import emit_subcommand_result
 from ...config import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
 from ...utils.path_utils import failure_of
+from ...utils.request_masking import note_request, request_masking
 
 
 def create_health_parser() -> argparse.ArgumentParser:
@@ -166,6 +167,11 @@ class HealthResult:
 
 def run_health(args: Namespace) -> None:
     """Run unified health check across all specified targets."""
+    with request_masking((), late=True):  # --stdin and --all read targets the command line does not hold
+        _run_health(args)
+
+
+def _run_health(args: Namespace) -> None:
     targets = _requested_targets(args)
 
     results = []
@@ -232,6 +238,8 @@ def _requested_targets(args: Namespace) -> List[str]:
         refuse_request('health', '.', 'name a target: reveal health ssl://example.com, mysql://host, sqlite://app.db or '
                                       'an nginx .conf file; --stdin reads a list; --all checks the ones .reveal.yaml '
                                       'lists', args)
+    for target in targets:
+        note_request(target)
     if getattr(args, 'expiring_within', None) and not any(t.startswith('ssl://') for t in targets):
         refuse_request('health', targets[0], '--expiring-within is read by ssl:// targets, and none was given', args)
     return targets

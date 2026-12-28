@@ -58,7 +58,7 @@ def _log_perf(start: float, argv_snapshot: List[str], exit_code: int) -> None:
     record = {
         'ts': time.time(),
         'pid': os.getpid(),
-        'argv': argv_snapshot,
+        'argv': [mask_url_passwords(word) for word in argv_snapshot],
         'elapsed_s': round(time.perf_counter() - start, 3),
         'peak_rss_kb': peak_rss_kb,
         'exit_code': exit_code,
@@ -122,6 +122,8 @@ from .cli import (
     handle_file,
 )
 from .utils.path_utils import failure_of
+from .utils.request_masking import request_masking
+from .utils.secrets import mask_url_passwords
 from .errors import ConfigLoadError, ConfigValidationError, NavRequestValidationError, TestLayoutValidationError
 
 
@@ -264,6 +266,12 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
 
 def run_contained(invocation: Invocation) -> Optional[int]:
+    """One command line run and ended by :func:`_run_to_exit`, with no password its target spells printed back."""
+    with request_masking(invocation.argv):
+        return _run_to_exit(invocation)
+
+
+def _run_to_exit(invocation: Invocation) -> Optional[int]:
     """Run one command line as ``reveal`` does and return the code it exited with instead of exiting (None when
     it returned without exiting): the process entry point and each ``--stdin`` command line (BACK-2707) end
     the same way."""

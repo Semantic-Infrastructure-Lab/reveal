@@ -8,11 +8,12 @@ import os
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn, Tuple, Iterable
+from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn, Tuple, Iterable, Iterator
 from ...utils.path_utils import failure_of
 
 from ..invocation import Invocation, current_invocation, is_command_word
 from ...utils.request_cache import host_request
+from ...utils.request_masking import note_request, request_masking
 from ...utils.results import outcome_of
 
 if TYPE_CHECKING:
@@ -244,11 +245,18 @@ def _has_file_sinks(args: 'Namespace') -> bool:
     return bool(file_sinks(args))
 
 
+def _request_lines() -> Iterator[str]:
+    """The lines of stdin, each a request: a password in its address is not printed back."""
+    for line in sys.stdin:
+        note_request(line)
+        yield line
+
+
 def _stdin_check_inputs(is_check_mode: bool, has_file_sinks: bool) -> Iterable[str]:
     """Validate unsupported URI sink transport before any native file analysis or write."""
     if not (is_check_mode and has_file_sinks):
-        return sys.stdin
-    inputs = list(sys.stdin)
+        return _request_lines()
+    inputs = list(_request_lines())
     if any('://' in line.strip() for line in inputs):
         print("Error: check --stdin file sinks support file paths only, not URI targets", file=sys.stderr)
         sys.exit(2)
@@ -277,7 +285,7 @@ def handle_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Ca
     callers index, the import graph) be reused across its lines, revalidated on entry and
     sealed on exit, instead of read without revalidation or rebuilt per line.
     """
-    with host_request():
+    with host_request(), request_masking((), late=True):
         _run_stdin_mode(args, handle_file_func, run_line)
 
 
@@ -434,7 +442,7 @@ def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional
     ``--summary`` drops the entries."""
     from ..routing.subcommand import subcommand_json
     entries: List[dict] = []
-    for line in sys.stdin:
+    for line in _request_lines():
         target = line.strip()
         if not target:
             continue
@@ -498,7 +506,7 @@ def _handle_schema_batch(args: 'Namespace') -> None:
     schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
                             source_type='runtime', render=lambda r: schema_batch_text(r, args.format))
     results = [_schema_batch_entry(target, schema, args)
-               for line in sys.stdin if (target := line.strip())
+               for line in _request_lines() if (target := line.strip())
                and _passes_ext_filter(target, getattr(args, 'ext', None))]
     summary = {'total': len(results),
                'valid': sum(r['status'] == 'valid' for r in results),

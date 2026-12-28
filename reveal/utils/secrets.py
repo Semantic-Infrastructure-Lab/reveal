@@ -10,14 +10,16 @@ the password inside ``DATABASE_URL``.
 """
 
 import re
-from typing import Any, Tuple
+from typing import Any, Set, Tuple
 
 # Value prefixes that are unambiguously real secrets
 KNOWN_SECRET_PREFIXES = (
     'sk-proj-', 'sk-ant-', 'sk-',   # Anthropic / OpenAI
-    'ghp_', 'ghs_', 'gho_',          # GitHub tokens
+    'ghp_', 'ghs_', 'gho_', 'ghu_', 'ghr_', 'github_pat_',  # GitHub tokens
     'AKIA', 'ASIA',                   # AWS access keys
-    'xoxb-', 'xoxp-', 'xoxa-',       # Slack tokens
+    'xoxb-', 'xoxp-', 'xoxa-', 'xapp-',  # Slack tokens
+    'sk_live_', 'rk_live_',           # Stripe live keys
+    'AIza',                           # Google API keys
     'eyJ',                            # JWT (base64 header)
     'glpat-',                         # GitLab PAT
     'npm_',                           # npm tokens
@@ -59,27 +61,35 @@ _LOCATOR_NAME = re.compile(r'(?:^|[_\-.])(?:dsn|database.?url|connection.?string
 _TOKEN_IN_TEXT = re.compile(
     r'(?<![A-Za-z0-9])(?:' + '|'.join(re.escape(p) for p in KNOWN_SECRET_PREFIXES) +
     r')[A-Za-z0-9_\-./+=]{6,}'
+    r'|(?<![A-Za-z0-9])hf_[A-Za-z0-9]{12,}'  # Hugging Face; its length tells it from a name (hf_hub_download)
 )
 
 # The password of URL credentials: scheme://user:PASSWORD@host (the user may be empty, as in redis://:PASSWORD@host)
+# One slash too few or too many is a slip, and the password is one all the same.
 # Every part is bounded, so a long unbroken string costs its length, not its square (BACK-3148).
 _URL_PASSWORD = re.compile(
-    r'(?P<head>(?<![a-z0-9+.\-])[a-z][a-z0-9+.\-]{0,30}://[^:/@\s]{0,200}:)[^@\s]{1,300}(?=@)', re.IGNORECASE)
+    r'(?P<head>(?<![a-z0-9+.\-])[a-z][a-z0-9+.\-]{0,30}:/{1,3}(?P<login>[^:/@\s]{0,200}:))(?P<password>[^@\s]{1,300})(?=@)', re.IGNORECASE)
 
 # An address that is its own credential, whatever key it sits under: the chat and automation webhooks.
 _WEBHOOK_URL = re.compile(
     r'(?P<head>https://(?:hooks\.slack\.com/(?:services|workflows|triggers)/|(?:\w+\.)?discord(?:app)?\.com/api/webhooks/'
     r'|hooks\.zapier\.com/hooks/|[\w\-]+\.webhook\.office\.com/))[^\s"\']+', re.IGNORECASE)
 
-# Passwords given by a short option: curl -u USER:PASSWORD, and mysql's -pPASSWORD (no space).
-_USER_PASSWORD = re.compile(r'(?P<head>(?<!\S)(?:-u|--user|--proxy-user)(?:\s+|=)["\']?[^\s:"\']{1,200}:)[^\s"\']+')
+# Passwords given by a short option: curl -u USER:PASSWORD (its space is optional; docker's -u UID:GID and an address
+# hold none), mysql's -pPASSWORD (no space) and sshpass -p PASSWORD.
+_USER_PASSWORD = re.compile(
+    r'(?P<head>(?<!\S)(?:-u(?:\s+|=)?|--(?:proxy-)?user(?:\s+|=))["\']?(?!\d+:\d+(?:[\s"\']|$))[^\s:"\']{1,200}:(?!//))[^\s"\']+')
+_NO_PASSWORD = re.compile(r'\d+:\d+$|[^:]*://')
+_SSHPASS_PASSWORD = re.compile(r'(?P<head>\bsshpass\s{1,8}(?:-[a-oq-z]\s{1,8})?-p\s{0,8})(?:"[^"]*"|\'[^\']*\'|[^\s"\']+)')
 _MYSQL_PASSWORD = re.compile(
     r'(?P<head>\b(?:mysql\w*|mariadb[\w\-]*|sshpass)\b[^|;&\n]{0,300}?\s-p)(?P<value>"[^"]*"|\'[^\']*\'|[^\s"\']+)')
 _MYSQL_PROGRAM = re.compile(r'(?:^|[/\\])(?:mysql\w*|mariadb[\w\-]*|sshpass)(?:\.exe)?$', re.IGNORECASE)
+_SSHPASS = re.compile(r'sshpass(?:\.exe)?$', re.IGNORECASE)
 _USER_FLAGS = frozenset({'-u', '--user', '--proxy-user'})
 
-# A mapping whose values nobody but their reader has named: a value there is judged by its look too.
-_VALUES_BY_LOOK = re.compile(r'^(?:env|environment|(?:http.?|request.?|extra.?)?headers)$', re.IGNORECASE)
+# A mapping whose values nobody but their reader has named: a value there is judged by its look too. ``set`` is
+# codex's [shell_environment_policy.set] (BACK-3331).
+_VALUES_BY_LOOK = re.compile(r'^(?:env|environment|set|(?:http.?|request.?|extra.?)?headers)$', re.IGNORECASE)
 _SEGMENT = re.compile(r'[A-Za-z0-9+/=]{12,}')
 
 # A secret named inside a longer text: a header (Authorization: Bearer X, X-Api-Key: X), an assignment or
@@ -87,6 +97,9 @@ _SEGMENT = re.compile(r'[A-Za-z0-9+/=]{12,}')
 # Names are bounded, so a long unbroken string (a cached blob) is read once, not once per character.
 _VALUE = r'(?P<value>"[^"]*"|\'[^\']*\'|[^\s&;,"\']+)'
 _NAMED_IN_TEXT = (
+    # Authorization: ApiKey X. Which of the two words is the secret depends on the scheme, so both go.
+    re.compile(r'(?P<head>(?<![\w\-])(?P<name>(?:proxy-)?authorization)\s*:\s*)(?!(?:bearer|basic|token)\s)'
+               r'(?P<value>[^\s"\'\\]{1,300}\s+[^\s"\'\\]+)', re.IGNORECASE),
     re.compile(r'(?P<head>(?<![\w\-])(?P<name>(?:proxy-)?authorization|cookie|[a-z]\w{0,40}(?:-\w{1,40}){1,6})\s*:\s*(?:(?:bearer|basic|token)\s+)?)'
                + _VALUE, re.IGNORECASE),
     re.compile(r'(?P<head>(?<![\w.])(?P<name>[a-z_][\w.\-]{0,80})\s*=\s*)' + _VALUE, re.IGNORECASE),
@@ -140,12 +153,24 @@ def _mask_under(name: str, value: str) -> str:
     return mask(value)
 
 
+def url_logins(text: str) -> Set[str]:
+    """Each ``user:password`` that an address in *text* gives before its ``@``."""
+    return {match.group('login') + match.group('password') for match in _URL_PASSWORD.finditer(text)}
+
+
+def mask_url_passwords(text: str) -> str:
+    """*text* with the password of each address in it masked, and nothing else: for a command line, whose other words
+    are the request."""
+    return _URL_PASSWORD.sub(lambda m: m.group('head') + '***', text)
+
+
 def _redact_text(text: str) -> str:
     text = _TOKEN_IN_TEXT.sub(lambda m: mask(m.group(0)), text)
-    text = _URL_PASSWORD.sub(lambda m: m.group('head') + '***', text)
+    text = mask_url_passwords(text)
     text = _WEBHOOK_URL.sub(lambda m: m.group('head') + '***', text)
     text = _USER_PASSWORD.sub(lambda m: m.group('head') + '***', text)
     text = _MYSQL_PASSWORD.sub(lambda m: m.group('head') + '***', text)
+    text = _SSHPASS_PASSWORD.sub(lambda m: m.group('head') + '***', text)
     for pattern in _NAMED_IN_TEXT:
         text = pattern.sub(_mask_named, text)
     return text
@@ -159,12 +184,14 @@ def _mask_named(match: 're.Match[str]') -> str:
     return match.group(0)
 
 
-def _redact_argument(item: str, before: Any, mysql: bool) -> Tuple[str, bool]:
+def _redact_argument(item: str, before: Any, program: str) -> Tuple[str, bool]:
     """One argument masked for what it or the flag *before* it says, and whether the next one is the secret."""
-    if before in _USER_FLAGS and ':' in item:  # -u USER:PASSWORD
+    if before in _USER_FLAGS and ':' in item and not _NO_PASSWORD.match(item):  # -u USER:PASSWORD
         return item.split(':', 1)[0] + ':***', False
-    if mysql and re.match(r'-p.', item):
+    if program and re.match(r'-p.', item):
         return '-p***', False
+    if item == '-p' and _SSHPASS.search(program):
+        return item, True
     flag = _FLAG.match(item)
     if flag and hides_value(flag.group('name')):
         value = flag.group('value')
@@ -174,9 +201,10 @@ def _redact_argument(item: str, before: Any, mysql: bool) -> Tuple[str, bool]:
     return _redact_text(item), False
 
 
-def _redact_list(items: list) -> list:
+def _redact_list(items: list, command: Any = None) -> list:
+    """A list of arguments masked; *command* is the program they are given to, when it is named beside the list."""
     out: list = []
-    mysql = any(isinstance(item, str) and _MYSQL_PROGRAM.search(item) for item in items)
+    program = next((item for item in [command, *items] if isinstance(item, str) and _MYSQL_PROGRAM.search(item)), '')
     secret_next, before = False, None
     for item in items:
         if not isinstance(item, str):
@@ -186,7 +214,7 @@ def _redact_list(items: list) -> list:
             out.append(mask(item))
             secret_next = False
         else:
-            shown, secret_next = _redact_argument(item, before, mysql)
+            shown, secret_next = _redact_argument(item, before, program)
             out.append(shown)
         before = item
     return out
@@ -229,7 +257,10 @@ def redact_secrets(obj: Any) -> Any:
     ``env`` or ``headers`` a value that looks generated is masked whatever its name.
     """
     if isinstance(obj, dict):
-        return {key: _redact_entry(str(key), value) for key, value in obj.items()}
+        shown = {key: _redact_entry(str(key), value) for key, value in obj.items()}
+        if isinstance(obj.get('args'), list) and isinstance(obj.get('command'), str):  # an MCP server's entry
+            shown['args'] = _redact_list(obj['args'], obj['command'])
+        return shown
     if isinstance(obj, list):
         return _redact_list(obj)
     if isinstance(obj, str):

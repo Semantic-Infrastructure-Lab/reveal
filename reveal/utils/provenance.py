@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from reveal.version import __version__
+from .secrets import mask_url_passwords
 
 
 def _git_state(cwd: Path) -> Optional[Dict[str, Any]]:
@@ -61,9 +62,9 @@ def _command_line() -> str:
     from ..cli.invocation import current_invocation
     invocation = current_invocation()
     if invocation is not None:
-        return invocation.display
+        return mask_url_passwords(invocation.display)
     # boundary-ok: argv -- no reveal invocation (reveal used as a library): the host's command line
-    return ' '.join(sys.argv)
+    return mask_url_passwords(' '.join(sys.argv))
 
 
 def build_execution_provenance(cwd: Optional[Path] = None) -> Dict[str, Any]:

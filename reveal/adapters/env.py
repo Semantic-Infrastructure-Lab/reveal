@@ -96,8 +96,21 @@ _SCHEMA_EXAMPLE_QUERIES = [
     }
 ]
 
+# The rule of utils.secrets.hides_value and has_secret_value in words; test_env_guide_masking_back3305.py holds the
+# guide's table of names to the code.
+_MASKED_NAMES = (
+    'a name (any case) holding PASSW, SECRET, TOKEN, CREDENTIAL, AUTH (not AUTHOR or AUTHORITY), BEARER, PASSPHRASE, API_KEY, '
+    'ACCESS_KEY or PRIVATE_KEY anywhere, joined or not (MYPASSWORD, APIKEY); KEY, PAT, PASS, SK, JWT, COOKIE, PRIVATE, DSN, '
+    'DATABASE_URL, CONNECTION_STRING or CONNSTR as a whole _-delimited word, plural too; PASS after DB, PG, SMTP, SSH, FTP, '
+    'REDIS, ROOT, ADMIN, USER or MY; or ending in _PWD, WEBHOOK or WEBHOOK_URL')
+_MASKED_VALUES = (
+    'whatever the name, a value that is a URL with user:password@, carries a password=, token= or similar parameter, is a chat '
+    'webhook address, or starts as a published token format does (ghp_, github_pat_, sk-, AKIA, xoxb-)')
+_PRINTED_NAMES = (
+    'Printed: a name ending in _FILE, _PATH, _DIR, _COUNT, _LIMIT or _BUDGET, which says where a secret is or how many')
+
 _SCHEMA_NOTES = [
-    'Sensitive values are auto-redacted: a name holding PASSWORD, PASSWD, PGPASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN, CONNECTION_STRING or CONNSTR as a whole _-delimited word (plural too, any case) or ending in _PWD; PASS, SK, JWT or COOKIE as a whole word, PASS after DB, PG, SMTP, SSH, FTP, REDIS, ROOT, ADMIN, USER or MY, a name ending in WEBHOOK or WEBHOOK_URL; or a value that is a URL with user:password@ or carries a password=/pwd= parameter',
+    f'Sensitive values are auto-redacted: {_MASKED_NAMES}; {_MASKED_VALUES}. {_PRINTED_NAMES}',
     'Redacted values shown as *** on every output (text, JSON, the Python API, MCP): no control discloses them',
     'reveal env (env://) groups all vars by category: System, Python, Node, Application, Custom',
     'reveal env VAR_NAME (env://VAR_NAME) returns the single variable with sensitivity classification; a name that is not set exits 2',
@@ -106,8 +119,8 @@ _SCHEMA_NOTES = [
 
 _SCHEMA_SECURITY_FEATURES = [
     'Automatic sensitive value redaction',
-    'Name-based detection: PASSWORD, PASSWD, PGPASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN, CONNECTION_STRING, CONNSTR (whole _-delimited words, plural too) and a _PWD suffix; PASS, SK, JWT or COOKIE as a whole word, PASS after DB, PG, SMTP, SSH, FTP, REDIS, ROOT, ADMIN, USER or MY, a name ending in WEBHOOK or WEBHOOK_URL',
-    'Value-based detection: a URL with embedded user:password@ credentials or a password=/pwd= parameter, whatever the name',
+    f'Name-based detection: {_MASKED_NAMES}. {_PRINTED_NAMES}',
+    f'Value-based detection: {_MASKED_VALUES}',
     'Redacted values shown as ***'
 ]
 
@@ -292,7 +305,7 @@ class EnvAdapter(ResourceAdapter):
             ],
             'notes': [
                 'Sensitive values are automatically redacted (shown as ***)',
-                'Names that trigger redaction: PASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN (whole _-delimited words, plural too); PASS, SK, JWT or COOKIE as a whole word, PASS after DB, PG, SMTP, SSH, FTP, REDIS, ROOT, ADMIN, USER or MY, a name ending in WEBHOOK or WEBHOOK_URL; also any value that is a URL with user:password@',
+                f'What triggers redaction: {_MASKED_NAMES}; {_MASKED_VALUES}. {_PRINTED_NAMES}',
                 'Secret values are never disclosed — redaction is enforced at all output layers'
             ],
             'output_formats': ['text', 'json', 'grep'],

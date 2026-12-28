@@ -86,6 +86,11 @@ class MySQLConnection:
         # without any error, which then falls back to ~/.my.cnf undetected.
         parse_target = uri if '://' in uri else f'mysql://{uri}'
         parsed = urlparse(parse_target)
+        try:
+            port = parsed.port
+        except ValueError:  # its text quotes what stands where the port should: often half of a password
+            raise ValueError('the port of the mysql:// address is not a number from 0 to 65535. In a password, write '
+                             '/ ? # @ and : as %2F %3F %23 %40 and %3A') from None
 
         if parsed.username:
             self.user = unquote(parsed.username)
@@ -93,8 +98,8 @@ class MySQLConnection:
             self.password = unquote(parsed.password)
         if parsed.hostname:
             self.host = parsed.hostname
-        if parsed.port:
-            self.port = parsed.port
+        if port:
+            self.port = port
 
         # Path starts with '/', strip it to get the element (e.g. /tables → tables)
         if parsed.path and parsed.path.lstrip('/'):
