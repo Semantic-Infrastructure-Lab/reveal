@@ -171,3 +171,14 @@ def test_every_printed_name_reads_back_or_says_it_is_shared(tmp_path, monkeypatc
             listed = {c['line_start'] for c in read.get('candidates') or ()}
             assert len(listed) >= labels.count(label), (label, read.get('candidates'))
         assert _run_reveal_direct(name, label, '--view', 'flow').returncode == 0 or row['category'] != 'functions', label
+
+
+def test_a_shadowed_free_function_keeps_its_name_on_text_and_grep_rows(tmp_path, monkeypatch):
+    # BACK-3215: the row printed the ':START-END' address in the name's place (':   1  :1-1 [1 line...]'), so the
+    # function's name was nowhere on it; 0.136.0 printed the name. The address stays in the JSON row.
+    _write(tmp_path, monkeypatch, 'a.py', 'def h(x): pass\nclass C:\n    def h(self): pass\n')
+    text = _run_reveal_direct('ast', 'a.py', '--kind', 'function')
+    assert ':   1  h [' in text.stdout and ':1-1 [' not in text.stdout, text.stdout
+    assert ':   3  C.h [' in text.stdout
+    grep = _run_reveal_direct('ast', 'a.py', '--where', 'name=h', '--format', 'grep')
+    assert grep.stdout.splitlines() == ['a.py:1:h', 'a.py:3:C.h'], grep.stdout
