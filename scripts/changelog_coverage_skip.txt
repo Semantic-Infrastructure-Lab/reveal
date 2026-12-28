@@ -71,3 +71,5 @@ BACK-3483  CI gates: the B006 ratchet and the transcript check passed on a faile
 BACK-3090  nginx N010 and a commented-out header; covered by the grouped nginx rules entry
 BACK-2869  claude --base-path on a symlinked session directory; covered by the grouped session lookups entry
 BACK-2088  claude search marks the current session; covered by the grouped session lookups entry
+BACK-3215  regression since 0.136.0, never released: ast rows print the name of a shadowed function again
+BACK-3308  regression since 0.136.0, never released: help search keeps two-letter words; covered by the help://search entry

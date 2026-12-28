@@ -60,3 +60,30 @@ def test_an_exact_page_name_still_ranks_first(name):
 def test_stems_drop_filler_and_endings():
     assert help_search.stems('Who calls a function? Find the callers and callees') == ['call', 'function']
     assert help_search.stems('the of and a') == []
+
+
+@pytest.mark.parametrize('word, page', [('ci', 'ci'), ('go', None), ('db', None), ('js', None)])
+def test_a_two_letter_word_is_searched(word, page):
+    # BACK-3308: words under three letters were dropped, so 'ci' found nothing though help://ci exists and
+    # 0.136.0 found it; short language and tool names (go, db, js) went the same way.
+    pages = _pages(word, 0)
+    assert pages, f'{word!r} found nothing'
+    if page:
+        assert pages[0] == page, pages
+
+
+def test_a_two_letter_word_matches_whole_words_only():
+    unit = help_search.Unit(hit={'command': 'x'}, name='x', body='a good gopher got going')
+    assert help_search.rank([unit], 'go') == []
+    assert help_search.stems('use go or a db') == ['go', 'db']
+
+
+def test_the_option_text_states_the_rule_the_search_applies():
+    # It said "a hit holds every word", which BACK-3028 replaced with half of the question's weight.
+    from reveal.adapters import help as help_module
+    assert 'holds every word' not in help_module._SEARCH_MATCH.description
+    assert 'half' in help_module._SEARCH_MATCH.description
+
+
+def test_a_path_extension_is_not_a_query_word():
+    assert help_search.stems('effects of load in src/storage.py') == ['effect', 'load', 'src', 'storage']

@@ -3,8 +3,9 @@
 A reader asks in their own words ("find the direct callers of load in src"), not in the words a guide happens to use,
 so a page is found by how much of the question's *meaning* it covers rather than by containing every word:
 
-- filler words and words under three letters are dropped, and each remaining word is cut to a stem (callers -> call),
-  which matches any word starting with it (``call`` matches calls, callers, callees);
+- filler words and single letters are dropped, and each remaining word is cut to a stem (callers -> call), which
+  matches any word starting with it (``call`` matches calls, callers, callees); a two-letter word (ci, go, db, js) is
+  a name, so it is kept and matches that whole word only (BACK-3308);
 - a rare word counts for more than a common one (inverse document frequency over the searched units);
 - a unit is one section of a guide, an adapter's name and description, or one task's recipes with their commands, so
   words on neighbouring lines of a section match together;
@@ -41,9 +42,13 @@ META_WEIGHT = 1.0  # a word in the page's one-line description says what the pag
 def stems(text: str) -> List[str]:
     """The words of *text* that carry meaning, each cut to a stem, in order and without repeats."""
     found: List[str] = []
-    for word in _WORD.findall(text.lower()):
-        if len(word) < 3 or word in STOP_WORDS:
+    lowered = text.lower()
+    for match in _WORD.finditer(lowered):
+        word = match.group()
+        if len(word) < 2 or word in STOP_WORDS:
             continue
+        if len(word) == 2 and lowered[match.start() - 1:match.start()] == '.':
+            continue  # the extension of a path in the question (src/app.py) names no topic
         stem = next((word[:-len(suffix)] for suffix in _SUFFIXES
                      if word.endswith(suffix) and len(word) - len(suffix) >= 4), word)
         if stem not in found:
@@ -68,7 +73,8 @@ class Unit:
 
 
 def _patterns(query_stems: Sequence[str]) -> Dict[str, 're.Pattern[str]']:
-    return {stem: re.compile(r'\b' + re.escape(stem)) for stem in query_stems}
+    # A two-letter stem is a name (ci, go): as a prefix it would match most of the language (good, got, going).
+    return {stem: re.compile(r'\b' + re.escape(stem) + (r'\b' if len(stem) < 3 else '')) for stem in query_stems}
 
 
 def _weights(units: Sequence[Unit], patterns: Dict[str, 're.Pattern[str]']) -> Dict[str, float]:

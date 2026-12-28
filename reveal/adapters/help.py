@@ -345,7 +345,7 @@ def _listable(topic: str) -> bool:
 
 
 def _search_terms(value: Any) -> List[str]:
-    """help search's terms: one string, or every repeat of a repeated --match, each nonblank; a hit holds every word."""
+    """help search's terms: one string, or every repeat of a repeated --match, each nonblank; a hit covers at least half of their weight."""
     return [_search_term(item) for item in value] if isinstance(value, (list, tuple)) else [_search_term(value)]
 
 
@@ -361,7 +361,8 @@ def _plus_is_space(value: Any) -> Any:
 # its retired words, and an empty term is refused by the binder (BACK-2736). Repeated terms AND, as the words
 # of one term already do.
 _SEARCH_MATCH = ParamSpec('match', 'array', 'Full-text search over guides, adapters and recipes (reveal help://search '
-                          '--match TEXT, or reveal help --match TEXT); a hit holds every word; repeat to add terms', None,
+                          '--match TEXT, or reveal help --match TEXT); a hit covers at least half of the question, '
+                          'rare words counting for more; repeat to add terms', None,
                           _search_terms,
                           ('--match navigation', '--match "find callers"'), repeatable=True, uri_codec='percent',
                           cli=CliBinding(('--match',), metavar='TEXT'),
