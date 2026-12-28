@@ -224,6 +224,34 @@ def test_front_matter_that_cannot_be_read_is_not_valid(run, tmp_path, front, sai
     assert [row['status'] for row in rows] == ['invalid', 'valid']
 
 
+@pytest.mark.parametrize('front, said, fix', [
+    ('title: a: b\n---\n', 'mapping values', 'Quote a value that holds a colon'), ('title: x\n# a\n', 'no closing ---', 'a line that holds only ---'),
+    ('- a\n---\n', 'not a mapping', '`key: value`'), ('date: 2001-02-30\n---\n', 'out of range', 'Correct the value')],
+    ids=['yaml', 'unclosed', 'list', 'value'])
+def test_the_suggestion_fits_what_is_wrong_and_an_ignored_rule_is_silent(run, tmp_path, front, said, fix):
+    write(tmp_path, {'a.md': f'---\n{front}'})
+    code, out, _ = run('a.md', '--validate-schema', 'mkdocs')
+    assert code == 1 and said in out and fix in out and out.count('💡') == 1
+    for ignored in ('F001', 'F'):
+        assert run('a.md', '--validate-schema', 'mkdocs', '--ignore', ignored)[0] == 0
+    assert said in run('a.md', '--validate-schema', 'mkdocs', '--ignore', 'F004')[1]
+
+
+@pytest.mark.parametrize('text', ['---\n# Title\n\ntext\n', '---\n\ntext\n\n---\n# Title\n', '---\n\n# Title\n'], ids=['rule', 'two-rules', 'heading'])
+def test_a_page_that_starts_with_a_rule_has_no_front_matter(run, tmp_path, text):
+    write(tmp_path, {'a.md': text, 'none.md': '# Title\n'})
+    code, out, _ = run('a.md', '--validate-schema', 'mkdocs')
+    assert (code, out) == (1, run('none.md', '--validate-schema', 'mkdocs')[1].replace('none.md', 'a.md'))
+    assert 'missing front matter' in out and 'Failed to parse' not in out
+
+
+@pytest.mark.parametrize('text', ['---\n---\n# a\n', '---\n# a comment\n---\n', '---\n"title": x\n---\n', '---\n\ntitle: x\n---\n', '---\n? a\n: b\n---\n'])
+def test_front_matter_that_reads_is_front_matter(run, tmp_path, text):
+    write(tmp_path, {'a.md': text})
+    code, out, _ = run('a.md', '--validate-schema', 'mkdocs', '--ignore', 'F002')  # F002: it is empty
+    assert (code, 'F001' in out) == (0, False)
+
+
 # --- imports (BACK-3296, BACK-3297)
 
 @modes_bind
