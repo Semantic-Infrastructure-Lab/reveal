@@ -71,6 +71,7 @@ def _nowhere(target: PathTarget, args: object) -> bool:
 
 _NGINX = 'an nginx configuration file (reveal nginx.conf FLAG) or an nginx:// URI (reveal help://nginx)'
 _LISTING = 'a directory listing'
+_NGINX_FAILURE_AUDITS = ('validate_nginx_acme', 'global_audit', 'cpanel_certs')
 _MARKUP = 'the file view of a Markdown or HTML file'
 _NOTHING = 'nothing a path read answers (reveal help://nginx lists the nginx options)'
 
@@ -128,8 +129,11 @@ PATH_READERS = {
     'config': Reader(_nowhere, 'nothing: reveal check never read it'),
     'advanced': Reader(_nowhere, 'a URI health check (reveal ssl://HOST --check --advanced; '
                                  'reveal domain://HOST --check --advanced)'),
-    'only_failures': Reader(_nowhere, 'reveal health (reveal health --stdin --only-failures) and an ops URI that '
-                                      'reports health checks (reveal ssl://HOST --check --only-failures)'),
+    # The three nginx file audits whose handlers filter their rows by it (BACK-3363: it was refused on all of them).
+    'only_failures': Reader(lambda t, a: t.nginx and any(getattr(a, audit, False) for audit in _NGINX_FAILURE_AUDITS),
+                            'reveal health (reveal health --stdin --only-failures), an ops URI that reports health '
+                            'checks (reveal ssl://HOST --check --only-failures) and the nginx file audits '
+                            '--validate-nginx-acme, --global-audit and --cpanel-certs'),
     'base_path': Reader(_nowhere, 'claude:// and codex:// (reveal claude:// --base-path PATH)'),
     'with_stats': Reader(_nowhere, 'claude:// session lists (reveal claude:// --with-stats)'),
     'code_only': Reader(_nowhere, 'reveal stats and reveal metrics (--code-only)'),
