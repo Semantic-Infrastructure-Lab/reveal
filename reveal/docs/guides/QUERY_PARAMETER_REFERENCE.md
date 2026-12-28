@@ -248,7 +248,7 @@ reveal git . --view history --where 'author~=john' --where 'message~=fix'
 - `>`, `<`, `>=`, `<=` - Numeric comparison (a non-numeric value matches nothing)
 - `..` - Range (e.g., `age=25..35`; string bounds compare as strings)
 - `!field` - Field absent or empty (e.g. `--where '!draft'`; on json `draft=null` also matches a missing key or a null value)
-- `*` - Wildcard (e.g., `name=*john*`)
+- `*` - Wildcard over the whole value (`name=john*` starts with john, `name=*john*` contains it); `!=` negates it
 
 ---
 
@@ -258,7 +258,7 @@ reveal git . --view history --where 'author~=john' --where 'message~=fix'
 
 **Options**:
 
-Same as **json**, except that `=` and wildcards are case-sensitive - markdown filters by frontmatter fields with the same `--where` expressions. Frontmatter dates compare as ISO strings (`created>2026-01-01`, or a range with full dates), and `--sort` works only on result fields (`path`, `modified`, `status`, ...), not on arbitrary frontmatter keys.
+Same as **json** - markdown filters by frontmatter fields with the same `--where` expressions. Frontmatter dates compare as ISO strings (`created>2026-01-01`, or a range with full dates), and `--sort` works only on result fields (`path`, `modified`, `status`, ...), not on arbitrary frontmatter keys.
 
 **Examples**:
 ```bash
@@ -704,14 +704,14 @@ The following operators work in `--where` on the nouns that filter fields (json,
 
 | Operator | Description | Example |
 |----------|-------------|---------|
-| `=` | Exact match (case-insensitive on json, case-sensitive on markdown) | `status=published` |
+| `=` | Exact match (ignores case; case-sensitive on ast) | `status=published` |
 | `~=` | Regex search (ignores case; case-sensitive on ast) | `title~=python` |
 | `!~` | Regex does not match | `role!~admin` |
 | `>`, `<` | Comparison | `count>100` |
 | `>=`, `<=` | Comparison (inclusive) | `age>=18` |
 | `..` | Range (inclusive) | `lines=50..200` |
 | `!` | Field absence | `!draft` (no draft field) |
-| `*` | Wildcard | `name=*john*` |
+| `*` | Wildcard over the whole value | `name=*john*` |
 
 ---
 

@@ -5,33 +5,6 @@ from ...utils.filter_values import check_filter_value
 from ...utils.query_parser import coerce_value, parse_where_filters
 
 
-def parse_equality_value(key: str, value: str) -> Dict[str, Any]:
-    """Parse equality parameter value based on content.
-
-    Args:
-        key: Parameter key (e.g., 'type', 'name')
-        value: Parameter value to parse
-
-    Returns:
-        Filter dict with operator and parsed value
-    """
-    # Check for OR logic (| or , separator) for type filters
-    if key == 'type' and ('|' in value or ',' in value):
-        separator = '|' if '|' in value else ','
-        types = [t.strip() for t in value.split(separator)]
-        return {'op': 'in', 'value': types}
-
-    # Check if value contains wildcards
-    if '*' in value or '?' in value:
-        return {'op': 'glob', 'value': value}
-
-    # Try to parse as int, otherwise keep as string
-    try:
-        return {'op': '==', 'value': int(value)}
-    except ValueError:
-        return {'op': '==', 'value': value}
-
-
 # A key given more than once (``type=function&type!=method``, ``lines>3&lines<8``) holds
 # ``{'op': ALL_OP, 'value': [condition, ...]}``; every condition must match (BACK-2307).
 ALL_OP = 'all'

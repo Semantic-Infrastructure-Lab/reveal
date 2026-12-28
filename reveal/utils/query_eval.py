@@ -2,6 +2,7 @@
 
 import re
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Union
 
 from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter
@@ -38,10 +39,25 @@ def _in_range(field_value: Any, target: str, case_sensitive: bool) -> bool:
     return min_val <= str(field_value) <= max_val
 
 
+@lru_cache(maxsize=256)
+def _wildcard_pattern(target: str, case_sensitive: bool) -> 're.Pattern[str]':
+    runs = [re.escape(part) for part in re.split(r'\*+', target)]
+    return re.compile('.*'.join(runs), re.DOTALL if case_sensitive else re.DOTALL | re.IGNORECASE)
+
+
+def matches_wildcard(text: str, pattern: str, case_sensitive: bool) -> bool:
+    """Whether the whole of *text* is *pattern*, in which ``*`` is any run of characters, line ends included, and every
+    other character is itself (``?`` and ``[`` too). The one wildcard of ``--where`` (BACK-3253)."""
+    return _wildcard_pattern(pattern, case_sensitive).fullmatch(text) is not None
+
+
+def _field_text(field_value: Any) -> str:
+    """The text a wildcard or a regex reads: a bool as ``true`` or ``false``, a YAML date as ISO text."""
+    return str(field_value).lower() if isinstance(field_value, bool) else str(field_value)
+
+
 def _matches_wildcard(field_value: Any, target: str, case_sensitive: bool) -> bool:
-    """``*`` in the target is any run of characters."""
-    pattern = re.compile(re.escape(target).replace(r'\*', '.*'), 0 if case_sensitive else re.IGNORECASE)
-    return bool(pattern.search(str(field_value)))
+    return matches_wildcard(_field_text(field_value), target, case_sensitive)
 
 
 def _matches_regex(field_value: Any, target: str, case_sensitive: bool) -> bool:
@@ -49,27 +65,24 @@ def _matches_regex(field_value: Any, target: str, case_sensitive: bool) -> bool:
     if len(target) > _REGEX_MAX_LEN:
         return False
     try:
-        return bool(re.search(target, str(field_value), 0 if case_sensitive else re.IGNORECASE))
+        return bool(re.search(target, _field_text(field_value), 0 if case_sensitive else re.IGNORECASE))
     except re.error:
         return False
 
 
 def _is_equal(field_value: Any, target: str, case_sensitive: bool) -> bool:
-    """``=``: the typed text read by the kind of the field's value. A bool compares with the bool words; anything else is
-    equal as text, or as a number when both read as one."""
+    """``=``: the typed text read by the kind of the field's value: a bool by the bool words, a number as a number, and
+    text as text, so the text ``00123`` is not 123 (BACK-3250)."""
+    if '*' in target:
+        return _matches_wildcard(field_value, target, case_sensitive)
     if '..' in target:
         return _in_range(field_value, target, case_sensitive)
-    if isinstance(field_value, bool) and target.lower() in _BOOL_WORDS:
-        return field_value is _BOOL_WORDS[target.lower()]
+    if isinstance(field_value, bool):
+        return _BOOL_WORDS.get(target.lower()) is field_value
+    if isinstance(field_value, (int, float)) and read_number(target) == field_value:
+        return True
     field_str = str(field_value)
-    return (field_str == target or not case_sensitive and field_str.lower() == target.lower()
-            or _same_number(field_value, target))
-
-
-def _same_number(field_value: Any, target: str) -> bool:
-    target_num = read_number(target)
-    field_num = None if target_num is None else read_number(field_value)
-    return field_num is not None and field_num == target_num
+    return field_str == target or not case_sensitive and field_str.lower() == target.lower()
 
 
 ORDERED_OPS: Dict[str, Callable[[Any, Any], bool]] = {

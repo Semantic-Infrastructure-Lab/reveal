@@ -301,7 +301,7 @@ _WHERE_OPERATORS = {
     'field!=value': 'Not equal, a missing field included (a list field matches when no item is equal)',
     'field~=pattern': 'Regex match',
     'field=min..max': 'Range (inclusive)',
-    'field=*pattern*': 'Wildcard: * is any run of characters, case-insensitive',
+    'field=*pattern*': 'Wildcard over the whole value: * is any run of characters, case-insensitive (value* starts with, *value ends with)',
     'field': 'Field is present and not empty',
     '!field': 'Field is missing',
 }

@@ -132,7 +132,8 @@ All 5 nouns support these operators in `--where` through the unified `compare_va
 
 | Operator | Description | Example | Matches |
 |----------|-------------|---------|---------|
-| `=` or `==` | Exact match (case-insensitive on json and git; case-sensitive on markdown and ast) | `status=active` | "active", "Active", "ACTIVE" (json) |
+| `=` or `==` | Exact match (ignores case; case-sensitive on ast) | `status=active` | "active", "Active", "ACTIVE" (json) |
+| `=` with `*` | Wildcard: the whole value, `*` standing for any run of characters | `name=test_*` | "test_a", not "my_test_a" |
 | `!=` | Not equal | `status!=draft` | Anything except "draft" |
 | `>` | Greater than | `lines>50` | 51, 100, 200... |
 | `<` | Less than | `complexity<10` | 1, 5, 9... |
@@ -143,20 +144,23 @@ All 5 nouns support these operators in `--where` through the unified `compare_va
 | `..` | Range (inclusive) | `lines=50..200` | 50, 100, 200 |
 
 `~=` and `!~` ignore case on json, markdown, git and metrics, and are case-sensitive on
-ast (code is case-sensitive; start the pattern with `(?i)` there to ignore case). The negated regex is `!~` (not `!~=`, which is mis-parsed and
-filters everything out).
+ast (code is case-sensitive; start the pattern with `(?i)` there to ignore case). The negated regex is `!~`; `!~=` is
+no operator and exits 2 naming it.
 
 ### Type Coercion
 
 A value is the text you typed; the field's own value decides how it is read.
 
 **Numeric comparison**:
-- Text that is a number compares as one: `"50" > 25` → true
+- On a number field, `n=5` and `n=5.0` both match 5
+- `>`, `<` and a range read text that is a number as one: `"50"` meets `s>25`
 - Whole numbers compare exactly at any size, so an id such as `9007199254740993` matches only itself
 - Non-numeric strings fail gracefully (no match)
 
 **String comparison**:
-- `=` is case-insensitive on json and git, case-sensitive on markdown and ast
+- Text is equal to the text you typed and to nothing else: `zip=123` does not match `"00123"`, nor `version=1.1` the
+  text `"1.10"`
+- `=` ignores case, except on ast
 - git: `author=John` matches "john", "John", "JOHN" (the whole author name)
 
 **Booleans** (a field whose value is `true` or `false`):
@@ -334,9 +338,9 @@ reveal ast src/ --where 'lines>50'     # Long functions
 reveal ast src/ --where lines=20..50   # Medium functions
 ```
 
-**Name filtering** (glob support):
+**Name filtering**:
 ```bash
-reveal ast src/ --where 'name=test_*'   # Test functions
+reveal ast src/ --where 'name=test_*'   # Test functions (wildcard)
 reveal ast src/ --where 'name~=^get_'   # Getters (regex)
 ```
 
@@ -422,12 +426,17 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 ### Equality (`=` or `==`)
 
 **String comparison**:
-- Case-insensitive by default (adapter-specific)
+- Ignores case, except on ast
 - Exact match: `author=John` matches "John", "john", "JOHN"
 
 **Numeric comparison**:
-- Type coercion: `"50"` equals `50`
-- Example: `priority=5` matches `5` and `"5"`
+- `priority=5` matches the number `5` and the text `"5"`, not the text `"5.0"`
+
+**Wildcard** (`*`):
+- `*` is any run of characters, none and line ends included. Every other character is itself: `?` and `[` are not wildcards
+- The pattern is the whole value: `name=an*` starts with "an", `name=*an` ends with it, `name=*an*` contains it
+- `!=` negates it: `name!=test_*` lists every row whose name does not start with "test_"
+- A number, a bool or a date is read as its text: `lines=1*`, `date=2026-0*`
 
 **List fields**:
 - Matches if ANY element equals value
@@ -439,10 +448,9 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 
 **String comparison**:
 - `status!=draft` matches anything except "draft"
-- Case-insensitive (adapter-specific)
+- Ignores case, except on ast
 
 **Numeric comparison**:
-- Type coercion enabled
 - `age!=25` matches 24, 26, but not 25 or "25"
 
 **List fields**:
@@ -488,8 +496,7 @@ matches nothing (no lexicographic fallback): `name>m` returns no rows. Use a ran
 ```
 
 **Error handling**:
-- Invalid patterns fail gracefully (no match)
-- Logged for debugging
+- A pattern that is not a valid regex, or is longer than 200 characters, exits 2 naming the error
 
 ---
 

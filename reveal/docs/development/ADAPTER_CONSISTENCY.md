@@ -238,7 +238,8 @@ These operators work in **all 5 core adapters** (JSON, Markdown, Stats, AST, Git
 
 | Operator | Meaning | Example | Notes |
 |----------|---------|---------|-------|
-| `=` | Exact match | `author=John` | Case-insensitive for strings |
+| `=` | Exact match | `author=John` | Ignores case, except on AST |
+| `=` with `*` | Wildcard over the whole value | `name=test_*` | `*` is any run of characters |
 | `!=` | Not equals | `status!=draft` | - |
 | `>` | Greater than | `lines>50` | Numeric comparison |
 | `<` | Less than | `complexity<10` | Numeric comparison |
@@ -252,7 +253,6 @@ These operators work in **all 5 core adapters** (JSON, Markdown, Stats, AST, Git
 ### Adapter-Specific Operators
 
 **AST only** (code structure queries):
-- `glob`: Glob-style wildcards (`name=test_*`)
 - `in`: List membership (`type in [function, class]`)
 
 **Markdown only** (frontmatter queries):
@@ -288,8 +288,8 @@ All adapters support result manipulation:
 
 | Operator | JSON | Markdown | Stats | AST | Git |
 |----------|------|----------|-------|-----|-----|
-| `=`, `!=`, `>`, `<`, `>=`, `<=`, `~=`, `..` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `glob`, `in` | ❌ | ❌ | ❌ | ✅ | ❌ |
+| `=`, `!=`, `>`, `<`, `>=`, `<=`, `~=`, `..`, `*` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `in` | ❌ | ❌ | ❌ | ✅ | ❌ |
 | `!field` | ❌ | ✅ | ❌ | ❌ | ❌ |
 
 ---

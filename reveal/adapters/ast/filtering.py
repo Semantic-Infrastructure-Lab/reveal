@@ -1,11 +1,10 @@
 """Filter matching logic for AST adapter."""
 
 import re
-from fnmatch import fnmatch
 from typing import Dict, List, Any, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
-from ...utils.query_eval import compare_values, read_number
+from ...utils.query_eval import compare_values, matches_wildcard
 from .queries import ALL_OP, condition_pairs
 
 # Filter keys `matches_filters` special-cases (mapped to a differently-named
@@ -81,7 +80,7 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
         return ('imports' not in kinds), None
     if name.get('op') == 'glob':
         return True, None
-    if name.get('op') == '==' and read_number(name['value']) is None:  # 5.0 also equals a name the text spells 5
+    if name.get('op') == '==':
         return True, name['value']
     return False, None
 
@@ -185,7 +184,7 @@ def matches_decorator(decorators: List[str], condition: Dict[str, Any]) -> bool:
     op = condition['op']
     value = condition['value']
     if op == '!=':
-        positive = 'glob' if any(c in str(value) for c in '*?') else '=='
+        positive = 'glob' if '*' in str(value) else '=='
         return not matches_decorator(decorators, {'op': positive, 'value': value})
     if op == '~=':
         return any(compare_value(text, condition) for text in _decorator_texts(decorators))
@@ -210,7 +209,7 @@ def _decorator_matches_terms(dec: str, terms: List[str], op: str, raw: str) -> b
     """True when one captured decorator matches any query term (a glob term or a name term)."""
     attributes = decorator_attributes(dec)
     for term in terms:
-        if op == 'glob' or (op == 'in' and ('*' in term or '?' in term)):
+        if op == 'glob' or (op == 'in' and '*' in term):
             if _decorator_glob_matches(dec, attributes, term, raw):
                 return True
         elif any(_decorator_term_matches(term, attribute) for attribute in attributes):
@@ -235,11 +234,11 @@ def _decorator_term_matches(term: str, attribute: str) -> bool:
 
 def _decorator_glob_matches(dec: str, attributes: List[str], pattern: str, raw: str) -> bool:
     """Glob over the source text (as before BACK-1777, ``*cache*`` / ``@lru*``) or any attribute's text or names."""
-    if fnmatch(dec, raw) or fnmatch(dec, f'@{raw}'):
+    if matches_wildcard(dec, raw, True) or matches_wildcard(dec, f'@{raw}', True):
         return True
     for attribute in attributes:
         name = decorator_name(attribute)
-        if any(fnmatch(text, pattern) for text in (attribute, name, name.rsplit('.', 1)[-1])):
+        if any(matches_wildcard(text, pattern, True) for text in (attribute, name, name.rsplit('.', 1)[-1])):
             return True
     return False
 
@@ -315,7 +314,7 @@ def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
     op, target = condition['op'], condition['value']
     if op == 'glob':  # one pattern or an OR list: name=*run*|*process*
         patterns = target if isinstance(target, list) else [target]
-        return value is not None and any(fnmatch(str(value), str(pattern)) for pattern in patterns)
+        return any(compare_values(value, '*', pattern, case_sensitive=True) for pattern in patterns)
     if op == 'in':  # an OR list of values: kind=class|function
         return any(compare_values(value, '=', wanted, case_sensitive=True) for wanted in target)
     return compare_values(value, op, target, case_sensitive=True)  # names in code are case-sensitive
@@ -341,7 +340,7 @@ def _matches_param_type(signature: str, condition: Dict[str, Any]) -> bool:
         for candidate in {t, bare}:
             if op in ('==', '=') and candidate == target:
                 return True
-            elif op == 'glob' and fnmatch(candidate, target):
+            elif op == 'glob' and matches_wildcard(candidate, target, True):
                 return True
             elif op == '~=':
                 if re.search(target, candidate):
@@ -369,7 +368,7 @@ def _matches_return_type(signature: str, condition: Dict[str, Any]) -> bool:
     for candidate in {return_part, bare}:
         if op in ('==', '=') and candidate == target:
             return True
-        elif op == 'glob' and fnmatch(candidate, target):
+        elif op == 'glob' and matches_wildcard(candidate, target, True):
             return True
         elif op == '~=':
             if re.search(target, candidate):
@@ -402,7 +401,7 @@ def _matches_call_list(call_list: List[str], condition: Dict[str, Any]) -> bool:
                 if candidate == target:
                     return True
             elif op == 'glob':
-                if fnmatch(candidate, target):
+                if matches_wildcard(candidate, target, True):
                     return True
             elif op == '~=':
                 if re.search(target, candidate):

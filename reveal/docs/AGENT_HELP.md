@@ -142,7 +142,7 @@ reveal help://examples/sessions --format=json        # Claude Code and Codex CLI
   ],
   "notes": [
     "Quote --where expressions with > or < operators: --where 'lines>50' (shell interprets > as redirect)",
-    "Operators: = (equals), != (not equals), > < (numeric), ~= (regex/glob), .. (range)",
+    "Operators: = (equals), != (not equals), > < (numeric), ~= (regex), .. (range)",
     "Result control: --sort FIELD, --sort=-FIELD (descending), --limit N, --offset M"
   ]
 }

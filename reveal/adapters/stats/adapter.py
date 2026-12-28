@@ -250,12 +250,12 @@ def _validate_request(params: Any) -> None:
 def _check_where_values(terms: List[str]) -> None:
     """Every where field but the path is a number: a word compared with one matched no file and
     answered "Files: 0" (BACK-2943)."""
-    for term in parse_where_filters(terms):
-        try:
+    try:
+        for term in parse_where_filters(terms):  # a term that does not parse is an invalid request too
             check_filter_value(term.field, {'op': term.op, 'value': term.value},
                                numeric=term.field != 'file', help_topic='metrics')
-        except ValueError as error:
-            raise RequestValidationError(str(error)) from error
+    except ValueError as error:
+        raise RequestValidationError(str(error)) from error
 
 
 _SCHEMA_OUTPUT_TYPES = [

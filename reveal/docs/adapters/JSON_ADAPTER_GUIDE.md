@@ -544,7 +544,8 @@ reveal json://data.json/products --where 'details.weight>10'
 
 | Operator | Meaning | Example |
 |----------|---------|---------|
-| `=` | Equal to (exact match) | `status=active` |
+| `=` | Equal to (exact match; text is compared as text, so `zip=123` is not `"00123"`) | `status=active` |
+| `=` with `*` | Wildcard over the whole value, `*` is any run of characters | `name=John*` |
 | `>` | Greater than | `age>25` |
 | `<` | Less than | `price<100` |
 | `>=` | Greater than or equal | `score>=80` |

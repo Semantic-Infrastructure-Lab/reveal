@@ -202,9 +202,9 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'name': {
         'type': 'string',
-        'description': 'Element name with wildcard support (* = any chars, ? = one char)',
+        'description': 'Element name; * is any run of characters and the pattern is the whole name',
         'operators': ['==', '~='],
-        'examples': ['name=main', 'name=test_*', 'name=*helper*', 'name=get_?']
+        'examples': ['name=main', 'name=test_*', 'name=*helper*']
     },
     'decorator': {
         'type': 'string',
@@ -605,7 +605,7 @@ def get_schema() -> Dict[str, Any]:
             '>=': 'Greater than or equal (numeric)',
             '<=': 'Less than or equal (numeric)',
             '==': 'Equal to (exact match)',
-            '~=': 'Pattern match (with wildcards)',
+            '~=': 'Regex match',
             '--where ... --where': 'AND (combine filters)',
             '|': 'OR (alternate values)'
         },
@@ -618,7 +618,7 @@ def get_schema() -> Dict[str, Any]:
         'example_queries': _SCHEMA_EXAMPLE_QUERIES,
         'notes': [
             "Quote --where expressions with > or < operators: --where 'lines>50' (shell interprets > as redirect)",
-            'Operators: = (equals), != (not equals), > < (numeric), ~= (regex/glob), .. (range)',
+            'Operators: = (equals), != (not equals), > < (numeric), ~= (regex), .. (range)',
             'Result control: --sort FIELD, --sort=-FIELD (descending), --limit N, --offset M',
             'Sort note: text keeps the sorted order -- rows sit under a File heading while each file\'s rows are consecutive, '
             'and print one per line with their file when the sort interleaves files',

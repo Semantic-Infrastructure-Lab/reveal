@@ -106,7 +106,7 @@ naming the `reveal ast` command that replaces it.
 **Key capabilities:**
 
 - 🔍 **Query by properties**: Find functions by complexity, size, type, decorators
-- 🎯 **Pattern matching**: Wildcards (`*`, `?`) and regex (`~=`) for name searches
+- 🎯 **Pattern matching**: The `*` wildcard and regex (`~=`) for name searches
 - 📊 **Complexity analysis**: McCabe cyclomatic complexity calculation
 - 🔗 **Multi-language**: Supports every language `reveal help://languages` lists
 - 📈 **Result control**: Sort, limit, offset for efficient queries
@@ -180,7 +180,7 @@ reveal ast ./src --where 'complexity<5' --where 'lines>50'
 Find code elements by name using wildcards or regex:
 
 ```bash
-# Wildcard matching (glob-style)
+# Wildcard matching: the whole name, * is any run of characters
 reveal ast ./src --where 'name=test_*'           # Starts with test_
 reveal ast ./src --where 'name=*helper*'         # Contains "helper"
 reveal ast ./src --where 'name=get_?'            # get_ + one char
@@ -302,7 +302,7 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 | `lines` | integer | Number of lines in function/class | `lines>50`, `lines=10..100` |
 | `complexity` | integer | McCabe cyclomatic complexity (>10 needs refactoring, >20 high risk) | `complexity>10`, `complexity<5` |
 | `type` | string | Element type: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `type=function`, `type=method`, `type=class\|function` |
-| `name` | string | Element name with wildcards (`*` = any chars, `?` = one char) or regex | `name=test_*`, `name~=^test_` |
+| `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
 | `calls` | string | Retired (exits 2): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
 | `callee_of` | string | Retired (exits 2): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
@@ -342,7 +342,7 @@ Used with string parameters (`name`, `decorator`, `type`):
 
 | Operator | Meaning | Example |
 |----------|---------|---------|
-| `=` | Exact match or wildcard | `name=main`, `name=test_*` |
+| `=` | Exact match, or a `*` wildcard over the whole value | `name=main`, `name=test_*` |
 | `~=` | Regex match (NEW) | `name~=^test_` |
 | `!=` | Not equal to (NEW) | `type!=function` |
 
@@ -353,7 +353,8 @@ Used in string values for pattern matching:
 | Wildcard | Meaning | Example |
 |----------|---------|---------|
 | `*` | Zero or more chars | `name=test_*` → `test_user`, `test_data` |
-| `?` | Exactly one char | `name=get_?` → `get_a`, `get_b` |
+
+Every other character is itself, `?` and `[` included; for one character use a regex (`name~=^get_.$`).
 
 ### Logic Operators
 
@@ -1375,7 +1376,7 @@ sqlite3 code.db "SELECT file, symbol, complexity
 
 **Q: What's the difference between `name=test_*` and `name~=^test_`?**
 
-A: `name=test_*` uses glob-style wildcards (simpler), `name~=^test_` uses regex (more powerful). For most cases, glob is sufficient and clearer.
+A: `name=test_*` uses the `*` wildcard (simpler), `name~=^test_` uses regex (more powerful). For most cases, the wildcard is sufficient and clearer.
 
 **Q: Why are my results slow?**
 

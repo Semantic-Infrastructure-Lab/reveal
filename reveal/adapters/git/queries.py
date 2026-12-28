@@ -53,16 +53,18 @@ def _compare_date(commit_date: str, operator: str, target: str) -> Optional[bool
     target = _date_bound(target)
     if operator in ('>', '<', '>=', '<='):
         return ORDERED_OPS[operator](_at_bound_precision(commit_date, target), target)
-    if operator in ('=', '!='):
-        same = _at_bound_precision(commit_date, target) == target
-        return same if operator == '=' else not same
+    if operator == '=':
+        return _at_bound_precision(commit_date, target) == target
     return None
 
 
 def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
     """A commit's ``date`` against a where term. The date is formatted text (``2026-01-01 15:30:00 -0800``), so a bound,
-    an equality or a range compares by period (``_compare_date``), never as a number (BACK-1192)."""
-    by_period = _compare_date(commit_clock(commit_date), operator, target)
+    an equality or a range compares by period (``_compare_date``), never as a number (BACK-1192). ``!=`` is not ``=``,
+    and a wildcard reads the text."""
+    if operator == '!=':
+        return not compare_commit_date(commit_date, '..' if '..' in target else '=', target)
+    by_period = None if '*' in target else _compare_date(commit_clock(commit_date), operator, target)
     return compare_values(commit_date, operator, target) if by_period is None else by_period
 
 
