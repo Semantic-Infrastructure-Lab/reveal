@@ -72,8 +72,8 @@ those languages means "no detector", not "scanned, found nothing".
 | `subprocess` | a process launch, matched by call shape | `type` is `subprocess`; `name` (the call, e.g. `subprocess.run`) | rule table, except TypeScript/JavaScript and PHP (own scanners) | none |
 
 A route's `methods` is one string in every language: upper-case verbs joined by `|` (`GET`, `GET|POST`), or `ANY`.
-`ANY` means the route takes every verb, or its verbs are not written where the route is registered (a variable, a
-framework default), so read `ANY` as "not narrowed", not as proof that every verb is answered. The verbs chained to a
+`ANY` means the route takes every verb, or reveal could not read its verbs where the route is registered (a variable, a
+framework default, axum's `routing::get(h)` with its module in front), so read `ANY` as "not narrowed", not as proof that every verb is answered. The verbs chained to a
 route count: Express `app.route('/r').get(h).post(h)`, gorilla/mux `.Methods("GET", http.MethodPost)`, axum
 `get(h).post(h)`, Crow `.methods("GET"_method)`.
 
