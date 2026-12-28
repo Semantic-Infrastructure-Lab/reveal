@@ -58,40 +58,39 @@ def _lua_end(text: str, start: int) -> int:
 _WORD_BREAKS = frozenset(' \t\r\n;{}')  # what a new word follows
 
 
-def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
-    """Yield ``(index, char, state)`` for every character: ``CODE``, ``QUOTE`` (text no brace or
-    ``;`` in which is structure: a quoted string, quotes included, or the braces of ``${var}``),
-    ``COMMENT`` (a ``#`` through the end of the line) or ``LUA`` (the body of a ``*_by_lua_block``). As in nginx, a quote or a ``#`` means that
-    only where a word starts: ``it's`` and ``a#b`` are plain text (BACK-3089)."""
-    quote = ''
-    previous = '\n'  # the start of the text starts a word
-    in_comment = escaped = False
+_QUOTED = re.compile(r'''(["'])(?:\\.|(?!\1)[^\\])*(?:\1|\\?\Z)''', re.DOTALL)  # to its closing quote, else to the end of the text
+
+
+def _runs(text: str) -> Iterator[Tuple[int, int, str]]:
+    """``(start, end, state)`` of the stretches of *text*, in order: ``QUOTE`` (text no brace or
+    ``;`` in which is structure: a quoted string, quotes included, or a brace of ``${var}``),
+    ``COMMENT`` (a ``#`` through the end of the line), ``LUA`` (the body of a ``*_by_lua_block``) or
+    ``CODE``. As in nginx, a quote or a ``#`` means that only where a word starts: ``it's`` and
+    ``a#b`` are plain text (BACK-3089)."""
     literal = {at for found in _VARIABLE.finditer(text) for at in (found.start() + 1, found.end() - 1)}
     lua_blocks = {found.start(): found.end() for found in _LUA_BLOCK.finditer(text)}
-    lua_start, lua_end = -1, -1
-    for i, ch in enumerate(text):
-        word_start = previous in _WORD_BREAKS
-        previous = ch
-        if i == lua_start:
-            lua_end = _lua_end(text, i)
-        if i < lua_end:
-            yield i, ch, LUA
-        elif in_comment:
-            in_comment = ch != '\n'
-            yield i, ch, COMMENT if in_comment else CODE
-        elif quote:
-            yield i, ch, QUOTE
-            if not escaped and ch == quote:
-                quote = ''
-            escaped = not escaped and ch == '\\'
-        elif word_start and ch in '\'"#':
-            in_comment = ch == '#'
-            quote = '' if in_comment else ch
-            yield i, ch, COMMENT if in_comment else QUOTE
-        else:
-            if word_start:
-                lua_start = lua_blocks.get(i, lua_start)
-            yield i, ch, QUOTE if i in literal else CODE
+    at = 0
+    while at < len(text):
+        word_start = at == 0 or text[at - 1] in _WORD_BREAKS
+        end, state = at + 1, QUOTE if at in literal else CODE
+        if word_start and at in lua_blocks:
+            yield at, lua_blocks[at], CODE
+            at = lua_blocks[at]
+            end, state = _lua_end(text, at), LUA
+        elif word_start and text[at] == '#':
+            newline = text.find('\n', at)
+            end, state = len(text) if newline == -1 else newline, COMMENT
+        elif word_start and (quoted := _QUOTED.match(text, at)):
+            end, state = quoted.end(), QUOTE
+        yield at, end, state
+        at = end
+
+
+def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
+    """``(index, char, state)`` for every character of *text* (:func:`_runs`)."""
+    for start, end, state in _runs(text):
+        for i in range(start, end):
+            yield i, text[i], state
 
 
 def strip_comments(text: str) -> str:

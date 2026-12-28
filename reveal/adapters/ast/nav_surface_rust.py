@@ -143,19 +143,23 @@ def _route_call_verb(call_node: Any, content_bytes: bytes) -> str:
     """Verbs from an Axum `.route(path, get(list).post(create))` — the 2nd arg's call
     identifier and the calls chained to it that name an HTTP verb, else ANY."""
     args = next((c for c in _children(call_node) if c.type == 'arguments'), None)
-    if args is None:
-        return 'ANY'
-    call_args = [a for a in _children(args) if a.type == 'call_expression']
-    for ca in call_args:
-        fn = _call_function_child(ca)
-        while fn is not None and fn.type == 'field_expression' and _children(fn)[0].type == 'call_expression':
-            ca = _children(fn)[0]  # to the call the chain starts at
-            fn = _call_function_child(ca)
-        if fn is not None and fn.type == 'identifier':
-            first, *chained = [_get_text(name, content_bytes) for name in (fn, *(n for n, _ in chained_calls(ca, 'field_expression')))]
-            if first.lower() in _HTTP_VERBS:
-                return spell_methods(verb.upper() for verb in (first, *chained) if verb.lower() in _HTTP_VERBS)
+    for call in (a for a in (_children(args) if args is not None else ()) if a.type == 'call_expression'):
+        first = _chain_start(call)
+        fn = _call_function_child(first)
+        if fn is not None and fn.type == 'identifier' and _get_text(fn, content_bytes).lower() in _HTTP_VERBS:
+            names = [fn, *(name for name, _ in chained_calls(first, 'field_expression'))]
+            verbs = [_get_text(name, content_bytes) for name in names]
+            return spell_methods(verb.upper() for verb in verbs if verb.lower() in _HTTP_VERBS)
     return 'ANY'
+
+
+def _chain_start(call: Any) -> Any:
+    """The call a chain starts at: ``get(list)`` of ``get(list).post(create)``."""
+    while True:
+        fn = _call_function_child(call)
+        if fn is None or fn.type != 'field_expression' or _children(fn)[0].type != 'call_expression':
+            return call
+        call = _children(fn)[0]
 
 
 def _process_call(node: Any, file_path: str, content_bytes: bytes,
