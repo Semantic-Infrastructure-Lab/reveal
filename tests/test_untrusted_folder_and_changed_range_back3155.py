@@ -174,17 +174,21 @@ def unrelated(repo):
 
 
 # The two commands that ask git for the changed files; the last two rows are requests git can refuse outright.
-@pytest.mark.parametrize('command, code, exit_code', [
-    (('check', '.', '--changed', 'main...other'), 'analysis', 3),
-    (('pack', '.', '--against', 'main'), 'adapter_error', 3),
-    (('check', '.', '--changed', 'main..nosuch'), 'invalid_request', 2),
-    (('pack', '.', '--against', 'nosuch'), 'invalid_request', 2),
+@pytest.mark.parametrize('command, said, code, exit_code', [
+    (('check', '.', '--changed', 'main...other'), 'no merge base', 'analysis', 3),
+    (('pack', '.', '--against', 'main'), 'no merge base', 'adapter_error', 3),
+    (('check', '.', '--changed', 'main..other'), 'git not found', 'analysis', 3),
+    (('pack', '.', '--against', 'other'), 'git not found', 'adapter_error', 3),
+    (('check', '.', '--changed', 'main..nosuch'), 'nosuch', 'invalid_request', 2),
+    (('pack', '.', '--against', 'nosuch'), 'nosuch', 'invalid_request', 2),
 ])
-def test_a_range_git_cannot_list_is_one_failed_answer(unrelated, command, code, exit_code):
-    text = reveal(unrelated, *command)
+def test_a_range_git_cannot_list_is_one_failed_answer(unrelated, tmp_path, command, said, code, exit_code):
+    (tmp_path / 'empty').mkdir()
+    path = {'PATH': str(tmp_path / 'empty')} if said == 'git not found' else {}
+    text = reveal(unrelated, *command, **path)
     assert text.returncode == exit_code and not text.stdout, text.stdout + text.stderr
-    assert ('no merge base' if exit_code == 3 else 'nosuch') in text.stderr and 'Traceback' not in text.stderr
-    done = reveal(unrelated, *command, '--format', 'json')
+    assert said in text.stderr and 'Traceback' not in text.stderr
+    done = reveal(unrelated, *command, '--format', 'json', **path)
     assert done.returncode == exit_code, done.stdout + done.stderr
     assert done.stdout, 'no document: ' + done.stderr
     document = json.loads(done.stdout)
