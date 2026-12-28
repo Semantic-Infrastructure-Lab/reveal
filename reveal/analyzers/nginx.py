@@ -4,11 +4,12 @@ import os
 import re
 import shutil
 import subprocess
+from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
-from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, strip_comments
+from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, strip_comments, without_lua
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -114,6 +115,11 @@ class NginxAnalyzer(FileAnalyzer):
     Extracts server blocks, locations, upstreams, and key directives.
     """
 
+    @cached_property
+    def _conf_lines(self) -> List[str]:
+        """The file's lines as the line readers below take them: the Lua of a ``*_by_lua_block`` blanked (BACK-3162)."""
+        return without_lua('\n'.join(self.lines)).split('\n')
+
     def _apply_server_block_line(self, line: str, info: Dict[str, Any]) -> None:
         """Apply one line's directives to server_info in-place."""
         if line.startswith('server_name '):
@@ -152,8 +158,8 @@ class NginxAnalyzer(FileAnalyzer):
             'cert_path': None,
             'key_path': None,
         }
-        for j in range(line_num, min(line_num + 30, len(self.lines) + 1)):
-            next_line = self.lines[j-1].strip()
+        for j in range(line_num, min(line_num + 30, len(self._conf_lines) + 1)):
+            next_line = self._conf_lines[j-1].strip()
             self._apply_server_block_line(next_line, server_info)
             if next_line == '}' and j > line_num:
                 break
@@ -178,7 +184,7 @@ class NginxAnalyzer(FileAnalyzer):
         }
         # The first proxy_pass or root inside this block; a one-line block counts, and the
         # next block's directive is not this one's (BACK-2246)
-        for _, _, directive in block_statements(self.lines, line_num - 1):
+        for _, _, directive in block_statements(self._conf_lines, line_num - 1):
             match = re.match(r'(proxy_pass|root)\s+(.*)', directive)
             if match:
                 proxy, value = match.group(1) == 'proxy_pass', match.group(2).strip()
@@ -238,7 +244,7 @@ class NginxAnalyzer(FileAnalyzer):
         pending_key: Optional[str] = None
         pending_parts: List[str] = []
 
-        for line in self.lines:
+        for line in self._conf_lines:
             stripped = line.strip()
             if not stripped or stripped.startswith('#'):
                 continue
@@ -300,7 +306,7 @@ class NginxAnalyzer(FileAnalyzer):
         pending_key: Optional[str] = None
         pending_parts: List[str] = []
 
-        for line in self.lines:
+        for line in self._conf_lines:
             stripped = line.strip()
             if not stripped or stripped.startswith('#'):
                 continue
@@ -341,8 +347,8 @@ class NginxAnalyzer(FileAnalyzer):
         settings: Dict[str, str] = {}
         depth = 0
 
-        for i in range(line_num - 1, len(self.lines)):
-            line = self.lines[i]
+        for i in range(line_num - 1, len(self._conf_lines)):
+            line = self._conf_lines[i]
             stripped = line.strip()
             depth += stripped.count('{') - stripped.count('}')
 
@@ -467,7 +473,7 @@ class NginxAnalyzer(FileAnalyzer):
         in_server = False
         brace_depth = 0
 
-        for i, line in enumerate(self.lines, 1):
+        for i, line in enumerate(self._conf_lines, 1):
             stripped = line.strip()
             self._process_comment(comments, stripped, i)
 
@@ -635,7 +641,7 @@ class NginxAnalyzer(FileAnalyzer):
 
     def _parse_location_root(self, line_num: int) -> Optional[str]:
         """Return the root or alias directive value from a location block body."""
-        for _, _, directive in block_statements(self.lines, line_num - 1):
+        for _, _, directive in block_statements(self._conf_lines, line_num - 1):
             m = re.match(r'(?:root|alias)\s+(.*)', directive)
             if m:
                 return m.group(1).strip().strip('"\'')
@@ -643,7 +649,7 @@ class NginxAnalyzer(FileAnalyzer):
 
     def _parse_server_root(self, server_line: int) -> Optional[str]:
         """Return the root directive value from a server block."""
-        for _, depth, directive in block_statements(self.lines, server_line - 1):
+        for _, depth, directive in block_statements(self._conf_lines, server_line - 1):
             m = re.match(r'root\s+(.*)', directive)
             if m and depth == 1:
                 return m.group(1).strip().strip('"\'')
@@ -658,7 +664,7 @@ class NginxAnalyzer(FileAnalyzer):
         current_start = 0
         current_info: Dict = {}
 
-        for i, line in enumerate(self.lines, 1):
+        for i, line in enumerate(self._conf_lines, 1):
             stripped = line.strip()
             depth += stripped.count('{') - stripped.count('}')
             if self._is_server_block_start(stripped):
@@ -685,7 +691,7 @@ class NginxAnalyzer(FileAnalyzer):
         results: List[Dict[str, Any]] = []
         seen: set = set()
 
-        for i, line in enumerate(self.lines, 1):
+        for i, line in enumerate(self._conf_lines, 1):
             stripped = line.strip()
             # Match: location [modifier] /.well-known/acme-challenge[/] {
             m = re.match(r'^location\s+(?:=\s+|~\*?\s+|^~\s+)?(.+?)\s*\{', stripped)
@@ -744,7 +750,7 @@ class NginxAnalyzer(FileAnalyzer):
         depth = 0
         in_server = False
 
-        for i, line in enumerate(self.lines, 1):
+        for i, line in enumerate(self._conf_lines, 1):
             stripped = line.strip()
             depth += stripped.count('{') - stripped.count('}')
 
@@ -896,16 +902,16 @@ class NginxAnalyzer(FileAnalyzer):
 
     def _find_server_line(self, name: str) -> Optional[int]:
         """Find line number of server block with given server_name."""
-        for i, line in enumerate(self.lines, 1):
+        for i, line in enumerate(self._conf_lines, 1):
             if 'server {' in line or line.strip().startswith('server {'):
-                block = self.lines[i-1:min(i + 19, len(self.lines))]
+                block = self._conf_lines[i-1:min(i + 19, len(self._conf_lines))]
                 if any(f'server_name {name}' in ln for ln in block):
                     return i
         return None
 
     def _find_block_line(self, pattern: str) -> Optional[int]:
         """Find line number matching given regex pattern."""
-        for i, line in enumerate(self.lines, 1):
+        for i, line in enumerate(self._conf_lines, 1):
             if re.search(pattern, line):
                 return i
         return None
@@ -913,8 +919,8 @@ class NginxAnalyzer(FileAnalyzer):
     def _find_closing_brace(self, start_line: int) -> int:
         """Find matching closing brace for block starting at start_line."""
         brace_depth = 0
-        for i in range(start_line - 1, len(self.lines)):
-            line = self.lines[i]
+        for i in range(start_line - 1, len(self._conf_lines)):
+            line = self._conf_lines[i]
             brace_depth += line.count('{') - line.count('}')
             if brace_depth == 0 and i >= start_line:
                 return i + 1
@@ -1107,7 +1113,7 @@ class NginxAnalyzer(FileAnalyzer):
         in_block = False
         block_pattern = re.compile(r'^' + re.escape(block_name) + r'\s*[\{;]')
 
-        for line in self.lines:
+        for line in self._conf_lines:
             stripped = line.strip()
             if not stripped or stripped.startswith('#'):
                 continue
@@ -1133,7 +1139,7 @@ class NginxAnalyzer(FileAnalyzer):
         """Return lines at the main context (depth 0, outside all blocks)."""
         lines: List[str] = []
         depth = 0
-        for line in self.lines:
+        for line in self._conf_lines:
             stripped = line.strip()
             if not stripped or stripped.startswith('#'):
                 continue

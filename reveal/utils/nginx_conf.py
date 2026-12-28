@@ -11,12 +11,13 @@ The grammar: ``#`` starts a comment unless inside a quoted string; a string is q
 ``'`` or ``"`` and ``\\`` escapes the next character; a directive ends at ``;`` and a block
 opens at ``{`` and closes at the matching ``}``; braces and ``;`` inside a quoted string are
 text. (An unquoted ``{`` in a regex location is not valid nginx; the config must quote it.)
+The body of an OpenResty ``*_by_lua_block`` is Lua, with strings and comments of its own.
 """
 import re
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
 
-CODE, QUOTE, COMMENT = 'code', 'quote', 'comment'
+CODE, QUOTE, COMMENT, LUA = 'code', 'quote', 'comment', 'lua'
 
 
 class ConfBlock(NamedTuple):
@@ -39,22 +40,43 @@ class ConfDirective(NamedTuple):
 _VARIABLE = re.compile(r'\$\{\w+\}')  # its braces open no block
 
 
+_LUA_BLOCK = re.compile(r'\w+_by_lua_block(?:\s+\$\w+)?\s*\{')  # set_by_lua_block names its variable first
+_LUA_TOKEN = re.compile(r'''--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]''', re.DOTALL)
+
+
+def _lua_end(text: str, start: int) -> int:
+    """Where the Lua body that starts at *start* ends: the index of the ``}`` that closes its block, or the end of
+    *text*. A brace in a Lua string or comment closes nothing (BACK-3162)."""
+    depth = 0
+    for token in _LUA_TOKEN.finditer(text, start):
+        depth += (token.group() == '{') - (token.group() == '}')
+        if depth < 0:
+            return token.start()
+    return len(text)
+
+
 _WORD_BREAKS = frozenset(' \t\r\n;{}')  # what a new word follows
 
 
 def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
     """Yield ``(index, char, state)`` for every character: ``CODE``, ``QUOTE`` (text no brace or
-    ``;`` in which is structure: a quoted string, quotes included, or the braces of ``${var}``) or
-    ``COMMENT`` (a ``#`` through the end of the line). As in nginx, a quote or a ``#`` means that
+    ``;`` in which is structure: a quoted string, quotes included, or the braces of ``${var}``),
+    ``COMMENT`` (a ``#`` through the end of the line) or ``LUA`` (the body of a ``*_by_lua_block``). As in nginx, a quote or a ``#`` means that
     only where a word starts: ``it's`` and ``a#b`` are plain text (BACK-3089)."""
     quote = ''
     previous = '\n'  # the start of the text starts a word
     in_comment = escaped = False
     literal = {at for found in _VARIABLE.finditer(text) for at in (found.start() + 1, found.end() - 1)}
+    lua_blocks = {found.start(): found.end() for found in _LUA_BLOCK.finditer(text)}
+    lua_start, lua_end = -1, -1
     for i, ch in enumerate(text):
         word_start = previous in _WORD_BREAKS
         previous = ch
-        if in_comment:
+        if i == lua_start:
+            lua_end = _lua_end(text, i)
+        if i < lua_end:
+            yield i, ch, LUA
+        elif in_comment:
             in_comment = ch != '\n'
             yield i, ch, COMMENT if in_comment else CODE
         elif quote:
@@ -67,6 +89,8 @@ def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
             quote = '' if in_comment else ch
             yield i, ch, COMMENT if in_comment else QUOTE
         else:
+            if word_start:
+                lua_start = lua_blocks.get(i, lua_start)
             yield i, ch, QUOTE if i in literal else CODE
 
 
@@ -74,6 +98,14 @@ def strip_comments(text: str) -> str:
     """*text* without comments, newlines kept so line numbers do not move. A ``#`` inside a
     quoted string stays."""
     return ''.join(ch for _, ch, state in _scan(text) if state != COMMENT)
+
+
+def without_lua(text: str) -> str:
+    """*text* with the Lua in its ``*_by_lua_block`` bodies blanked, every line and column kept: for a reader that takes
+    one line at a time, which cannot see that a line is Lua."""
+    if '_by_lua_block' not in text:
+        return text
+    return ''.join(' ' if state == LUA and ch != '\n' else ch for _, ch, state in _scan(text))
 
 
 def is_balanced(text: str) -> bool:
