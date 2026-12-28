@@ -76,3 +76,4 @@ BACK-3308  regression since 0.136.0, never released: help search keeps two-lette
 BACK-3363  regression since 0.136.0, never released: nginx file audits read --only-failures again
 BACK-3303  regression since 0.136.0, never released: pack --against --content shows a non-UTF-8 file again
 BACK-3312  regression since 0.136.0, never released: run from the home folder, the user plugins load again
+BACK-3446  regression since 0.136.0, never released: components give one answer when a source file is also reachable through a symlink

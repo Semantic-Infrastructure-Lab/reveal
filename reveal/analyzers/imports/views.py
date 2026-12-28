@@ -124,10 +124,18 @@ def _component_members(dir_files: Dict[Path, set]) -> Dict[Path, Path]:
     invocation's spelling, and an unresolved comparison zeroed internal/cohesion for those languages.
     """
     members: Dict[Path, Path] = {}
-    for directory, file_set in dir_files.items():
+    links: List[Tuple[Path, Path]] = []
+    for directory in sorted(dir_files):
         members[directory.resolve()] = directory
-        for f in file_set:
-            members[f.resolve()] = directory
+        for f in sorted(dir_files[directory]):
+            if f.is_symlink():
+                links.append((f, directory))
+            else:
+                members[f.resolve()] = directory
+    # A link and the file it points to resolve to one node. The file's own folder owns it; a link claims only a
+    # target that is not itself scanned. Written last-wins over a set, the owner changed from run to run (BACK-3446).
+    for f, directory in links:
+        members.setdefault(f.resolve(), directory)
     return members
 
 
