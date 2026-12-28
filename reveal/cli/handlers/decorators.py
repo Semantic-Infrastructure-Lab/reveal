@@ -176,19 +176,20 @@ def _finish(lost) -> NoReturn:
     sys.exit(3 if lost else 0)
 
 
-def handle_decorator_stats(path: str):
+def handle_decorator_stats(path: str, args=None):
     """Handle --decorator-stats flag to show decorator usage statistics.
 
     Scans Python files and reports decorator usage across the codebase.
 
     Args:
         path: File or directory path to scan
+        args: The request, whose format a refusal answers in
     """
     target_path = Path(path) if path else Path('.')
 
     if not target_path.exists():
-        print(f"Error: {path} not found", file=sys.stderr)
-        sys.exit(2)
+        from ..routing.declared import refuse_mode
+        refuse_mode(path, f'Error: {path} not found', args)
 
     # Scan files and collect statistics
     decorator_counts, decorator_files, total_files, total_decorated, lost = _scan_python_files(target_path)

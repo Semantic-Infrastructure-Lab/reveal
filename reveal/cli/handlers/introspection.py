@@ -159,20 +159,19 @@ def handle_capabilities(path: str):
     sys.exit(0)
 
 
-def handle_show_ast(path: str, max_depth: int = 10):
+def handle_show_ast(path: str, max_depth: int = 10, args=None):
     """Handle --show-ast flag.
 
     Displays the tree-sitter AST for a file.
     """
-    if path is None:
-        print("Usage: reveal <file> --show-ast", file=sys.stderr)
-        sys.exit(2)
+    from ..routing.declared import refuse_mode
     from ...introspection import AstUnavailable, show_ast
+    if path is None:
+        refuse_mode('.', 'Usage: reveal <file> --show-ast', args)
     try:
         print(show_ast(path, max_depth=max_depth))
     except AstUnavailable as error:
-        print(f'Error: {error}', file=sys.stderr)
-        sys.exit(error.exit_code)
+        refuse_mode(path, f'Error: {error}', args, exit_code=error.exit_code)
     sys.exit(0)
 
 

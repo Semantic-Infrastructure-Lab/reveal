@@ -526,7 +526,7 @@ _SPECIAL_MODES: List[Tuple[str, Callable[[Any], Any]]] = [
     ('language_info', lambda a: handle_language_info(a.language_info)),
     ('explain_file', lambda a: handle_explain_file(a.path, a.verbose)),
     ('capabilities', lambda a: handle_capabilities(a.path)),
-    ('show_ast', lambda a: handle_show_ast(a.path)),
+    ('show_ast', lambda a: handle_show_ast(a.path, args=a)),
     ('agent_help', lambda a: handle_agent_help()),
     ('rules', lambda a: handle_rules_list(__version__, getattr(a, 'all', False), a.format)),
     ('profiles', lambda a: handle_profiles_list()),
@@ -534,7 +534,7 @@ _SPECIAL_MODES: List[Tuple[str, Callable[[Any], Any]]] = [
     ('explain', lambda a: handle_explain_rule(a.explain)),
     ('list_schemas', lambda a: handle_list_schemas()),
     ('discover', lambda a: handle_discover(getattr(a, 'all', False))),
-    ('decorator_stats', lambda a: handle_decorator_stats(a.path)),
+    ('decorator_stats', lambda a: handle_decorator_stats(a.path, a)),
     ('stdin', lambda a: handle_stdin_mode(a, handle_file, run_contained)),  # its routes keep their own ledgers
     ('disable_breadcrumbs', lambda a: disable_breadcrumbs_permanently()),
 ]
@@ -606,22 +606,20 @@ def _handle_at_file(file_path: str, args):
     Similar to --stdin but reads from a file instead of stdin.
     """
     from pathlib import Path
+    from .cli.routing.declared import refuse_mode
 
     path = Path(file_path)
     if not path.exists():
-        print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(2)
+        refuse_mode(f'@{file_path}', f'Error: File not found: {file_path}', args)
 
     try:
         with open(path, 'r', encoding='utf-8') as f:
             lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
     except (OSError, ValueError) as e:  # unreadable or not UTF-8
-        print(f"Error reading {file_path}: {failure_of(e).cause}", file=sys.stderr)
-        sys.exit(3)
+        refuse_mode(f'@{file_path}', f'Error reading {file_path}: {failure_of(e).cause}', args, exit_code=3)
 
     if not lines:
-        print(f"Error: No URIs found in {file_path}", file=sys.stderr)
-        sys.exit(2)
+        refuse_mode(f'@{file_path}', f'Error: No URIs found in {file_path}', args)
 
     # `reveal @list` is `reveal --stdin < list`: one path for both, so a URI that fails
     # is reported and counted the same way (BACK-1556; this had its own copy that

@@ -411,6 +411,16 @@ def path_read_refusal(target: str, text: str, args, *, exit_code: int = 2, error
                   request_error=error if isinstance(error, RequestValidationError) else None)
 
 
+def refuse_mode(target: str, text: str, args, *, exit_code: int = 2) -> NoReturn:
+    """Refuse a mode of the main command that reads one path outside the file route (``--show-ast``, ``--decorator-stats``,
+    an ``@FILE`` list): *text* on stderr, the path read's document in JSON, exit *exit_code* (3: it could not be read)
+    (BACK-3163)."""
+    from ...utils.results import FailureCause
+    path_read_refusal(target, text, argparse.Namespace() if args is None else args, exit_code=exit_code,
+                      cause=FailureCause.ANALYSIS if exit_code == 3 else FailureCause.INVALID_REQUEST).emit()
+    sys.exit(exit_code)  # emit exits; this is the exit if it did not
+
+
 def _path_read_answer(target: str, args) -> str:
     from ...nav_params import ELEMENT_ANSWER, element_request_given
     element = getattr(args, 'element', None)
