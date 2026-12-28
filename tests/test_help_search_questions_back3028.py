@@ -5,8 +5,12 @@ callers of load in src' found nothing. The questions below are a fixed set of ou
 of them was mapped to a reveal command (the first-call study's question set); each names the page that answers it.
 Done when each finds its page in the top 3 and a nonsense query finds nothing. One question is a recorded miss."""
 
+import json
+import re
+
 import pytest
 
+from conftest import _run_reveal_direct
 from reveal.adapters import help_search
 from reveal.adapters.help import HelpAdapter
 
@@ -87,3 +91,24 @@ def test_the_option_text_states_the_rule_the_search_applies():
 
 def test_a_path_extension_is_not_a_query_word():
     assert help_search.stems('effects of load in src/storage.py') == ['effect', 'load', 'src', 'storage']
+
+
+@pytest.mark.parametrize('query, held', [('.js', 'js'), ('.go', 'go'), ('c', 'c'), ('R', 'r'), ('C++', 'c'), ('the .py', 'py'), ('.js .ts', 'js'),
+                                         ('up', 'up'), ('ci', 'ci')])
+def test_a_query_of_small_words_only_is_searched_as_typed(query, held):
+    # BACK-3308: a single letter (the languages C and R) and a two-letter extension weigh nothing beside other words,
+    # but as the whole query they were dropped too, and the answer was "No matches" with nothing said.
+    run = _run_reveal_direct('help', '--match', query, '--limit', '0', '--format', 'json')
+    answer = json.loads(run.stdout)
+    assert run.returncode == 0 and answer['count'] > 0, f'{query!r} found nothing'
+    assert any(re.search(rf'\b{held}\b', hit['snippet'].lower()) for hit in answer['hits'])
+
+
+@pytest.mark.parametrize('question, without', [
+    ('tell us which files changed', 'tell which files changed'),
+    ('look up the callers', 'look the callers'),
+    ('compare main vs feature', 'compare main feature'),
+])
+def test_a_two_letter_filler_word_weighs_nothing_in_a_question(question, without):
+    # Kept as a name (BACK-3308), "us" is rare in the help and outweighed the words that say what is asked.
+    assert _pages(question, 0) == _pages(without, 0) != []
