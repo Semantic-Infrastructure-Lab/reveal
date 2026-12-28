@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, Any, cast
 
 from ...utils.path_utils import failure_of, resolve_project_root
-from ...utils.query_eval import matches_all_filters
+from ...utils.query_eval import matches_all_filters, value_at
 from .issue_count import DEPRECATED_FIELDS
 
 logger = logging.getLogger(__name__)
@@ -203,16 +203,7 @@ def field_value(stats: Dict[str, Any], field: str) -> Any:
     """
     field_path = _FIELD_ALIASES.get(field, field)
     field_path = DEPRECATED_FIELDS.get(field_path, field_path)  # BACK-1884: the old name still answers
-
-    # Navigate nested structure
-    value = stats
-    for part in field_path.split('.'):
-        if isinstance(value, dict) and part in value:
-            value = value[part]
-        else:
-            return None
-
-    return value
+    return value_at(stats, field_path)
 
 
 def matches_filters(stats: Dict[str, Any], query_filters: list) -> bool:

@@ -6,7 +6,7 @@ Progressive disclosure for Git repositories with token-efficient output.
 import os
 from pathlib import Path
 
-from typing import Dict, Any, List, Optional, Set, Tuple, Union
+from typing import Dict, Any, List, Optional, Tuple, Union
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ...errors import MissingResourceError, NotApplicableError, RequestValidationError
@@ -15,10 +15,8 @@ from ...utils.query import (
     parse_result_control,
     ResultControl
 )
-from ...utils.query_eval import fields_to_find, find_unknown_filter_fields
 from ...utils.query_binding import bound_constructor_params
-from ...utils.query_parser import parse_where_filters, ResourceSpec, param_cli_flags, param_schema, QueryParams, filter_expression, mark_query_keys, peek_query_items, query_key
-from ...utils.results import note_warning
+from ...utils.query_parser import parse_where_filters, ResourceSpec, param_cli_flags, param_schema, QueryParams, filter_expression, mark_query_keys, peek_query_items
 from ...utils.time_window import resolve_today
 
 # Import modular components
@@ -317,8 +315,6 @@ class GitAdapter(ResourceAdapter):
         """
         result_control_parts = []
         filter_parts = []
-        self._filter_keys = []  # the user's keys behind filter_parts, for warnings
-        self._operator_keys: Set[str] = set()  # those written with their operator (`authr~`, `!email`)
 
         # Routing a key is not reading it (BACK-1537): each key counts as used where it is
         # applied -- result control when a view reads the ResultControl, operational keys
@@ -341,16 +337,12 @@ class GitAdapter(ResourceAdapter):
             # to alias into; only date>= existed before this)
             elif k in ('since', 'until'):
                 filter_parts.append(f"date{'>' if k == 'since' else '<'}={resolve_today(v)}")
-                self._filter_keys.append(k)
                 mark_query_keys(self.query, k)  # the filter parser records 'date'
             # Filter parameters (a key may already end with its operator: author~, date>). A part
             # with no '=' (`date>D`, `email!~x`) is a bare key; filter_expression keeps `=True` out
             # of its value (BACK-2213, BACK-2277).
             else:
                 filter_parts.append(filter_expression(k, v))
-                self._filter_keys.append(query_key(k))
-                if query_key(k) != k:
-                    self._operator_keys.add(query_key(k))
 
         return result_control_parts, filter_parts
 
@@ -430,8 +422,6 @@ class GitAdapter(ResourceAdapter):
         self._initialize_result_control(result_control_parts)
         self._initialize_query_filters(filter_parts)
 
-        self._unknown_filter_fields = self._find_unknown_filter_fields()
-
     def _join_address_ref(self, value: str) -> None:
         """``--ref``/``?ref=`` and the resource's ``@REF`` are one setting (COMMAND_MODEL "Conflicting values", ruling
         Q5): equal values are one, different values are an invalid request naming both."""
@@ -439,30 +429,6 @@ class GitAdapter(ResourceAdapter):
             raise RequestValidationError(f'ref {value} conflicts with @{self._address_ref} in the resource: the ref is '
                                          'set twice with different values; give it once')
         self.ref = value
-
-    def _find_unknown_filter_fields(self) -> List[str]:
-        """Filter fields written with an operator that no commit record has (BACK-2309).
-
-        BACK-909 warns about a bare key (`?authr`, `?authr=x`) and skips a key that carries its
-        operator (`authr~=x`), which compared None on every commit and answered 0 silently.
-        Every record has every field of ``commits.COMMIT_FIELDS``, so that tuple answers
-        ``find_unknown_filter_fields`` for the whole history (an absence filter, `!authr`, is
-        not a typo: ``fields_to_find``).
-        """
-        fields = fields_to_find(qf for qf in self.query_filters if qf.field in self._operator_keys)
-        return find_unknown_filter_fields([commits.COMMIT_FIELDS], fields, lambda known, field: field in known)
-
-    def _unknown_filter_field_warning(self) -> Optional[Dict[str, Any]]:
-        """The ``unknown_filter_field`` warning, shaped as metrics:// and json:// shape it, or None."""
-        if not self._unknown_filter_fields:
-            return None
-        fields = ', '.join(f"'{field}'" for field in self._unknown_filter_fields)
-        return {
-            'type': 'unknown_filter_field',
-            'message': (f"Filter field(s) {fields} are not fields of a commit, so every commit "
-                        f"compares a missing value -- this may be a typo. Fields: "
-                        f"{', '.join(commits.COMMIT_FIELDS)}"),
-        }
 
     @staticmethod
     def _parse_resource_string(resource: str, *, inline_query=True, literal_paths=False) -> Dict[str, Any]:
@@ -614,9 +580,8 @@ class GitAdapter(ResourceAdapter):
         return git_subpath
 
     def get_structure(self) -> Dict[str, Any]:
-        """The view of :meth:`_view_structure`, with the filter fields no commit has."""
+        """The view of :meth:`_view_structure`, with repository paths as the caller spells them."""
         result = self._view_structure()
-        note_warning(result, self._unknown_filter_field_warning())
         result = qualify_source_evidence(portable_repository_paths(result, self.path))
         return apply_aggregate_rows(result, self.aggregate_control)
 

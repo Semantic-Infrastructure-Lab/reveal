@@ -142,9 +142,10 @@ def test_a_bare_timestamp_is_a_declared_presence_filter(repo, capsys):
 
 def test_the_known_fields_are_the_commit_record_fields(repo):
     import pygit2
-    from reveal.adapters.git.commits import COMMIT_FIELDS, format_commit
+    from reveal.adapters.git.commits import format_commit
+    from reveal.adapters.git.params import COMMIT_FILTER_FIELDS
     commit = pygit2.Repository(str(repo)).head.peel()
-    assert tuple(format_commit(commit)) == COMMIT_FIELDS
+    assert {*format_commit(commit), 'content'} == set(COMMIT_FILTER_FIELDS)  # content is the diff search
 
 
 # A year, month or day names the whole period, for equality too.

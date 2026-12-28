@@ -4,38 +4,12 @@ from typing import Any, List, Dict, Optional
 
 from ...utils.query import ResultControl, unknown_sort_field_warning
 from ...utils.query_control import sort_failed_warning, sort_nulls_last
-from ...utils.query_eval import matches_all_filters
-
-
-def get_field_value(obj: Any, field: str) -> Any:
-    """Get field value from JSON object, supporting nested paths.
-
-    Args:
-        obj: JSON object (dict)
-        field: Field name, supports dot notation (e.g., 'user.name')
-
-    Returns:
-        Field value or None if not found
-    """
-    if not isinstance(obj, dict):
-        return None
-
-    # Support nested field access with dot notation
-    parts = field.split('.')
-    current = obj
-
-    for part in parts:
-        if isinstance(current, dict) and part in current:
-            current = current[part]
-        else:
-            return None
-
-    return current
+from ...utils.query_eval import matches_all_filters, value_at
 
 
 def filter_array(arr: List[Any], query_filters: list) -> List[Any]:
-    """The elements of *arr* that match every filter; a field is read as ``get_field_value`` reads it."""
-    return [item for item in arr if matches_all_filters(item, query_filters, get_field_value)]
+    """The elements of *arr* that match every filter; a field is a dotted path (``user.name``)."""
+    return [item for item in arr if matches_all_filters(item, query_filters, value_at)]
 
 
 def apply_result_control(

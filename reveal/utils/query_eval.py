@@ -159,6 +159,18 @@ def presence_matches(op: str, field_value: Any) -> Optional[bool]:
     return empty if op == '!' else not empty
 
 
+ABSENT = object()  # what ``value_at`` answers for a record without the field, where null has to be told apart
+
+
+def value_at(record: Any, path: str, default: Any = None) -> Any:
+    """The value at a dotted *path* of nested mappings (``user.name``), or *default* where a part is missing."""
+    for part in path.split('.'):
+        if not isinstance(record, dict) or part not in record:
+            return default
+        record = record[part]
+    return record
+
+
 def _item_field(item: Mapping[str, Any], field: str) -> Any:
     return item.get(field)
 

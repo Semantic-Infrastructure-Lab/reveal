@@ -2,9 +2,8 @@
 import datetime
 import os
 
-from reveal.adapters.json.queries import get_field_value, matches_all_filters
 from reveal.adapters.markdown import MarkdownQueryAdapter
-from reveal.utils.query_eval import compare_values
+from reveal.utils.query_eval import compare_values, matches_all_filters, value_at
 from reveal.utils.query_parser import parse_query_filters
 
 
@@ -23,7 +22,7 @@ def test_json_missing_field_filter():
     items = [{'n': 'zed'}, {'n': 'bob', 'tags': ['a']}, {'n': 'x', 'tags': ''}]
     filters = parse_query_filters('!tags', record=False)
     got = [i['n'] for i in items
-           if matches_all_filters(i, filters, get_field_value)]
+           if matches_all_filters(i, filters, value_at)]
     assert got == ['zed', 'x']
 
 

@@ -330,11 +330,6 @@ def disclose_timeline_cut(result: Any, walk: HistoryWalk) -> None:
     walk.disclose(result, 'commits', hint=AGGREGATE_INPUT_HINT)
 
 
-# The fields of the record format_commit builds, in its order: what every git:// commit filter
-# reads, so a filter on any other field is a typo (BACK-2309). A test pins the two together.
-COMMIT_FIELDS = ('hash', 'author', 'email', 'date', 'timestamp', 'message')
-
-
 def commit_time_text(timestamp: int) -> str:
     """A commit time as git:// writes it: the wall-clock time of the machine running reveal and its UTC
     offset, ``2026-01-03 04:00:00 -0800``. Without the offset a reader comparing it with the commit's own
