@@ -96,17 +96,54 @@ def test_a_changed_file_is_checked_whatever_its_name(repo, name, command):
     assert done.returncode == 1
 
 
-@pytest.mark.parametrize('command', [('check', '--changed')])
-def test_a_diff_git_cannot_compute_is_incomplete_not_clean(repo, command):
+# Settings a git config can hold that change what `git diff` prints. None may change which files are read.
+_DIFF_SETTINGS = ['diff.relative=true', 'color.ui=always', 'core.quotePath=true', 'diff.noprefix=true', 'diff.renames=false']
+
+
+@pytest.mark.parametrize('setting', _DIFF_SETTINGS)
+def test_a_git_setting_does_not_change_what_a_range_names(repo, setting):
+    (repo / 'sub').mkdir()
+    (repo / 'sub' / 'caf\u00e9.py').write_text('x = 1\n', encoding='utf-8')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'one')
+    (repo / 'sub' / 'caf\u00e9.py').write_text(BARE_EXCEPT, encoding='utf-8')
+    git(repo, 'commit', '-qam', 'two')
+    git(repo, 'config', *setting.split('='))
+    done = reveal(repo / 'sub', 'check', '.', '--changed', 'HEAD~1..HEAD')
+    assert done.returncode == 1 and 'B001' in done.stdout, done.stdout + done.stderr
+    pack = reveal(repo / 'sub', 'pack', '.', '--against', 'HEAD~1', '--format', 'json')
+    assert json.loads(pack.stdout)['meta']['changed_files_count'] == 1, pack.stdout + pack.stderr
+
+
+@pytest.fixture
+def unrelated(repo):
+    """main and other share no commit, so git has no merge base to compare from."""
     (repo / 'a.py').write_text('x = 1\n', encoding='utf-8')
     git(repo, 'add', '.')
     git(repo, 'commit', '-qm', 'one')
     git(repo, 'checkout', '-q', '--orphan', 'other')
     git(repo, 'commit', '-qm', 'unrelated')
     assert subprocess.run(['git', 'diff', '--name-only', 'main...other'], cwd=repo, capture_output=True).returncode == 128
-    done = reveal(repo, *command, 'main...other')
-    assert done.returncode == 3, done.stdout + done.stderr
-    assert 'no merge base' in done.stdout + done.stderr
+    return repo
+
+
+# The two commands that ask git for the changed files; the last two rows are requests git can refuse outright.
+@pytest.mark.parametrize('command, code, exit_code', [
+    (('check', '.', '--changed', 'main...other'), 'analysis', 3),
+    (('pack', '.', '--against', 'main'), 'adapter_error', 3),
+    (('check', '.', '--changed', 'main..nosuch'), 'invalid_request', 2),
+    (('pack', '.', '--against', 'nosuch'), 'invalid_request', 2),
+])
+def test_a_range_git_cannot_list_is_one_failed_answer(unrelated, command, code, exit_code):
+    text = reveal(unrelated, *command)
+    assert text.returncode == exit_code and not text.stdout, text.stdout + text.stderr
+    assert ('no merge base' if exit_code == 3 else 'nosuch') in text.stderr and 'Traceback' not in text.stderr
+    done = reveal(unrelated, *command, '--format', 'json')
+    assert done.returncode == exit_code, done.stdout + done.stderr
+    assert done.stdout, 'no document: ' + done.stderr
+    document = json.loads(done.stdout)
+    assert document['type'] == command[0] and document['error'] in done.stderr
+    assert [e['code'] for e in document['meta']['errors']] == [code]
 
 
 # -- BACK-3158: git views read git's own diff -----------------------------------------------
