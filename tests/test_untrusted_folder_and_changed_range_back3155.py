@@ -116,6 +116,52 @@ def test_a_git_setting_does_not_change_what_a_range_names(repo, setting):
 
 
 @pytest.fixture
+def renamed(repo):
+    """HEAD~1..HEAD renames old.py to new.py and changes it, and changes kept.py in place."""
+    (repo / 'old.py').write_text(''.join(f'x{n} = {n}\n' for n in range(40)), encoding='utf-8')
+    (repo / 'kept.py').write_text('x = 1\n', encoding='utf-8')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'one')
+    git(repo, 'mv', 'old.py', 'new.py')
+    with open(repo / 'new.py', 'a', encoding='utf-8') as moved:
+        moved.write(BARE_EXCEPT)
+    (repo / 'kept.py').write_text(BARE_EXCEPT, encoding='utf-8')
+    git(repo, 'commit', '-qam', 'two')
+    return repo
+
+
+@pytest.mark.parametrize('change', ['in place', 'with a rename'])
+def test_the_changed_files_of_a_partial_clone_are_listed_without_the_objects_it_lacks(renamed, tmp_path, change):
+    """git compares two files' text only to call them one renamed file, and a partial clone does not have the old text."""
+    if change == 'in place':
+        (renamed / 'kept.py').write_text('y = 1\n' + BARE_EXCEPT, encoding='utf-8')
+        git(renamed, 'commit', '-qam', 'three')
+    git(renamed, 'config', 'uploadpack.allowFilter', 'true')
+    git(tmp_path, 'clone', '-q', '--filter=blob:none', renamed.as_uri(), 'partial')
+    missing = subprocess.run(['git', 'rev-list', '--objects', '--missing=print', 'HEAD'], cwd=tmp_path / 'partial',
+                             capture_output=True, encoding='utf-8', check=True).stdout
+    assert '\n?' in missing, 'the clone lacks no object, so it shows nothing'
+    for command in (['check', '.', '--changed', 'HEAD~1..HEAD'], ['pack', '.', '--against', 'HEAD~1']):
+        whole, partial = (reveal(cwd, *command, '--format', 'json') for cwd in (renamed, tmp_path / 'partial'))
+        assert partial.returncode == whole.returncode == (1 if command[0] == 'check' else 0), partial.stdout + partial.stderr
+        whole, partial = json.loads(whole.stdout), json.loads(partial.stdout)
+        if command[0] == 'check':
+            assert [f['file'] for f in partial['files']] == [f['file'] for f in whole['files']]
+            assert partial['scope']['changed'] == whole['scope']['changed']
+        else:
+            counts = ('changed_files_count', 'changed_files_not_candidates')
+            assert [partial['meta'].get(key) for key in counts] == [whole['meta'].get(key) for key in counts]
+
+
+@pytest.mark.parametrize('setting', ['true', 'false', 'copies'])
+def test_a_renamed_file_is_its_old_and_its_new_name_whatever_git_is_set_to(renamed, setting):
+    git(renamed, 'config', 'diff.renames', setting)
+    meta = json.loads(reveal(renamed, 'pack', '.', '--against', 'HEAD~1', '--format', 'json').stdout)['meta']
+    # new.py and kept.py can be packed; old.py is a changed path that is gone.
+    assert (meta['changed_files_count'], meta.get('changed_files_not_candidates')) == (2, 1)
+
+
+@pytest.fixture
 def unrelated(repo):
     """main and other share no commit, so git has no merge base to compare from."""
     (repo / 'a.py').write_text('x = 1\n', encoding='utf-8')
