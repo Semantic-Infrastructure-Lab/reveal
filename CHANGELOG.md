@@ -24,6 +24,11 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 - **`reveal calls --uncalled` / `?uncalled` and `--type` / `?type=` are removed.** They exit 2: use `--callers NAME` for one function, and your language's own dead-code tool for a project-wide list. Bare-name matching measured too imprecise to list candidates. The `.reveal.yaml` key `adapters.calls.entry_points.decorators`, read only by that answer, no longer has an effect (BACK-2200).
 - **The MCP tools `reveal_query`, `reveal_trace` and `reveal_review`, `reveal review` and `api.element(..., element_type=)` are removed** (BACK-2939). The server lists eight tools; `reveal_run` takes every command line the three took (`reveal_run(['calls', PATH, '--callees', 'FUNC'])`, `reveal_run(['check', '--changed', RANGE])`). `reveal review` exits 2 naming `reveal check --changed RANGE` and `reveal diff`. `api.element(PATH, NAME, element_type=KIND)` raises `UnsupportedOverrideError` (a `TypeError`) naming `api.element(PATH, NAME)`.
 
+### Security
+
+- `reveal health` on a `ssl://`, `domain://`, `mysql://` or `sqlite://` target no longer runs Python files from the current directory: a file there named like a standard module (`argparse.py`) was imported, so checking a database from inside an untrusted folder ran that folder's code (BACK-3155).
+- `reveal git FILE --view diff` and `--view history --where 'content~=TEXT'` no longer run a diff program or text converter named in a git config, which a copied repository can bring with it (BACK-3158).
+
 ### Behavior changes
 
 - **Quality scores tell apart files with many findings.** The penalty for findings stopped at 40, so such files all scored 60.0 (46 of 67 hotspots on reveal's own source). Past 40 it now keeps rising slowly, to at most 60: those files score lower than before, and no score rises (BACK-3087).
@@ -71,6 +76,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 - **`mysql://HOST/tables` and `/indexes` are whole.** Both stopped at 50 rows and reported 50 as the count. JSON now lists every row, alerts cover every table, and text prints 50 and says how many more (BACK-1382).
 
 ### Fixed
+
+- `reveal check --changed RANGE` exits 3 and says why when git cannot list the changed files (no merge base, a timeout, git missing), where it reported 0 changed files and could exit 0; it now checks changed files whose names hold non-ASCII characters or start with a space, so a gate that passed can fail. `reveal check DIR` answers when the directory holds a link to a Python file outside the project, where it stopped with a traceback and exit 1 (BACK-3157, BACK-3156).
 
 - **Wrong answers on real repositories.** `overview`, `pack` and `imports --scope path` keep a package folder's absolute imports (BACK-3098). A Scala range stops at its own code (BACK-3099). An element read from a recovered parse says so, `meta.parse_recovered` (BACK-3100). `S001` skips `${{ }}` values, Maven coordinates and sentences (BACK-3101). A Ruby file that only uses a constant is not its home (BACK-3102), a widget's `.option()` is no CLI argument (BACK-3103), and `No callers found` names the languages it reads only in part (BACK-3107).
 - **`calls` lists a caller inside a C#, Kotlin, Swift or PHP property accessor:** the property, `caller_kind: accessor` (BACK-3142). A name that is not found names the languages read only in part (BACK-3134). `ast` "called by" finds `$this->g`, `S::new`, `new A` and C++ members, and `json.load` inside `load` is no call to itself (BACK-3145, BACK-3128). `diff` names the small edits it leaves out (BACK-3110).
