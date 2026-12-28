@@ -792,7 +792,7 @@ fan-in`) is replaced by `--sort=-fan-in`, `top=N` by `--limit N`, `verbose` by `
 `--depth`, `--since` or `--until`: they exit 2.
 
 **Where an answer is resolved**: at the project root the shared climb finds (`--root`,
-`.reveal.yaml` `root: true`, the nearest package marker, the VCS root, else the requested directory),
+`root: true` in `.reveal.yaml` or `pyproject.toml` `[tool.reveal]`, the nearest package marker, the VCS root, else the requested directory),
 through the shared resolution cascade (also behind `--importers`: direct, PHP `define()` constants, namespaces,
 members, Swift modules, Ruby Zeitwerk naming). Rows are the requested path's files; importers come from
 anywhere under the root, so `reveal imports pkg --sort=-fan-in` counts `tests/` and `scripts/` importers of

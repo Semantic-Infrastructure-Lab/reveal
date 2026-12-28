@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path, PurePath
 from typing import (
-    Any, Callable, Collection, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, List, Sequence, Set, Tuple,
+    Any, BinaryIO, Callable, Collection, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, List, Sequence, Set, Tuple,
     Union,
 )
 
@@ -29,6 +29,7 @@ from ..defaults import (
 )
 from ..reveal_types import FailureRecord, PathFailure, WarningEntry
 from .causes import failure_cause
+from .env_settings import env_on, env_text
 from .posix import to_posix  # noqa: F401 -- the one path serializer, kept importable from here
 from .request_cache import register_request_cache
 from ..registry import _is_cpp_header_content, display_name_for_extension, file_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
@@ -1729,13 +1730,20 @@ _VCS_ROOT_MARKERS = ['.git']
 _JS_WORKSPACE_ROOT_FILES = ['lerna.json', 'pnpm-workspace.yaml']
 
 
-def reveal_yaml_is_root(config_file: Path) -> bool:
-    """True if the ``.reveal.yaml`` at *config_file* declares ``root: true``.
+# The files a directory can declare its settings in, in the order the config loader reads them.
+PROJECT_CONFIG_FILES = ('.reveal.yaml', 'pyproject.toml')
+
+
+def config_file_is_root(config_file: Path) -> bool:
+    """True if *config_file* declares ``root: true``: a ``.reveal.yaml``, a ``pyproject.toml``
+    (``[tool.reveal] root = true``) or the YAML file ``REVEAL_CONFIG`` names (BACK-3262).
 
     Standalone (no ``RevealConfig`` dependency) so ``path_utils`` stays free of
-    a ``config`` import and ``config.py`` can delegate to it without creating a
+    a ``config`` import and ``config.py`` can call it without creating a
     ``path_utils → config → path_utils`` cycle (BACK-612). This is the single
-    definition of what ``root: true`` means across reveal.
+    definition of what ``root: true`` means across reveal: the config loader's walk
+    stops where it says so. Only the boolean counts; another value is a schema
+    failure the loader reports as ignored.
 
     Memoized on (path, mtime, size): project-root resolution runs once per
     checked file for every project-scoped rule, and re-parsing the same YAML
@@ -1746,41 +1754,62 @@ def reveal_yaml_is_root(config_file: Path) -> bool:
         stat = os.stat(config_file)
     except OSError:
         return False
-    return _reveal_yaml_root_flag(str(config_file), stat.st_mtime_ns, stat.st_size)
+    return _root_flag(str(config_file), stat.st_mtime_ns, stat.st_size)
 
 
 @functools.lru_cache(maxsize=256)
-def _reveal_yaml_root_flag(config_file: str, mtime_ns: int, size: int) -> bool:
+def _root_flag(config_file: str, mtime_ns: int, size: int) -> bool:
+    try:
+        with open(config_file, 'rb') as f:
+            settings = _read_settings(os.path.basename(config_file), f)
+    except (OSError, ValueError):  # unreadable, or not UTF-8, TOML or YAML: the loader discloses it
+        return False
+    return isinstance(settings, dict) and settings.get('root') is True
+
+
+def _read_settings(name: str, file: BinaryIO) -> Any:
+    """The reveal settings in an open config file; ValueError when it does not parse."""
+    if name == 'pyproject.toml':
+        import tomllib
+        tool = tomllib.load(file).get('tool')
+        return tool.get('reveal') if isinstance(tool, dict) else None
     try:
         import yaml
     except ImportError:
-        return False
+        return None
     try:
-        with open(config_file, encoding='utf-8') as f:
-            data = yaml.safe_load(f) or {}
-        return bool(isinstance(data, dict) and data.get('root'))
-    except (OSError, getattr(yaml, 'YAMLError', Exception)):
-        return False
+        return yaml.safe_load(file.read().decode('utf-8'))
+    except yaml.YAMLError as exc:
+        raise ValueError('not YAML') from exc
+
+
+def _selected_config_root() -> Optional[Path]:
+    """The folder of the file ``REVEAL_CONFIG`` names, when that file is read and declares ``root: true``.
+    It is a project's root only for a target below it."""
+    selected = env_text('REVEAL_CONFIG')
+    if selected is None or env_on('REVEAL_NO_CONFIG'):
+        return None
+    config_file = Path(os.path.abspath(selected))
+    return config_file.parent if config_file_is_root(config_file) else None
 
 
 def _probe(marker: Path) -> bool:
     """Whether a root marker is there. A directory the user cannot read holds no marker reveal can
-    use (``reveal_yaml_is_root`` already reads an unstat-able ``.reveal.yaml`` as no root):
+    use (``config_file_is_root`` already reads an unstat-able file as no root):
     ``Path.exists`` raised PermissionError there, and ``reveal UNREADABLE_DIR`` crashed (BACK-3015).
     The walk that then lists the directory discloses the loss itself."""
     return os.path.exists(marker)
 
 
 def _has_reveal_root_marker(directory: Path) -> bool:
-    """Tier 0: *directory* holds a ``.reveal.yaml`` declaring ``root: true`` —
+    """Tier 0: *directory* holds a config file declaring ``root: true`` —
     an explicit, language-agnostic root declaration that beats every *inferred*
     package/VCS marker. The consistent way to pin a root the heuristics can't
     reach: a C/C++ tree whose only build file is a ``Makefile``/``CMakeLists``
     (no package marker), or any project checked out under a larger repo, where
     the VCS tier would otherwise promote a distant ancestor ``.git``.
     """
-    config_file = directory / '.reveal.yaml'
-    return _probe(config_file) and reveal_yaml_is_root(config_file)
+    return any(config_file_is_root(directory / name) for name in PROJECT_CONFIG_FILES)
 
 
 def _has_package_marker(directory: Path) -> bool:
@@ -1879,7 +1908,8 @@ def resolve_project_root(
 
     * **-1** ``root_override`` — a validated, per-invocation pin (depends://'s
       ``?root=``); callers with no such lever pass ``None``.
-    * **0** ``.reveal.yaml root:true`` (``honor_reveal_root``).
+    * **0** ``root: true`` in a directory's ``.reveal.yaml`` or ``pyproject.toml`` ``[tool.reveal]``, or in the
+      file ``REVEAL_CONFIG`` names, whose folder it then is (``honor_reveal_root``).
     * **1** nearest package/build marker (``use_package_markers``) — for a JS/TS
       match specifically, climbs further to an ancestor explicitly declaring
       lerna/pnpm/npm workspace membership if one exists (BACK-698), since that
@@ -1902,12 +1932,13 @@ def resolve_project_root(
     # Path('.') or Path('pkg') never saw a marker above the cwd (BACK-2572). A relative target
     # gets its root back relative to the cwd ('..'), as imports:// prints it.
     anchor = start if start.is_absolute() else Path(os.path.abspath(start))
-    key = (anchor, honor_reveal_root, use_package_markers, use_vcs)
+    selected_root = _selected_config_root() if honor_reveal_root else None
+    key = (anchor, honor_reveal_root, use_package_markers, use_vcs, selected_root)
     try:
         root = _marker_root_cache[key]
     except KeyError:
         root = _marker_root_cache[key] = _marker_root(
-            anchor, honor_reveal_root, use_package_markers, use_vcs)
+            anchor, honor_reveal_root, use_package_markers, use_vcs, selected_root)
     if root is not None and not start.is_absolute():
         root = Path(os.path.relpath(root))
     if root is None and python_init_chain:
@@ -1915,19 +1946,20 @@ def resolve_project_root(
     return root
 
 
-# start directory + tier flags -> marker-based root (or None). Every file in a
+# start directory + tier flags + REVEAL_CONFIG's own root -> marker-based root (or None). Every file in a
 # directory resolves to the same root, so a scan over N files in one directory
 # climbed N times (BACK-1878). Cleared per request in a long-lived server
 # (register_request_cache below); a one-shot CLI run is its own request.
-_marker_root_cache: Dict[Tuple[Path, bool, bool, bool], Optional[Path]] = {}
+_marker_root_cache: Dict[Tuple[Path, bool, bool, bool, Optional[Path]], Optional[Path]] = {}
 
 
 def _marker_root(start: Path, honor_reveal_root: bool, use_package_markers: bool,
-                 use_vcs: bool) -> Optional[Path]:
+                 use_vcs: bool, selected_root: Optional[Path] = None) -> Optional[Path]:
     """Tiers 0-2 of :func:`resolve_project_root` (the marker climbs), from directory *start*."""
     climb = _SharedClimb(start)
     if honor_reveal_root:
-        reveal_root = climb.first(_has_reveal_root_marker)
+        reveal_root = climb.first(lambda directory: _has_reveal_root_marker(directory) or (
+            selected_root is not None and _probe(directory) and os.path.samefile(directory, selected_root)))
         if reveal_root is not None:
             return reveal_root
     vcs_root = climb.first(_has_vcs_marker)

@@ -143,7 +143,7 @@ exact even when `failed_files` is positive. Existing scan-ceiling accounting and
 healthy cache reuse keep their policies.
 
 **Scope and ceiling:** the project root is resolved like I002's: a `.reveal.yaml`
-with `root: true`, else the nearest package marker (`pyproject.toml`, `setup.py`,
+with `root: true` (or `[tool.reveal] root = true` in `pyproject.toml`), else the nearest package marker (`pyproject.toml`, `setup.py`,
 `setup.cfg`, `package.json`, `go.mod`, `Cargo.toml`, `pom.xml`, `composer.json`, …),
 else the git root, else the file's own directory (no index is built when that
 directory is the temp dir, `$HOME` or `/`). To widen or narrow the scope, put

@@ -3,13 +3,14 @@
 import tempfile
 import pytest
 from pathlib import Path, PureWindowsPath
+from reveal.utils import path_utils
 from reveal.utils.path_utils import (
     find_file_in_parents,
     search_parents,
     search_parents_within_ceiling,
     find_project_root,
     resolve_project_root,
-    reveal_yaml_is_root,
+    config_file_is_root,
     detect_non_python_language,
     to_posix,
     to_relative_display,
@@ -551,7 +552,7 @@ class TestResolveProjectRoot:
 
         assert resolve_project_root(target) == tmp_path
 
-    def test_reveal_yaml_is_root_helper(self, tmp_path):
+    def test_config_file_is_root_helper(self, tmp_path):
         yes = tmp_path / 'a.yaml'
         yes.write_text('root: true\n')
         no = tmp_path / 'b.yaml'
@@ -559,25 +560,46 @@ class TestResolveProjectRoot:
         other = tmp_path / 'c.yaml'
         other.write_text('exclude: ["x"]\n')
 
-        assert reveal_yaml_is_root(yes) is True
-        assert reveal_yaml_is_root(no) is False
-        assert reveal_yaml_is_root(other) is False
-        assert reveal_yaml_is_root(tmp_path / 'missing.yaml') is False
+        assert config_file_is_root(yes) is True
+        assert config_file_is_root(no) is False
+        assert config_file_is_root(other) is False
+        assert config_file_is_root(tmp_path / 'missing.yaml') is False
 
-    def test_reveal_yaml_is_root_sees_edits_despite_cache(self, tmp_path):
+    def test_config_file_is_root_sees_edits_despite_cache(self, tmp_path):
         import os
         config = tmp_path / '.reveal.yaml'
         config.write_text('root: false\n')
-        assert reveal_yaml_is_root(config) is False
+        assert config_file_is_root(config) is False
         config.write_text('root: true\n')
         stat = config.stat()
         os.utime(config, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
-        assert reveal_yaml_is_root(config) is True
+        assert config_file_is_root(config) is True
 
-    def test_reveal_yaml_is_root_non_mapping_is_false(self, tmp_path):
+    def test_config_file_is_root_reads_the_tool_reveal_table(self, tmp_path):
+        config = tmp_path / 'pyproject.toml'
+        for text, expected in (('[tool.reveal]\nroot = true\n', True), ('[tool.reveal]\nroot = false\n', False),
+                               ('root = true\n', False), ('[tool.other]\nroot = true\n', False),
+                               ('tool = 5\n', False), ('[tool.reveal\n', False), ('[project]\nname = "x"\n', False)):
+            config.unlink(missing_ok=True)
+            path_utils._root_flag.cache_clear()
+            config.write_text(text, encoding='utf-8')
+            assert config_file_is_root(config) is expected, text
+
+    def test_config_file_is_root_reads_only_the_boolean(self, tmp_path):
+        """The loader reports any other value as ignored, so it is no root here either."""
+        config = tmp_path / '.reveal.yaml'
+        config.write_text('root: "yes"\n', encoding='utf-8')
+        assert config_file_is_root(config) is False
+
+    def test_config_file_is_root_undecodable_is_false(self, tmp_path):
+        config = tmp_path / '.reveal.yaml'
+        config.write_bytes(b'root: true\nx: \xff\xfe\n')
+        assert config_file_is_root(config) is False
+
+    def test_config_file_is_root_non_mapping_is_false(self, tmp_path):
         config = tmp_path / '.reveal.yaml'
         config.write_text('- root\n- true\n')
-        assert reveal_yaml_is_root(config) is False
+        assert config_file_is_root(config) is False
 
 
 class TestFindProjectRoot:

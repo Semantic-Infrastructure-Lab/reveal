@@ -30,7 +30,7 @@ import hashlib
 from contextvars import ContextVar
 from .utils.path_utils import failure_of
 
-from .utils.path_utils import TestLayout, resolve_project_root, reveal_yaml_is_root, failure_of, to_posix
+from .utils.path_utils import TestLayout, config_file_is_root, resolve_project_root, failure_of, to_posix
 from .errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError, TestLayoutConfigError
 
 try:
@@ -203,7 +203,7 @@ def _validate_declaration_keys(value: Any) -> None:
 
 def _config_source(layer: str, path: Path, config: Dict[str, Any]) -> ConfigSource:
     raw, error = _capture_test_layout(config)
-    return ConfigSource(layer, Path(os.path.abspath(path)), bool(config.get('root')), raw, error)
+    return ConfigSource(layer, Path(os.path.abspath(path)), config_file_is_root(path), raw, error)
 
 
 _ResolveKey = Union[Path, Tuple[str, Path]]  # absolute path, or (cwd, relative path)
@@ -467,12 +467,6 @@ class RevealConfig:
     # Cache each discovery directory and CLI override set until the request resets it.
     _cache: Dict[Tuple[Path, Path, str, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]], 'RevealConfig'] = {}
 
-    # Project-root cache: resolved start_path -> project_root.
-    # _find_project_root walks the filesystem; this avoids repeating that
-    # traversal for files in the same directory (once per unique dir, O(n) total
-    # without caching; O(unique_dirs) with caching).
-    _root_cache: Dict[Path, Path] = {}
-
     @classmethod
     def reset_request_cache(cls) -> None:
         """Start a host request with fresh config discovery and merged values.
@@ -484,7 +478,6 @@ class RevealConfig:
         """
         global _config
         cls._cache.clear()
-        cls._root_cache.clear()
         _path_resolve_cache.clear()
         _config = None
 
@@ -739,33 +732,10 @@ class RevealConfig:
 
     @classmethod
     def _find_project_root(cls, start_path: Path) -> Path:
-        """Find project root (where root:true config lives or git root).
-
-        Results are cached by start_path so filesystem traversal runs once per
-        unique directory instead of once per file checked.
-        """
-        if start_path in cls._root_cache:
-            return cls._root_cache[start_path]
-
-        result = cls._find_project_root_uncached(start_path)
-        cls._root_cache[start_path] = result
-        return result
-
-    @classmethod
-    def _reveal_yaml_is_root(cls, config_file: Path) -> bool:
-        """Return True if the .reveal.yaml file at path declares root:true.
-
-        Delegates to the single, standalone definition in path_utils (BACK-612)
-        so ``root: true`` means exactly one thing across reveal (config
-        discovery, depends://, and the I002/D005 rules)."""
-        return reveal_yaml_is_root(config_file)
-
-    @classmethod
-    def _find_project_root_uncached(cls, start_path: Path) -> Path:
-        """Filesystem traversal for _find_project_root (no caching).
+        """Find project root (where a ``root: true`` config lives, or the git root).
 
         BACK-612: uses the shared, ceiling-bounded resolver — tier 0
-        ``.reveal.yaml root:true`` then tier 2 VCS root — the same two tiers
+        a config's ``root: true`` then tier 2 VCS root — the same two tiers
         config has always used, but with the *correct* unsafe-root ceiling
         (``is_unsafe_scan_root`` + mount boundary) instead of the stale hand-
         copied ``{/, /tmp, /var, /var/tmp}`` frozenset it carried (missing
@@ -773,7 +743,8 @@ class RevealConfig:
         deliberately left off: a config-hierarchy boundary is a distinct
         question from "nearest import package" — a bare ``pyproject.toml`` is
         not a config root. Falls back to ``start_path`` when nothing matches,
-        preserving config's never-None contract.
+        preserving config's never-None contract. The resolver caches the climb per
+        directory.
         """
         root = resolve_project_root(
             start_path,
@@ -781,7 +752,7 @@ class RevealConfig:
             use_package_markers=False,
             use_vcs=True,
         )
-        return root if root is not None else start_path.resolve()
+        return root if root is not None else _cached_resolve(start_path)
 
     @classmethod
     def _load_and_merge(cls,
@@ -913,7 +884,7 @@ class RevealConfig:
                     sources.append(_config_source('project', config_file, config))
                 if config:
                     configs.append(config)
-                if config and config.get('root'):
+                if config_file_is_root(config_file):
                     break
 
             pyproject = current / 'pyproject.toml'
@@ -922,7 +893,7 @@ class RevealConfig:
                 sources.append(_config_source('project', pyproject, pyproject_config))
             if pyproject_config:
                 configs.append(pyproject_config)
-            if pyproject_config and pyproject_config.get('root'):
+            if config_file_is_root(pyproject):
                 break
 
             current = current.parent

@@ -104,6 +104,12 @@ Reveal reads `.reveal.yaml`, and a `[tool.reveal]` table in `pyproject.toml` (sa
 syntax). `REVEAL_CONFIG` may point at a YAML or JSON file (JSON is valid YAML).
 `.reveal.toml` and `.reveal.json` are not discovered: they are ignored without a warning.
 
+`root: true` (`root = true` under `[tool.reveal]`) does two things in either file: it stops the search upward
+for configs, and it makes the file's folder the project root. `overrides` and `ignore` patterns are matched
+from there, and the commands that resolve at a project root (`imports`, `check`'s cross-file rules) use it ahead of
+a package marker or the git root. In the file `REVEAL_CONFIG` names it does the second for targets below that
+file's folder; for any other target it has no effect.
+
 ### YAML (Recommended)
 ```yaml
 # .reveal.yaml
