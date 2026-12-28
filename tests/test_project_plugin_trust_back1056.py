@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from reveal.core.treesitter_parse import cache_dir
 from reveal.utils.plugin_trust import TRUST_ENV, project_plugins_trusted, trust_file
 
 REPO = Path(__file__).resolve().parent.parent
@@ -33,6 +34,9 @@ def _run(cwd: Path, *args: str, trust: str = '', home: Path = None):
     env['HOME'] = env['USERPROFILE'] = str(home or cwd / '_home')  # Path.home() reads USERPROFILE on Windows
     env['XDG_CONFIG_HOME'] = str((home or cwd / '_home') / '.config')
     env['PYTHONPATH'] = str(REPO)  # this checkout's reveal: without it the child ran whichever one is installed
+    # The grammars stay the ones this user already has: under a new home each run would download its own.
+    env['XDG_CACHE_HOME'] = str(Path(cache_dir()).parents[1])
+    env['REVEAL_NO_UPDATE_CHECK'] = '1'
     if trust:
         env[TRUST_ENV] = trust
     return subprocess.run([sys.executable, '-m', 'reveal', *args], cwd=cwd, env=env,
