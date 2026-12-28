@@ -6,7 +6,8 @@ until it is added. The rows are the same everywhere, spelled for each noun; an a
 
 What is asserted: a term is the text that was typed, read by the kind of the field's value. ``author=yes`` finds the
 author ``yes`` (it was turned into a bool first, and found the text ``true`` instead), and integers compare exactly
-(json compared them as floats, so an id above 2**53 answered another record; BACK-3507).
+(json compared them as floats, so an id above 2**53 answered another record; BACK-3507). On a list, ``!=`` and ``!~``
+answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside another one was kept (BACK-3251).
 """
 import json
 
@@ -18,6 +19,7 @@ from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
 NAMES = ('alice', 'Royal', 'yes', 'no', 'true')
 ALICE_N = 1  # the number the word "yes" was compared as
 BIG = 2 ** 53  # the first integer a float shares with its neighbour
+TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
 
 # A noun whose where has a grammar of its own: any other field or operator is refused. (request, why)
 CLOSED = {
@@ -29,7 +31,8 @@ CLOSED = {
 
 
 def _rows():
-    return [{'name': name, 'n': ALICE_N + index, 'flag': name == 'alice', 'big': BIG + index}
+    return [{'name': name, 'n': ALICE_N + index, 'flag': name == 'alice', 'big': BIG + index, 'tags': TAGS[name],
+             'note': None if name == 'alice' else name}
             for index, name in enumerate(NAMES)]
 
 
@@ -75,11 +78,14 @@ def _stem(path):
 
 # noun -> its rows and the field that holds each kind of value (None: the noun has no such field).
 NOUNS = {
-    'json': dict(build=_json, text='name', number='n', flag='flag', big='big'),
-    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big'),
-    'ast': dict(build=_ast, text='name', number='lines', flag='has_annotations', big=None),  # numbers are counts
-    'git': dict(build=_git, text='author', number='timestamp', flag=None, big=None),  # epoch seconds
-    'metrics': dict(build=_metrics, text='file', suffix='.py', number='lines', flag=None, big=None),  # counts
+    'json': dict(build=_json, text='name', number='n', flag='flag', big='big', list='tags', null='note'),
+    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big', list='tags', null='note'),
+    'ast': dict(build=_ast, text='name', number='lines', flag='has_annotations', big=None,  # numbers are counts
+                list=None, null=None),  # decorator has a comparer of its own (BACK-3225); no element field is null
+    'git': dict(build=_git, text='author', number='timestamp', flag=None, big=None,  # epoch seconds
+                list=None, null=None),
+    'metrics': dict(build=_metrics, text='file', suffix='.py', number='lines', flag=None, big=None,  # counts
+                    list=None, null=None),
 }
 
 
@@ -176,6 +182,32 @@ def test_integers_of_any_size_compare_exactly(answer, noun):
     assert answer(noun, f'big>{BIG}') == but('alice')
     assert answer(noun, f'big<={second}') == ['Royal', 'alice']
     assert answer(noun, f'big={second}..{second}') == ['Royal']
+
+
+# --- on a list, a negated operator is the negation (BACK-3251) -----------------------------------------------------
+
+@pytest.mark.parametrize('noun', with_field('list'))
+def test_a_list_field_equals_any_of_its_items(answer, noun):
+    field = NOUNS[noun]['list']
+    assert answer(noun, f'{field}=python') == ['alice', 'no']
+    assert answer(noun, f'{field}~=^py') == ['alice', 'no']
+
+
+@pytest.mark.parametrize('positive, negative', [('=', '!='), ('~=', '!~')])
+@pytest.mark.parametrize('value', ['python', 'code', 'go', 'null', 'absent'])
+@pytest.mark.parametrize('noun', with_field('list'))
+def test_a_negated_operator_on_a_list_answers_the_other_rows(answer, noun, value, positive, negative):
+    field = NOUNS[noun]['list']
+    held = answer(noun, f'{field}{positive}{value}')
+    assert answer(noun, f'{field}{negative}{value}') == but(*held)
+
+
+@pytest.mark.parametrize('noun', with_field('null'))
+def test_not_equal_to_null_leaves_out_a_null(answer, noun):
+    field = NOUNS[noun]['null']
+    assert answer(noun, f'{field}=null') == ['alice']
+    assert answer(noun, f'{field}!=null') == answer(noun, f'{field}!=NULL') == but('alice')
+    assert answer(noun, f'{field}!=Royal') == but('Royal')  # a null is still not equal to a text
 
 
 # --- the same answer through the Python API and MCP ---------------------------------------------------------------
