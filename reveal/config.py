@@ -971,19 +971,12 @@ class RevealConfig:
             _config_note(config_load_failed_warning(path, why), logging.WARNING, "PyYAML not installed, cannot load %s", path)
         else:
             try:
-                with open(path, encoding='utf-8') as f:
-                    config = yaml.safe_load(f)
-                if config is None:
-                    return {}, None
-                if not isinstance(config, dict):
-                    # _validate_config_schema only warns; a list or scalar here crashed every
-                    # layer that goes on to call .get() on it.
-                    raise ValueError(f"top level must be a mapping, not {type(config).__name__}")
-                cls._validate_config_schema(config, path)
-                return cast(Dict[str, Any], config), None
+                config = _read_yaml_mapping(path)
+                if config:
+                    cls._validate_config_schema(config, path)
+                return config, None
             except (OSError, ValueError, yaml.YAMLError) as e:  # unreadable, not UTF-8, or not YAML
-                first_line = failure_of(e).cause.split('\n', 1)[0]
-                why = f"{type(e).__name__}: {first_line}".rstrip(': ')
+                why = _unreadable_reason(e)
                 _config_note(config_load_failed_warning(path, why), logging.ERROR, "Failed to load config %s: %s", path, e)
         if failures is not None:
             failures.append((str(path), why))
@@ -1335,6 +1328,24 @@ def get_config(start_path: Optional[Path] = None, **kwargs) -> RevealConfig:
     return _config
 
 
+def _read_yaml_mapping(path: Path) -> Dict[str, Any]:
+    """The settings in the YAML file *path* as they are written, {} for an empty one. Raises OSError, ValueError or
+    yaml.YAMLError for a file that cannot be read as a mapping."""
+    with open(path, encoding='utf-8') as f:
+        config = yaml.safe_load(f)
+    if config is None:
+        return {}
+    if not isinstance(config, dict):
+        raise ValueError(f"top level must be a mapping, not {type(config).__name__}")
+    return config
+
+
+def _unreadable_reason(error: Exception) -> str:
+    """Why ``_read_yaml_mapping`` failed, on one line."""
+    first_line = failure_of(error).cause.split('\n', 1)[0]
+    return f"{type(error).__name__}: {first_line}".rstrip(': ')
+
+
 def _try_load_yaml_file(path: Path) -> Optional[Dict[str, Any]]:
     """Try to load a YAML file; return parsed dict or None on failure."""
     try:
@@ -1398,64 +1409,52 @@ def get_data_path(name: str) -> Path:
 
 
 def _read_user_config() -> Dict[str, Any]:
-    """Read ~/.config/reveal/config.yaml, or {} if missing/unparseable."""
-    config_path = RevealConfig._get_user_config_path()
-    if not config_path.exists():
+    """The user's config file as it is written, {} when there is none; ``ConfigLoadError`` for one that cannot be read."""
+    path = RevealConfig._get_user_config_path()
+    if not os.path.exists(path):
         return {}
     try:
-        with open(config_path, encoding='utf-8') as f:
-            return yaml.safe_load(f) or {}
-    except (OSError, yaml.YAMLError):
-        return {}
+        return _read_yaml_mapping(path)
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        raise ConfigLoadError(f"config {to_posix(path)} could not be loaded ({_unreadable_reason(e)}); "
+                              "fix the file first") from e
 
 
-def _write_user_config(config: Dict[str, Any], success_message: str) -> bool:
-    """Write config to ~/.config/reveal/config.yaml, printing success_message on success."""
-    config_path = RevealConfig._get_user_config_path()
-    config_path.parent.mkdir(parents=True, exist_ok=True)
+def _set_in_user_config(section: str, key: str, value: Any) -> Path:
+    """Set ``section.key`` in the user's config file, created when there is none, and return its path: the one writer of
+    that file (BACK-3261).
+
+    Every other setting is written back as it was read, one the schema refuses included; comments are not kept. A file
+    that cannot be read is left alone (``ConfigLoadError``, exit 3), and so is one whose *section* is no mapping
+    (``ConfigValidationError``, exit 2). A write that fails is a ``ConfigLoadError`` too.
+    """
+    path = RevealConfig._get_user_config_path()
+    config = _read_user_config()
+    settings = config.get(section)
+    if settings is None:
+        settings = config[section] = {}
+    if not isinstance(settings, dict):
+        raise ConfigValidationError(f"config {to_posix(path)}: {section}: {settings!r} is not of type 'object'; "
+                                    "fix or remove that value")
+    settings[key] = value
+    text = yaml.dump(config, default_flow_style=False)
     try:
-        with open(config_path, 'w', encoding='utf-8') as f:
-            yaml.dump(config, f, default_flow_style=False)
-        print(f"{success_message} in {config_path}")
-        return True
-    except (OSError, yaml.YAMLError) as e:
-        print(f"Failed to update config {config_path}: {failure_of(e).cause}", file=sys.stderr)
-        return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+    except OSError as e:
+        raise ConfigLoadError(f"config {to_posix(path)} could not be written ({failure_of(e).cause})") from e
+    return path
 
 
-def disable_breadcrumbs_permanently() -> bool:
-    """Disable breadcrumbs by updating user config file.
-
-    Creates or updates ~/.config/reveal/config.yaml with:
-        display:
-          breadcrumbs: false
-
-    Returns:
-        True if successful, False otherwise
-    """
-    config = _read_user_config()
-    config.setdefault('display', {})['breadcrumbs'] = False
-    return _write_user_config(config, "Breadcrumbs disabled")
+def disable_breadcrumbs_permanently() -> None:
+    """``reveal --disable-breadcrumbs``: ``display.breadcrumbs: false`` in the user's config file."""
+    print(f"Breadcrumbs disabled in {_set_in_user_config('display', 'breadcrumbs', False)}")
 
 
-def disable_update_check_permanently() -> bool:
-    """Persist REVEAL_NO_UPDATE_CHECK by updating user config file (BACK-980).
-
-    Creates or updates ~/.config/reveal/config.yaml with:
-        network:
-          no_update_check: true
-
-    Read back by check_for_updates() (reveal/utils/updates.py) as an
-    alternative to setting the REVEAL_NO_UPDATE_CHECK environment variable
-    every session — useful for offline/air-gapped machines set up once via
-    `reveal offline --disable-update-check`.
-
-    Returns:
-        True if successful, False otherwise
-    """
-    config = _read_user_config()
-    config.setdefault('network', {})['no_update_check'] = True
-    return _write_user_config(config, "Update check disabled")
+def disable_update_check_permanently() -> None:
+    """``reveal offline --disable-update-check``: ``network.no_update_check: true`` in the user's config file, which
+    check_for_updates() (reveal/utils/updates.py) reads beside REVEAL_NO_UPDATE_CHECK (BACK-980)."""
+    print(f"Update check disabled in {_set_in_user_config('network', 'no_update_check', True)}")
 
 
 # A host request owns discovery and merged configuration, including legacy get_config().

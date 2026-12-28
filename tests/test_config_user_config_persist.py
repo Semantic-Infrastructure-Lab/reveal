@@ -1,10 +1,10 @@
 """Tests for reveal/config.py's user-config write helpers (BACK-980).
 
-disable_breadcrumbs_permanently() predates this and had no direct test;
-covering both it and its new sibling disable_update_check_permanently()
-here since they now share _read_user_config()/_write_user_config().
+disable_breadcrumbs_permanently() and disable_update_check_permanently() share one writer; what the commands do with a
+file they cannot read or write is in test_user_config_write_back3261.py.
 """
 
+from pathlib import Path
 from unittest.mock import patch
 
 import yaml
@@ -12,6 +12,7 @@ import yaml
 import pytest
 import jsonschema
 
+from reveal.errors import ConfigLoadError
 from reveal.config import (
     RevealConfig,
     CONFIG_SCHEMA,
@@ -33,9 +34,8 @@ class TestDisableUpdateCheckPermanently:
     def test_creates_config_with_network_section(self, tmp_path):
         patcher, config_path = _patch_user_config_path(tmp_path)
         with patcher:
-            result = disable_update_check_permanently()
+            disable_update_check_permanently()
 
-        assert result is True
         written = yaml.safe_load(config_path.read_text(encoding='utf-8'))
         assert written == {'network': {'no_update_check': True}}
 
@@ -54,12 +54,12 @@ class TestDisableUpdateCheckPermanently:
             'network': {'no_update_check': True},
         }
 
-    def test_write_failure_returns_false(self, tmp_path):
+    def test_write_failure_raises(self, tmp_path):
         patcher, config_path = _patch_user_config_path(tmp_path)
         with patcher:
-            with patch('builtins.open', side_effect=OSError('disk full')):
-                result = disable_update_check_permanently()
-        assert result is False
+            with patch.object(Path, 'write_text', side_effect=OSError('disk full')):
+                with pytest.raises(ConfigLoadError, match='could not be written'):
+                    disable_update_check_permanently()
 
     def test_written_config_passes_schema_validation(self, tmp_path):
         """BACK-1185: the 'network' key this function writes must be a declared
@@ -78,9 +78,8 @@ class TestDisableBreadcrumbsPermanently:
     def test_creates_config_with_display_section(self, tmp_path):
         patcher, config_path = _patch_user_config_path(tmp_path)
         with patcher:
-            result = disable_breadcrumbs_permanently()
+            disable_breadcrumbs_permanently()
 
-        assert result is True
         written = yaml.safe_load(config_path.read_text(encoding='utf-8'))
         assert written == {'display': {'breadcrumbs': False}}
 
@@ -91,11 +90,12 @@ class TestReadUserConfig:
         with patcher:
             assert _read_user_config() == {}
 
-    def test_malformed_yaml_returns_empty_dict(self, tmp_path):
+    def test_malformed_yaml_is_not_an_empty_config(self, tmp_path):
         config_path = tmp_path / 'reveal' / 'config.yaml'
         config_path.parent.mkdir(parents=True)
         config_path.write_text('not: valid: yaml: [', encoding='utf-8')
 
         patcher, _ = _patch_user_config_path(tmp_path)
         with patcher:
-            assert _read_user_config() == {}
+            with pytest.raises(ConfigLoadError, match='could not be loaded'):
+                _read_user_config()

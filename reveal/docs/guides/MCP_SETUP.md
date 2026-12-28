@@ -136,8 +136,8 @@ With `--format json` the result is the CLI's JSON answer exactly. An invalid req
 unknown flag, a value outside its choices, a target that matches nothing: CLI exit 2) is a
 tool error whose text names what the noun accepts, carrying the CLI's JSON document in JSON
 mode; findings (exit 1) and an incomplete answer that says so in itself are results. The tool
-is read-only: `--stdin`, `--copy`, file sinks (`--output FORMAT=PATH`) and the `dev` and
-`offline` commands are refused.
+is read-only: `--stdin`, `--copy`, file sinks (`--output FORMAT=PATH`), `--disable-breadcrumbs` (it
+writes the user config) and the `dev` and `offline` commands are refused.
 
 Resource URIs and analysis nouns take the same flags (`--limit N`, `--sort [-]FIELD`, `--offset M`,
 `--format json`); each noun lists its own with `reveal_run(["NOUN", "--help"])`, and

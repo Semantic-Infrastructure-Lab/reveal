@@ -48,8 +48,9 @@ def _update_check_disabled_in_config() -> bool:
     Resolving the user config path can raise (e.g. Path.home() with no
     HOME/USERPROFILE set — observed on Windows CI with a cleared
     environment) — check_for_updates() must never fail the caller over
-    this, so a config that can't be located or isn't a mapping means "not
-    disabled." (_read_user_config already handles unreadable/malformed YAML.)
+    this, so a config that can't be located or read (ConfigLoadError, a
+    RuntimeError), or whose network section isn't a mapping, means "not
+    disabled": the answer that needs that config says what is wrong with it.
     """
     from ..config import _read_user_config
     try:

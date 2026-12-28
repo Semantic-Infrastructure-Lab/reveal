@@ -621,6 +621,8 @@ def _admit_run(args, command) -> None:
         raise _RunRefused(f'{_RUN_WRITING_COMMANDS[command]}; reveal_run is read-only: run it in a terminal')
     if getattr(args, 'stdin', False) is True:
         raise _RunRefused("--stdin reads this server's own input; send each request as its own reveal_run call")
+    if getattr(args, 'disable_breadcrumbs', False) is True:
+        raise _RunRefused("--disable-breadcrumbs writes the user's config; reveal_run is read-only: run it in a terminal")
     if getattr(args, 'copy', False) is True:
         raise _RunRefused('--copy writes the clipboard; reveal_run is read-only and returns the answer itself')
     if file_sinks(args):
@@ -674,7 +676,7 @@ def reveal_run(args: list[str]) -> str:
     Add '--format', 'json' for the CLI's JSON answer exactly. An invalid request (an unknown flag, a value outside
     its choices, a target that matches nothing) is a tool error whose text names what the noun accepts; findings
     (exit 1) and an incomplete answer that says so in itself are results. Read-only: --stdin, --copy, file sinks
-    (--output FORMAT=PATH) and the dev/offline commands are refused.
+    (--output FORMAT=PATH), --disable-breadcrumbs and the dev/offline commands are refused.
 
     Args:
         args: The command line after 'reveal', e.g. ['imports', '<dir>', '--importers', '<dir>/app.py']

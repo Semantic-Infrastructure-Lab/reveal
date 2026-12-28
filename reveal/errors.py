@@ -84,7 +84,8 @@ class ConfigValidationError(RequestValidationError):
 
 class ConfigLoadError(RuntimeError):
     """A config file that exists could not be read or parsed, so the settings in it are unknown: the answer
-    cannot be complete, exit 3 (COMMAND_MODEL "Configuration failures", BACK-2677)."""
+    cannot be complete, exit 3 (COMMAND_MODEL "Configuration failures", BACK-2677). Also a user config that a
+    command asked to change could not be written (BACK-3261)."""
 
 
 # A setting the answer reads could not be used. A handler that contains one rule's or one file's failure re-raises

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from reveal.errors import AnalysisFailedError
+from reveal.errors import AnalysisFailedError, ConfigLoadError
 from reveal import config as cfg
 from reveal.core import disk_cache
 from reveal.cli.routing import uri as uri_mod
@@ -78,20 +78,20 @@ def test_pyproject_loader_does_not_swallow_a_bug(tmp_path, monkeypatch):
         cfg.RevealConfig._try_load_pyproject_reveal(ok)
 
 
-def test_write_user_config_reports_an_unwritable_path(tmp_path, monkeypatch, capsys):
-    target = tmp_path / "dir_not_file"
-    target.mkdir()
-    monkeypatch.setattr(cfg.RevealConfig, "_get_user_config_path", staticmethod(lambda: target))
-    assert cfg._write_user_config({"a": 1}, "ok") is False
-    assert "Failed to update config" in capsys.readouterr().err
+def test_the_user_config_writer_reports_an_unwritable_path(tmp_path, monkeypatch):
+    (tmp_path / "file").write_text("", encoding="utf-8")
+    monkeypatch.setattr(cfg.RevealConfig, "_get_user_config_path",
+                        staticmethod(lambda: tmp_path / "file" / "config.yaml"))
+    with pytest.raises(ConfigLoadError, match="could not be written"):
+        cfg._set_in_user_config("display", "breadcrumbs", False)
 
 
-def test_write_user_config_does_not_swallow_a_bug(tmp_path, monkeypatch):
+def test_the_user_config_writer_does_not_swallow_a_bug(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg.RevealConfig, "_get_user_config_path",
                         staticmethod(lambda: tmp_path / "c.yaml"))
     monkeypatch.setattr(cfg.yaml, "dump", _raise_bug)
     with pytest.raises(_Bug):
-        cfg._write_user_config({"a": 1}, "ok")
+        cfg._set_in_user_config("display", "breadcrumbs", False)
 
 
 # -- disk cache ------------------------------------------------------------------------

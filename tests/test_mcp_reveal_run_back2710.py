@@ -121,6 +121,7 @@ def test_findings_are_a_result_not_an_error(app):
 @pytest.mark.parametrize('argv,cause', [
     (['calls', '.', '--callers', 'main', '--output', 'json=out.json'], '--output FORMAT=PATH'),
     (['app.py', '--copy'], '--copy'),
+    (['--disable-breadcrumbs'], '--disable-breadcrumbs'),
     (['--stdin'], "--stdin reads this server's own input"),
     (['dev', 'new-rule', 'C999', 'my_rule'], 'reveal dev'),
     (['offline'], 'reveal offline'),
