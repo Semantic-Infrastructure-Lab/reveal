@@ -208,39 +208,34 @@ def apply_filters(item: Dict[str, Any], filters: List[QueryFilter]) -> bool:
     return matches_all_filters(item, filters)
 
 
-def fields_to_find(filters: Iterable[QueryFilter]) -> Set[str]:
-    """The fields ``find_unknown_filter_fields`` is asked about. A missing-field term (``!F``) is left out: for it, zero
-    matches means the field was present everywhere."""
-    return {term.field for term in filters if term.op != '!'}
-
-
 def find_unknown_filter_fields(records: Iterable[Any], fields: Iterable[str],
                                has_field: Callable[[Any, str], bool]) -> List[str]:
-    """The filter *fields* that none of the scanned *records* has, sorted: the typo-vs-genuine-zero question of every
-    noun whose fields come from the data (BACK-1111 ast and markdown, BACK-1165 json, BACK-2299 metrics).
-
-    Only meaningful to ask when a query filtered out every record: a field no record has is why nothing matched.
+    """The filter *fields* that none of the scanned *records* has, sorted: the typo question of every noun whose fields
+    come from the data. It is asked under every operator and whatever the answer holds: a misspelled field with ``!=``,
+    ``!~``, ``!F`` or ``F=null`` lists every record (BACK-3254). No record scanned tells nothing.
 
     Args:
         records: Everything this query scanned, before filtering
-        fields: The fields the query filters on
-        has_field: Whether one record has a field, read the way the noun's filters read it
+        fields: The fields of the where terms
+        has_field: Whether one record has a field, null included, read the way the noun's filters read it
     """
-    remaining = set(fields)
+    unknown = set(fields)
+    scanned = False
     for record in records:
-        if not remaining:
+        scanned = True
+        unknown = {field for field in unknown if not has_field(record, field)}
+        if not unknown:
             break
-        remaining = {field for field in remaining if not has_field(record, field)}
-    return sorted(remaining)
+    return sorted(unknown) if scanned else []
 
 
-def unknown_filter_field_warning(unknown: Iterable[str], population: str, topic: str) -> Optional[Dict[str, Any]]:
-    """The one typo-vs-genuine-zero disclosure of the nouns whose fields come from the data (Markdown front matter,
-    JSON rows, AST elements; BACK-2654 notes #14, #15): the filter fields no scanned *population* has, or None."""
-    fields = sorted(set(unknown))
-    if not fields:
+def unknown_filter_field_warning(unknown: Iterable[str], population: str, help_topic: str,
+                                 fields: str = '') -> Optional[Dict[str, Any]]:
+    """The one disclosure of a filter field no scanned *population* has (Markdown front matter, JSON rows, AST elements,
+    a metrics path; BACK-2654 notes #14, #15), or None. *fields* names the ones a noun has."""
+    named = ', '.join(f"'{field}'" for field in sorted(set(unknown)))
+    if not named:
         return None
-    named = ', '.join(f"'{field}'" for field in fields)
     return {'type': 'unknown_filter_field',
-            'message': (f"Filter field(s) {named} never appear on any scanned {population} — this may be a typo "
-                        f"rather than a genuine zero-match. See: reveal help://{topic}")}
+            'message': (f"Filter field(s) {named} never appear on any scanned {population} — this may be a typo; every "
+                        f"{population} counts as not having the field. {fields}See: reveal help://{help_topic}")}

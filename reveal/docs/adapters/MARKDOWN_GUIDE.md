@@ -1118,7 +1118,7 @@ counts. An unreadable file is never counted as matched or as missing the field; 
 with no frontmatter, or frontmatter that is not a mapping, counts as missing it. List values
 count each item, duplicates included, so frequency totals can exceed the number of files.
 When a file could not be read, the frequencies found are still shown, with the warning. A field no scanned document's
-front matter has carries the `unknown_filter_field` warning (a likely typo), exit `0`.
+front matter has, in `--field` or in any `--where` term, carries the `unknown_filter_field` warning (a likely typo), exit `0`.
 
 Backlinks, the link graph, lint and plain listings carry the same counts and exit codes. One
 request selects one answer: two different selections (`--view links --backlinks a.md`) exit `2`

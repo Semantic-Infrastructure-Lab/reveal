@@ -1066,11 +1066,11 @@ Suggestion: Check file format or use 'reveal bad.json' for structure analysis
 - Check for trailing commas, missing quotes
 - Ensure proper encoding (UTF-8)
 
-**5. Filter field not found** (not an error: exit 0, an empty result and a warning)
+**5. Filter field not found** (not an error: exit 0 and a warning; `=` lists nothing, and `!=`, `!~`, `!field` and `=null` list every item)
 
 ```
 []
-  ⚠ Filter field(s) 'nonexistent' never appear on any scanned item — this may be a typo rather than a genuine zero-match. See: reveal help://json
+  ⚠ Filter field(s) 'nonexistent' never appear on any scanned item — this may be a typo; every item counts as not having the field. See: reveal help://json
 ```
 
 **Cause**: Filter field doesn't exist in objects.

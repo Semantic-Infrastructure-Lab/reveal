@@ -5,7 +5,7 @@ from typing import Dict, List, Any, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
 from ...utils.query_eval import compare_values, matches_wildcard
-from .queries import ALL_OP, condition_pairs
+from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition_pairs
 
 # Filter keys `matches_filters` special-cases (mapped to a differently-named
 # or derived element field, not a literal dict key) — always valid filter
@@ -15,6 +15,8 @@ SPECIAL_FILTER_KEYS = {
     'type', 'lines', 'decorator', 'calls', 'callee_of',
     'param_type', 'return_type', 'has_annotations', 'callers',
 }
+# The filter keys ast names itself: one of them on no scanned element (complexity, among classes) is no misspelling.
+NAMED_FILTER_KEYS = SPECIAL_FILTER_KEYS | NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS
 
 
 def apply_filters(structures: List[Dict[str, Any]], query: Dict[str, Any]) -> List[Dict[str, Any]]:

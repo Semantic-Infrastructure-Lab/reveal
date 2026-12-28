@@ -19,7 +19,7 @@ from ...utils.query import (
     unknown_sort_field_warning,
 )
 from ...utils.query_control import sort_failed_warning, sort_nulls_last
-from ...utils.query_eval import fields_to_find, find_unknown_filter_fields
+from ...utils.query_eval import ABSENT, find_unknown_filter_fields, unknown_filter_field_warning
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
     exclude_param, parse_where_filters, peek_query_items, split_exclude_param, where_param, whole_number,
@@ -619,12 +619,10 @@ class MetricsAdapter(ResourceAdapter):
             s for s in analyzed
             if matches_filters(s, self.query_filters)
         ]
-        self._unknown_filter_fields = []
-        if analyzed and not matched:
-            # A filter field no analyzed file has is why nothing matched: a typo, not a
-            # genuine zero (BACK-2299, json:// BACK-1165).
-            self._unknown_filter_fields = find_unknown_filter_fields(
-                analyzed, fields_to_find(self.query_filters), lambda stats, name: field_value(stats, name) is not None)
+        # A field outside the declared ones is refused before; a dotted path is declared by its first part (BACK-2299).
+        self._unknown_filter_fields = find_unknown_filter_fields(
+            analyzed, [term.field for term in self.query_filters],
+            lambda stats, name: field_value(stats, name, ABSENT) is not ABSENT)
         return matched
 
     def _record_analysis_results(self, all_stats: list) -> None:
@@ -661,15 +659,9 @@ class MetricsAdapter(ResourceAdapter):
 
     def _unknown_filter_field_warning(self) -> Optional[Dict[str, Any]]:
         """The ``unknown_filter_field`` warning for filter fields no analyzed file has, or None."""
-        if not self._unknown_filter_fields:
-            return None
-        fields = ', '.join(f"'{f}'" for f in self._unknown_filter_fields)
-        return {
-            'type': 'unknown_filter_field',
-            'message': (f"Filter field(s) {fields} never appear on any scanned file — this may be a "
-                        f"typo rather than a genuine zero-match. Fields: {', '.join(SORT_FIELDS)}, "
-                        f"or a dotted path such as lines.total"),
-        }
+        return unknown_filter_field_warning(
+            self._unknown_filter_fields, 'file', 'metrics',
+            fields=f"Fields: {', '.join(SORT_FIELDS)}, or a dotted path such as lines.total. ")
 
     def _apply_sorting(self, file_stats: list) -> list:
         """Apply sorting to file stats if sort field is specified."""

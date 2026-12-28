@@ -14,7 +14,7 @@ from .analysis import (
     traversal_failed_warning,
     StructureList, try_add_file_structure,
 )
-from .filtering import (apply_filters, matches_decorator, SPECIAL_FILTER_KEYS, normalize_type_condition,
+from .filtering import (apply_filters, matches_decorator, NAMED_FILTER_KEYS, normalize_type_condition,
                         outline_plan)
 from .help import get_help as _get_help, get_schema as _get_schema
 from .renderer import AstRenderer
@@ -173,14 +173,10 @@ def _degraded_conformance_warning(elements: List[Dict[str, Any]]) -> Optional[Di
     }
 
 
-def _unknown_filter_key_warning(structures: List[Dict[str, Any]], filtered: List[Dict[str, Any]],
-                                query: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """A zero-result query whose filter key never appeared on any scanned element:
-    a typo, not a genuine zero (BACK-1111)."""
-    if filtered:
-        return None
+def _unknown_filter_key_warning(structures: List[Dict[str, Any]], query: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """A filter key ast does not name and no scanned element has: a typo (BACK-1111)."""
     elements = (element for structure in structures for element in structure.get('elements', []))
-    unknown = find_unknown_filter_fields(elements, set(query) - SPECIAL_FILTER_KEYS, lambda element, key: key in element)
+    unknown = find_unknown_filter_fields(elements, set(query) - NAMED_FILTER_KEYS, lambda element, key: key in element)
     return unknown_filter_field_warning(unknown, 'element', 'ast')
 
 
@@ -303,7 +299,7 @@ def _query_warnings(structures: List[Dict[str, Any]], filtered: List[Dict[str, A
     warnings = [
         _degraded_conformance_warning(controlled),
         unknown_sort_field_warning(control.sort_field, filtered),  # BACK-1423
-        _unknown_filter_key_warning(structures, filtered, query),
+        _unknown_filter_key_warning(structures, query),
         _unknown_type_value_warning(structures, filtered, query),  # BACK-2531
         _decorator_not_extracted_warning(structures, filtered, query),  # BACK-2265
         _unfiltered_ranking_warning(controlled),

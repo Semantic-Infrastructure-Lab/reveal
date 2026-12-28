@@ -189,7 +189,7 @@ _FIELD_ALIASES = {
 SORT_FIELDS = ('file', *_FIELD_ALIASES)
 
 
-def field_value(stats: Dict[str, Any], field: str) -> Any:
+def field_value(stats: Dict[str, Any], field: str, default: Any = None) -> Any:
     """Extract field value from stats dict.
 
     Supports nested fields like 'lines.total', 'complexity.average', etc.
@@ -199,11 +199,11 @@ def field_value(stats: Dict[str, Any], field: str) -> Any:
         field: Field name (may include dots for nesting)
 
     Returns:
-        Field value or None if not found
+        Field value or *default* if not found
     """
     field_path = _FIELD_ALIASES.get(field, field)
     field_path = DEPRECATED_FIELDS.get(field_path, field_path)  # BACK-1884: the old name still answers
-    return value_at(stats, field_path)
+    return value_at(stats, field_path, default)
 
 
 def matches_filters(stats: Dict[str, Any], query_filters: list) -> bool:

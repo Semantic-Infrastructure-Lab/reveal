@@ -412,8 +412,10 @@ and a bound compares the clock part; a bound with a zone
 
 A filter on a field no commit has (`reveal git . --where 'authr~=Scott'`) is an invalid request: exit 2,
 naming the supported controls and the commit fields (`hash`, `author`, `email`, `date`, `timestamp`, `message` and
-`content`), as on metrics. Git and Metrics have a fixed field list; json and markdown, whose fields come from
-the data, answer instead with an `unknown_filter_field` warning (exit 0).
+`content`), as on metrics. Git and Metrics have a fixed field list. On json, markdown and ast the fields come from
+the data, so the answer carries an `unknown_filter_field` warning instead (exit 0), under every operator: `zzz!=1`, `zzz!~x`,
+`!zzz` and `zzz=null` list every row, and the warning is what tells a misspelled field from a missing one. It is given when
+nothing that was scanned has the field; a key that holds null is a field.
 
 **File history**:
 ```bash

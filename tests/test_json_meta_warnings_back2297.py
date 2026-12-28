@@ -46,7 +46,7 @@ _CASES = [
     ('arr.json', 'zzz=1', {
         'type': 'unknown_filter_field',
         'message': "Filter field(s) 'zzz' never appear on any scanned item — this may be a "
-                   "typo rather than a genuine zero-match. See: reveal help://json",
+                   "typo; every item counts as not having the field. See: reveal help://json",
     }),
 ]
 _IDS = [warning['type'] for _f, _q, warning in _CASES]

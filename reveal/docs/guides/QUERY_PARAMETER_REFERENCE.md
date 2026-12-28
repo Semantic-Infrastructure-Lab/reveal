@@ -204,7 +204,7 @@ reveal imports src --circular --detail full   # Cycle paths
 
 - A filter on a field a commit does not have (`--where 'authr~=Scott'`) exits 2,
   naming the supported controls and the commit fields, as on metrics (fixed field lists);
-  json and markdown, whose fields come from the data, warn with `unknown_filter_field` instead.
+  json, markdown and ast, whose fields come from the data, warn with `unknown_filter_field` instead, under every operator.
 
 - **`--ref`** - Override the starting ref (the same as `@ref` in the resource URI)
   - **Example**:

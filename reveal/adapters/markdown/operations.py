@@ -4,6 +4,7 @@ import hashlib
 import stat as stat_module
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 
@@ -11,7 +12,7 @@ from . import files, filtering, results
 from ...core import disk_cache
 from ...utils.parallel import grep_files, worker_lost_warning
 from ...utils.query import unknown_sort_field_warning
-from ...utils.query_eval import fields_to_find, find_unknown_filter_fields, unknown_filter_field_warning
+from ...utils.query_eval import find_unknown_filter_fields, unknown_filter_field_warning
 from ...utils.results import note_known_limits, note_warning
 from ...utils.path_utils import (HiddenTally, failure_of, hidden_entries_warning, to_posix, traversal_failed_warning,
                                  named_path_candidates, to_relative_display)
@@ -29,6 +30,7 @@ class _QuerySources:
     lost: List[Path] = field(default_factory=list)
     analyzed: int = 0
     failed: set[Path] = field(default_factory=set)
+    unmatched: List[Path] = field(default_factory=list)  # left out by the text search, their front matter not read
     front_matter: Dict[int, Optional[Dict[str, Any]]] = field(default_factory=dict)  # id(item) -> its front matter
 
 
@@ -42,6 +44,21 @@ def note_hidden(answer: Dict[str, Any], hidden: HiddenTally, analyzed: int) -> N
 
 def _prefilter_unreadable(candidates) -> List[Tuple[str, str]]:
     return [(failure.path, failure.cause) for failure in getattr(candidates, 'unreadable', [])]
+
+
+def _left_out(all_files: List[Path], candidates: List[Path]) -> List[Path]:
+    if len(candidates) == len(all_files):
+        return []
+    kept = set(candidates)
+    return [path for path in all_files if path not in kept]
+
+
+def _unknown_fields(filters: list, analyzed: int, seen_fields: set, unmatched: List[Path]) -> List[str]:
+    """The filter fields no document has. The front matter of the documents the text search left out is read only for a
+    field the others do not have."""
+    left_out = (files.extract_frontmatter_diagnostic(path)['frontmatter'] or {} for path in unmatched)
+    return find_unknown_filter_fields(chain([seen_fields] if analyzed else [], left_out), [term.field for term in filters],
+                                      lambda record, name: name in record)
 
 
 def _query_candidate(path: Path, filters: list,
@@ -75,6 +92,7 @@ def _collect_query_sources(all_files: List[Path], filters: list,
     collected.unreadable = _prefilter_unreadable(candidates)
     collected.failed = set(collected.lost) | {Path(path) for path, _ in collected.unreadable}
     # A completed prefilter nonmatch establishes a required source decision too.
+    collected.unmatched = _left_out(all_files, candidates)
     collected.analyzed = len(all_files) - len(candidates) - len(collected.failed)
     for path in candidates:
         try:
@@ -178,10 +196,7 @@ def get_structure(
     # Add hint when filter matches very few files (likely front matter mismatch)
     results.add_low_match_rate_hint(response, len(all_files), total_matches, filters)
 
-    # Disclose when a zero-match result traces to a filter field that no scanned file's front matter has: typo vs.
-    # genuine zero (BACK-1111), the shared warning of the open-field nouns (BACK-2654 note #14)
-    unknown = [] if total_matches else find_unknown_filter_fields(
-        [collected.seen_fields], fields_to_find(filters), lambda seen, name: name in seen)
+    unknown = _unknown_fields(filters, collected.analyzed, collected.seen_fields, collected.unmatched)
     note_warning(response, unknown_filter_field_warning(unknown, "file's front matter", 'markdown'))
 
     return response
@@ -249,8 +264,10 @@ def aggregate_field_values(
     note_hidden(result, hidden, len(all_files))  # BACK-2834
     # A field no scanned document's front matter has may be a typo, not a genuine "every file lacks it" (ruling Q5): the
     # shared open-field disclosure, as a where field gets; an empty tree scanned nothing to tell.
+    unknown = _unknown_fields(filters, analyzed, seen_fields, _left_out(all_files, candidates))
     if seen_fields and field not in seen_fields:
-        note_warning(result, unknown_filter_field_warning([field], "file's front matter", 'markdown'))
+        unknown.append(field)
+    note_warning(result, unknown_filter_field_warning(unknown, "file's front matter", 'markdown'))
     return result
 
 
