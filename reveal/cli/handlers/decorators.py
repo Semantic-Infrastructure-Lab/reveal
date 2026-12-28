@@ -4,15 +4,9 @@ Implements --decorator-stats: scans Python files and reports
 decorator usage across a file or directory.
 """
 
-import logging
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict
-
-logger = logging.getLogger(__name__)
-
-if TYPE_CHECKING:
-    pass
+from typing import Dict, List, NoReturn, Tuple
 
 
 def _collect_decorator_counts(structure: dict) -> Dict[str, int]:
@@ -26,16 +20,18 @@ def _collect_decorator_counts(structure: dict) -> Dict[str, int]:
     return counts
 
 
-def _extract_decorators_from_file(file_path: str):
+def _extract_decorators_from_file(file_path: str, unread: List[Tuple[str, str]]):
     """Extract decorator information from a single Python file.
 
     Args:
         file_path: Path to Python file to analyze
+        unread: Takes (path, cause) of a file whose analysis failed
 
     Returns:
         Tuple of (decorators_found dict, file_has_decorators bool) or None if file can't be analyzed
     """
     from ...registry import get_analyzer
+    from ...utils.path_utils import failure_of
 
     try:
         analyzer_class = get_analyzer(file_path)
@@ -50,8 +46,8 @@ def _extract_decorators_from_file(file_path: str):
         decorators_found = _collect_decorator_counts(structure)
         return (decorators_found, len(decorators_found) > 0)
 
-    except Exception as e:  # boundary-ok: broad-except -- one file's analyzer failure must not stop the scan; it is named at warning
-        logger.warning("decorator stats: %s skipped (%s: %s)", file_path, type(e).__name__, e)
+    except Exception as e:  # boundary-ok: broad-except -- one file's analyzer failure must not stop the scan; the answer names it and exits 3
+        unread.append((file_path, failure_of(e).cause))
         return None
 
 
@@ -100,18 +96,19 @@ def _print_decorator_category(title, decorators_list):
     print()
 
 
-def _collect_file_decorators(file_path, decorator_counts, decorator_files):
+def _collect_file_decorators(file_path, decorator_counts, decorator_files, unread):
     """Collect decorators from a single file and update statistics.
 
     Args:
         file_path: Path to file to analyze
         decorator_counts: Dict to update with decorator counts
         decorator_files: Dict to update with files per decorator
+        unread: Takes (path, cause) of a file whose analysis failed
 
     Returns:
         Tuple of (file_processed, file_has_decorators)
     """
-    result = _extract_decorators_from_file(str(file_path))
+    result = _extract_decorators_from_file(str(file_path), unread)
     if not result:
         return (False, False)
 
@@ -131,18 +128,22 @@ def _scan_python_files(target_path):
         target_path: Path object (file or directory) to scan
 
     Returns:
-        Tuple of (decorator_counts, decorator_files, total_files, total_decorated)
+        Tuple of (decorator_counts, decorator_files, total_files, total_decorated, lost): lost holds the warning of
+        each kind of loss, directories not listed and files not read (BACK-3160)
     """
     from collections import defaultdict
+    from ...utils.path_utils import _walk_code_files, analysis_skipped_warning, failure_of, traversal_failed_warning
 
     decorator_counts: Dict[str, int] = defaultdict(int)
     decorator_files: Dict[str, set] = defaultdict(set)
+    unread: List[Tuple[str, str]] = []
+    unlisted: List[OSError] = []
     total_files = 0
     total_decorated = 0
 
     if target_path.is_file():
         processed, has_decorators = _collect_file_decorators(
-            target_path, decorator_counts, decorator_files
+            target_path, decorator_counts, decorator_files, unread
         )
         if processed:
             total_files = 1
@@ -151,19 +152,28 @@ def _scan_python_files(target_path):
         # The shared walker (skip dirs, REVEAL_IGNORE, what git ignores). This
         # was rglob('*.py') with a substring test on the whole path, which
         # skipped every file when the target itself sat under a '.venv'.
-        from ...utils.path_utils import _walk_code_files
-        for file_path in _walk_code_files(target_path):
+        for file_path in _walk_code_files(target_path, on_error=unlisted.append):
             if file_path.suffix != '.py':
                 continue
             processed, has_decorators = _collect_file_decorators(
-                file_path, decorator_counts, decorator_files
+                file_path, decorator_counts, decorator_files, unread
             )
             if processed:
                 total_files += 1
             if processed and has_decorators:
                 total_decorated += 1
 
-    return decorator_counts, decorator_files, total_files, total_decorated
+    lost = [warning for warning in (
+        traversal_failed_warning([failure_of(error) for error in unlisted], target_path),
+        analysis_skipped_warning(unread, consequence='their decorators are not counted')) if warning]
+    return decorator_counts, decorator_files, total_files, total_decorated, lost
+
+
+def _finish(lost) -> NoReturn:
+    """Name what the counts leave out and exit: 3 when something was lost, else 0."""
+    for warning in lost:
+        print(f"\n⚠ {warning['message']}")
+    sys.exit(3 if lost else 0)
 
 
 def handle_decorator_stats(path: str):
@@ -181,18 +191,18 @@ def handle_decorator_stats(path: str):
         sys.exit(2)
 
     # Scan files and collect statistics
-    decorator_counts, decorator_files, total_files, total_decorated = _scan_python_files(target_path)
+    decorator_counts, decorator_files, total_files, total_decorated, lost = _scan_python_files(target_path)
 
     if total_files == 0:
         print(f"No Python files found in {path or '.'}")
-        sys.exit(0)
+        _finish(lost)
 
     # Print header
     print(f"Decorator Usage in {target_path} ({total_files} files)\n")
 
     if not decorator_counts:
         print("No decorators found")
-        sys.exit(0)
+        _finish(lost)
 
     # Categorize and print decorators
     sorted_decorators = sorted(decorator_counts.items(), key=lambda x: -x[1])
@@ -207,4 +217,4 @@ def handle_decorator_stats(path: str):
     print(f"  Unique decorators: {len(decorator_counts)}")
     print(f"  Files with decorators: {total_decorated}/{total_files} ({100*total_decorated//total_files}%)")
 
-    sys.exit(0)
+    _finish(lost)
