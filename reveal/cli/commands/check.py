@@ -18,6 +18,7 @@ from argparse import Namespace
 from ..routing.declared import CommandUsageParser, hide_retired_flags
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                             rule_patterns, rule_selection, severity_level)
+from ...utils.uri import lower_scheme
 from ...rules.base import category_legend
 from ..invocation import retirement_note
 from ..routing.ledger import complete
@@ -190,7 +191,8 @@ def _resolve_check_path(args: Namespace) -> Path:
 
     # BACK-261: detect URI where a file path was expected
     import re as _re
-    if _re.match(r'^[a-z][a-z0-9+\-.]+://', path_str):
+    if _re.match(r'^[a-z][a-z0-9+\-.]+://', path_str, _re.IGNORECASE):
+        path_str = lower_scheme(path_str)
         refuse_request('check', path_str, f"'{path_str}' looks like a URI, not a file path.\n"
                                           f"  Did you mean: reveal {path_str} {_uri_check_spelling(path_str)}", args)
 

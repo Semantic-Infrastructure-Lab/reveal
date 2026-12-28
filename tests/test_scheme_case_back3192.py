@@ -46,10 +46,11 @@ def test_an_answered_noun_form_keeps_its_view(project, noun, target, view):
     assert _same(project, [noun], noun, target, ['--view', view]).returncode == 0
 
 
-@pytest.mark.parametrize('words', [['FILE://a.py', 'b.py'], ['a.py', 'FILE://b.py']], ids=['left', 'right'])
+@pytest.mark.parametrize('words', [['diff', 'FILE://a.py', 'b.py'], ['diff', 'a.py', 'FILE://b.py'], ['diff', 'FILE://a.py', 'FILE://b.py/f'],
+                                   ['diff://FILE://a.py:b.py']], ids=['left', 'right', 'element', 'bare'])
 def test_a_side_of_diff_is_read_in_either_case(project, words):
-    upper = _run_reveal_in(project, 'diff', *words)
-    lower = _run_reveal_in(project, 'diff', *[word.replace('FILE', 'file') for word in words])
+    upper = _run_reveal_in(project, *words)
+    lower = _run_reveal_in(project, *[word.replace('FILE', 'file') for word in words])
     assert lower.returncode == upper.returncode == 0 and 'f' in upper.stdout and upper.stdout == lower.stdout
 
 

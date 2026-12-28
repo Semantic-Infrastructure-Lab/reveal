@@ -5,6 +5,7 @@ import os
 import re
 from typing import Optional, Tuple
 
+from ...utils.uri import lower_scheme
 from .git import git_entry_kind
 
 _ELEMENT_NAME = re.compile(r'^[A-Za-z_][\w.]*$')
@@ -87,6 +88,12 @@ def _find_separator_colon(resource: str) -> int:
 
 
 def parse_diff_uris(resource: str) -> Tuple[str, str]:
+    """The two sides of a pair, each scheme in lower case (``GIT://a.py@HEAD`` is ``git://a.py@HEAD``, BACK-3192)."""
+    left, right = _split_pair(resource)
+    return lower_scheme(left), lower_scheme(right)
+
+
+def _split_pair(resource: str) -> Tuple[str, str]:
     """Parse left:right from diff resource string.
 
     Handles complex URIs that may contain colons:

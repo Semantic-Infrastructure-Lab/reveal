@@ -14,6 +14,7 @@ from .match_terms import PATTERN_EXAMPLES, TERM_EXAMPLES, TermValue, empty_term_
 from .query_parser import (SHARED_CONTROL_NAMES, CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams,
                            ResourceSpec, exclude_param, filter_expression, mark_query_keys, nonempty_scalar, parse_query_params,
                            peek_query_items, _spelling_variants, query_key, query_key_recorder, whole_number)
+from .uri import lower_scheme
 
 
 def boolean_value(value: Any) -> bool:
@@ -1553,12 +1554,13 @@ def typed_resource(resource: ResourceSpec, args: Any) -> Any:
     """The resource a declared parser's positionals spell (``add_declared_arguments``): its one positional, or its words
     joined by ``resource.joiner`` (``reveal diff a.py b.py`` is ``a.py:b.py``; one word is the resource as its URI
     spells it), a ``SpelledParts`` that keeps the words. A parser that read the joined positional (a URI request's)
-    answers that."""
+    answers that. A scheme in it is read in either case, as the bare URI's is (BACK-3192)."""
     if not resource.parts or resource.name in vars(args):
-        return getattr(args, resource.name, None)
+        value = getattr(args, resource.name, None)
+        return lower_scheme(value) if type(value) is str else value
     words = [getattr(args, part, None) for part in resource.parts]
     given = [word for word in words if word is not None]
-    return SpelledParts(resource.joiner, given) if given else resource.cli_default
+    return SpelledParts(resource.joiner, map(lower_scheme, given)) if given else resource.cli_default
 
 
 def _resource_exists(path: str) -> bool:
