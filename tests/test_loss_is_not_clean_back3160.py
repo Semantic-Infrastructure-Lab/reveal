@@ -66,6 +66,21 @@ def test_an_unlisted_directory_is_named(run, sealed, words):
     assert answer[0] == 3 and 'analysis_incomplete' in kinds(answer)
 
 
+@modes_bind
+def test_decorator_counts_name_what_they_did_not_read(run, sealed, tmp_path):
+    (tmp_path / 't' / 'sub' / 'm.py').write_text('@cached\ndef hidden(): pass\n', encoding='utf-8')
+    code, out, err = run('t', '--decorator-stats')
+    assert (code, err) == (0, '') and '(2 files)' in out and '@cached' in out and 'incomplete' not in out
+    sealed()
+    code, out, _ = run('t', '--decorator-stats')
+    assert code == 3 and '(1 files)' in out and 'enumeration(s) failed' in out and 'sub' in out
+    sealed(0o755)
+    (tmp_path / 't' / 'good.py').chmod(0)
+    code, out, _ = run('t', '--decorator-stats')
+    (tmp_path / 't' / 'good.py').chmod(0o600)
+    assert code == 3 and '@cached' in out and 'good.py' in out and 'could not be analyzed' in out
+
+
 # --- a failed read or parse (BACK-3161, BACK-3165)
 
 @modes_bind
