@@ -70,6 +70,32 @@ app.get('/get', h);
 ''') == {'/chain': 'GET|POST', '/bare': 'ANY', '/every': 'ANY', '/all': 'ANY', '/get': 'GET'}
 
 
+def test_go_methods_are_the_verbs_chained_to_the_route(run):
+    assert routes(run, 'm.go', '''package main
+func main() {
+	r.HandleFunc("/two", h).Methods("GET", "post")
+	r.Handle("/constant", h).Name("x").Methods(http.MethodPut)
+	r.HandleFunc("/raw", h).Methods(`PATCH`).Schemes("https")
+	r.HandleFunc("/variable", h).Methods(verbs...)
+	r.HandleFunc("/some", h).Methods("GET", other)
+	r.HandleFunc("/bare", h)
+	r.HandleFunc("/host", h).Host("GET")
+	r.GET("/gin", h)
+}
+''') == {'/two': 'GET|POST', '/constant': 'PUT', '/raw': 'PATCH', '/variable': 'ANY', '/some': 'ANY', '/bare': 'ANY', '/host': 'ANY',
+          '/gin': 'GET'}
+
+
+def test_crow_methods_are_the_verbs_chained_to_the_route(run):
+    assert routes(run, 'c.cpp', '''int main() {
+  CROW_ROUTE(app, "/two").methods("GET"_method, crow::HTTPMethod::Post)([](){ return ""; });
+  CROW_ROUTE(app, "/upper").methods(crow::HTTPMethod::PUT)([](){ return ""; });
+  CROW_ROUTE(app, "/variable").methods(verb)([](){ return ""; });
+  CROW_ROUTE(app, "/bare")([](){ return ""; });
+}
+''') == {'/two': 'GET|POST', '/upper': 'PUT', '/variable': 'ANY', '/bare': 'ANY'}
+
+
 @pytest.mark.parametrize('made', [
     "const app = require('express')();", "const app = require('express').Router();",
     "const express = require('express'); let app; app = express();"])
