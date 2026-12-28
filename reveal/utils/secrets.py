@@ -64,11 +64,16 @@ _TOKEN_IN_TEXT = re.compile(
     r'|(?<![A-Za-z0-9])hf_[A-Za-z0-9]{12,}'  # Hugging Face; its length tells it from a name (hf_hub_download)
 )
 
-# The password of URL credentials: scheme://user:PASSWORD@host (the user may be empty, as in redis://:PASSWORD@host)
+# The password of URL credentials: scheme://user:PASSWORD@host (the user may be empty, as in redis://:PASSWORD@host).
+# It ends at the last '@' before the host's own '/', '?' or '#', as the parsers read it, so one that holds an unescaped
+# '@' is masked whole; up to its first '@' it may hold any of them. A user may hold an '@' too (bob@corp).
+# A single letter before ':/' is a Windows drive (git://C:/work/file.py@HEAD).
 # One slash too few or too many is a slip, and the password is one all the same.
 # Every part is bounded, so a long unbroken string costs its length, not its square (BACK-3148).
 _URL_PASSWORD = re.compile(
-    r'(?P<head>(?<![a-z0-9+.\-])[a-z][a-z0-9+.\-]{0,30}:/{1,3}(?P<login>[^:/@\s]{0,200}:))(?P<password>[^@\s]{1,300})(?=@)', re.IGNORECASE)
+    r'(?P<head>(?<![a-z0-9+.\-])[a-z][a-z0-9+.\-]{0,30}:/{1,3}'
+    r'(?![a-z]:[/\\])(?P<login>[^:/@\s]{0,200}:|[^:/?#\s"\']{1,200}:(?=[^@/?#\s"\']{1,300}@)))'
+    r'(?P<password>[^@\s]{1,300}(?:@[^@/?#\s"\']{0,300}(?=@)){0,20})(?=@)', re.IGNORECASE)
 
 # An address that is its own credential, whatever key it sits under: the chat and automation webhooks.
 _WEBHOOK_URL = re.compile(
@@ -154,8 +159,12 @@ def _mask_under(name: str, value: str) -> str:
 
 
 def url_logins(text: str) -> Set[str]:
-    """Each ``user:password`` that an address in *text* gives before its ``@``."""
-    return {match.group('login') + match.group('password') for match in _URL_PASSWORD.finditer(text)}
+    """Each ``user:password`` that an address in *text* gives before its ``@``, one address inside another too."""
+    found, match = set(), _URL_PASSWORD.search(text)
+    while match:
+        found.add(match.group('login') + match.group('password'))
+        match = _URL_PASSWORD.search(text, match.start('login'))
+    return found
 
 
 def mask_url_passwords(text: str) -> str:

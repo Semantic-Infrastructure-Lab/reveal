@@ -252,7 +252,7 @@ def _raised_failure(captured: _Captured) -> str | None:
     if exc is None:
         return None
     from .cli.invocation import RetiredSpellingError
-    return _tool_failure(masked(str(exc)), public=isinstance(exc, (OSError, NavRequestValidationError, TestLayoutValidationError,
+    return _tool_failure(str(exc), public=isinstance(exc, (OSError, NavRequestValidationError, TestLayoutValidationError,
                                                           ConfigValidationError, ConfigLoadError, InputParseError,
                                                           RetiredSpellingError)),
                          exception=exc)
@@ -309,7 +309,7 @@ def _declared_failure(answer) -> str | None:
             # CLI prints it; str(OSError) is a Python spelling with the path in it (BACK-2249).
             return _tool_failure(answer.public_diagnostic, exception=exc)
         # A parse failure of a file the caller named is reveal's own sentence, public (D23, BACK-2831).
-        return _tool_failure(masked(str(exc)), public=isinstance(exc, (OSError, ConfigLoadError, InputParseError)), exception=exc)
+        return _tool_failure(str(exc), public=isinstance(exc, (OSError, ConfigLoadError, InputParseError)), exception=exc)
     if answer.public_diagnostic is not None:
         return _tool_failure(answer.public_diagnostic)
     authored = analysis_failure_text(answer.result) if execution_exit_code(facts) == 3 else None
@@ -356,6 +356,19 @@ def _with_invocation_notes(output: str) -> str:
     return output.rstrip('\n') + ''.join(f'\n{line}' for line in lines) + '\n'
 
 
+def _call_words(args: tuple, kwargs: dict) -> list[str]:
+    """Every string a tool call gives, a list's items too: what its answer may not repeat a password from."""
+    values = [*args, *kwargs.values()]
+    return [word for value in values for word in (value if isinstance(value, (list, tuple)) else [value]) if isinstance(word, str)]
+
+
+def _masked_answer(answer):
+    """*answer* with the passwords of the call masked, a tool failure still one (``request_masking``)."""
+    if isinstance(answer, _ToolFailure):
+        return _ToolFailure(masked(answer[len('[reveal error: '):-1]), public=answer.public, exception=answer.exception)
+    return masked(answer) if isinstance(answer, str) else answer
+
+
 def mcp_tool(*, annotations: ToolAnnotations | None = None, title: str | None = None):
     """Register failures with explicit origin; retain direct Python strings."""
 
@@ -367,12 +380,13 @@ def mcp_tool(*, annotations: ToolAnnotations | None = None, title: str | None = 
             # Direct Python callers and registered tools have the same evidence
             # lifetime, while retaining their distinct error-sentinel contracts.
             # One invocation log per call: what it records rides in the result, never on stderr.
-            with _capture_lock, host_request(), log_scope(to_stderr=False):
-                return _with_invocation_notes(fn(*args, **kwargs))
+            # A password in an argument is masked here, for every tool (BACK-3276).
+            with _capture_lock, host_request(), log_scope(to_stderr=False), request_masking(_call_words(args, kwargs)):
+                return _masked_answer(_with_invocation_notes(fn(*args, **kwargs)))
 
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            with _capture_lock:
+            with _capture_lock, request_masking(_call_words(args, kwargs)):  # for what is logged and raised below
                 _log_mcp_access(fn.__name__, kwargs)
                 try:
                     result = request(*args, **kwargs)
@@ -681,7 +695,7 @@ def _run_command(args: list[str]) -> str:
     from .utils.json_utils import set_provenance_enabled
 
     invocation = Invocation.parse(['reveal', *args])
-    with _capture_lock, request_masking(args), invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
+    with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
         try:
             captured = _capture(_dispatch_and_run, invocation, _admit_run)
             log = current_log()
@@ -690,7 +704,6 @@ def _run_command(args: list[str]) -> str:
             # The request's process-global flags end with it (the provenance flag's reset, plus --no-gitignore).
             set_provenance_enabled(False)
             set_gitignore_enabled(True)
-        captured.out, captured.err = masked(captured.out), masked(captured.err)
         return _run_outcome(captured, answer)
 
 

@@ -34,7 +34,7 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
     try:
         test_layout = config.inspect_test_layout(layout)
     except (ConfigLoadError, ConfigValidationError) as exc:
-        test_layout = {'error': str(exc)}
+        test_layout = {'error': redact_secrets(str(exc))}
 
     env_vars = config_env_vars()
     # Set REVEAL_* variables the config loader does not read (cache, workers, a misspelling):
@@ -57,14 +57,14 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
 
     return {
         'test_layout': test_layout,
-        'active_config': {
+        'active_config': redact_secrets({
             'rules': config._config.get('rules', {}),
             'ignore': config._config.get('ignore', []),
             'root': config._config.get('root', False),
             'overrides': config._config.get('overrides', []),
             'architecture': config._config.get('architecture', {}),
-            'adapters': redact_secrets(config._config.get('adapters', {})),
-        },
+            'adapters': config._config.get('adapters', {}),
+        }),
         'sources': {
             'env_vars': redact_secrets(env_vars),
             'other_env_vars': redact_secrets(other_env_vars),
@@ -73,11 +73,11 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
             'user_config': read_file('user'),
             'system_config': read_file('system'),
             'load_failures': [
-                {'path': to_posix(path), 'reason': why} for path, why in config.load_failures
+                {'path': to_posix(path), 'reason': redact_secrets(why)} for path, why in config.load_failures
             ],
             # Values that failed the schema: an answer that reads the key fails naming it (BACK-2677).
             'invalid_values': [
-                {'source': source, 'key': key, 'message': entry['message']}
+                {'source': source, 'key': key, 'message': redact_secrets(entry['message'])}
                 for source, key, entry in config.invalid_values
             ],
         },

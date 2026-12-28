@@ -4,38 +4,72 @@
 ``--provenance`` manifest and in the next-step hints, each written by its own view: 274 of 334 commands tried printed
 the password. So it is masked once, where a run's output leaves the process, and a view has nothing to remember.
 
-Only what the request itself spelled is replaced, as ``user:password``: a file that holds other passwords is
-printed as it is.
+Only what the request itself spelled is replaced: a file that holds other passwords is printed as it is. A view that
+splits the address prints a piece of it (``Invalid port number: PASSWORD@db``), so the pieces are masked too: anywhere
+when the piece looks like nothing else, and beside its ``user:`` or its ``@`` when it could be a word or a number of the
+answer.
 """
 import json
+import re
 import sys
 from contextlib import contextmanager
-from typing import Any, FrozenSet, Iterable, Iterator, Set
+from typing import Any, FrozenSet, Iterable, Iterator, Tuple
 from urllib.parse import unquote
 
 from .secrets import url_logins
 
-_logins: FrozenSet[str] = frozenset()  # the ``user:password`` spellings of the requests now running
+_spelled: FrozenSet[Tuple[str, str]] = frozenset()  # what the requests now running spell, and what is printed for it
+
+_SEPARATORS = re.compile(r'[/?#@:]')
+_DISTINCTIVE_LENGTH = 6
 
 
-def _spellings(login: str) -> Set[str]:
-    """*login* as an answer can spell it: as typed, percent-decoded, and either one inside JSON or a ``repr``."""
-    end = '@' if login.startswith(':') else ''  # with no user, the '@' is what tells it from any other ':word'
-    plain = {login + end, unquote(login) + end}
-    return plain | {json.dumps(text, ensure_ascii=ascii)[1:-1] for text in plain for ascii in (True, False)}
+def _is_distinctive(piece: str) -> bool:
+    """Whether *piece* can be masked wherever it stands: no key or number of an answer is spelled like it."""
+    return (len(piece) >= _DISTINCTIVE_LENGTH and re.search(r'[^\W\d_]', piece) is not None
+            and re.fullmatch('[a-z_]+', piece) is None)
+
+
+def _masks(login: str) -> Iterator[Tuple[str, str]]:
+    """What to look for, and what to print instead, for one ``user:password``."""
+    user, _, password = login.partition(':')
+    end = '' if user else '@'  # with no user, the '@' is what tells it from any other ':word'
+    yield f'{user}:{password}{end}', f'{user}:***{end}'
+    pieces = [piece for piece in _SEPARATORS.split(password) if piece]
+    if not pieces:
+        return
+    if user or (len(pieces[0]) >= _DISTINCTIVE_LENGTH and not pieces[0].isdigit()):
+        yield f'{user}:{pieces[0]}', f'{user}:***'
+    for piece in {password, *pieces}:
+        if _is_distinctive(piece):
+            yield piece, '***'
+    for piece in {password, pieces[-1]}:
+        if len(piece) > 1:
+            yield f'{piece}@', '***@'
+
+
+def _spellings(login: str) -> Iterator[Tuple[str, str]]:
+    """:func:`_masks` as an answer can spell them: as typed or percent-decoded, its ``@`` escaped in a DNS name or not,
+    and any of them inside JSON or a ``repr``."""
+    for text in {login, unquote(login)}:
+        for plain in _masks(text):
+            for find, shown in (plain, tuple(part.replace('@', '\\@') for part in plain)):
+                yield find, shown
+                for ascii in (True, False):
+                    yield json.dumps(find, ensure_ascii=ascii)[1:-1], json.dumps(shown, ensure_ascii=ascii)[1:-1]
 
 
 def note_request(text: str) -> None:
     """Mask the passwords in *text*, a request read after the run began (a line of stdin, a configured target)."""
-    global _logins
+    global _spelled
     for login in url_logins(text):
-        _logins |= _spellings(login)
+        _spelled |= frozenset(_spellings(login))
 
 
 def masked(text: str) -> str:
     """*text* with every password the running requests spelled replaced by ``***``."""
-    for login in sorted(_logins, key=len, reverse=True):
-        text = text.replace(login, login.split(':', 1)[0] + ':***' + ('@' if login.endswith('@') else ''))
+    for find, shown in sorted(_spelled, key=lambda entry: (-len(entry[0]), entry)):
+        text = text.replace(find, shown)
     return text
 
 
@@ -46,7 +80,7 @@ class _MaskedStream:
         self._stream = stream
 
     def write(self, text: str) -> int:
-        self._stream.write(masked(text) if _logins else text)
+        self._stream.write(masked(text) if _spelled else text)
         return len(text)
 
     def writelines(self, lines: Iterable[str]) -> None:
@@ -70,12 +104,12 @@ def request_masking(request: Iterable[str], late: bool = False) -> Iterator[None
 
     *late*: more of the request is still to be read, by :func:`note_request`. A request with no password in it
     leaves the streams alone."""
-    global _logins
-    before = _logins
+    global _spelled
+    before = _spelled
     for word in request:
         note_request(word)
     streams = sys.stdout, sys.stderr
-    wrap = late or _logins != before
+    wrap = late or _spelled != before
     if wrap:
         sys.stdout, sys.stderr = _MaskedStream(sys.stdout), _MaskedStream(sys.stderr)  # type: ignore[assignment]
     try:
@@ -83,4 +117,4 @@ def request_masking(request: Iterable[str], late: bool = False) -> Iterator[None
     finally:
         if wrap:
             sys.stdout, sys.stderr = streams
-        _logins = before
+        _spelled = before
