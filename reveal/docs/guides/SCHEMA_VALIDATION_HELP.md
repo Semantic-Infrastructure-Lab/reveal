@@ -598,8 +598,12 @@ Error: Schema 'myschema' not found
 
 **Error:**
 ```
-Error: Failed to parse front matter YAML
+doc.md:4:1 ❌ F001 Failed to parse front matter YAML: expected ',' or ']', but got ':'
+  💡 Quote a value that holds a colon, and close every bracket
 ```
+
+Reported as F001 (high) at the line of the fault, whatever `--select` says; `--ignore F001` silences it. A page that
+starts with a `---` rule and then text that is not YAML (no `key:` line first) is reported as missing front matter.
 
 **Solutions:**
 1. Check YAML syntax (use YAML linter)
