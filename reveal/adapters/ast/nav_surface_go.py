@@ -10,9 +10,8 @@ shape but walks Go's grammar:
       ``r.Any(...)``.
     * Chi / gorilla-style (title-case verbs): ``r.Get("/users", h)``.
     * net/http and gorilla/mux: ``http.HandleFunc("/health", h)`` /
-      ``r.HandleFunc("/path", h)`` — method recorded as ``ANY`` (the verb is
-      constrained elsewhere, e.g. a chained ``.Methods("GET")`` this pass does
-      not resolve).
+      ``r.HandleFunc("/path", h)`` — the verbs of a chained ``.Methods("GET")``,
+      else ``ANY``.
   Like the Ruby/PHP scanners, the **leading-``/`` first-argument guard is
   load-bearing** — it is what keeps a title-case verb like Chi's ``Get`` from
   firing on an ordinary ``cache.Get("key")`` getter.
@@ -39,8 +38,9 @@ Still ❌ (no shared node shape with the languages above; each its own pass):
 Rust, C++.
 """
 
+import re
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text
+from .nav_surface_common import SURFACE_KEYS, chained_calls, scan_file_with_grammar, spell_methods, _get_text, _get_line, string_literal_text
 from .surface_rules import RuleScan
 
 
@@ -59,8 +59,8 @@ _HTTP_VERB_FIELDS: Dict[str, str] = {
     'Patch': 'PATCH', 'Head': 'HEAD', 'Options': 'OPTIONS',
 }
 
-# Router registration methods that carry an explicit verb elsewhere (or match
-# any) — recorded as method ANY. Same leading-`/` first-arg guard applies.
+# Router registration methods whose verbs are in a chained .Methods(...), else any
+# (_chained_methods). Same leading-`/` first-arg guard applies.
 _HTTP_HANDLER_FIELDS: frozenset = frozenset({'HandleFunc', 'Handle'})
 
 
@@ -168,6 +168,24 @@ def _handler_name(call_node: Any, content_bytes: bytes) -> str:
     return _ANONYMOUS_HANDLER
 
 
+_METHOD_CONSTANT = re.compile(r'http\.Method([A-Z][a-z]+)')  # net/http's http.MethodGet
+
+
+def _chained_methods(route: Any, content_bytes: bytes) -> str:
+    """The verbs gorilla/mux takes in ``r.HandleFunc(path, h).Methods("GET", http.MethodPost)`` (BACK-3223)."""
+    verbs: List[Optional[str]] = []
+    for name, call in chained_calls(route, 'selector_expression'):
+        if _get_text(name, content_bytes) != 'Methods':
+            continue
+        for arg in (a for args in _children(call) if args.type == 'argument_list' for a in _children(args)):
+            if arg.type in ('interpreted_string_literal', 'raw_string_literal'):
+                verbs.append(string_literal_text(arg, content_bytes).upper())
+            elif arg.is_named and arg.type != 'comment':
+                constant = _METHOD_CONSTANT.fullmatch(_get_text(arg, content_bytes))
+                verbs.append(constant.group(1).upper() if constant else None)
+    return spell_methods(verbs)
+
+
 def _process_call(node: Any, file_path: str, content_bytes: bytes,
                   surfaces: Dict[str, List[Dict[str, Any]]]) -> None:
     selector = next((c for c in _children(node) if c.type == 'selector_expression'), None)
@@ -189,7 +207,7 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
                 'type': 'route',
                 'name': _handler_name(node, content_bytes),
                 'path': path_arg,
-                'methods': _HTTP_VERB_FIELDS[field] if is_verb else 'ANY',
+                'methods': _HTTP_VERB_FIELDS[field] if is_verb else _chained_methods(node, content_bytes),
                 'decorator': f'.{field}()',
                 'file': file_path,
                 'line': line,

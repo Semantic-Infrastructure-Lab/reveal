@@ -35,7 +35,7 @@ Still ❌ (no shared node shape with the languages above): C++.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text
+from .nav_surface_common import SURFACE_KEYS, chained_calls, scan_file_with_grammar, spell_methods, _get_text, _get_line, string_literal_text
 from .surface_rules import RuleScan
 
 
@@ -140,18 +140,21 @@ def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
 
 
 def _route_call_verb(call_node: Any, content_bytes: bytes) -> str:
-    """Verb from an Axum `.route(path, get(handler))` — the 2nd arg's call
-    identifier if it names an HTTP verb, else ANY."""
+    """Verbs from an Axum `.route(path, get(list).post(create))` — the 2nd arg's call
+    identifier and the calls chained to it that name an HTTP verb, else ANY."""
     args = next((c for c in _children(call_node) if c.type == 'arguments'), None)
     if args is None:
         return 'ANY'
     call_args = [a for a in _children(args) if a.type == 'call_expression']
     for ca in call_args:
         fn = _call_function_child(ca)
+        while fn is not None and fn.type == 'field_expression' and _children(fn)[0].type == 'call_expression':
+            ca = _children(fn)[0]  # to the call the chain starts at
+            fn = _call_function_child(ca)
         if fn is not None and fn.type == 'identifier':
-            verb = _get_text(fn, content_bytes)
-            if verb.lower() in _HTTP_VERBS:
-                return verb.upper()
+            first, *chained = [_get_text(name, content_bytes) for name in (fn, *(n for n, _ in chained_calls(ca, 'field_expression')))]
+            if first.lower() in _HTTP_VERBS:
+                return spell_methods(verb.upper() for verb in (first, *chained) if verb.lower() in _HTTP_VERBS)
     return 'ANY'
 
 

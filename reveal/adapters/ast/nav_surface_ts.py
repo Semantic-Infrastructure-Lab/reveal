@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, string_literal_text, _get_text, _get_line, _add_once
+from .nav_surface_common import SURFACE_KEYS, chained_calls, scan_file_with_grammar, spell_methods, string_literal_text, _get_text, _get_line, _add_once
 
 
 from reveal.core import node_children as _children
@@ -619,15 +619,8 @@ def _express_methods(node: Any, method: str, content_bytes: bytes) -> str:
     ``app.route('/r').get(h).post(h)`` names its verbs in the calls chained to it."""
     if method != 'route':
         return 'ANY' if method == 'all' else method.upper()
-    verbs: List[str] = []
-    member = node.parent
-    while member is not None and member.type == 'member_expression' and member.parent is not None \
-            and member.parent.type == 'call_expression':
-        name = _get_text(_children(member)[-1], content_bytes)
-        if name in _HTTP_METHODS and name != 'route':
-            verbs.append('ANY' if name == 'all' else name.upper())
-        member = member.parent.parent
-    return 'ANY' if 'ANY' in verbs or not verbs else '|'.join(dict.fromkeys(verbs))
+    names = [_get_text(name, content_bytes) for name, _ in chained_calls(node, 'member_expression')]
+    return spell_methods('ANY' if name == 'all' else name.upper() for name in names if name in _HTTP_METHODS and name != 'route')
 
 
 def _process_call(

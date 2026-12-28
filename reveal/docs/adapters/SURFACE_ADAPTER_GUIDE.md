@@ -71,6 +71,12 @@ those languages means "no detector", not "scanned, found nothing".
 | `fs` | a file write or file creation | `type` is `fs_write`; `name` (the call), `target` when known | rule table for Go, Java, Kotlin, C#, Rust, Ruby, Swift; hand-coded scanner for Python, TypeScript/JavaScript, PHP, C++ | none |
 | `subprocess` | a process launch, matched by call shape | `type` is `subprocess`; `name` (the call, e.g. `subprocess.run`) | rule table, except TypeScript/JavaScript and PHP (own scanners) | none |
 
+A route's `methods` is one string in every language: upper-case verbs joined by `|` (`GET`, `GET|POST`), or `ANY`.
+`ANY` means the route takes every verb, or its verbs are not written where the route is registered (a variable, a
+framework default), so read `ANY` as "not narrowed", not as proof that every verb is answered. The verbs chained to a
+route count: Express `app.route('/r').get(h).post(h)`, gorilla/mux `.Methods("GET", http.MethodPost)`, axum
+`get(h).post(h)`, Crow `.methods("GET"_method)`.
+
 Every entry also carries `file` and `line`, and `in_error_region` when the parser had to recover
 around a syntax error at that site. For the exact call shapes and libraries behind each row, and
 what is deliberately not detected, see Limits below.

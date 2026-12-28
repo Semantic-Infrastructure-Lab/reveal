@@ -7,8 +7,8 @@ route coverage is the two most common shapes, both leading-`/` guarded:
   field is a title-case HTTP verb (`Get`/`Post`/… — cpp-httplib capitalises
   them, which conveniently keeps this off a lowercase `cache.get("key")`).
 - **Crow**: `CROW_ROUTE(app, "/path")(...)` — a `CROW_ROUTE`/`CROW_BP_ROUTE`
-  call whose string argument is the path (method is `ANY`; Crow sets verbs via a
-  chained `.methods(...)` this pass does not resolve).
+  call whose string argument is the path; the verbs are those of a chained
+  `.methods("GET"_method, crow::HTTPMethod::Post)`, else `ANY`.
 
 Other categories:
 - **env**: `getenv("KEY")` / `std::getenv("KEY")` (reads).
@@ -25,8 +25,9 @@ expansion) — it surfaces the common shapes and declines the rest rather than
 guess.
 """
 
+import re
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text, normalize_cpp_macro_class_modifiers
+from .nav_surface_common import SURFACE_KEYS, chained_calls, scan_file_with_grammar, spell_methods, _get_text, _get_line, string_literal_text, normalize_cpp_macro_class_modifiers
 from .surface_rules import RuleScan
 
 
@@ -115,6 +116,22 @@ def _process_declaration(node: Any, file_path: str, content_bytes: bytes,
         })
 
 
+_CROW_METHOD = re.compile(r'"(\w+)"_method|(?:crow::)?HTTPMethod::(\w+)')
+
+
+def _crow_methods(route: Any, content_bytes: bytes) -> str:
+    """The verbs of the ``.methods(...)`` chained to a ``CROW_ROUTE`` call (BACK-3223)."""
+    verbs: List[Optional[str]] = []
+    for name, call in chained_calls(route, 'field_expression'):
+        if _get_text(name, content_bytes) != 'methods':
+            continue
+        for arg in (a for args in _children(call) if args.type == 'argument_list' for a in _children(args)):
+            if arg.is_named and arg.type != 'comment':
+                verb = _CROW_METHOD.fullmatch(_get_text(arg, content_bytes))
+                verbs.append((verb.group(1) or verb.group(2)).upper() if verb else None)
+    return spell_methods(verbs)
+
+
 def _process_call(node: Any, file_path: str, content_bytes: bytes,
                   surfaces: Dict[str, List[Dict[str, Any]]]) -> None:
     # Crow's `CROW_ROUTE(app, "/p")([]{})` nests the route macro call inside an
@@ -148,7 +165,8 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
             path = _first_string_arg(node, content_bytes)
             if path and path.startswith('/'):
                 surfaces['http'].append({
-                    'type': 'route', 'name': '?', 'path': path, 'methods': 'ANY',
+                    'type': 'route', 'name': '?', 'path': path,
+                    'methods': _crow_methods(node, content_bytes),
                     'decorator': f'{fn_text}()', 'file': file_path, 'line': line,
                 })
             return

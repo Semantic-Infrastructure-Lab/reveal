@@ -15,7 +15,7 @@ which keeps its own ``_categorize_module``.
 import logging
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
 from reveal.core.treesitter_compat import error_node_spans, node_children, tree_has_recovery_artifacts, tree_root
 from reveal.core.treesitter_parse import get_tree
@@ -243,6 +243,23 @@ def mapping_paths(elements: Dict[str, List[str]]) -> List[Optional[str]]:
     bare `@GetMapping`."""
     paths: List[Optional[str]] = list(elements.get('value') or elements.get('path') or [])
     return paths or [None]
+
+
+def chained_calls(node: Any, member_kind: str) -> Iterator[Tuple[Any, Any]]:
+    """``(name node, call)`` of each call chained to the call *node*, innermost first: ``.get(h)`` then ``.post(h)`` in
+    ``app.route('/r').get(h).post(h)``. *member_kind* is the grammar's node for ``object.name``."""
+    member = node.parent
+    while member is not None and member.type == member_kind and member.parent is not None \
+            and member.parent.type == 'call_expression':
+        yield node_children(member)[-1], member.parent
+        member = member.parent.parent
+
+
+def spell_methods(verbs: Iterable[Optional[str]]) -> str:
+    """A route's ``methods`` as every scanner spells them: ``GET|POST``, or ``ANY`` when it takes any verb, names none,
+    or names one the source does not settle (None) (BACK-3223)."""
+    named = list(verbs)
+    return 'ANY' if not named or None in named or 'ANY' in named else '|'.join(dict.fromkeys(filter(None, named)))
 
 
 def merge_routes_by_path(routes: List[Tuple[List[str], Optional[str]]]) -> List[Tuple[str, Optional[str]]]:
