@@ -140,7 +140,7 @@ def _missing_blob(git, tmp_path, url):
     """A repository that says it is a partial clone, with one object gone: git asks its remote for it."""
     Path('a.py').write_text('def c():\n    return 3\n', encoding='utf-8')
     git('commit', '-qam', 'two')
-    blob = subprocess.run(['git', 'rev-parse', 'HEAD~1:a.py'], check=True, capture_output=True, text=True).stdout.strip()
+    blob = subprocess.run(['git', 'rev-parse', 'HEAD~1:a.py'], check=True, capture_output=True).stdout.decode().strip()
     os.unlink(Path('.git/objects') / blob[:2] / blob[2:])
     for key, value in (('core.repositoryformatversion', '1'), ('extensions.partialClone', 'origin'),
                        ('remote.origin.url', url), ('remote.origin.promisor', 'true')):
