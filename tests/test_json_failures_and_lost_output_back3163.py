@@ -77,6 +77,29 @@ def test_a_reader_that_closes_early_is_no_failure(folder):
     assert done.returncode == 0 and done.stderr == ''
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='closes a descriptor in the shell')
+@pytest.mark.parametrize('words', [
+    ['--version'], ['--help'], ['a.py'], ['check', 'a.py'], ['ast', '.', '--format', 'json'], ['help://quick'], ['a.py', 'a', '--view', 'effects'],
+    ['a.py', '--decorator-stats'], ['--stdin'], ['nope.py'], ['check', 'bare.py']], ids=' '.join)
+def test_a_closed_stdout_is_no_reader(folder, words):
+    """``>&-`` asks for the exit code alone, as ``> /dev/null`` does."""
+    (folder / 'bare.py').write_text('try:\n    pass\nexcept:\n    pass\n', encoding='utf-8')
+    asked = run(folder, *words, stdin='a.py\n')
+    closed = subprocess.run(['/bin/sh', '-c', 'exec "$@" >&-', 'sh', sys.executable, '-m', 'reveal', *words], cwd=folder, input='a.py\n',
+                            stderr=subprocess.PIPE, encoding='utf-8', timeout=120, env={**os.environ, 'REVEAL_NO_UPDATE_CHECK': '1'})
+    assert (closed.returncode, closed.stderr) == (asked.returncode, asked.stderr)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='closes a descriptor in the shell')
+def test_a_closed_stderr_leaves_the_answer_alone(folder):
+    """Python prints to stdout what is meant for a stderr that is not there."""
+    words = ['nope.py', '--format', 'json']
+    asked = run(folder, *words)
+    closed = subprocess.run(['/bin/sh', '-c', 'exec "$@" 2>&-', 'sh', sys.executable, '-m', 'reveal', *words], cwd=folder,
+                            stdout=subprocess.PIPE, encoding='utf-8', timeout=120, env={**os.environ, 'REVEAL_NO_UPDATE_CHECK': '1'})
+    assert (closed.returncode, closed.stdout) == (asked.returncode, asked.stdout) and json.loads(closed.stdout)['error']
+
+
 def test_an_error_of_another_file_is_not_the_outputs(monkeypatch, capsys):
     from reveal.cli.lost_output import settle_stdout
     assert settle_stdout() is None and settle_stdout(FileNotFoundError(2, 'gone', 'x')) is None
