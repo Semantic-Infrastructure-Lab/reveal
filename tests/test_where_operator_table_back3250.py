@@ -10,6 +10,7 @@ author ``yes`` (it was turned into a bool first, and found the text ``true`` ins
 answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside another one was kept (BACK-3251).
 """
 import json
+from pathlib import PureWindowsPath
 
 import pytest
 
@@ -73,7 +74,7 @@ def _metrics(root):
 
 
 def _stem(path):
-    return path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+    return PureWindowsPath(path).stem  # reads both separators
 
 
 # noun -> its rows and the field that holds each kind of value (None: the noun has no such field).
