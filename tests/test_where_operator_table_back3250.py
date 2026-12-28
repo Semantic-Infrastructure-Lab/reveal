@@ -11,6 +11,8 @@ answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside an
 without the field differs from every value, on every noun: only ``F!=null`` leaves it out. ``*`` is the one wildcard and the
 pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BACK-3253). A date, quoted or not, compares by
 git's rule, a range may be open at either end, and a bound no value can be compared with is refused (BACK-3252, BACK-3354).
+A field the noun does not have is named under every operator: a noun that declares its fields refuses it, and one whose
+fields come from the data warns when nothing it scanned has the field (BACK-3254).
 """
 import json
 from datetime import datetime
@@ -20,6 +22,8 @@ import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
+from reveal.utils import query_eval
+from reveal.utils.query_parser import parse_where_filters
 
 NAMES = ('alice', 'Royal', 'yes', 'no', 'true')
 ALICE_N = 1  # the number the word "yes" was compared as
@@ -127,6 +131,24 @@ def answer(tmp_path):
         assert result.returncode == 0, result.stderr
         return sorted(names(json.loads(result.stdout)))
     return ask
+
+
+@pytest.fixture
+def warned(tmp_path):
+    """``warned(noun, term, ...)``: the messages of the ``unknown_filter_field`` warnings, or the exit code when refused."""
+    built = {}
+
+    def ask(noun, *terms, more=()):
+        if noun not in built:
+            built[noun] = NOUNS[noun]['build'](tmp_path)[0]
+        result = run(*built[noun], *more, *[word for term in terms for word in ('--where', term)], '--format', 'json')
+        return result.returncode or _unknown_fields(result)
+    return ask
+
+
+def _unknown_fields(result):
+    warnings = json.loads(result.stdout)['meta']['warnings']
+    return [warning['message'] for warning in warnings if warning['type'] == 'unknown_filter_field']
 
 
 def but(*left_out):
@@ -418,6 +440,96 @@ def test_a_document_without_front_matter_is_a_row_without_the_field(tmp_path):
     assert listed('!status') == ['bare', 'other']
     assert listed('status!=archived') == listed('status!~arch') == listed('status=null') == ['bare', 'other']
     assert listed('status!=null') == ['old']
+
+
+# --- a field the noun does not have is named under every operator (BACK-3254, ruling M1) ---------------------------
+
+EVERY_TERM = ('{}=2', '{}==2', '{}!=2', '{}~=2', '{}!~2', '{}>2', '{}<2', '{}>=2', '{}<=2', '{}=1..2', '{}=2*', '{}=null',
+              '{}!=null', '!{}', '{}')
+OPEN = [noun for noun in NOUNS for spec in get_adapter_class(noun).PARAM_SPECS
+        if spec.role == 'filter-expression' and spec.open_fields]  # its fields come from the data (COMMAND_MODEL)
+
+
+def _terms(template, noun, field):
+    """The term, beside one every row meets where it is a bare field: json reads a lone word as the name of a mode."""
+    return (template.format(field), *([f"{NOUNS[noun]['text']}~=."] if template == '{}' else []))
+
+
+def test_every_operator_is_among_the_terms():
+    table = {*query_eval.ORDERED_OPS, *query_eval._COMPARISONS, *query_eval._NEGATIONS, '?', '!'} - {'=='}  # read as =
+    assert {parse_where_filters([term.format('f')])[0].op for term in EVERY_TERM} == table
+
+
+@pytest.mark.parametrize('template', EVERY_TERM)
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_field_the_noun_does_not_have_is_named(warned, noun, template):
+    """``nmae!=alice`` listed every row, exit 0, and said nothing; so did ``!~``, ``!nmae`` and ``nmae=null``."""
+    messages = warned(noun, *_terms(template, noun, 'nmae'))
+    if noun not in OPEN:
+        assert messages == 2  # its fields are declared, and this is not one
+    else:
+        assert len(messages) == 1 and "'nmae'" in messages[0]
+
+
+@pytest.mark.parametrize('template', EVERY_TERM[:-2])
+def test_a_metrics_path_no_file_has_is_named(warned, template):
+    """A dotted path is declared by its first part, so only the files can tell."""
+    messages = warned('metrics', template.format('elements.nmae'))
+    if 'null' in template:
+        assert messages == 2  # a count is compared with a number only
+        return
+    assert len(messages) == 1 and "'elements.nmae'" in messages[0]
+
+
+@pytest.mark.parametrize('template', EVERY_TERM[:-2])
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_field_the_noun_has_is_not_named(warned, noun, template):
+    for kind in ('text', 'number', 'missing', 'null'):
+        if NOUNS[noun][kind]:
+            assert warned(noun, *_terms(template, noun, NOUNS[noun][kind])) in ([], 2), kind  # 2: a word against a number
+
+
+@pytest.mark.parametrize('noun', OPEN)
+def test_only_the_unknown_field_is_named_and_rows_are_still_listed(warned, answer, noun):
+    message, = warned(noun, 'nmae!=x', f"{NOUNS[noun]['text']}=alice")
+    assert "'nmae'" in message and f"'{NOUNS[noun]['text']}'" not in message
+    assert answer(noun, 'nmae!=x') == sorted(NAMES)
+
+
+def test_the_aggregate_view_names_an_unknown_filter_field(warned):
+    more = ('--view', 'aggregate', '--field', 'name')
+    for term in ('nmae=x', 'nmae!=x', '!nmae'):
+        message, = warned('markdown', term, more=more)
+        assert "'nmae'" in message
+    assert warned('markdown', 'opt!=x', more=more) == []
+
+
+def test_a_field_is_unknown_only_when_something_was_scanned_and_no_row_has_the_key(tmp_path):
+    """An empty array and an empty folder have no rows to tell by, and a key that is null everywhere is a key."""
+    (tmp_path / 'empty').mkdir()
+    (tmp_path / 'empty.json').write_text('[]', encoding='utf-8')
+    (tmp_path / 'null.json').write_text('[{"a": null, "b": {"c": null}}]', encoding='utf-8')
+    for argv, fields in ((['json', 'empty.json'], 'a'), (['json', 'null.json'], 'a'), (['json', 'null.json'], 'b.c'),
+                         (['markdown', 'empty'], 'a'), (['ast', 'empty'], 'a')):
+        for template in ('{}=x', '{}!=x', '!{}'):
+            result = run(argv[0], (tmp_path / argv[1]).as_posix(), '--where', template.format(fields), '--format', 'json')
+            assert result.returncode == 0 and _unknown_fields(result) == [], (argv, template)
+
+
+def test_an_ast_field_the_noun_names_is_no_typo_where_no_element_has_it(tmp_path):
+    (tmp_path / 'mod.py').write_text('class A:\n    pass\n', encoding='utf-8')
+    for term in ('complexity>5', 'nesting_depth!=1', 'return_type!=int', 'decorator=x'):
+        result = run('ast', (tmp_path / 'mod.py').as_posix(), '--where', term, '--format', 'json')
+        assert result.returncode == 0 and _unknown_fields(result) == [], term
+
+
+def test_a_document_the_text_search_left_out_still_shows_its_fields(tmp_path):
+    (tmp_path / 'a.md').write_text('---\ntitle: a\n---\nneedle\n', encoding='utf-8')
+    (tmp_path / 'b.md').write_text('---\ndraft: true\n---\nother\n', encoding='utf-8')
+    for more in ((), ('--view', 'aggregate', '--field', 'title')):
+        for term, named in (('!draft', 0), ('!drfat', 1)):
+            result = run('markdown', tmp_path.as_posix(), '--match', 'needle', '--where', term, *more, '--format', 'json')
+            assert result.returncode == 0 and len(_unknown_fields(result)) == named, (more, term)
 
 
 # --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
