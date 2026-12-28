@@ -490,9 +490,9 @@ reveal document.md --validate-schema /path/to/my-schema.yaml
 
 **Available functions:**
 - `len()` - Length of string/list
-- `re.match(pattern, string)` - Regex matching
+- `re.match(pattern, string)` - Regex matching (also `re.search`, `re.fullmatch`, `re.findall`, `re.sub`)
 - `isinstance(value, type)` - Type checking
-- `str()`, `int()`, `bool()` - Type conversions
+- `str()`, `int()`, `bool()`, `list()`, `dict()` - Type conversions
 - `all()`, `any()` - List checks
 
 **Examples:**
@@ -525,10 +525,11 @@ validation_rules:
 
 **What a check may hold:** one Python expression of at most 200 characters, made of `value`, the functions above,
 literals, comparisons, `and`/`or`/`not`, arithmetic (not `**`), `x if y else z`, indexing and comprehensions, and the
-usual string methods (`value.startswith('/')`), mapping methods (`value.get('name')`) and date fields (`value.year`).
-Anything else, any other attribute included, is refused before a file is read (exit 2, naming what it used). A check
-therefore cannot read files, use the network or run commands. It can still be slow: a regular expression is the
-schema author's own, so read a schema you did not write before you use it.
+usual string methods (`value.startswith('/')`), mapping methods (`value.get('name')`) and the parts of
+a date (`value.year`, `.month`, `.day`, `.weekday()`; not the time). Anything else, another function (`sorted`, `min`),
+name or attribute included, is refused before a file is read (exit 2, naming what it used). A check therefore cannot
+read files, use the network or run commands. It can still be slow or use much memory: a regular expression or a text
+format is the schema author's own, so read a schema you did not write before you use it.
 
 ---
 

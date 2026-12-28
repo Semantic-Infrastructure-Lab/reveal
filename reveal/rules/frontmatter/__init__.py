@@ -17,7 +17,7 @@ import logging
 from typing import Any, Optional, Dict
 from datetime import datetime, date
 
-from .expressions import expression_problem
+from .expressions import FUNCTIONS, expression_problem
 
 logger = logging.getLogger(__name__)
 
@@ -100,34 +100,16 @@ def safe_eval_validation(check: str, context: Dict[str, Any]) -> bool:
         >>> safe_eval_validation("re.match(r'^[a-z]+$', value)", {"value": "hello"})
         True
     """
-    # Safe builtins for validation
-    safe_builtins = {
-        'len': len,
-        're': re,
-        'str': str,
-        'int': int,
-        'bool': bool,
-        'list': list,
-        'dict': dict,
-        'isinstance': isinstance,
-        'all': all,        # For checking all items in a list
-        'any': any,        # For checking any items in a list
-        'True': True,
-        'False': False,
-        'None': None,
-    }
-
     try:
         problem = expression_problem(check)
         if problem:
             logger.warning('Validation check %r not run: %s', check, problem)
             return False
-        # Merge: context first, then safe_builtins so builtins cannot be shadowed by field values
-        eval_context = {**context, **safe_builtins}
-        # One namespace: a comprehension inside eval does not see a separate locals mapping, so all(len(x) > 1 ...) failed.
-        result = eval(check.strip(), {**eval_context, "__builtins__": {}})
+        # The functions last, so a field value cannot shadow one. One namespace: a comprehension inside eval does not see
+        # a separate locals mapping, so all(len(x) > 1 ...) failed.
+        result = eval(check.strip(), {**context, **FUNCTIONS, "__builtins__": {}})
         return bool(result)
-    except Exception as e:  # boundary-ok: broad-except -- eval of a schema author's expression over arbitrary front-matter values: any exception (TypeError on a type mismatch, NameError, SyntaxError...) means the check did not hold, and F005 reports that as a violation (False is never read as pass)
+    except Exception as e:  # boundary-ok: broad-except -- eval of a schema author's expression over arbitrary front-matter values: any exception (TypeError on a type mismatch, IndexError...) means the check did not hold, and F005 reports that as a violation (False is never read as pass)
         # Debug-level logging to avoid confusing users
         # (exceptions are expected when types don't match)
         logger.debug(f"Validation check skipped due to error: {check} - {e}")
