@@ -5,6 +5,8 @@ The gate in test.yml and ci-local.sh read a failed scan (exit 3) and a crashed r
 """
 import importlib.util
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -55,3 +57,52 @@ def test_both_callers_use_the_one_owner():
         text = (REPO / caller).read_text(encoding='utf-8')
         assert 'check_b006_ratchet.py' in text, caller
         assert "['summary']['total_issues']" not in text, f'{caller} still parses the count itself'
+
+
+SILENT = 'def f():\n    try:\n        return g()\n    except Exception:\n        pass\n'
+
+
+@pytest.fixture
+def scan(tmp_path, monkeypatch, capfd):
+    """Run the whole gate over a small checkout: (exit code, what it printed), the scan being reveal's own."""
+    if shutil.which('git') is None:
+        pytest.skip('git not installed')
+    (tmp_path / 'reveal').mkdir()  # no __init__.py: the reveal that runs is this checkout's
+    for name in ('a', 'b'):
+        (tmp_path / 'reveal' / f'{name}.py').write_text(SILENT, encoding='utf-8')
+    (tmp_path / 'baseline.txt').write_text('2\n', encoding='utf-8')
+    monkeypatch.setattr(gate, 'REPO', tmp_path)
+    monkeypatch.setattr(gate, 'BASELINE', tmp_path / 'baseline.txt')
+    monkeypatch.setenv('PYTHONPATH', str(REPO))
+
+    subprocess.run(['git', 'init', '-q'], cwd=tmp_path, check=True, timeout=60)  # .gitignore is read in a repository
+
+    def run(files=()):
+        for name, text in dict(files).items():
+            (tmp_path / name).write_text(text, encoding='utf-8')
+        code = gate.main()
+        out, err = capfd.readouterr()
+        return code, out + err
+    return run
+
+
+def test_the_whole_gate_passes_on_a_complete_scan(scan):
+    code, said = scan()
+    assert code == 0 and 'B006 issues: 2' in said, said
+
+
+@pytest.mark.parametrize('config', [
+    {'.reveal.yaml': 'root: true\nignore: ["reveal/**"]\n'},
+    {'.reveal.yaml': 'root: true\nignore: ["reveal/a.py"]\n'},
+    {'.gitignore': 'reveal/\n'},
+], ids=['all ignored', 'one ignored', 'gitignored'])
+def test_a_scan_that_skipped_the_source_is_no_pass(scan, config):
+    code, said = scan(config)
+    assert code == 1, said
+    assert 'of the 2 Python files' in said, said
+
+
+def test_a_failed_scan_shows_why(scan):
+    code, said = scan({'.reveal.yaml': 'ignore: [unclosed\n'})
+    assert code == 1 and 'exited 3' in said
+    assert 'could not be loaded' in said, said
