@@ -22,6 +22,7 @@ from typing import Callable, Iterable, List, Set, ClassVar, Optional, Tuple, Typ
 from .packages import PackageModel, PackageUnit
 from .types import ImportExtraction, ImportStatement, restamp_file_path
 from .unused import binds_reliably, bound_names
+from ...base import FileTooLargeError
 from ...core import disk_cache
 from ...registry import file_extension, get_analyzer
 from ...utils.path_utils import search_parents_within_ceiling
@@ -422,7 +423,7 @@ class LanguageExtractor(ABC):
         except Exception as e:  # boundary-ok: broad-except -- one file's analyzer (tree-sitter load, file read, grammar) must not end the graph build; parse_failed + diagnostics['parse'] disclose it to every consumer
             self.parse_failed = True
             self.analysis.diagnostics['parse'] = {'status': 'unavailable', 'reason': str(e)}
-            if isinstance(e, OSError):
+            if isinstance(e, OSError) and not isinstance(e, FileTooLargeError):  # the size is the content's own
                 # Unreadable now, not unparseable: never cached as the file's answer (BACK-2083).
                 self.analysis.read_error = type(e).__name__
             elif not content_stage:
