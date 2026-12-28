@@ -356,7 +356,7 @@ class SSLAdapter(ResourceAdapter):
             try:
                 self.port = int(port_str)
             except ValueError:  # what stands there is often a password (user:password@host), so it is not quoted
-                raise ValueError('the port of the ssl:// address is not a number (ssl://HOST[:PORT])') from None
+                raise ValueError('Invalid port: what follows the last : of the ssl:// address is not a number (ssl://HOST[:PORT])') from None
             self.host = host
         else:
             self.host = host_port
