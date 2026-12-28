@@ -513,7 +513,7 @@ A setting the answer reads that cannot be used is not a warning: it fails the re
 exist is an invalid request on every noun (exit 2); a config file that exists but cannot be read
 or parsed (unreadable, not UTF-8, not YAML/TOML, not a mapping) fails every answer that reads
 configuration (exit 3); a value of a read key that fails the schema (`ignore`, `rules`, `overrides`,
-`adapters`, `plugins`), or a non-integer `REVEAL_C901_THRESHOLD`/`REVEAL_E501_MAX_LENGTH`, is an
+`architecture`, `test_layout`, `health`, `profiles`, `display`), or a non-integer `REVEAL_C901_THRESHOLD`/`REVEAL_E501_MAX_LENGTH`, is an
 invalid request naming the file or variable and the key (exit 2). The answer is the invalid-request
 or failed document with that message in `error`; the library raises `ConfigValidationError` (a
 `RequestValidationError`) or `ConfigLoadError`. `reveal://config` lists them (`load_failures`,
@@ -526,7 +526,7 @@ A configuration problem that leaves the answer's settings known is a `meta.warni
 | `code` | When | Extra fields |
 |---|---|---|
 | `config_load_failed` | a standalone reader's file or settings could not be used: metrics' `.reveal/stats-quality.yaml` (the default quality scoring is used), a rule's settings, which used their defaults | `path` (when one file is meant), `reason`; `rule` for a rule's settings |
-| `config_schema_invalid` | a key the schema does not know (only reported), or a value of a key no reader checks yet (`health`, `display`, `output`, ...: ignored and its default used) | `path`, `key` |
+| `config_schema_invalid` | a key nothing reads, at any level of the file: misspelled, not a setting (`extends`, `cache`, ...), or `network` outside the user's own config file (it is ignored); or a wrong type for `root` or `network` (ignored and its default used) | `path`, `key` (dotted: `rules.disabel`, `overrides.0.ruls`) |
 | `config_key_unknown` | a `rules.<CODE>` setting the rule does not have (it is ignored) | `rule`, `key` |
 | `config_env_invalid` | a `REVEAL_*` limit, cache or log variable whose value cannot be used (its default is used) | `path` (the variable's name) |
 

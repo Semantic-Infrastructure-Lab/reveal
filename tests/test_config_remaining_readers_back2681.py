@@ -1,5 +1,5 @@
 """BACK-2681: Configuration failures for remaining readers (stats-quality.yaml,
-health.targets, profiles, display.breadcrumbs, and unread schema keys)."""
+health.targets, profiles, display.breadcrumbs, and keys nothing reads)."""
 from __future__ import annotations
 
 import json
@@ -101,11 +101,11 @@ def test_invalid_display_breadcrumbs_fails_file_read_with_exit_2(project: Path):
 
 
 @pytest.mark.cli
-def test_unread_schema_key_warning_says_unread_not_default_used(project: Path):
+def test_a_key_nothing_reads_warns_whatever_its_type_and_never_says_default_used(project: Path):
     (project / '.reveal.yaml').write_text('root: true\ncache: "bad"\n', encoding='utf-8')
     res = _cli(project, 'ast', str(project / 'ok.py'), '--format', 'json', cwd=project)
     assert res.returncode == 0, res.stderr
     warnings = [w for w in json.loads(res.stdout)['meta']['warnings'] if w.get('type') == 'config_warning']
     assert len(warnings) == 1
-    assert 'currently unread and ignored' in warnings[0]['message']
+    assert 'cache: not a setting reveal reads, so it was ignored' in warnings[0]['message']
     assert 'its default used' not in warnings[0]['message']

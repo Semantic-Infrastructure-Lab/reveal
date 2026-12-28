@@ -137,6 +137,11 @@ disable = ["C901", "E501"]
 
 ## Configuration Options
 
+The settings are `root`, `rules`, `overrides`, `ignore`, `display`, `architecture.layers`, `test_layout`,
+`health.targets`, `profiles` and `network`. Any other key, and any other name inside those blocks, is ignored
+with one warning naming the file and the key (`rules.disabel: not a setting reveal reads (did you mean 'disable'?)`).
+There is no `extends`: put shared settings in a parent folder's `.reveal.yaml`, or in the user config.
+
 ### Root Marker
 
 Stop directory walk-up at this config:
@@ -206,6 +211,16 @@ display:
 
 **Note:** Breadcrumbs are hidden when output is piped, unless a config sets `display.breadcrumbs`
 explicitly (an explicit `true` keeps them on in pipes).
+
+### Update Check
+
+```yaml
+network:
+  no_update_check: true  # No daily check for a newer reveal
+```
+
+This one is read only from the user config (`~/.config/reveal/config.yaml`), where
+`reveal offline --disable-update-check` writes it; in any other file it is ignored with a warning.
 
 ### Layer Violations (I003)
 
@@ -699,7 +714,7 @@ reveal check src/
 2. Verify YAML syntax: `python -c "import yaml; yaml.safe_load(open('.reveal.yaml'))"`
 3. Check for `root: true` in parent directory stopping discovery
 4. Use `reveal reveal://config` (or the shorter `reveal dev inspect-config`) to see which config files were read; a file that exists but could not be loaded is listed under `Could Not Load` with the parse error
-5. A missing `REVEAL_CONFIG` file exits 2 and a config file (including `.reveal/stats-quality.yaml`) that could not be loaded exits 3 on every command that reads configuration (the plain file read included), naming the file; a value that fails the schema exits 2 on the commands that read that key (including `health`, `profiles`, `display`, and `.reveal/stats-quality.yaml` thresholds/penalties). Read the answer's own warnings for the rest: an unknown rule setting or currently unread schema key is a `config_warning` entry in `meta.warnings` with `--format json`, and one `warning:` line on stderr after any other answer
+5. A missing `REVEAL_CONFIG` file exits 2 and a config file (including `.reveal/stats-quality.yaml`) that could not be loaded exits 3 on every command that reads configuration (the plain file read included), naming the file; a value that fails the schema exits 2 on the commands that read that key (including `health`, `profiles`, `display`, and `.reveal/stats-quality.yaml` thresholds/penalties). Read the answer's own warnings for the rest: an unknown rule setting, or a key nothing reads, is a `config_warning` entry in `meta.warnings` with `--format json`, and one `warning:` line on stderr after any other answer
 
 ### Rule Still Running After Disable
 

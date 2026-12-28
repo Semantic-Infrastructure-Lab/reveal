@@ -18,6 +18,7 @@ from .utils.request_cache import register_request_cache, in_host_request
 from .utils.config_root import config_file_is_root
 from .utils.env_settings import (ENV_VARS, EnvVar, config_warning, env_on, env_text, parse_env_int,
                                  parse_env_switch)
+from .utils.did_you_mean import did_you_mean
 from .utils.invocation_log import record_warning
 from pathlib import Path
 import os
@@ -56,10 +57,10 @@ _FAILING_CODES = frozenset({'config_file_missing', 'config_load_failed'})
 # that reads it. Any other key's reader has no such check yet, so its invalid value stays a warning with the
 # default used (BACK-2663) rather than vanishing; it joins here when its reader calls require (BACK-2677).
 _REQUIRED_KEYS = frozenset({
-    'ignore', 'rules', 'overrides', 'adapters', 'plugins', 'test_layout', 'architecture',
-    'health', 'profiles', 'display',
+    'ignore', 'rules', 'overrides', 'test_layout', 'architecture', 'health', 'profiles', 'display',
 })
-_UNREAD_SCHEMA_KEYS = frozenset({'cache', 'extends', 'include', 'imports', 'output'})
+# Read from the user's own config file and no other (utils/updates.py): unread anywhere else.
+_USER_FILE_KEYS = ('network',)
 
 # The entries one RevealConfig load collects, set by RevealConfig.get around the load; each
 # instance keeps them, and every get() of it records them in the running invocation.
@@ -256,35 +257,32 @@ def glob_match(path: Path, pattern: str) -> bool:
 # (LayerConfig.from_dict, BACK-1059). Every other invalid value falls back to its default (BACK-2663).
 _SELF_VALIDATED_KEYS = ('test_layout', 'architecture')
 
-# JSON Schema for .reveal.yaml validation
+# What a rule code looks like: a rule module's file name, and the name of a rule's own block under ``rules``.
+RULE_CODE = re.compile(r'^[A-Z]+[0-9]+$')
+
+_RULES_SCHEMA = {  # ``rules``, and an override's ``rules``
+    "type": "object",
+    "properties": {
+        "enabled": {"type": "boolean"},
+        "disable": {"type": "array", "items": {"type": "string"}},
+        "select": {"type": "array", "items": {"type": "string"}},
+    },
+    # Any other name is a rule's own block. propertyNames, not patternProperties, which raises on a name YAML
+    # reads as a number.
+    "propertyNames": {"type": "string", "pattern": f"^(enabled|disable|select)$|{RULE_CODE.pattern}"},
+}
+
+# JSON Schema for .reveal.yaml validation: every key something reads, and no other (BACK-3266;
+# tests/test_config_keys_back3266.py holds it to that).
 CONFIG_SCHEMA = {
     "type": "object",
     "properties": {
         "root": {"type": "boolean"},
-        "extends": {"type": "string"},
         "ignore": {
             "type": "array",
             "items": {"type": "string"}
         },
-        "include": {
-            "type": "array",
-            "items": {"type": "string"}
-        },
-        "rules": {
-            "type": "object",
-            "properties": {
-                "enabled": {"type": "boolean"},
-                "disable": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                },
-                "select": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                }
-            },
-            "additionalProperties": True  # Per-rule configs
-        },
+        "rules": _RULES_SCHEMA,
         "overrides": {
             "type": "array",
             "items": {
@@ -292,8 +290,9 @@ CONFIG_SCHEMA = {
                 "required": ["files"],
                 "properties": {
                     "files": {"type": "string"},
-                    "rules": {"type": "object"}
-                }
+                    "rules": _RULES_SCHEMA
+                },
+                "additionalProperties": False
             }
         },
         "architecture": {
@@ -322,12 +321,8 @@ CONFIG_SCHEMA = {
         "health": {  # `reveal health --all` reads health.targets
             "type": "object",
             "properties": {"targets": {"type": "array", "items": {"type": "string"}}},
+            "additionalProperties": False,
         },
-        "imports": {"type": "object"},
-        "adapters": {"type": "object"},
-        "plugins": {"type": "object"},
-        "output": {"type": "object"},
-        "cache": {"type": "object"},
         "display": {
             "type": "object",
             "properties": {
@@ -357,6 +352,17 @@ CONFIG_SCHEMA = {
     },
     "additionalProperties": False
 }
+
+
+def _unknown_names(error: Any) -> List[Tuple[str, List[str]]]:
+    """``(name, the names known beside it)`` for each name the schema *error* says is not a setting; [] when the error
+    is about a value."""
+    if 'propertyNames' in error.absolute_schema_path:
+        return [(str(error.instance), list(_RULES_SCHEMA['properties']))]
+    if error.validator == 'additionalProperties':
+        known = list(error.schema['properties'])
+        return [(str(name), known) for name in error.instance if name not in known]
+    return []
 
 
 def _lookup_rule_config(config: Dict[str, Any], rule_code: str, key: str,
@@ -884,8 +890,8 @@ class RevealConfig:
         A value that fails the schema is removed here, so no reader meets a shape it cannot read
         (``ignore: 5`` crashed every walking noun with a traceback, BACK-2663), and kept as an invalid
         value: an answer that reads its key fails, exit 2 naming the file and key (``require``,
-        BACK-2677), never a silent fallback to the default. A key the schema does not know is only a
-        ``config_schema_invalid`` warning (nothing reads it), and a key whose reader validates it and
+        BACK-2677), never a silent fallback to the default. A name the schema does not know, at any level, is only
+        a ``config_schema_invalid`` warning (nothing reads it), and a key whose reader validates it and
         fails the request naming the file (``_SELF_VALIDATED_KEYS``) keeps that.
 
         Validation repeats until nothing more is removed: dropping a required value (an override's
@@ -899,6 +905,10 @@ class RevealConfig:
         # call (~20 ms, once per config file); the schema is ours and tests check it once.
         validator = jsonschema.validators.validator_for(CONFIG_SCHEMA)(CONFIG_SCHEMA)
         said: set = set()
+        if os.path.abspath(path) != os.path.abspath(cls._get_user_config_path()):
+            for name in _USER_FILE_KEYS:
+                if name in config:
+                    cls._note_unread(path, name, "read only from the user's own config file", said)
         while True:
             removed = cls._schema_pass(validator, config, path, said)
             if not removed:
@@ -912,29 +922,39 @@ class RevealConfig:
                 del container[where[-1]]
 
     @staticmethod
-    def _schema_pass(validator: Any, config: Dict[str, Any], path: Path, said: set) -> List[List[Any]]:
+    def _note_unread(path: Path, key: str, why: str, said: set) -> None:
+        """Say once that nothing reads *key* in the file *path*."""
+        message = f"config {to_posix(path)}: {key}: {why}, so it was ignored"
+        if message not in said:
+            said.add(message)
+            _config_note(config_warning('config_schema_invalid', message, to_posix(path), key=key),
+                         logging.WARNING, "%s", message)
+
+    @classmethod
+    def _schema_pass(cls, validator: Any, config: Dict[str, Any], path: Path, said: set) -> List[List[Any]]:
         """One validation pass: note each problem not already *said*, and return the paths of the
         values that fall back to their defaults."""
         removed: List[List[Any]] = []
         for error in validator.iter_errors(config):
             where = list(error.absolute_path)
+            unknown = _unknown_names(error)
+            for name, known in unknown:
+                cls._note_unread(path, '.'.join(map(str, [*where, name])),
+                                 f"not a setting reveal reads{did_you_mean(name, known)}", said)
+            if unknown:
+                continue
             key = '.'.join(str(part) for part in where)
-            invalid = bool(where) and where[0] not in _SELF_VALIDATED_KEYS and error.validator != 'additionalProperties'
+            invalid = bool(where) and where[0] not in _SELF_VALIDATED_KEYS
             required = invalid and where[0] in _REQUIRED_KEYS
-            unread = invalid and where[0] in _UNREAD_SCHEMA_KEYS
-            message = (f"config {to_posix(path)}: {key}: {error.message}" if required else
-                       f"config {to_posix(path)}: {key}: {error.message}; that setting is currently unread and ignored"
-                       if unread else
-                       f"config {to_posix(path)}: {key}: {error.message}; that value was ignored and its default used"
-                       if invalid else f"config {to_posix(path)}: {error.message}")
+            message = (f"config {to_posix(path)}: {key}: {error.message}; that value was ignored and its default used"
+                       if invalid and not required else f"config {to_posix(path)}: {key}: {error.message}")
             if message not in said:
                 said.add(message)
                 entry = config_warning('config_schema_invalid', message, to_posix(path), key=key)
                 if required:  # its reader fails the answer (BACK-2677)
                     _note_invalid_value(to_posix(path), str(where[0]), entry)
                 _config_note(entry, logging.WARNING, "Invalid config in %s: %s", path, error.message)
-            falls_back = invalid
-            if falls_back and where not in removed:
+            if invalid and where not in removed:
                 removed.append(where)
         return removed
 
@@ -1150,37 +1170,6 @@ class RevealConfig:
         """Get the whole `architecture` section, so a loader can reject keys it does not read."""
         self.require('architecture')
         return cast(Dict[str, Any], self._config.get('architecture', {}))
-
-    def get_adapter_config(self, adapter_name: str, section: Optional[str] = None) -> Dict[str, Any]:
-        """Get adapter-specific configuration.
-
-        Args:
-            adapter_name: Adapter name (e.g., "mysql")
-            section: Optional section within adapter config
-
-        Returns:
-            Adapter configuration dict
-        """
-        self.require('adapters')
-        adapters = self._config.get('adapters', {})
-        adapter_config = adapters.get(adapter_name, {})
-
-        if section:
-            return cast(Dict[str, Any], adapter_config.get(section, {}))
-        return cast(Dict[str, Any], adapter_config)
-
-    def get_plugin_config(self, plugin_name: str) -> Dict[str, Any]:
-        """Get plugin-specific configuration (namespace isolated).
-
-        Args:
-            plugin_name: Plugin name
-
-        Returns:
-            Plugin configuration dict
-        """
-        self.require('plugins')
-        plugins = self._config.get('plugins', {})
-        return cast(Dict[str, Any], plugins.get(plugin_name, {}))
 
     def dump(self) -> str:
         """Dump merged configuration as YAML for debugging.

@@ -677,7 +677,7 @@ class TestIgnorePatterns(unittest.TestCase):
         self.assertTrue(cfg.should_ignore(test_file))
 
 
-class TestLayersAndAdapters(unittest.TestCase):
+class TestLayers(unittest.TestCase):
     """Test architecture layers and adapter configuration."""
 
     def setUp(self):
@@ -729,52 +729,6 @@ class TestLayersAndAdapters(unittest.TestCase):
 
         layers = cfg.get_layers()
         self.assertEqual(layers, [])
-
-    def test_get_adapter_config(self):
-        """Test adapter-specific configuration."""
-        self.write_config({
-            'root': True,
-            'adapters': {
-                'mysql': {
-                    'health_checks': {
-                        'max_connections': 100
-                    },
-                    'timeout': 30
-                }
-            }
-        })
-        cfg = RevealConfig.get(Path(self.temp_dir))
-
-        mysql_config = cfg.get_adapter_config('mysql')
-        self.assertEqual(mysql_config['timeout'], 30)
-
-        health_config = cfg.get_adapter_config('mysql', 'health_checks')
-        self.assertEqual(health_config['max_connections'], 100)
-
-    def test_get_plugin_config(self):
-        """Test plugin namespace isolation."""
-        self.write_config({
-            'root': True,
-            'plugins': {
-                'my-plugin': {
-                    'enabled': True,
-                    'option': 'value'
-                }
-            }
-        })
-        cfg = RevealConfig.get(Path(self.temp_dir))
-
-        plugin_config = cfg.get_plugin_config('my-plugin')
-        self.assertTrue(plugin_config['enabled'])
-        self.assertEqual(plugin_config['option'], 'value')
-
-    def test_get_plugin_config_missing(self):
-        """Test get_plugin_config() returns empty dict when missing."""
-        self.write_config({'root': True})
-        cfg = RevealConfig.get(Path(self.temp_dir))
-
-        plugin_config = cfg.get_plugin_config('nonexistent')
-        self.assertEqual(plugin_config, {})
 
 
 class TestBackwardsCompatibility(unittest.TestCase):

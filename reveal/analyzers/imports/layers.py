@@ -20,13 +20,13 @@ Example .reveal.yaml:
           deny_imports: ["src/routes", "src/api"]
 """
 
-import difflib
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, List, Optional, Dict, Any, Tuple
 
 from ...errors import ConfigValidationError
+from ...utils.did_you_mean import did_you_mean
 from ...utils.path_utils import resolve_project_root, to_posix
 
 if TYPE_CHECKING:
@@ -81,10 +81,7 @@ def _reject_unknown_keys(mapping: Dict[str, Any], known: Tuple[str, ...], where:
     unknown = [key for key in mapping if key not in known]
     if not unknown:
         return
-    parts = []
-    for key in unknown:
-        close = difflib.get_close_matches(str(key), known, n=1)
-        parts.append(f"'{key}'" + (f" (did you mean '{close[0]}'?)" if close else ""))
+    parts = [f"'{key}'{did_you_mean(str(key), known)}" for key in unknown]
     raise LayerConfigError(f"{where} has unknown key(s) {', '.join(parts)}; known keys: {', '.join(known)}")
 
 
