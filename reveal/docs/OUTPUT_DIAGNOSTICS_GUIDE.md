@@ -45,7 +45,8 @@ reproduced later (a due-diligence memo, a bug report, an audit trail). It
 attaches `reveal_version`, the exact `command`, `platform`, `python_version`,
 target-repo `commit`/`dirty` state, and a `config_digest` — everything needed
 to answer "what exactly produced this number, and would re-running it now
-give the same answer." JSON-only: it has nothing to attach to on text output,
+give the same answer." `dirty` is `null` when git could not compare the files, and
+an uncommitted edit inside a submodule does not make it `true`. JSON-only: it has nothing to attach to on text output,
 since there's no result dict to extend.
 
 **`--perf`** — add it when you're chaining multiple reveal calls in a

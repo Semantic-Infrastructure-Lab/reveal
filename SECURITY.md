@@ -76,8 +76,15 @@ And where you say: `--output FORMAT=PATH` files, and the files `reveal dev new-.
 ## Git Repositories You Did Not Create
 
 Reveal calls `git` with the programs a repository's own `.git/config` can name switched off: its file
-monitor, hooks, external diff and text conversion programs, and the filters it defines. Those in your
-own `~/.gitconfig` still apply where git needs them to compare files (git-lfs).
+monitor, hooks, external diff and text conversion programs, and the filters it defines. Filters in your
+own `~/.gitconfig` still apply where git needs them to compare files (git-lfs). Files inside a submodule are
+not compared, so its filters do not run either. When reveal cannot list a repository's filters (git before
+2.26) or switch one off (a filter name holding `=`), it does not compare the files, and the answer says so.
+
+A partial clone (`git clone --filter=...`) lacks some objects, and git would fetch them through the ssh or
+upload program its config names. Reveal turns off git's own transports, so a command that needs such an object
+fails instead. Two things can still allow a fetch: a `GIT_ALLOW_PROTOCOL` variable you set yourself, and a git
+remote helper you installed (`git-remote-NAME`) that the repository's config both names and allows.
 
 ## Prompt Injection via Source Content (LLM/Agent Consumers)
 

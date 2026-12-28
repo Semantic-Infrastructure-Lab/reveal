@@ -33,16 +33,21 @@ def _git_state(cwd: Path) -> Optional[Dict[str, Any]]:
         )
         if commit.returncode != 0:
             return None
+    except (OSError, subprocess.SubprocessError):  # no git binary, or it timed out
+        return None
+    return {'commit': commit.stdout.strip()[:12], 'dirty': _is_dirty(cwd)}
+
+
+def _is_dirty(cwd: Path) -> Optional[bool]:
+    """Whether the work tree differs from its commit; None when git could not compare them."""
+    try:
         status = subprocess.run(
             worktree_git_argv('status', '--porcelain', cwd=str(cwd)),
             cwd=cwd, capture_output=True, text=True, timeout=5, encoding='utf-8', errors='replace',
         )
-        return {
-            'commit': commit.stdout.strip()[:12],
-            'dirty': bool(status.stdout.strip()) if status.returncode == 0 else None,
-        }
-    except (OSError, subprocess.SubprocessError):  # no git binary, or it timed out
+    except (OSError, subprocess.SubprocessError):
         return None
+    return bool(status.stdout.strip()) if status.returncode == 0 else None
 
 
 def _config_digest(cwd: Path) -> Optional[str]:
