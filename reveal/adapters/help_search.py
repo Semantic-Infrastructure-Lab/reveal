@@ -3,9 +3,11 @@
 A reader asks in their own words ("find the direct callers of load in src"), not in the words a guide happens to use,
 so a page is found by how much of the question's *meaning* it covers rather than by containing every word:
 
-- filler words and single letters are dropped, and each remaining word is cut to a stem (callers -> call), which
+- filler words are dropped, and each remaining word is cut to a stem (callers -> call), which
   matches any word starting with it (``call`` matches calls, callers, callees); a two-letter word (ci, go, db, js) is
   a name, so it is kept and matches that whole word only (BACK-3308);
+- a small word (a single letter, a path's two-letter extension, ``up``) is dropped beside any other word, and searched
+  as typed when the query holds nothing else (``c``, ``.js``);
 - a rare word counts for more than a common one (inverse document frequency over the searched units);
 - a unit is one section of a guide, an adapter's name and description, or one task's recipes with their commands, so
   words on neighbouring lines of a section match together;
@@ -31,6 +33,8 @@ how what which who whom whose where when why
 show find list give get read see look tell display print want need use using just only all any each every some
 please also more most other same such there here
 '''.split())
+# Filler too, but short enough to be a name when it is all the reader typed.
+_SMALL_WORDS = frozenset('up us am ok vs'.split())
 _SUFFIXES = ('ers', 'ees', 'ing', 'ies', 'es', 'ed', 'er', 'ee', 's')
 _WORD = re.compile(r'[a-z0-9]+')
 MIN_COVERAGE = 0.5
@@ -40,20 +44,25 @@ META_WEIGHT = 1.0  # a word in the page's one-line description says what the pag
 
 
 def stems(text: str) -> List[str]:
-    """The words of *text* that carry meaning, each cut to a stem, in order and without repeats."""
+    """The words of *text* that carry meaning, each cut to a stem, in order and without repeats; its small words when
+    it has no other."""
     found: List[str] = []
+    small: List[str] = []
     lowered = text.lower()
     for match in _WORD.finditer(lowered):
         word = match.group()
-        if len(word) < 2 or word in STOP_WORDS:
+        if word in STOP_WORDS:
             continue
-        if len(word) == 2 and lowered[match.start() - 1:match.start()] == '.':
-            continue  # the extension of a path in the question (src/app.py) names no topic
+        # The extension of a path in the question (src/app.py) names no topic.
+        extension = len(word) == 2 and lowered[match.start() - 1:match.start()] == '.'
+        if len(word) < 2 or extension or word in _SMALL_WORDS:
+            small.append(word)
+            continue
         stem = next((word[:-len(suffix)] for suffix in _SUFFIXES
                      if word.endswith(suffix) and len(word) - len(suffix) >= 4), word)
         if stem not in found:
             found.append(stem)
-    return found
+    return found or list(dict.fromkeys(small))
 
 
 @dataclass(frozen=True)
@@ -73,7 +82,7 @@ class Unit:
 
 
 def _patterns(query_stems: Sequence[str]) -> Dict[str, 're.Pattern[str]']:
-    # A two-letter stem is a name (ci, go): as a prefix it would match most of the language (good, got, going).
+    # A stem this short is a name (ci, go, c): as a prefix it would match most of the language (good, got, going).
     return {stem: re.compile(r'\b' + re.escape(stem) + (r'\b' if len(stem) < 3 else '')) for stem in query_stems}
 
 
