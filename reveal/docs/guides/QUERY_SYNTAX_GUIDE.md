@@ -445,7 +445,12 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 - Type coercion enabled
 - `age!=25` matches 24, 26, but not 25 or "25"
 
+**List fields** (JSON, Markdown):
+- Matches if NO element equals the value: `tags!=python` leaves out `["python", "code"]` and keeps `[]`
+- `!~` works the same way: no element matches the pattern
+
 **None/null handling**:
+- JSON/Markdown: `F!=null` leaves out a record whose `F` is null
 - Behavior varies by adapter (see configuration)
 - JSON/Markdown/Git: `null != "value"` → true
 - Stats/AST: `null != "value"` → false

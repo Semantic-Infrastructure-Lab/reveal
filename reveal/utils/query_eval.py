@@ -6,6 +6,10 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, 
 
 from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter
 
+# What a field reader answers for a field the record does not have, where the noun tells it from a null: ``F!=null``
+# leaves a null out and still keeps a record without F, as every ``!=`` does (BACK-3251).
+MISSING: Any = object()
+
 # The words a bool field is compared with; on any other field they are text (BACK-3250).
 _BOOL_WORDS = {'true': True, 'yes': True, '1': True, 'false': False, 'no': False, '0': False}
 
@@ -115,13 +119,13 @@ def _handle_numeric_operator(field_value: Any, operator: str, target_value: Any,
     return field_num is not None and _apply_ordered_op(field_num, target_num, operator)
 
 
-def _handle_none_comparison(operator: str, target_value: Any, opts: Dict[str, bool]) -> Optional[bool]:
-    """Handle comparison when field_value is None."""
-    if opts['none_matches_not_equal'] and operator in ('!=', '!~'):
-        return True
-    if operator == '=' and isinstance(target_value, str) and target_value.lower() == 'null':
-        return True
-    return False
+def _handle_none_comparison(field_value: Any, operator: str, target_value: Any, opts: Dict[str, bool]) -> bool:
+    """Handle comparison when field_value is None or MISSING."""
+    names_null = isinstance(target_value, str) and target_value.lower() == 'null'
+    if operator in ('!=', '!~'):
+        excluded = operator == '!=' and names_null and field_value is None
+        return opts['none_matches_not_equal'] and not excluded
+    return operator == '=' and names_null
 
 
 def _dispatch_comparison(field_value: Any, operator: str, target_value: Any,
@@ -155,7 +159,8 @@ def compare_values(
         operator: Comparison operator (=, !=, >, <, >=, <=, ~=, .., ==, !~)
         target_value: The text the user typed after the operator; the field's value decides how it is read
         options: Optional behavior flags:
-            - allow_list_any: Check if any list element matches (default: True)
+            - allow_list_any: A list matches when any item does, and != or !~ when no item is equal or matches
+              (default: True)
             - case_sensitive: Case-sensitive string comparison (default: False)
             - none_matches_not_equal: None matches != operator (default: True)
     """
@@ -170,11 +175,12 @@ def compare_values(
     if operator == '==':
         operator = '='
 
-    if field_value is None:
-        return _handle_none_comparison(operator, target_value, opts) or False
+    if field_value is None or field_value is MISSING:
+        return _handle_none_comparison(field_value, operator, target_value, opts)
 
     if opts['allow_list_any'] and isinstance(field_value, list):
-        return any(compare_values(item, operator, target_value, options) for item in field_value)
+        over_items = all if operator in ('!=', '!~') else any
+        return over_items(compare_values(item, operator, target_value, options) for item in field_value)
 
     return _dispatch_comparison(field_value, operator, target_value, opts)
 
@@ -185,15 +191,14 @@ def presence_matches(op: str, field_value: Any) -> Optional[bool]:
     None when ``op`` is not a presence operator, so the caller compares values instead. One
     definition for every adapter that resolves field values its own way (json dotted paths).
     """
-    if op == '!':
-        return field_value is None or field_value == ''
-    if op == '?':
-        return field_value is not None and field_value != ''
-    return None
+    if op not in ('!', '?'):
+        return None
+    empty = field_value is None or field_value is MISSING or field_value == ''
+    return empty if op == '!' else not empty
 
 
 def _item_field(item: Mapping[str, Any], field: str) -> Any:
-    return item.get(field)
+    return item.get(field, MISSING)
 
 
 def matches_all_filters(record: Any, filters: Iterable[QueryFilter],
@@ -205,7 +210,7 @@ def matches_all_filters(record: Any, filters: Iterable[QueryFilter],
     Args:
         record: One row, front matter, commit or file record
         filters: The parsed terms
-        field_value: Reads a field of the record the way the noun spells it (a dotted path, an alias)
+        field_value: Reads a field of the record the way the noun spells it (a dotted path, an alias); MISSING for none
         compare: The noun's value comparison
         comparers: The fields that compare by a rule of their own, by name (a commit's ``date``)
     """
