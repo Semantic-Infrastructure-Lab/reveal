@@ -3,7 +3,7 @@
 Before: `reveal://config` listed no project config file (it kept a discovered config only
 ``if 'path' in cfg``, a key loaded YAML never has), listed REVEAL_* variables the loader never
 reads (REVEAL_C905_MAX_DEPTH, REVEAL_M101_THRESHOLD, REVEAL_CONFIG_DEBUG) and left out ones it
-does read (REVEAL_RULES_SELECT, REVEAL_IGNORE, REVEAL_FORMAT, REVEAL_BREADCRUMBS); the text view
+does read (REVEAL_RULES_SELECT, REVEAL_IGNORE, REVEAL_BREADCRUMBS); the text view
 dropped ``rules.select``. `reveal dev inspect-config` read attributes RevealConfig does not
 define, so it always ended with "Using all default settings.".
 
@@ -94,14 +94,12 @@ def test_no_config_file_lists_none(isolated):
 def test_env_vars_the_loader_reads_are_listed(isolated, monkeypatch):
     monkeypatch.setenv('REVEAL_RULES_SELECT', 'B')
     monkeypatch.setenv('REVEAL_IGNORE', 'vendor/**')
-    monkeypatch.setenv('REVEAL_FORMAT', 'json')
     monkeypatch.setenv('REVEAL_BREADCRUMBS', '0')
     monkeypatch.setenv('REVEAL_C901_THRESHOLD', '20')
     env_vars = _view()['sources']['env_vars']
     assert env_vars == {
         'REVEAL_RULES_SELECT': 'B',
         'REVEAL_IGNORE': 'vendor/**',
-        'REVEAL_FORMAT': 'json',
         'REVEAL_BREADCRUMBS': '0',
         'REVEAL_C901_THRESHOLD': '20',
     }
@@ -167,7 +165,6 @@ def test_inspect_config_defaults_when_nothing_applies(isolated, monkeypatch):
 _SAMPLE_VALUES = {
     'REVEAL_RULES_DISABLE': 'E501',
     'REVEAL_RULES_SELECT': 'B',
-    'REVEAL_FORMAT': 'json',
     'REVEAL_IGNORE': 'vendor/**',
     'REVEAL_C901_THRESHOLD': '20',
     'REVEAL_E501_MAX_LENGTH': '120',
@@ -275,8 +272,6 @@ _DIRECT_READS = {
     ('adapters/claude/handlers/system.py', 'REVEAL_SESSIONS_DIR'),
     ('adapters/codex/adapter.py', 'REVEAL_CODEX_DB'),
     ('adapters/codex/adapter.py', 'REVEAL_CODEX_HOME'),
-    ('cli/parser.py', 'REVEAL_FORMAT'),
-    ('cli/routing/formats.py', 'REVEAL_FORMAT'),
     ('cli/routing/uri.py', 'REVEAL_CLAUDE_BASE_PATH'),
     ('rules/validation/V032.py', 'REVEAL_RELEASE_GAP_DAYS'),
     ('rules/validation/utils.py', 'REVEAL_DEV_ROOT'),

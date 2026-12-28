@@ -140,10 +140,7 @@ def _env_layer_value(row: EnvVar, raw: str) -> Any:
     """The config value the env-layer variable *row* gives for *raw*; None, with the problem noted, when it is no value."""
     if row.kind == 'list':
         return [part.strip() for part in raw.split(',')]
-    parse = {'switch': parse_env_switch, 'integer': parse_env_int}.get(row.kind)
-    if parse is None:
-        return raw
-    value, why = parse(row, raw)
+    value, why = (parse_env_switch if row.kind == 'switch' else parse_env_int)(row, raw)
     if why:  # an answer that reads the key fails (BACK-2677)
         key = row.config_key[0]
         entry = config_warning('config_env_invalid', f"{row.name}={raw!r} {why}", row.name, key=key)
@@ -1027,7 +1024,6 @@ class RevealConfig:
         Supported environment variables:
         - REVEAL_RULES_DISABLE: Comma-separated list of rules to disable
         - REVEAL_RULES_SELECT: Comma-separated list of rules/categories to select
-        - REVEAL_FORMAT: Output format (json, yaml, etc.)
         - REVEAL_IGNORE: Comma-separated glob patterns to ignore
         - REVEAL_C901_THRESHOLD: Complexity threshold for C901 rule
         - REVEAL_E501_MAX_LENGTH: Max line length for E501 rule
@@ -1036,7 +1032,6 @@ class RevealConfig:
         Examples:
             export REVEAL_RULES_DISABLE="E501,D001"
             export REVEAL_RULES_SELECT="B,S"
-            export REVEAL_FORMAT=json
             export REVEAL_IGNORE="*.min.js,vendor/**"
             export REVEAL_C901_THRESHOLD=20
             export REVEAL_E501_MAX_LENGTH=120

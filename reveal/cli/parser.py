@@ -1,6 +1,5 @@
 """Argument parsing and validation for reveal CLI."""
 
-import os
 import sys
 import argparse
 import shutil
@@ -15,6 +14,7 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 from .argparsing import RevealArgumentParser
 from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                            rule_patterns, rule_selection, severity_level)
+from ..utils.env_settings import env_text
 from ..utils.query_binding import ScalarOnceAction, is_legacy_flag_action
 from ..utils.query_parser import line_range
 from .routing.declared import (JsonUsageParser, invalid_path_read, invalid_uri_request, path_read_flag_message,
@@ -197,22 +197,10 @@ More:
 
 
 def _format_default() -> str:
-    """BACK-1362: REVEAL_FORMAT was documented (CONFIGURATION_GUIDE.md) and merged into
-    RevealConfig's dict, but nothing ever read config['output']['format'] back out --
-    a fully dead env var, confirmed by `test_reveal_format` only asserting the config
-    dict got populated, never that any output changed. Wired here as the parser default
-    (shared by every subcommand via _build_global_options_parser, plus the main parser),
-    the same seam --format itself already uses; an explicit --format on the command line
-    still wins (argparse defaults only apply when the flag is absent)."""
-    _CHOICES = ('text', 'json', 'typed', 'grep')
-    value = os.environ.get('REVEAL_FORMAT')
-    if not value:
-        return 'text'
-    if value not in _CHOICES:
-        print(f"Note: REVEAL_FORMAT={value!r} is not one of {_CHOICES} -- ignoring, using 'text'",
-              file=sys.stderr)
-        return 'text'
-    return value
+    """``--format``'s default: ``REVEAL_FORMAT`` as it is spelled, else text (BACK-1362). Every parser takes it, so it is
+    not judged here: the request that ends up using it is (``formats.require_format_default``), once and only when no
+    format is typed."""
+    return env_text('REVEAL_FORMAT') or 'text'
 
 
 def _add_global_options(target, *, main_modes: bool = True, compact: bool = False) -> None:

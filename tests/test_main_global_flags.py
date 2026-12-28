@@ -146,12 +146,8 @@ def test_a_non_global_option_before_the_name_keeps_the_path_form(monkeypatch, tm
 
 # ------------------------------------------------------------- REVEAL_FORMAT (BACK-1362)
 #
-# Documented in CONFIGURATION_GUIDE.md and merged into RevealConfig's dict by
-# config._load_from_env(), but nothing ever read config['output']['format'] back out --
-# a fully dead env var (test_config.py::test_reveal_format only asserted the dict got
-# populated, never that any output changed). Fixed by using it as --format's parser
-# default (reveal.cli.parser._format_default), the same seam every subcommand and the
-# main parser both already share for --format itself.
+# The variable is --format's parser default (reveal.cli.parser._format_default), which every subcommand and the main
+# parser share. A word that is no format: tests/test_reveal_format_word_back3435.py.
 
 def test_reveal_format_env_var_sets_default_on_bare_path(monkeypatch, tree, capsys):
     monkeypatch.setenv('REVEAL_FORMAT', 'json')
@@ -175,11 +171,3 @@ def test_explicit_format_flag_overrides_reveal_format_env_var(monkeypatch, tree,
     monkeypatch.setenv('REVEAL_FORMAT', 'json')
     _run(monkeypatch, str(tree / 'a.py'), '--format', 'text')
     assert not capsys.readouterr().out.lstrip().startswith('{')
-
-
-def test_invalid_reveal_format_env_var_warns_and_falls_back_to_text(monkeypatch, tree, capsys):
-    monkeypatch.setenv('REVEAL_FORMAT', 'bogus')
-    _run(monkeypatch, str(tree / 'a.py'))
-    captured = capsys.readouterr()
-    assert 'REVEAL_FORMAT' in captured.err
-    assert not captured.out.lstrip().startswith('{')

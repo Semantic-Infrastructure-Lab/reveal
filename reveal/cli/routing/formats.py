@@ -9,9 +9,10 @@ seams (URI rendering, adapter-backed subcommands, the directory view).
 """
 
 import logging
-import os
 import sys
 from typing import Any, Optional, Sequence, Tuple
+
+from ...utils.env_settings import env_text, require_env_word
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ def require_supported_format(args: Any, supported: Optional[Sequence[str]], labe
     fmt = getattr(args, 'format', None) or 'text'
     if fmt in supported:
         return
-    if os.environ.get('REVEAL_FORMAT') == fmt and not _format_flag_given():
+    if env_text('REVEAL_FORMAT') == fmt and not _format_flag_given():
         print(f"Note: REVEAL_FORMAT={fmt} is not supported by {label}; using text", file=sys.stderr)
         args.format = 'text'
         return
@@ -93,6 +94,13 @@ def require_supported_format(args: Any, supported: Optional[Sequence[str]], labe
         file=sys.stderr,
     )
     sys.exit(2)
+
+
+def require_format_default(args: Any, invocation: Any) -> None:
+    """Exit 2 when the request takes its format from ``REVEAL_FORMAT`` and that is no format (BACK-3435). Called once the
+    stdout sinks are resolved: a typed ``--format`` or ``--output FORMAT`` means the variable is not read."""
+    if getattr(args, 'format', None) == env_text('REVEAL_FORMAT') and not invocation.typed('--format'):
+        require_env_word('REVEAL_FORMAT')
 
 
 def _format_flag_given() -> bool:

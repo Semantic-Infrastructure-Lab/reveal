@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 # What a value the variable cannot use does (``EnvVar.bad_value``).
 FAILS = 'fails'          # the answer that reads the setting exits 2 naming the variable
 WARNS = 'warns'          # one config_env_invalid warning per invocation, and the default is used
-NOTED = 'noted'          # a note on stderr, and the default is used
 SILENT = 'silent'        # the default is used and nothing is said
 UNCHECKED = 'unchecked'  # every value is taken as given
 
@@ -35,7 +34,8 @@ class EnvVar:
     """One variable. *default* None means the reader works it out (its docstring or the row's comment says how).
 
     A switch takes ``ON_WORDS`` and ``OFF_WORDS``; a blank one is unset, unless *blank* says which state it means. An
-    integer may have a *minimum* (below it the value is unusable) or a *floor* (a lower value is raised to it).
+    integer may have a *minimum* (below it the value is unusable) or a *floor* (a lower value is raised to it). A word is
+    one of *words*, spelled as listed.
     *config_key* is where a set value lands in the merged config.
     """
     name: str
@@ -43,6 +43,7 @@ class EnvVar:
     default: Any
     bad_value: str
     blank: Optional[bool] = None
+    words: Tuple[str, ...] = ()
     minimum: Optional[int] = None
     floor: Optional[int] = None
     config_key: Tuple[str, ...] = ()
@@ -55,12 +56,13 @@ _ROWS: Tuple[EnvVar, ...] = (
     # The config loader's env layer, in the order applied.
     EnvVar('REVEAL_RULES_DISABLE', 'list', (), UNCHECKED, config_key=('rules', 'disable')),
     EnvVar('REVEAL_RULES_SELECT', 'list', (), UNCHECKED, config_key=('rules', 'select')),
-    EnvVar('REVEAL_FORMAT', 'word', 'text', NOTED, config_key=('output', 'format')),
     EnvVar('REVEAL_IGNORE', 'list', (), UNCHECKED, config_key=('ignore',)),
     EnvVar('REVEAL_C901_THRESHOLD', 'integer', None, FAILS, config_key=('rules', 'C901', 'threshold')),  # the rule's own
     EnvVar('REVEAL_E501_MAX_LENGTH', 'integer', None, FAILS, config_key=('rules', 'E501', 'max_length')),  # the rule's own
     # Default: on at a terminal, off when piped.
     EnvVar('REVEAL_BREADCRUMBS', 'switch', None, FAILS, config_key=('display', 'breadcrumbs')),
+    # The default of --format.
+    EnvVar('REVEAL_FORMAT', 'word', 'text', FAILS, words=('text', 'json', 'grep')),
     # Limits.
     EnvVar('REVEAL_MAX_WORKERS', 'integer', None, WARNS, floor=1),  # default: each pool's own size
     EnvVar('REVEAL_I002_MAX_FILES', 'integer', None, WARNS, minimum=1),  # default: the import service's file cap
@@ -100,6 +102,17 @@ def env_text(name: str) -> Optional[str]:
     return os.environ.get(ENV_VARS[name].name) or None
 
 
+def _unusable(row: EnvVar, raw: str, why: str) -> ConfigValidationError:
+    return ConfigValidationError(f"{row.name}={raw!r} {why}; fix or unset {row.name}")
+
+
+def require_env_word(name: str) -> None:
+    """Fail the request (exit 2) when the declared word *name* is set to none of its words."""
+    row, raw = ENV_VARS[name], env_text(name)
+    if raw is not None and raw not in row.words:
+        raise _unusable(row, raw, f"is not one of {', '.join(row.words)}")
+
+
 def _default_used(row: EnvVar, raw: str, why: str, fallback: Any) -> None:
     """Disclose, once per invocation (at WARNING outside one), that *row*'s value is unusable and *fallback* is used."""
     entry = {
@@ -134,7 +147,7 @@ def env_on(name: str) -> bool:
         return bool(row.default)
     state, why = parse_env_switch(row, raw)
     if why and row.bad_value == FAILS:
-        raise ConfigValidationError(f"{name}={raw!r} {why}; fix or unset {name}")
+        raise _unusable(row, raw, why)
     if why:
         _default_used(row, raw, why, 'on' if row.default else 'off')
     return bool(row.default) if state is None else state

@@ -873,14 +873,6 @@ class TestEnvironmentVariables(unittest.TestCase):
         self.assertIn('B', selected)
         self.assertIn('S', selected)
 
-    def test_reveal_format(self):
-        """Test REVEAL_FORMAT environment variable."""
-        os.environ['REVEAL_FORMAT'] = 'json'
-        cfg = RevealConfig.get(Path(self.temp_dir))
-
-        fmt = cfg._config.get('output', {}).get('format')
-        self.assertEqual(fmt, 'json')
-
     def test_reveal_ignore(self):
         """Test REVEAL_IGNORE environment variable."""
         os.environ['REVEAL_IGNORE'] = '*.min.js,vendor/**'
@@ -960,7 +952,6 @@ class TestEnvironmentVariables(unittest.TestCase):
         """Test multiple environment variables work together."""
         os.environ['REVEAL_RULES_DISABLE'] = 'E501,D001'
         os.environ['REVEAL_RULES_SELECT'] = 'B'
-        os.environ['REVEAL_FORMAT'] = 'json'
         os.environ['REVEAL_IGNORE'] = '*.min.js'
         os.environ['REVEAL_C901_THRESHOLD'] = '15'
 
@@ -969,7 +960,6 @@ class TestEnvironmentVariables(unittest.TestCase):
         # All env vars should be applied
         self.assertIn('E501', cfg._config.get('rules', {}).get('disable', []))
         self.assertIn('B', cfg._config.get('rules', {}).get('select', []))
-        self.assertEqual(cfg._config.get('output', {}).get('format'), 'json')
         self.assertIn('*.min.js', cfg._config.get('ignore', []))
         self.assertEqual(cfg._config.get('rules', {}).get('C901', {}).get('threshold'), 15)
 

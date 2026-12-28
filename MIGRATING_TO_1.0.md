@@ -441,3 +441,5 @@ has the full list.
 - `REVEAL_PERF_LOG` and `REVEAL_MCP_ACCESS_LOG` took only `1`; they take `true`, `yes` and `on` too.
 - Any other word in `REVEAL_NO_CONFIG` or `REVEAL_BREADCRUMBS` was taken for one of the two states; it exits 2 naming
   the variable. In the other on/off variables it gives a warning and the default.
+- `REVEAL_FORMAT` set to a word that is no format (`typed` included) printed a note and answered in text, exit 0; it
+  exits 2. A typed `--format` wins, and the variable is then not read.

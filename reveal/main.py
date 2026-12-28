@@ -23,7 +23,8 @@ from .registry import FALLBACK_SUPPORT_NOTE, display_name_for_extension, fallbac
 from . import __version__
 from .utils import copy_to_clipboard, check_for_updates
 from .cli.global_flags import apply_global_flags
-from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_sinks, exit_on_sink_error, show_subcommand_formats
+from .cli.routing.formats import (OutputSinkError, apply_output_sinks, drop_file_sinks, exit_on_sink_error,
+                                  require_format_default, show_subcommand_formats)
 from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_discovery_flags,
                              refused_noun_row,
                              note_path_read_flags, record_typed_spellings, retirement_note)
@@ -354,7 +355,8 @@ def _dispatch_and_run(invocation: Invocation, admit: Optional[Callable[[Namespac
 def _apply_output_sinks(parser, args: Namespace, invocation: Invocation) -> None:
     """Resolve the request's ``--output`` sinks; a malformed one is the parser's usage error (in JSON mode, the
     invalid-request document, where the parser answers one). A retired sink spelling at the error stage (``--also-json``)
-    answers as the parser's other refusals do (``answer_retired_spelling``, BACK-2627)."""
+    answers as the parser's other refusals do (``answer_retired_spelling``, BACK-2627). The format is settled after this,
+    so a ``REVEAL_FORMAT`` it comes from is judged here."""
     invalid_request = getattr(parser, 'invalid_request', None)  # the main and declared parsers; not every command's
     try:
         apply_output_sinks(args, invocation)
@@ -367,6 +369,7 @@ def _apply_output_sinks(parser, args: Namespace, invocation: Invocation) -> None
         if answer_in_json is not None:
             answer_in_json(str(error), args)
         exit_on_sink_error(error)
+    require_format_default(args, invocation)
 
 
 # Modes that print one format whatever --format asks, by the values the flag ledger cannot see: --help-all
@@ -410,7 +413,7 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
         record_typed_spellings(parser, invocation.argv)
         try:
             note_path_read_flags(invocation)
-            note_discovery_flags(args)
+            note_discovery_flags(args, invocation)
         except RetiredSpellingError as exc:  # --search: the path read's or the URI's own refusal (BACK-2627)
             from .cli.routing.declared import JsonUsageParser, answer_retired_spelling
             main_parser = cast(JsonUsageParser, parser)  # the main parser is one (cli/parser.py)

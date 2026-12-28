@@ -305,12 +305,15 @@ reveal check file.py
 ### Output Environment Variables
 
 #### `REVEAL_FORMAT`
-Set output format:
+The default of `--format`: `text`, `json` or `grep`.
 
 ```bash
 export REVEAL_FORMAT=json
 reveal check file.py
 ```
+
+Any other word exits 2 naming the variable. A typed `--format` (or `--output FORMAT`) wins, and the variable is
+then not read. A command that does not render the format says so and prints text.
 
 ### Ignore Patterns
 
@@ -788,7 +791,7 @@ REVEAL_C901_THRESHOLD=20 reveal reveal://config
 - **Overview**: Project root, working directory, no-config mode, the number of config files read
   and of config variables set
 - **Sources**: the config `REVEAL_*` variables that are set (`REVEAL_NO_CONFIG`, `REVEAL_CONFIG`,
-  `REVEAL_RULES_DISABLE`, `REVEAL_RULES_SELECT`, `REVEAL_FORMAT`, `REVEAL_IGNORE`,
+  `REVEAL_RULES_DISABLE`, `REVEAL_RULES_SELECT`, `REVEAL_IGNORE`,
   `REVEAL_C901_THRESHOLD`, `REVEAL_E501_MAX_LENGTH`, `REVEAL_BREADCRUMBS`), the `REVEAL_CONFIG`
   file, the project, user and system files read, files that could not be loaded, and any other
   `REVEAL_*` variable set (JSON `sources.other_env_vars`), which does not change the config

@@ -422,10 +422,10 @@ def discovery_retirement_keys() -> list:
     return [f'flag:{flag}' for flag, _ in DISCOVERY_FLAGS.values()] + [f'target:{dest}.all' for dest in _ALL_REPLACEMENTS]
 
 
-def note_discovery_flags(args: Namespace) -> None:
-    """Note the discovery flag the main parser read (``--help-all`` says its own, while argparse reads it), the
-    ``--format typed`` value and the retired ``--batch``, which read as no flag on every route."""
-    if getattr(args, 'format', None) == 'typed':
+def note_discovery_flags(args: Namespace, invocation: 'Invocation') -> None:
+    """Note the discovery flag the main parser read (``--help-all`` says its own, while argparse reads it), a typed
+    ``--format typed`` and the retired ``--batch``, which read as no flag on every route."""
+    if getattr(args, 'format', None) == 'typed' and invocation.typed('--format'):
         retirement_note('flag:--format=typed')
     if getattr(args, 'batch', False):
         retirement_note('flag:--batch')
