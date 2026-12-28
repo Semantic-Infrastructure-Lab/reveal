@@ -29,6 +29,7 @@ from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocat
                              refused_noun_row,
                              note_path_read_flags, record_typed_spellings, retirement_note)
 from .cli.lost_output import detach_stdout, is_closed_reader, open_closed_streams, settle_stdout
+from .cli.request_exit import request_exit
 from .config import disable_breadcrumbs_permanently
 from .utils.env_settings import env_on, env_text
 
@@ -127,7 +128,7 @@ from .cli import (
 from .utils.path_utils import failure_of
 from .utils.request_masking import request_masking
 from .utils.secrets import mask_url_passwords
-from .errors import ConfigLoadError, ConfigValidationError, NavRequestValidationError, TestLayoutValidationError
+from .errors import NavRequestValidationError
 
 
 def _warn_if_subcommand_shadows_path(name: str) -> None:
@@ -279,41 +280,25 @@ def _settled(exited: Optional[int]) -> Optional[int]:
 
 
 def run_contained(invocation: Invocation) -> Optional[int]:
-    """One command line run and ended by :func:`_run_to_exit`, with no password its target spells printed back."""
-    with request_masking(invocation.argv):
-        return _run_to_exit(invocation)
-
-
-def _run_to_exit(invocation: Invocation) -> Optional[int]:
-    """Run one command line as ``reveal`` does and return the code it exited with instead of exiting (None when
-    it returned without exiting): the process entry point and each ``--stdin`` command line (BACK-2707) end
-    the same way."""
-    try:
+    """Run one command line as ``reveal`` does and return the code it exited with instead of exiting (None when it
+    returned without exiting), with no password its target spells printed back: the process entry point and each
+    ``--stdin`` command line (BACK-2707) end the same way (``request_exit``)."""
+    def run() -> None:
         with invocation_scope(invocation):
             _dispatch_and_run(invocation)
-    except (RetiredSpellingError, NavRequestValidationError, TestLayoutValidationError, ConfigValidationError) as exc:
-        # Each owner supplies an explicit invalid-request origin and public diagnostic.
-        message = exc.entry.text if isinstance(exc, RetiredSpellingError) else str(exc)
-        print(f'error: {message}', file=sys.stderr)  # boundary-ok: print -- the invalid-invocation error line
-        return 2
-    except ConfigLoadError as exc:  # test_layout's required source included (TestLayoutConfigError)
-        print(f'error: {exc}', file=sys.stderr)  # boundary-ok: print -- required selected configuration failure
-        return 3
-    except OSError as exc:
-        if is_closed_reader(exc):  # `reveal --help | head`: the parser printed it, before anything ran
-            detach_stdout()
-            return 0
-        lost = settle_stdout(exc)
-        if lost is None:  # some other file's error
-            raise
-        print(lost, file=sys.stderr)  # boundary-ok: print -- the requested output could not be written
-        return 3
-    except SystemExit as e:
-        if e.code is None or isinstance(e.code, int):
-            return e.code or 0
-        print(e.code, file=sys.stderr)  # boundary-ok: print -- what the interpreter prints for a non-integer exit
-        return 1
-    return None
+
+    with request_masking(invocation.argv):
+        try:
+            return request_exit(run)
+        except OSError as exc:
+            if is_closed_reader(exc):  # `reveal --help | head`: the parser printed it, before anything ran
+                detach_stdout()
+                return 0
+            lost = settle_stdout(exc)
+            if lost is None:  # some other file's error
+                raise
+            print(lost, file=sys.stderr)  # boundary-ok: print -- the requested output could not be written
+            return 3
 
 
 def _dispatch_and_run(invocation: Invocation, admit: Optional[Callable[[Namespace, Optional[str]], None]] = None) -> None:
