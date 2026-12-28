@@ -13,7 +13,7 @@ pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BA
 git's rule, a range may be open at either end, and a bound no value can be compared with is refused (BACK-3252, BACK-3354).
 """
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import PureWindowsPath
 
 import pytest
@@ -30,8 +30,8 @@ PATHS = {'alice': '../x', 'Royal': 'wait...', 'yes': '-1', 'no': '', 'true': 'a.
 OPT = {'no': 'x', 'true': 'y'}  # the other rows have no such field
 TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
 
-NOONS = {name: int(datetime.fromisoformat(f'{day}T12:00').replace(tzinfo=timezone.utc).timestamp())
-         for name, day in DATES.items()}  # a commit's time: that day in the local time of any test machine
+NOONS = {name: int(datetime.fromisoformat(f'{day}T12:00').timestamp())  # a commit's time: noon on this machine's clock
+         for name, day in DATES.items()}
 
 # A noun whose where has a grammar of its own: any other field or operator is refused. (request, why)
 CLOSED = {
@@ -422,7 +422,7 @@ def test_a_document_without_front_matter_is_a_row_without_the_field(tmp_path):
 
 # --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
 
-LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', '1772366400', 'x', 'absent', '123', 'al*', '*', '1*', '1..3',
+LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', str(NOONS['alice']), 'x', 'absent', '123', 'al*', '*', '1*', '1..3',
               'a..n', 'n..', '..n', '../x', 'wait...', '2026-01', '2026-03-01', '2026-01..2026-02', '2026-03..', '..2025')
 
 
