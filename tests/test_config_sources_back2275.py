@@ -122,7 +122,7 @@ def test_every_variable_config_py_reads_is_listed_when_set(isolated, monkeypatch
     custom.write_text('rules:\n  disable: [X1]\n', encoding='utf-8')
     values = {name: '1' for name in names}
     values['REVEAL_CONFIG'] = str(custom)
-    values['REVEAL_NO_CONFIG'] = '0'  # '1' would skip every layer
+    values['REVEAL_NO_CONFIG'] = '0'  # '1' would skip the REVEAL_CONFIG file
     for name, value in values.items():
         monkeypatch.setenv(name, value)
     assert set(_view()['sources']['env_vars']) == names
@@ -275,17 +275,9 @@ _DIRECT_READS = {
     ('adapters/claude/handlers/system.py', 'REVEAL_SESSIONS_DIR'),
     ('adapters/codex/adapter.py', 'REVEAL_CODEX_DB'),
     ('adapters/codex/adapter.py', 'REVEAL_CODEX_HOME'),
-    ('adapters/reveal/config.py', 'REVEAL_CONFIG'),
-    ('adapters/reveal/config.py', 'REVEAL_NO_CONFIG'),
-    ('adapters/stats/queries.py', 'REVEAL_NO_CONFIG'),  # with its own words: 1, true, yes
     ('cli/parser.py', 'REVEAL_FORMAT'),
     ('cli/routing/formats.py', 'REVEAL_FORMAT'),
     ('cli/routing/uri.py', 'REVEAL_CLAUDE_BASE_PATH'),
-    ('main.py', 'REVEAL_MAX_WORKERS'),
-    ('main.py', 'REVEAL_PERF_LOG'),
-    ('main.py', 'REVEAL_PERF_LOG_PATH'),
-    ('mcp_server.py', 'REVEAL_MCP_ACCESS_LOG'),
-    ('mcp_server.py', 'REVEAL_MCP_ACCESS_LOG_PATH'),
     ('rules/validation/V032.py', 'REVEAL_RELEASE_GAP_DAYS'),
     ('rules/validation/utils.py', 'REVEAL_DEV_ROOT'),
     ('utils/plugin_trust.py', 'REVEAL_TRUST_PROJECT_PLUGINS'),
@@ -297,7 +289,7 @@ def _environment_key(node: ast.AST):
     if isinstance(node, ast.Call) and node.args:
         if ast.unparse(node.func) in ('os.environ.get', 'os.getenv', 'environ.get', 'getenv', 'os.environ.pop'):
             return node.args[0]
-    if isinstance(node, ast.Subscript) and ast.unparse(node.value) in ('os.environ', 'environ'):
+    if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and ast.unparse(node.value) in ('os.environ', 'environ'):
         return node.slice
     return None
 
@@ -343,6 +335,15 @@ def test_every_variable_named_in_the_package_is_declared(package_trees):
     assert undeclared == set(), 'declare it in reveal/utils/env_settings.py'
 
 
+def test_the_guide_lists_every_switch_and_its_words():
+    """The on/off words are said once, for all of them (tests/test_env_switches_back3265.py runs them)."""
+    guide = (_PACKAGE / 'docs' / 'guides' / 'CONFIGURATION_GUIDE.md').read_text(encoding='utf-8')
+    section = guide.partition('### On/Off Variables')[2].partition('\n### ')[0]
+    listed = set(re.findall(r'^\| `(REVEAL_\w+)`', section, flags=re.MULTILINE))
+    assert listed == {name for name, row in ENV_VARS.items() if row.kind == 'switch'}
+    assert all(f'`{word}`' in section for word in env_settings.ON_WORDS + env_settings.OFF_WORDS)
+
+
 def test_every_declared_variable_is_read(package_trees):
     named = set().union(*(_reveal_names(tree) for tree in package_trees.values()))
     unread = {name for name, row in ENV_VARS.items() if name not in named and not row.config_key}
@@ -364,6 +365,7 @@ def test_no_read_goes_round_the_table(package_trees):
     ("import os\nKEY = 'REVEAL_NEW'\nos.getenv(KEY)", {'REVEAL_NEW'}),
     ("import os\nos.getenv('REVEAL_' + 'NEW')", {"'REVEAL_' + 'NEW'"}),
     ("import os\nos.getenv('HOME')", set()),
+    ("import os\nos.environ['REVEAL_NEW'] = '1'", set()),  # set, not read
 ])
 def test_the_scan_sees_each_way_to_read(source, expected):
     """Control for the scan above."""
@@ -389,17 +391,3 @@ def test_a_bad_integer_does_what_its_row_says(isolated, monkeypatch, name):
         assert env_settings.read_env_int(name, 7) == 7
         assert [entry['message'] for entry in invocation_warnings()] == [
             f"{name}='abc' is not an integer; using default 7"]
-
-
-@pytest.mark.parametrize('name', [name for name, row in ENV_VARS.items() if row.kind == 'switch'])
-def test_a_switch_lists_the_words_of_one_state(monkeypatch, name):
-    row = ENV_VARS[name]
-    assert bool(row.on) != bool(row.off)
-    listed = bool(row.on)
-    for word in row.on or row.off:
-        monkeypatch.setenv(name, word)
-        assert env_settings.env_on(name) is listed, word
-    monkeypatch.setenv(name, 'bogus')
-    assert env_settings.env_on(name) is not listed
-    monkeypatch.delenv(name)
-    assert env_settings.env_on(name) is bool(row.default)

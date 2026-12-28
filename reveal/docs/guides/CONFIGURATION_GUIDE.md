@@ -245,11 +245,25 @@ imports guide, "Configuration (.reveal.yaml)".
 
 Reveal supports configuration via environment variables with higher precedence than config files but lower than CLI flags.
 
+### On/Off Variables
+
+Every on/off variable takes the same words, in any case: `1`, `true`, `yes`, `on`, and `0`, `false`, `no`,
+`off`. An empty value is the same as unset (except `REVEAL_DISK_CACHE`, where it means off).
+
+| Variable | On means | Unset | Any other word |
+|---|---|---|---|
+| `REVEAL_NO_CONFIG` | skip every config file | off | exit 2 |
+| `REVEAL_BREADCRUMBS` | print navigation hints | on at a terminal, off when piped | exit 2 on a command that prints hints |
+| `REVEAL_DISK_CACHE` | use the disk cache | on | a warning, and the default |
+| `REVEAL_NO_UPDATE_CHECK` | no daily check for a newer reveal | off (it checks) | a warning, and the default |
+| `REVEAL_PERF_LOG` | log every call's time, as `--perf` does | off | a warning, and the default |
+| `REVEAL_MCP_ACCESS_LOG` | `reveal-mcp` logs every tool call | off | a warning, and the default |
+
 ### Core Environment Variables
 
 #### `REVEAL_NO_CONFIG`
-Skip all config files (use only defaults and env vars). The value must be exactly `1`;
-`true`/`yes` are not recognised:
+Skip all config files. The other `REVEAL_*` variables still apply, so what is left is the defaults and the
+environment:
 
 ```bash
 export REVEAL_NO_CONFIG=1
@@ -268,7 +282,7 @@ reveal check file.py
 A `REVEAL_CONFIG` that names no file is an invalid request on every command, the plain file read
 (`reveal file.py`) included: exit 2 naming the path. A file that exists but cannot be parsed exits 3 on every
 command that reads configuration.
-`REVEAL_NO_CONFIG=1` runs without any config.
+`REVEAL_NO_CONFIG=1` runs without any config file.
 
 ### Rule Environment Variables
 
@@ -382,17 +396,18 @@ Control navigation hints after output:
 
 ```bash
 # Disable breadcrumbs permanently
-export REVEAL_BREADCRUMBS=0
+export REVEAL_BREADCRUMBS=off
 
 # Or use the CLI command (updates config file)
 reveal --disable-breadcrumbs
 ```
 
-**Note:** Breadcrumbs are automatically hidden when output is piped (TTY detection).
+**Note:** Breadcrumbs are automatically hidden when output is piped (TTY detection). Setting the variable to
+`on` prints them there too.
 
 #### `REVEAL_DISK_CACHE`
 Turn the on-disk cache off. It is on unless this is set to `0`, `false`, `no`, `off` or an empty
-value (case-insensitive); with it off nothing is read from or written to the cache directory.
+value; with it off nothing is read from or written to the cache directory.
 See [Disk cache](#disk-cache) below.
 
 ```bash

@@ -11,8 +11,9 @@ This table lives in ``utils/`` because the disk cache and the update check read 
 import logging
 import os
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
+from ..errors import ConfigValidationError
 from .invocation_log import record_warning
 
 logger = logging.getLogger(__name__)
@@ -22,38 +23,34 @@ FAILS = 'fails'          # the answer that reads the setting exits 2 naming the 
 WARNS = 'warns'          # one config_env_invalid warning per invocation, and the default is used
 NOTED = 'noted'          # a note on stderr, and the default is used
 SILENT = 'silent'        # the default is used and nothing is said
-OTHER_STATE = 'other'    # a switch: any word not in its list means the opposite state, and nothing is said
 UNCHECKED = 'unchecked'  # every value is taken as given
 
-
-def _trimmed_lower(raw: str) -> str:
-    return raw.strip().lower()
+# What an on/off variable takes, in any case; every switch takes the same words (BACK-3265).
+ON_WORDS = ('1', 'true', 'yes', 'on')
+OFF_WORDS = ('0', 'false', 'no', 'off')
 
 
 @dataclass(frozen=True)
 class EnvVar:
     """One variable. *default* None means the reader works it out (its docstring or the row's comment says how).
 
-    A switch lists the words of one state, *on* or *off*; every other word is the opposite state. *fold* is applied to
-    the value before it is compared. An integer may have a *minimum* (below it the value is unusable) or a *floor* (a
-    lower value is raised to it). *config_key* is where a set value lands in the merged config.
+    A switch takes ``ON_WORDS`` and ``OFF_WORDS``; a blank one is unset, unless *blank* says which state it means. An
+    integer may have a *minimum* (below it the value is unusable) or a *floor* (a lower value is raised to it).
+    *config_key* is where a set value lands in the merged config.
     """
     name: str
     kind: str  # 'switch', 'integer', 'list', 'word', 'path', 'roots'
     default: Any
     bad_value: str
-    on: Tuple[str, ...] = ()
-    off: Tuple[str, ...] = ()
-    fold: Callable[[str], str] = str
+    blank: Optional[bool] = None
     minimum: Optional[int] = None
     floor: Optional[int] = None
     config_key: Tuple[str, ...] = ()
 
 
 _ROWS: Tuple[EnvVar, ...] = (
-    # Source selectors: they choose which config files are read. The metrics quality file also takes
-    # true and yes for NO_CONFIG (adapters/stats/queries.get_quality_config, which reads it itself).
-    EnvVar('REVEAL_NO_CONFIG', 'switch', False, OTHER_STATE, on=('1',)),
+    # Source selectors: they choose which config files are read.
+    EnvVar('REVEAL_NO_CONFIG', 'switch', False, FAILS),
     EnvVar('REVEAL_CONFIG', 'path', None, FAILS),
     # The config loader's env layer, in the order applied.
     EnvVar('REVEAL_RULES_DISABLE', 'list', (), UNCHECKED, config_key=('rules', 'disable')),
@@ -62,8 +59,8 @@ _ROWS: Tuple[EnvVar, ...] = (
     EnvVar('REVEAL_IGNORE', 'list', (), UNCHECKED, config_key=('ignore',)),
     EnvVar('REVEAL_C901_THRESHOLD', 'integer', None, FAILS, config_key=('rules', 'C901', 'threshold')),  # the rule's own
     EnvVar('REVEAL_E501_MAX_LENGTH', 'integer', None, FAILS, config_key=('rules', 'E501', 'max_length')),  # the rule's own
-    EnvVar('REVEAL_BREADCRUMBS', 'switch', None, OTHER_STATE, off=('0', 'false', 'no'), fold=str.lower,
-           config_key=('display', 'breadcrumbs')),  # default: on at a terminal, off when piped
+    # Default: on at a terminal, off when piped.
+    EnvVar('REVEAL_BREADCRUMBS', 'switch', None, FAILS, config_key=('display', 'breadcrumbs')),
     # Limits.
     EnvVar('REVEAL_MAX_WORKERS', 'integer', None, WARNS, floor=1),  # default: each pool's own size
     EnvVar('REVEAL_I002_MAX_FILES', 'integer', None, WARNS, minimum=1),  # default: the import service's file cap
@@ -73,12 +70,12 @@ _ROWS: Tuple[EnvVar, ...] = (
     EnvVar('REVEAL_STRUCTURE_CACHE_MAX_FILES', 'integer', 100_000, WARNS),
     EnvVar('REVEAL_IMPORTS_CACHE_MAX_FILES', 'integer', 100_000, WARNS),
     # Caches, network, logs.
-    EnvVar('REVEAL_DISK_CACHE', 'switch', True, OTHER_STATE, off=('0', 'false', 'no', 'off', ''), fold=_trimmed_lower),
+    EnvVar('REVEAL_DISK_CACHE', 'switch', True, WARNS, blank=False),
     EnvVar('REVEAL_CACHE_DIR', 'path', '~/.reveal/cache', UNCHECKED),
-    EnvVar('REVEAL_NO_UPDATE_CHECK', 'switch', False, OTHER_STATE, off=('',)),  # any text, 0 included, is on
-    EnvVar('REVEAL_PERF_LOG', 'switch', False, OTHER_STATE, on=('1',)),
+    EnvVar('REVEAL_NO_UPDATE_CHECK', 'switch', False, WARNS),
+    EnvVar('REVEAL_PERF_LOG', 'switch', False, WARNS),
     EnvVar('REVEAL_PERF_LOG_PATH', 'path', '~/.reveal/perf.jsonl', UNCHECKED),
-    EnvVar('REVEAL_MCP_ACCESS_LOG', 'switch', False, OTHER_STATE, on=('1',)),
+    EnvVar('REVEAL_MCP_ACCESS_LOG', 'switch', False, WARNS),
     EnvVar('REVEAL_MCP_ACCESS_LOG_PATH', 'path', '~/.reveal/mcp_access.jsonl', UNCHECKED),
     # A word that trusts every project (1, all, true, yes), else the project roots to trust.
     EnvVar('REVEAL_TRUST_PROJECT_PLUGINS', 'roots', (), UNCHECKED),
@@ -103,17 +100,44 @@ def env_text(name: str) -> Optional[str]:
     return os.environ.get(ENV_VARS[name].name) or None
 
 
-def switch_state(row: EnvVar, raw: str) -> bool:
-    """The state *raw* means for the switch *row*."""
-    word = row.fold(raw)
-    return word in row.on if row.on else word not in row.off
+def _default_used(row: EnvVar, raw: str, why: str, fallback: Any) -> None:
+    """Disclose, once per invocation (at WARNING outside one), that *row*'s value is unusable and *fallback* is used."""
+    entry = {
+        'type': 'config_env_invalid',
+        'code': 'config_env_invalid',
+        'source': row.name,
+        'message': f"{row.name}={raw!r} {why}; using default {fallback}",
+    }
+    if not record_warning(entry):
+        logger.warning("Invalid %s=%r (%s); using default %s", row.name, raw, why.removeprefix('is '), fallback)
+
+
+def parse_env_switch(row: EnvVar, raw: str) -> Tuple[Optional[bool], str]:
+    """``(state, '')`` for the switch *row*, None when *raw* is blank and that is unset; ``(None, why)`` for a word that
+    means neither state."""
+    word = raw.strip().lower()
+    if word in ON_WORDS:
+        return True, ''
+    if word in OFF_WORDS:
+        return False, ''
+    if not word:
+        return row.blank, ''
+    return None, f"is not one of {', '.join(ON_WORDS + OFF_WORDS)}"
 
 
 def env_on(name: str) -> bool:
-    """Whether the declared switch *name* is on; its default when it is unset."""
+    """Whether the declared switch *name* is on; its default when it is unset. A word that means neither state fails
+    the request or warns and gives the default, as its row says."""
     row = ENV_VARS[name]
     raw = os.environ.get(name)
-    return bool(row.default) if raw is None else switch_state(row, raw)
+    if raw is None:
+        return bool(row.default)
+    state, why = parse_env_switch(row, raw)
+    if why and row.bad_value == FAILS:
+        raise ConfigValidationError(f"{name}={raw!r} {why}; fix or unset {name}")
+    if why:
+        _default_used(row, raw, why, 'on' if row.default else 'off')
+    return bool(row.default) if state is None else state
 
 
 def parse_env_int(row: EnvVar, raw: str) -> Tuple[Optional[int], str]:
@@ -130,8 +154,7 @@ def parse_env_int(row: EnvVar, raw: str) -> Tuple[Optional[int], str]:
 def read_env_int(name: str, default: Optional[int] = None) -> int:
     """Read the declared integer *name* (BACK-2930). *default* is for a row that leaves it to the reader.
 
-    A value the row cannot use discloses a ``config_env_invalid`` warning once per invocation via
-    ``record_warning`` (or logs at WARNING outside an invocation) and the default is returned.
+    A value the row cannot use is disclosed (``_default_used``) and the default is returned.
     """
     row = ENV_VARS[name]
     fallback: int = row.default if default is None else default
@@ -141,12 +164,5 @@ def read_env_int(name: str, default: Optional[int] = None) -> int:
     value, why = parse_env_int(row, raw)
     if value is not None:
         return value
-    entry = {
-        'type': 'config_env_invalid',
-        'code': 'config_env_invalid',
-        'source': name,
-        'message': f"{name}={raw!r} {why}; using default {fallback}",
-    }
-    if not record_warning(entry):
-        logger.warning("Invalid %s=%r (%s); using default %d", name, raw, why.removeprefix('is '), fallback)
+    _default_used(row, raw, why, fallback)
     return fallback

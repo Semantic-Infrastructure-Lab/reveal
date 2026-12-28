@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from typing import Dict, Any, Optional
 
+from ...utils.env_settings import env_on, env_text
 from ...utils.path_utils import TestLayout, to_posix
 from ...utils.secrets import redact_secrets
 
@@ -53,7 +54,7 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
         for s in reversed(config.sources) if s.layer == 'project'
     ]
 
-    custom_config = os.getenv(CUSTOM_CONFIG_ENV)
+    custom_config = env_text(CUSTOM_CONFIG_ENV)
 
     return {
         'test_layout': test_layout,
@@ -85,7 +86,7 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
             'project_root': to_posix(config.project_root),
             'test_layout_anchor': to_posix(layout.anchor),
             'working_directory': to_posix(Path.cwd()),
-            'no_config_mode': os.getenv(NO_CONFIG_ENV) == '1',
+            'no_config_mode': env_on(NO_CONFIG_ENV),
             'env_vars_count': len(env_vars),
             'config_files_count': len(config.sources),
             'custom_config_used': custom_config is not None,

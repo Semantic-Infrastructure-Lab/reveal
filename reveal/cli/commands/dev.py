@@ -80,7 +80,7 @@ def _print_config_files(sources: Dict[str, Any], meta: Dict[str, Any]) -> None:
     files += [('project', p['path'] + (' (root)' if p['root'] else '')) for p in sources['project_configs']]
     files += [(layer, sources[f'{layer}_config']) for layer in ('user', 'system') if sources[f'{layer}_config']]
     if meta['no_config_mode']:
-        print("Config files: skipped (REVEAL_NO_CONFIG=1)")
+        print("Config files: skipped (REVEAL_NO_CONFIG is on)")
     elif files:
         print("Config files read (highest precedence first):")
         for layer, path in files:

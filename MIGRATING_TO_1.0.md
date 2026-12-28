@@ -427,3 +427,17 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `xlsx://RESOURCE?powerquery=V` | `reveal xlsx://RESOURCE --powerquery V` | error |
 | `xlsx://RESOURCE?names=V` | `reveal xlsx://RESOURCE --names V` | error |
 | `xlsx://RESOURCE?connections=V` | `reveal xlsx://RESOURCE --connections V` | error |
+
+## Environment variables
+
+These keep their names; some values mean something else at 1.0. `reveal help://configuration`, "On/Off Variables",
+has the full list.
+
+- `REVEAL_NO_CONFIG=true` (or `yes`, `on`) was ignored; it skips the config files, as `1` does.
+- `REVEAL_NO_CONFIG=1` also dropped the other `REVEAL_*` settings; it keeps them. A `REVEAL_C901_THRESHOLD` that is no
+  number exits 2 beside it, as it does without it.
+- `REVEAL_BREADCRUMBS=off` turned the hints on; it turns them off.
+- `REVEAL_NO_UPDATE_CHECK=0` (or `false`, `no`, `off`) stopped the update check; the check runs. Use `1` to stop it.
+- `REVEAL_PERF_LOG` and `REVEAL_MCP_ACCESS_LOG` took only `1`; they take `true`, `yes` and `on` too.
+- Any other word in `REVEAL_NO_CONFIG` or `REVEAL_BREADCRUMBS` was taken for one of the two states; it exits 2 naming
+  the variable. In the other on/off variables it gives a warning and the default.

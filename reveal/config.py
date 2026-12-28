@@ -16,7 +16,7 @@ YAML is the primary format. TOML support via pyproject.toml [tool.reveal] sectio
 
 from .utils.request_cache import register_request_cache, in_host_request
 from .utils.config_root import config_file_is_root
-from .utils.env_settings import ENV_VARS, EnvVar, env_on, env_text, parse_env_int, switch_state
+from .utils.env_settings import ENV_VARS, EnvVar, env_on, env_text, parse_env_int, parse_env_switch
 from .utils.invocation_log import record_warning
 from pathlib import Path
 import os
@@ -140,17 +140,16 @@ def _env_layer_value(row: EnvVar, raw: str) -> Any:
     """The config value the env-layer variable *row* gives for *raw*; None, with the problem noted, when it is no value."""
     if row.kind == 'list':
         return [part.strip() for part in raw.split(',')]
-    if row.kind == 'switch':
-        return switch_state(row, raw)
-    if row.kind == 'integer':
-        value, why = parse_env_int(row, raw)
-        if value is None:  # an answer that reads the key fails (BACK-2677)
-            key = row.config_key[0]
-            entry = config_warning('config_env_invalid', f"{row.name}={raw!r} {why}", row.name, key=key)
-            _note_invalid_value(row.name, key, entry)
-            _config_note(entry, logging.WARNING, "Invalid %s value: %s", row.name, raw)
-        return value
-    return raw
+    parse = {'switch': parse_env_switch, 'integer': parse_env_int}.get(row.kind)
+    if parse is None:
+        return raw
+    value, why = parse(row, raw)
+    if why:  # an answer that reads the key fails (BACK-2677)
+        key = row.config_key[0]
+        entry = config_warning('config_env_invalid', f"{row.name}={raw!r} {why}", row.name, key=key)
+        _note_invalid_value(row.name, key, entry)
+        _config_note(entry, logging.WARNING, "Invalid %s value: %s", row.name, raw)
+    return value
 
 
 def config_env_vars() -> Dict[str, str]:
@@ -469,7 +468,8 @@ class RevealConfig:
 
     # Config instances share a project anchor but may discover different nested layers.
     # Cache each discovery directory and CLI override set until the request resets it.
-    _cache: Dict[Tuple[Path, Path, str, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]], 'RevealConfig'] = {}
+    _cache: Dict[Tuple[Path, Path, str, bool, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]],
+                 'RevealConfig'] = {}
 
     @classmethod
     def reset_request_cache(cls) -> None:
@@ -627,18 +627,16 @@ class RevealConfig:
         Args:
             start_path: Starting path for config discovery (default: cwd)
             cli_overrides: Command-line overrides (highest precedence)
-            no_config: If True, use only defaults (skip all config files)
+            no_config: If True, skip all config files (defaults, environment variables and *cli_overrides* apply)
 
         Environment variables:
-            REVEAL_NO_CONFIG: Set to '1' to skip all config files (like --no-config)
+            REVEAL_NO_CONFIG: On (1, true, yes, on) skips all config files, as *no_config* does
             REVEAL_CONFIG: Path to a specific config file to load instead of discovery
 
         Returns:
             RevealConfig instance
         """
-        # Check REVEAL_NO_CONFIG environment variable
-        if env_on(NO_CONFIG_ENV):
-            no_config = True
+        no_config = no_config or env_on(NO_CONFIG_ENV)
 
         if start_path is None:
             start_path = Path.cwd()
@@ -650,27 +648,19 @@ class RevealConfig:
 
         selected_custom = env_text(CUSTOM_CONFIG_ENV) if not no_config else None
 
-        # Check cache (unless no_config mode)
-        if not no_config:
-            project_root = cls._find_project_root(start_path)
-            # Make cli_overrides hashable by converting to JSON string
-            cli_key = json.dumps(cli_overrides or {}, sort_keys=True)
-            env_key, custom_identity, user_identity = cls._cache_inputs()
-            cache_key = (project_root, start_path, cli_key, env_key, custom_identity, user_identity)
-            if cache_key in cls._cache:
-                cached = cls._cache[cache_key]
-                cached._record_warnings()
-                return cached
-        else:
-            project_root = start_path
+        project_root = cls._find_project_root(start_path)
+        # Make cli_overrides hashable by converting to JSON string
+        cli_key = json.dumps(cli_overrides or {}, sort_keys=True)
+        env_key, custom_identity, user_identity = cls._cache_inputs()
+        cache_key = (project_root, start_path, cli_key, no_config, env_key, custom_identity, user_identity)
+        cached = cls._cache.get(cache_key)
+        if cached is not None:
+            cached._record_warnings()
+            return cached
 
         instance = cls._load_instance(start_path, project_root, cli_overrides, no_config)
         instance._note_selected_custom(selected_custom)
-
-        # Cache it
-        if not no_config:
-            cls._cache[cache_key] = instance
-
+        cls._cache[cache_key] = instance
         return instance
 
     @classmethod
@@ -809,10 +799,10 @@ class RevealConfig:
                 configs.extend(reversed(project_configs))  # Reverse so nearest is last
                 read.extend(reversed(project_read))
 
-            # 4. Environment variables (always loaded, even with REVEAL_CONFIG)
-            env_config = cls._load_from_env()
-            if env_config:
-                configs.append(env_config)
+        # 4. Environment variables (always loaded, even with REVEAL_CONFIG or REVEAL_NO_CONFIG)
+        env_config = cls._load_from_env()
+        if env_config:
+            configs.append(env_config)
 
         # 5. CLI overrides (highest precedence)
         if cli_overrides:
@@ -1041,7 +1031,7 @@ class RevealConfig:
         - REVEAL_IGNORE: Comma-separated glob patterns to ignore
         - REVEAL_C901_THRESHOLD: Complexity threshold for C901 rule
         - REVEAL_E501_MAX_LENGTH: Max line length for E501 rule
-        - REVEAL_BREADCRUMBS: Enable/disable breadcrumbs (0/1, false/true, no/yes)
+        - REVEAL_BREADCRUMBS: Enable/disable breadcrumbs (1/true/yes/on, 0/false/no/off)
 
         Examples:
             export REVEAL_RULES_DISABLE="E501,D001"

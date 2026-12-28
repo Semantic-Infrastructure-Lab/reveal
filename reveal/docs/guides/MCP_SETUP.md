@@ -391,7 +391,8 @@ REVEAL_MCP_ACCESS_LOG=1 reveal-mcp             # append one JSON line per tool c
 REVEAL_MCP_ACCESS_LOG_PATH=/custom/path.jsonl  # override the log location
 ```
 
-Off by default (no disk writes, no perf cost) — best-effort and never fails
+Off by default (no disk writes, no perf cost); the variable takes the same on/off words as every other
+(`help://configuration`, "On/Off Variables") and is read when the server starts. Best-effort and never fails
 a tool call even if the log write itself fails.
 
 ### Resolved: the server used to die under heavy concurrent tool calls

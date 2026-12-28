@@ -29,9 +29,10 @@ from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocat
                              note_path_read_flags, record_typed_spellings, retirement_note)
 from .cli.lost_output import detach_stdout, is_closed_reader, open_closed_streams, settle_stdout
 from .config import disable_breadcrumbs_permanently
+from .utils.env_settings import env_on, env_text
 
 
-PERF_LOG_PATH = Path(os.environ.get('REVEAL_PERF_LOG_PATH', str(Path.home() / '.reveal' / 'perf.jsonl')))
+PERF_LOG_PATH = Path(env_text('REVEAL_PERF_LOG_PATH') or Path.home() / '.reveal' / 'perf.jsonl')
 
 
 # BACK-1231: moved to reveal/logging_setup.py so pool workers can call it
@@ -63,7 +64,7 @@ def _log_perf(start: float, argv_snapshot: List[str], exit_code: int) -> None:
         'elapsed_s': round(time.perf_counter() - start, 3),
         'peak_rss_kb': peak_rss_kb,
         'exit_code': exit_code,
-        'max_workers_env': os.environ.get('REVEAL_MAX_WORKERS'),
+        'max_workers_env': env_text('REVEAL_MAX_WORKERS'),
     }
 
     try:
@@ -250,7 +251,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     _begin_invocation_caches()
     invocation = Invocation.parse(sys.argv if argv is None else argv)
 
-    perf_enabled = invocation.perf or os.environ.get('REVEAL_PERF_LOG') == '1'
+    perf_enabled = invocation.perf or env_on('REVEAL_PERF_LOG')
     start = time.perf_counter()
     exit_code = 0
     exited = None

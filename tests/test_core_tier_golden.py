@@ -96,8 +96,7 @@ class _Runner:
     """Runs reveal in-process with nothing from the developer's machine leaking in.
 
     No user or project config, no disk cache, and a private XDG data dir, which
-    holds the show-once hint state. ``crumbs`` turns breadcrumbs on through a
-    REVEAL_CONFIG file (REVEAL_NO_CONFIG would also drop REVEAL_BREADCRUMBS).
+    holds the show-once hint state. ``crumbs`` turns breadcrumbs on.
     """
 
     def __init__(self, tmp_path: Path, monkeypatch):
@@ -109,8 +108,7 @@ class _Runner:
         # XDG_CACHE_HOME stays: it holds the downloaded tree-sitter grammars.
         monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg_config"))
         monkeypatch.setenv("REVEAL_DISK_CACHE", "0")
-        self.crumbs_config = tmp_path / "crumbs.yaml"
-        self.crumbs_config.write_text("display:\n  breadcrumbs: true\n", encoding="utf-8")
+        monkeypatch.setenv("REVEAL_NO_CONFIG", "1")
         self.fresh_hint_state()
 
     def fresh_hint_state(self):
@@ -121,11 +119,9 @@ class _Runner:
     def run(self, cwd: Path, argv: list, *, crumbs: bool = False):
         from reveal import config as reveal_config
         if crumbs:
-            self.mp.delenv("REVEAL_NO_CONFIG", raising=False)
-            self.mp.setenv("REVEAL_CONFIG", str(self.crumbs_config))
+            self.mp.setenv("REVEAL_BREADCRUMBS", "on")
         else:
-            self.mp.delenv("REVEAL_CONFIG", raising=False)
-            self.mp.setenv("REVEAL_NO_CONFIG", "1")
+            self.mp.delenv("REVEAL_BREADCRUMBS", raising=False)
         saved = os.getcwd()
         os.chdir(cwd)
         reveal_config.RevealConfig._cache.clear()

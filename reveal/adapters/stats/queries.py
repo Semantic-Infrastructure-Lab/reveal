@@ -139,13 +139,13 @@ def get_quality_config(path: Path) -> Dict[str, Any]:
 
     Fails closed (BACK-2681): unreadable or invalid YAML raises ``ConfigLoadError`` (exit 3),
     and malformed section/value types raise ``ConfigValidationError`` (exit 2).
-    Honors ``REVEAL_NO_CONFIG=1`` to bypass all quality config files.
+    ``REVEAL_NO_CONFIG`` on bypasses all quality config files.
     """
-    import os
     from ...errors import ConfigLoadError
+    from ...utils.env_settings import env_on
     from ...utils.path_utils import to_posix
     config = copy.deepcopy(QUALITY_DEFAULTS)
-    if os.environ.get('REVEAL_NO_CONFIG', '').lower() in ('1', 'true', 'yes'):
+    if env_on('REVEAL_NO_CONFIG'):
         return config
 
     scanned = (path if path.is_dir() else path.parent).resolve()  # one spelling, so the walk meets the root

@@ -30,7 +30,7 @@ trustworthy claims, so a cache must NEVER serve a stale/wrong answer):
 * **Atomic writes.** Values are written to a temp file and ``os.replace``-d into
   place, so a killed process can never leave a half-written entry that later
   deserializes into a wrong value.
-* **Kill switch.** ``REVEAL_DISK_CACHE=0`` (or ``false``/``no``/``off``)
+* **Kill switch.** ``REVEAL_DISK_CACHE=0`` (or ``false``/``no``/``off``/blank)
   disables all reads and writes. ``REVEAL_CACHE_DIR`` overrides the location.
 """
 
@@ -90,7 +90,7 @@ _RESYNC_DIVISOR = 8
 
 
 def is_enabled() -> bool:
-    """True unless REVEAL_DISK_CACHE is explicitly set to a falsey value."""
+    """True unless REVEAL_DISK_CACHE is off or blank."""
     return env_on("REVEAL_DISK_CACHE")
 
 

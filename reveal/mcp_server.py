@@ -53,6 +53,7 @@ except ModuleNotFoundError as missing:
     sys.exit(1)
 
 from .cli.defaults import _default_args
+from .utils.env_settings import env_on, env_text
 from .utils.path_utils import failure_of
 from .utils.request_masking import masked, request_masking
 from .utils.results import NavSourceFailure
@@ -68,8 +69,8 @@ from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, Na
 _LOCAL_READONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 _OPEN_WORLD_READONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True)
 
-# Suppress update-check prints that would corrupt MCP tool responses.
-os.environ.setdefault('REVEAL_NO_UPDATE_CHECK', '1')
+# No update check in a server, whatever the variable says: its notice would be printed into a tool's answer.
+os.environ['REVEAL_NO_UPDATE_CHECK'] = '1'
 
 # Access logging (BACK-1144): reveal-mcp has no root-confinement -- every
 # path/uri argument is trusted as-is, so an LLM driven by a malicious doc or
@@ -78,9 +79,9 @@ os.environ.setdefault('REVEAL_NO_UPDATE_CHECK', '1')
 # and no record. This does not confine access -- it just gives a post-hoc
 # audit trail of what every tool call actually touched. Opt-in and
 # best-effort, mirroring the REVEAL_PERF_LOG convention in main.py.
-_MCP_ACCESS_LOG_ENABLED = os.environ.get('REVEAL_MCP_ACCESS_LOG') == '1'
+_MCP_ACCESS_LOG_ENABLED = env_on('REVEAL_MCP_ACCESS_LOG')
 _MCP_ACCESS_LOG_PATH = Path(
-    os.environ.get('REVEAL_MCP_ACCESS_LOG_PATH', str(Path.home() / '.reveal' / 'mcp_access.jsonl'))
+    env_text('REVEAL_MCP_ACCESS_LOG_PATH') or Path.home() / '.reveal' / 'mcp_access.jsonl'
 )
 
 
