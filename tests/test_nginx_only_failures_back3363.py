@@ -38,6 +38,45 @@ def test_the_global_audit_filter_changes_the_rows(conf):
     assert filtered.stdout and filtered.stdout != plain.stdout, 'the filter was accepted and changed nothing'
 
 
+def _two_sites():
+    return ''.join(f'''
+server {{
+  listen 443 ssl;
+  server_name {name}.example;
+  ssl_certificate /etc/ssl/{name}.pem;
+  root /srv/{name};
+  location /.well-known/acme-challenge/ {{
+    root /srv/{name};
+  }}
+}}
+''' for name in ('good', 'bad'))
+
+
+@pytest.mark.parametrize('audit', ['--validate-nginx-acme', '--cpanel-certs'])
+def test_the_certificate_audits_hide_the_row_that_is_no_failure(conf, tmp_path, monkeypatch, audit):
+    """No network and no /var/cpanel: the live check, the ACL and the disk certificate are stand-ins."""
+    from reveal.adapters.nginx import handlers
+    from reveal.adapters.ssl import certificate
+    from reveal.analyzers import nginx
+    (tmp_path / conf).write_text(_two_sites(), encoding='utf-8')
+
+    def health(domain, **_):
+        good = domain == 'good.example'
+        return {'status': 'pass' if good else 'failure', 'checks': [],
+                'certificate': {'days_until_expiry': 60 if good else -3, 'serial_number': domain}}
+    monkeypatch.setattr(certificate, 'check_ssl_health', health)
+    monkeypatch.setattr(nginx, '_check_nobody_access', lambda root: {'status': 'ok', 'message': ''})
+    # --cpanel-certs filters on the certificate being on disk, so the row that has one is the one that stays.
+    monkeypatch.setattr(handlers, '_load_disk_cert', lambda path, load: (
+        {'status': 'ok', 'expiry': 60, 'serial': 'other', 'not_after': None} if 'bad.example' in path else
+        {'status': 'missing', 'expiry': None, 'serial': None, 'not_after': None}))
+    plain = _run_reveal_direct(conf, audit)
+    filtered = _run_reveal_direct(conf, audit, '--only-failures')
+    assert 'good.example' in plain.stdout and 'bad.example' in plain.stdout, plain.stdout + plain.stderr
+    assert 'good.example' not in filtered.stdout and 'bad.example' in filtered.stdout, filtered.stdout
+    assert filtered.returncode == plain.returncode == 2
+
+
 @pytest.mark.parametrize('other', [['--check-conflicts'], []])
 def test_a_read_that_does_not_filter_still_refuses_it(conf, other):
     refused = _run_reveal_direct(conf, *other, '--only-failures')
