@@ -151,9 +151,6 @@
   "reveal/config.py::RevealConfig._cache": {
    "owner": "request"
   },
-  "reveal/config.py::RevealConfig._root_cache": {
-   "owner": "request"
-  },
   "reveal/config.py::_compile_glob_regex": {
    "owner": "pure"
   },
@@ -246,9 +243,6 @@
   "reveal/rules/imports/I002.py::_graph_cache": {
    "owner": "validated"
   },
-  "reveal/rules/imports/I003.py::_config_cache": {
-   "owner": "request"
-  },
   "reveal/rules/imports/_dep_reconciliation.py::_scan_cache": {
    "owner": "validated"
   },
@@ -317,6 +311,10 @@
    "owner": "process-exempt",
    "reason": "import-time table, not an answer cache"
   },
+  "reveal/utils/config_root.py::_root_flag": {
+   "owner": "pure",
+   "reason": "keyed by (file, mtime_ns, size): a new file state is a new key"
+  },
   "reveal/utils/gitignore.py::_REPO_CACHE": {
    "owner": "request"
   },
@@ -336,10 +334,6 @@
   },
   "reveal/utils/path_utils.py::_marker_root_cache": {
    "owner": "request"
-  },
-  "reveal/utils/path_utils.py::_reveal_yaml_root_flag": {
-   "owner": "pure",
-   "reason": "keyed by (file, mtime_ns, size): a new file state is a new key"
   },
   "reveal/utils/path_utils.py::_unsafe_scan_roots_for": {
    "owner": "process-exempt",
