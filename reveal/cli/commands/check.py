@@ -201,13 +201,24 @@ def _resolve_check_path(args: Namespace) -> Path:
         refuse_request('check', path_str, f'{path_str}: no such file or directory', args)
 
     if changed_range:
-        from reveal.utils.git_range import git_range_error
-        range_error = git_range_error(changed_range)
-        if range_error is None and not path.is_dir():
-            range_error = f"{path_str} is a file; --changed bounds a directory"
-        if range_error:
-            refuse_request('check', path_str, f'cannot check --changed {changed_range!r}: {range_error}', args)
+        _require_changed_range(changed_range, path, path_str, args)
     return path
+
+
+def _require_changed_range(changed_range: str, path: Path, path_str: str, args) -> None:
+    """Refuse a ``--changed`` that names no range of this repository (exit 2), and answer a git that cannot say
+    (absent, slow) as a failed analysis (exit 3, plan D6; BACK-3157)."""
+    from ..routing.declared import refuse_request
+    from ...errors import AnalysisFailedError
+    from ...utils.git_range import git_range_error
+    lost = False
+    try:
+        problem = (git_range_error(changed_range) if path.is_dir()
+                   else f"{path_str} is a file; --changed bounds a directory")
+    except AnalysisFailedError as error:
+        problem, lost = str(error), True
+    if problem:
+        refuse_request('check', path_str, f'cannot check --changed {changed_range!r}: {problem}', args, lost_analysis=lost)
 
 
 def _require_single_file_sinks(args) -> None:

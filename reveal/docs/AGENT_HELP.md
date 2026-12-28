@@ -1116,7 +1116,7 @@ reveal src/changed_file.py changed_function
 
 **`reveal check --changed RANGE` output:** the same report as `reveal check <dir>`, over the files the range changed under PATH (default `.`). `scope.changed` in JSON, and a `Scope:` line in text, name the range and how many files git listed, so a clean result cannot be read as a whole-tree pass. Hotspots and complexity: `reveal metrics <path> --view hotspots` and `reveal ast <path> --where 'complexity>10' --sort=-complexity`.
 
-**`reveal check --changed` is a CI gate.** Exit codes are `check`'s: `0` no findings, `1` findings, `2` an unusable range (unknown revision such as `main..nosuchbranch`, not inside a git repository), `3` git could not list the changed files (no merge base in a shallow clone), or a file could not be checked, so an empty result is not proof of a clean change. `--fail-on none` reports findings without failing.
+**`reveal check --changed` is a CI gate.** Exit codes are `check`'s: `0` no findings, `1` findings, `2` an unusable range (unknown revision such as `main..nosuchbranch`, not inside a git repository), `3` git could not list the changed files (no merge base in a shallow clone, git not installed), or a file could not be checked, so an empty result is not proof of a clean change. `--fail-on none` reports findings without failing.
 ```bash
 reveal check --changed main..feature --format json | jq -e '.summary.total_issues == 0'
 ```
@@ -3508,7 +3508,7 @@ reveal deep_dir/
 
 | Command | `0` | `1` | `2` | `3` |
 |---------|-----|-----|-----|-----|
-| `reveal check` (also `--changed RANGE`) / `<path> --check` | no issues | issues found | request rejected before scanning (bad arguments, missing path, URI given as a path, unknown `--profile`, unusable `--changed` range) | scan incomplete — a file could not be parsed or checked, or a requested `--output json=PATH` artifact could not be written (the report is still printed; beats findings and `--exit-zero`) |
+| `reveal check` (also `--changed RANGE`) / `<path> --check` | no issues | issues found | request rejected before scanning (bad arguments, missing path, URI given as a path, unknown `--profile`, unusable `--changed` range) | scan incomplete — a file could not be parsed or checked, git could not list the files of `--changed` (git not installed, no merge base), or a requested `--output json=PATH` artifact could not be written (the report is still printed; beats findings and `--exit-zero`) |
 | `reveal health` | all targets pass | findings (warnings or failing checks, severe ones included) | usage error (no target) | a check failed, could not reach its target (a missing local path included) or was incomplete (a skipped oversized directory, a degraded parse) |
 | `ssl://… --check`, `domain://… --check` | pass | warning (e.g. cert expiring <30 days) | critical/failure (expired, <7 days, DNS/HTTP failure) | — |
 | nginx `--validate-nginx-acme` / `--check-acl` / `--cpanel-certs`, `cpanel://USER/full-audit`, `nginx:// --audit` | pass | — | failure / gaps found | — |

@@ -59,18 +59,16 @@ def names_commit(rev: str, cwd: Optional[str] = None) -> bool:
 
 def git_range_error(git_range: str) -> Optional[str]:
     """Why `git_range` can't be read, or None. Without this an unknown
-    ref or a cwd outside any repo produced an empty diff and a passing check."""
-    try:
-        if git_toplevel() is None:
-            return f"not inside a git repository (cwd: {Path.cwd()})"
-        sep = '...' if '...' in git_range else '..'
-        for rev in git_range.split(sep, 1):
-            # An empty side means HEAD, as in git itself (`main..`).
-            rev = rev or 'HEAD'
-            if not names_commit(rev):
-                return f"unknown revision: {rev!r}{shallow_hint()}"
-    except AnalysisFailedError as error:
-        return str(error)
+    ref or a cwd outside any repo produced an empty diff and a passing check.
+    A git that is absent or slow says nothing about the range: ``AnalysisFailedError``."""
+    if git_toplevel() is None:
+        return f"not inside a git repository (cwd: {Path.cwd()})"
+    sep = '...' if '...' in git_range else '..'
+    for rev in git_range.split(sep, 1):
+        # An empty side means HEAD, as in git itself (`main..`).
+        rev = rev or 'HEAD'
+        if not names_commit(rev):
+            return f"unknown revision: {rev!r}{shallow_hint()}"
     return None
 
 

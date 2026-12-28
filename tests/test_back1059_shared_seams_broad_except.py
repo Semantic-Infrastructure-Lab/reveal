@@ -231,6 +231,17 @@ def test_changed_files_timeout_is_lost_analysis(monkeypatch):
         git_range.changed_files("a..b")
 
 
+def test_a_slow_git_says_nothing_about_a_range(monkeypatch):
+    """An invalid range is the caller's mistake (exit 2); a git that did not answer is not (exit 3)."""
+    from reveal.utils import git_range
+
+    def slow(*a, **k):
+        raise subprocess.TimeoutExpired("git", 10)
+    monkeypatch.setattr(git_range.subprocess, "run", slow)
+    with pytest.raises(AnalysisFailedError, match='timed out'):
+        git_range.git_range_error("a..b")
+
+
 def test_changed_files_does_not_swallow_a_bug(monkeypatch):
     from reveal.utils import git_range
     monkeypatch.setattr(git_range.subprocess, "run", _raise_bug)
