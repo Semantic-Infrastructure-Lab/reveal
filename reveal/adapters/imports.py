@@ -31,7 +31,7 @@ from ..analyzers.imports.types import (
 from ..analyzers.imports.classify import classify_import, local_package_names, package_table
 from ..analyzers.imports.unused import describe_unused
 from ..conventions import family_for_path
-from ..analyzers.imports.layers import load_layer_config, nearest_reveal_yaml
+from ..analyzers.imports.layers import layer_root, load_layer_config
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                   exclude_param, param_schema, peek_query_items, required_value, whole_number, legacy_slices,
                                   respect_gitignore_flag)
@@ -2032,8 +2032,7 @@ class ImportsAdapter(ResourceAdapter):
             ), 'violations')
 
         view = self._analysis_view()
-        config_file = nearest_reveal_yaml(self._target_path)
-        boundary = config_file.parent if config_file else self._target_path
+        boundary = layer_root(self._target_path)
         scanned = [file for file in self.analysis.scanned_files if view._in_scope(file)]
         project_root = layer_config.prefix_root(scanned, self._target_path, boundary)
         violations = []

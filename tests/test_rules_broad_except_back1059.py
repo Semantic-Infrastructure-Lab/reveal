@@ -282,7 +282,7 @@ def _layer_project(tmp_path, config=LAYERS):
 
 @pytest.mark.parametrize('config,error', [
     ('architecture: [1, 2]\n', 'ConfigValidationError'), ('architecture: {layers: 7}\n', 'ConfigValidationError'),
-    ('- just\n- a list\n', 'ConfigValidationError'), ('a: [unclosed\n', 'ConfigLoadError')])
+    ('- just\n- a list\n', 'ConfigLoadError'), ('a: [unclosed\n', 'ConfigLoadError')])
 def test_i003_unusable_layer_config_fails_the_request_naming_the_file(tmp_path, config, error):
     """Not this rule's unavailable outcome, which `check` answered as clean with exit 0 (BACK-2681)."""
     from reveal import errors
@@ -308,22 +308,12 @@ def test_i003_no_layer_config_is_silent(tmp_path):
     assert rule.outcomes == []
 
 
-def test_i003_config_lookup_environment_failure_is_unavailable(tmp_path, monkeypatch):
-    from reveal.rules.imports.I003 import I003
-    src = _layer_project(tmp_path)
-    monkeypatch.setattr(I003, '_load_config_and_find_root',
-                        lambda self, p: (_ for _ in ()).throw(ImportError('no yaml')))
-    rule = I003()
-    assert rule.check(str(src), None, '') == []
-    assert [o['subject'] for o in _unavailable(rule)] == [str(src)]
-
-
 def test_i003_config_lookup_bug_escapes(tmp_path, monkeypatch):
-    from reveal.rules.imports.I003 import I003
+    from reveal.rules.imports import I003 as module
     src = _layer_project(tmp_path)
-    monkeypatch.setattr(I003, '_load_config_and_find_root', _boom)
+    monkeypatch.setattr(module, 'load_layer_config', _boom)
     with pytest.raises(RuntimeError, match='boom'):
-        I003().check(str(src), None, '')
+        module.I003().check(str(src), None, '')
 
 
 def test_i003_import_extraction_failure_is_unavailable(tmp_path, monkeypatch):

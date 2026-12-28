@@ -162,13 +162,15 @@ class ConfigSource:
     """One config file that was read into a RevealConfig (BACK-2275).
 
     *layer* is 'system', 'user', 'project' (a .reveal.yaml or a pyproject.toml [tool.reveal])
-    or 'custom' (the file REVEAL_CONFIG names); *root* is its ``root: true``.
+    or 'custom' (the file REVEAL_CONFIG names); *root* is its ``root: true``, *sets_layers* whether it
+    declares ``architecture.layers`` (or an ``architecture`` no reader can use).
     """
     layer: str
     path: Path
     root: bool = False
     test_layout_json: Optional[str] = None
     test_layout_error: Optional[str] = None
+    sets_layers: bool = False
 
 
 def _capture_test_layout(config: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
@@ -203,7 +205,8 @@ def _validate_declaration_keys(value: Any) -> None:
 
 def _config_source(layer: str, path: Path, config: Dict[str, Any]) -> ConfigSource:
     raw, error = _capture_test_layout(config)
-    return ConfigSource(layer, Path(os.path.abspath(path)), config_file_is_root(path), raw, error)
+    return ConfigSource(layer, Path(os.path.abspath(path)), config_file_is_root(path), raw, error,
+                        config.get('architecture') not in (None, {}, {'layers': []}))
 
 
 _ResolveKey = Union[Path, Tuple[str, Path]]  # absolute path, or (cwd, relative path)

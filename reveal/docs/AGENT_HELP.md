@@ -3770,7 +3770,7 @@ def process():
 
 **I003: Architectural layer violation**
 - Import crosses a forbidden layer boundary (e.g., data layer importing presentation)
-- Requires layer configuration in `.reveal.yaml`
+- Requires layer configuration (`architecture.layers` in `.reveal.yaml`, `pyproject.toml` `[tool.reveal]` or the `REVEAL_CONFIG` file); `reveal imports PATH --violations` enforces the same layers
 
 **I004: Local file shadows standard library module**
 ```python

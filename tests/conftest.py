@@ -605,7 +605,6 @@ _MODULE_CACHES = (
     ('reveal.core.treesitter_parse', '_parse_recent'),
     ('reveal.core.disk_cache', '_ns_counts'),
     ('reveal.rules.imports.I002', '_graph_cache'),
-    ('reveal.rules.imports.I003', '_config_cache'),
     ('reveal.rules.imports._dep_reconciliation', '_scan_cache'),
     ('reveal.rules.scan_caches', '_preload_failures'),
     ('reveal.rules', '_effective_codes_cache'),

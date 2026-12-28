@@ -24,10 +24,13 @@ import difflib
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, List, Optional, Dict, Any, Tuple
+from typing import TYPE_CHECKING, Iterable, List, Optional, Dict, Any, Tuple
 
 from ...errors import ConfigValidationError
-from ...utils.path_utils import to_posix
+from ...utils.path_utils import resolve_project_root, to_posix
+
+if TYPE_CHECKING:
+    from ...config import ConfigSource, RevealConfig
 
 
 class LayerConfigError(ConfigValidationError):
@@ -299,22 +302,37 @@ class LayerConfig:
         return None
 
 
-def nearest_reveal_yaml(start_path: Path) -> Optional[Path]:
-    """The .reveal.yaml nearest to *start_path*, walking up the directory tree."""
-    current = start_path if start_path.is_dir() else start_path.parent
-    while current != current.parent:
-        config_file = current / ".reveal.yaml"
-        if config_file.exists():
-            return config_file
-        current = current.parent
-    return None
+def _declaring_source(config: 'RevealConfig') -> Optional['ConfigSource']:
+    """The nearest config file that declares layers (``sources`` run from the lowest precedence to the nearest)."""
+    return next((source for source in reversed(config.sources) if source.sets_layers), None)
+
+
+def layer_root(start_path: Path) -> Path:
+    """The folder the layers in force at *start_path* are declared for, spelled as an ancestor of *start_path*.
+
+    A project's own file declares them for its folder. The file ``REVEAL_CONFIG`` names does when it lies inside the
+    project, on the way up from *start_path*; anywhere else, like a user or system config, it declares them for the
+    project it is used on (BACK-3262).
+    """
+    from ...config import RevealConfig
+
+    folder = start_path if start_path.is_dir() else start_path.parent
+    resolved = folder.resolve()
+    source = _declaring_source(RevealConfig.get(folder))
+    project = resolve_project_root(resolved, use_package_markers=False)
+    root = project or resolved
+    if source is not None and source.layer in ('project', 'custom'):
+        declared = source.path.parent.resolve()
+        inside = project is None or declared.is_relative_to(project)
+        if resolved.is_relative_to(declared) and (source.layer == 'project' or inside):
+            root = declared
+    return next((parent for parent in (folder, *folder.parents) if parent.resolve() == root), root)
 
 
 def load_layer_config(start_path: Path) -> Optional[LayerConfig]:
-    """Load layer configuration using unified config system.
+    """Load the layers in force at *start_path*, from every config source the unified loader merges.
 
-    Uses RevealConfig to load architecture.layers from .reveal.yaml,
-    supporting multi-level precedence and directory walk-up.
+    The one reader of ``architecture.layers``: ``imports --violations`` and the I003 rule both call it.
 
     Args:
         start_path: Starting path (file or directory)
@@ -329,16 +347,17 @@ def load_layer_config(start_path: Path) -> Optional[LayerConfig]:
             read: a direct read of the nearest .reveal.yaml after it failed was the defaults-style fallback
             COMMAND_MODEL "Configuration failures" rules out (BACK-2681).
     """
-    from reveal.config import RevealConfig
+    from ...config import RevealConfig
 
-    architecture = RevealConfig.get(start_path).get_architecture()
+    merged = RevealConfig.get(start_path)
+    architecture = merged.get_architecture()
     if not architecture:
         return None
 
     # The merged config does not remember which file a layer came from, so a malformed layer
-    # names the nearest .reveal.yaml as the place to look.
-    nearest = nearest_reveal_yaml(start_path)
-    shown = to_posix(nearest) if nearest else '.reveal.yaml'
+    # names the nearest file that declares layers as the place to look.
+    source = _declaring_source(merged)
+    shown = to_posix(source.path) if source else '.reveal.yaml'
     config = LayerConfig.from_dict(
         {'architecture': architecture},
         source=f"layer configuration for {to_posix(start_path)} (nearest {shown})",

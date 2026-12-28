@@ -105,11 +105,16 @@ def test_ruby_gem_inventory_follows_a_gemfile_lock_edit(tmp_path):
 
 def test_i003_layer_config_follows_a_reveal_yaml_edit(tmp_path):
     cfg = tmp_path / '.reveal.yaml'
-    cfg.write_text('layers:\n  - name: core\n    paths: ["core/**"]\n    allow_imports: []\n', encoding='utf-8')
-    first = _request(lambda: I003()._load_config_and_find_root(tmp_path))
-    assert first[0] is not None
+    cfg.write_text('root: true\narchitecture:\n  layers:\n    - name: core\n      paths: ["core/**"]\n'
+                   '      allow_imports: []\n', encoding='utf-8')
+    for name in ('core', 'other'):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / '__init__.py').write_text('', encoding='utf-8')
+    source = tmp_path / 'core' / 'm.py'
+    source.write_text('import other\n', encoding='utf-8')
+    assert len(_request(lambda: I003().check(str(source), None, ''))) == 1
     cfg.unlink()
-    assert _request(lambda: I003()._load_config_and_find_root(tmp_path)) == (None, None)
+    assert _request(lambda: I003().check(str(source), None, '')) == []
 
 
 def test_u502_canonical_urls_follow_a_pyproject_edit(tmp_path):

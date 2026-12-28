@@ -231,7 +231,12 @@ allow list: when the key is present a layer may import only its own files and th
 `deny_imports` always wins. Only imports of other files in the project are judged: standard-library
 and third-party imports are never checked. In any other shape
 `reveal imports PATH --violations`, and a `reveal check` that runs I003, exit 2 naming the file and
-the bad key; a file that cannot be read or parsed exits 3. Full reference: the
+the bad key; a file that cannot be read or parsed exits 3.
+
+Both commands read the layers from every config source above (`.reveal.yaml`, `pyproject.toml`, the
+`REVEAL_CONFIG` file, the user config). `check` reads the prefixes from the folder of the nearest project
+file that declares layers; layers from a user config, or from a `REVEAL_CONFIG` file kept outside the folders
+above the checked file, are read from the project root. `imports PATH` reads them from `PATH`. Full reference: the
 imports guide, "Configuration (.reveal.yaml)".
 
 ---
