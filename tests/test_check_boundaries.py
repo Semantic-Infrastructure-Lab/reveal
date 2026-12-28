@@ -432,6 +432,31 @@ def test_main_names_the_lazy_cycle_fix(ratchet, capsys):
     assert '[lazy-cycle] reveal/x.py: 0 -> 1  lines [7]' in out and 'move the function down a layer' in out
 
 
+_BROAD = "try:\n    f()\nexcept Exception as exc:\n    {}\n"
+
+
+# BACK-3165: a broad handler catches an OSError too, so a record field holding its text holds the host path.
+@pytest.mark.parametrize('body', [
+    "self.diagnostics['parse'] = {'status': 'unavailable', 'reason': str(exc)}",
+    "record['reason'] = str(exc)",
+    "entries.append({'message': f'{name} failed: {exc}'})",
+    "rows.append(Record(reason=str(exc)))",
+], ids=['dict', 'subscript', 'second-name-of-an-fstring', 'keyword'])
+def test_a_record_field_of_a_broad_handler_is_flagged(body):
+    assert _hits(_BROAD.format(body)).get('oserror-cause') == [4]
+
+
+@pytest.mark.parametrize('src', [
+    _BROAD.format("record['reason'] = failure_message(exc)"),
+    _BROAD.format("record = {'reason': str(other)}"),
+    _BROAD.format("logger.warning('failed', extra={'reason': str(exc)})"),
+    _BROAD.format("record['reason'] = str(exc)  # boundary-ok: oserror-cause -- a socket error, no filename"),
+    "try:\n    f()\nexcept ValueError as exc:\n    record['reason'] = str(exc)\n",
+], ids=['failure_message', 'another-name', 'logging', 'boundary-ok', 'narrow-not-oserror'])
+def test_a_record_field_without_the_text_is_not_flagged(src):
+    assert 'oserror-cause' not in _hits(src)
+
+
 def test_oserror_cause_resolves_module_level_exception_tuple():
     """BACK-2923: except _ENTRY_ERRORS as e where _ENTRY_ERRORS = (OSError, ...) is caught by oserror-cause."""
     src = (
