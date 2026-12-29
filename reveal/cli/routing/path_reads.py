@@ -1,36 +1,54 @@
-"""What a path read reads (BACK-3046).
+"""Which answer reads which option (BACK-3046, BACK-3191).
 
-``reveal PATH FLAG`` answers one of a few views (a directory listing, the file view, an element, ``--grep``). Each
-view reads some of the main parser's flags; one it does not read exits 2 before anything is read, naming what does
-read it, as every noun does (COMMAND_MODEL "Applicability", Scott 2026-12-18: consistency over past consumers). It
-used to print "has no effect" and exit 0, which an agent reading the exit code never saw.
+``reveal PATH FLAG`` answers one of a few views (a directory listing, the file view, an element, ``--grep``, a mode such
+as ``--show-ast``), and ``reveal://`` takes the same parser's flags. Each reads some of them; one it does not read exits
+2 before anything is read, naming what does read it, as every noun does (COMMAND_MODEL "Applicability", Scott
+2026-12-18: consistency over past consumers). It used to print "has no effect" and exit 0, which an agent reading the
+exit code never saw.
 
-``PATH_READERS`` declares, per flag, which targets read it. A flag not declared here is either read by every path
-read, refused by its own route (a mode, a retired spelling, an adapter guard) or a global that answers quietly;
-``tests/test_path_read_declarations_back3046.py`` runs every parser flag against every target shape and fails on a flag
-that is none of these, so a new flag has to be classified here.
+``PATH_READERS`` declares, per flag, which targets read it. An option another table owns (an adapter's guarded flags, the
+element views' controls) is read from there; an option with no row at all is refused, so a new one cannot be noted
+and dropped. ``tests/test_every_option_is_read_or_refused_back3191.py`` runs every parser option against every answer.
+Only the presentation options (``--max-items``, ``--max-snippet-chars``, ``--breadcrumbs``) are taken by an answer that has
+nothing for them to shape; the flag ledger says so (BACK-2744).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, Optional, Union
+from typing import Any, Callable, Dict, Optional, Union
 
 from ...registry import get_markdown_extensions
+from ..defaults import _option_names, _parser_defaults
+from ..invocation import typed_spelling
 
 HTML_EXTENSIONS = frozenset({'.html', '.htm'})
+# The modes of the main command that answer beside a path read: they print text, and read next to nothing.
+MODES = {'show_ast': '--show-ast', 'decorator_stats': '--decorator-stats', 'agent_help': '--agent-help',
+         'disable_breadcrumbs': '--disable-breadcrumbs'}
+# The reports on one file that an option asks for: an answer of its own, which reads its own companions only.
+NGINX_REPORTS = ('extract', 'check_acl', 'validate_nginx_acme', 'global_audit', 'check_conflicts', 'cpanel_certs', 'diagnose')
+JSON_REPORTS = ('validate_nginx_acme', 'global_audit')  # the others print text only
+REPORTS = {dest: '--' + dest.replace('_', '-') for dest in (*NGINX_REPORTS, 'validate_schema')}
+# Each view as a refusal names it.
+VIEW_NAMES = {'ast': 'a --name/--type/--sort query', 'element': 'an element read', 'meta': 'a summary (--meta)',
+              'grep': '--grep', 'files': 'a file list (--files)', 'tree': 'a directory listing', 'file': 'the file view',
+              **REPORTS, **MODES}
 
 
 @dataclass(frozen=True)
 class PathTarget:
-    """The path read being answered: its view (``tree``, ``files``, ``meta`` and ``grep`` over a directory or a file,
-    ``file`` for the whole-file structure view, ``element`` for one element), the file's suffix, and the flags that
-    pick a variant of the view."""
+    """What is being answered: its view (``tree``, ``files``, ``meta``, ``grep`` and ``ast`` over a directory or a file,
+    ``file`` for the whole-file structure view, ``element`` for one element, a report's or a mode's dest, ``uri`` for
+    ``reveal://``),
+    the file's suffix, and the flags that pick a variant of the view."""
     view: str
-    is_dir: bool
-    suffix: str
+    is_dir: bool = False
+    suffix: str = ''
     typed: bool = False
     viewed: bool = False  # an element read bound to an element view (--view, --transitive, ...): it reads --depth
+    json: bool = False
 
     @property
     def markdown(self) -> bool:
@@ -44,18 +62,17 @@ class PathTarget:
     def nginx(self) -> bool:
         return self.view == 'file' and self.suffix == '.conf'
 
+    @property
+    def walks(self) -> bool:
+        return self.is_dir and self.view not in MODES
 
-def target_of(path: Path, view: str, element: Optional[str], args, request=None) -> PathTarget:
-    """The target of this path read: *view* is ``file.py``'s ``_path_read_view``, an element read overriding it;
+
+def target_of(path: Path, view: str, element: Optional[str] = None, args=None, request=None) -> PathTarget:
+    """The target of this request: *view* is the one ``selected_answers`` picked, an element read overriding it;
     *request* the bound element request (``_element_request``), None when no element control was given."""
-    return PathTarget(view='element' if element and not path.is_dir() else view, is_dir=path.is_dir(),
+    return PathTarget(view='element' if element and view == 'file' else view, is_dir=path.is_dir(),
                       suffix=path.suffix.lower(), typed=bool(getattr(args, 'typed', False)),
-                      viewed=request is not None)
-
-
-# Each view as a refusal names it.
-VIEW_NAMES = {'ast': 'a --name/--type/--sort query', 'element': 'an element read', 'meta': 'a directory summary (--meta)',
-              'grep': '--grep', 'files': 'a file list (--files)', 'tree': 'a directory listing', 'file': 'the file view'}
+                      viewed=request is not None, json=getattr(args, 'format', None) == 'json')
 
 
 @dataclass(frozen=True)
@@ -65,115 +82,190 @@ class Reader:
     where: Callable[[PathTarget, Any], bool]
     readers: Union[str, Callable[[PathTarget, str], str]]
 
-    def instead(self, target: PathTarget, path: str) -> str:
-        return f'it reads {self.readers}' if isinstance(self.readers, str) else self.readers(target, path)
+    def instead(self, target: PathTarget, word: str) -> str:
+        return f'it reads {self.readers}' if isinstance(self.readers, str) else self.readers(target, word)
 
 
-def _view(*views: str) -> Callable[[PathTarget, object], bool]:
+def _view(*views: str) -> Callable[[PathTarget, Any], bool]:
     return lambda t, a: t.view in views
 
 
-def _nowhere(target: PathTarget, args: object) -> bool:
+def _nowhere(target: PathTarget, args: Any) -> bool:
     return False
 
 
-def _slices(target: PathTarget, args: object) -> bool:
+def _anywhere(target: PathTarget, args: Any) -> bool:
+    return True
+
+
+def _marked_up(target: PathTarget, args: Any) -> bool:
+    return target.markdown or target.html
+
+
+def _slices(target: PathTarget, args: Any) -> bool:
     """Whether --head/--tail/--range has lines or rows to slice: a file's, an element's, a search's hits."""
     return target.view in ('grep', 'element') or (target.view == 'file' and not target.html)
 
 
-def _slice_instead(target: PathTarget, path: str) -> str:
+def _slice_instead(target: PathTarget, word: str) -> str:
     if target.is_dir:
         return 'slice a file with it; cap a listing with --max-entries N (or --depth N)'
     return 'it reads the file view (not of an HTML file), an element and --grep'
 
 
-def _limit_instead(target: PathTarget, path: str) -> str:
+def _limit_instead(target: PathTarget, word: str) -> str:
     if target.view == 'grep':
         return '--max-items N caps the hits, --all shows every one'
     if target.is_dir:
-        return f'cap it with --max-entries N (or --depth N); reveal ast {path} --limit N caps element rows'
-    return f'slice the file with --head N, --tail N or :N-M; reveal ast {path} --limit N caps element rows'
+        return f'cap it with --max-entries N (or --depth N); reveal ast {word} --limit N caps element rows'
+    return f'slice the file with --head N, --tail N or :N-M; reveal ast {word} --limit N caps element rows'
 
 
-def _history(flag: str) -> 'Reader':
-    return Reader(_view('ast'), lambda t, path: f'for history, use reveal git {path} --view history {flag} DATE')
+def _history(flag: str) -> Reader:
+    return Reader(_nowhere, lambda t, word: f'for history, use reveal git {word} --view history {flag} DATE')
 
 
 def _orders(target: PathTarget, args: Any) -> bool:
-    return target.view in ('files', 'ast') or bool(getattr(args, 'sort', None))
+    return target.view == 'files' or (target.view in ('tree', 'ast') and bool(getattr(args, 'sort', None)))
 
 
-def _order_instead(target: PathTarget, path: str) -> str:
+def _orders_up(target: PathTarget, args: Any) -> bool:
+    """--asc beside a descending order asks for both directions."""
+    return _orders(target, args) and not getattr(args, 'desc', False) and not (getattr(args, 'sort', None) or '').startswith('-')
+
+
+def _order_instead(target: PathTarget, word: str) -> str:
     return 'it orders a sort: add --sort FIELD (or --files, which lists newest first)'
+
+
+def _order_up_instead(target: PathTarget, word: str) -> str:
+    return 'it orders an ascending sort: add --sort FIELD (or --files), without --desc or --sort=-FIELD'
+
+
+def _reads_depth(target: PathTarget, args: Any) -> bool:
+    if target.view == 'file':
+        return not target.typed and not target.json  # JSON holds the whole outline
+    return target.view == 'tree' or target.viewed or (target.view == 'element' and bool(getattr(args, 'outline', False)))
+
+
+def _related(target: PathTarget, args: Any) -> bool:
+    return target.markdown and bool(getattr(args, 'related', False) or getattr(args, 'related_all', False))
+
+
+def _self_check(target: PathTarget, args: Any) -> bool:
+    return target.view == 'uri' and bool(getattr(args, 'check', False))
+
+
+def _picks_rules(target: PathTarget, args: Any) -> bool:
+    return target.view == 'validate_schema' or _self_check(target, args)
 
 
 _NGINX = 'an nginx configuration file (reveal nginx.conf FLAG) or an nginx:// URI (reveal help://nginx)'
 _LISTING = 'a directory listing'
-_NGINX_FAILURE_AUDITS = ('validate_nginx_acme', 'global_audit', 'cpanel_certs')
 _MARKUP = 'the file view of a Markdown or HTML file'
+_MARKDOWN = 'the file view of a Markdown file'
 _NOTHING = 'nothing a path read answers (reveal help://nginx lists the nginx options)'
+_RELATED_DOCS = 'a Markdown file (reveal doc.md --related)'
+_WITH_RELATED = 'a Markdown file read with --related (reveal doc.md --related FLAG)'
+_CHECK = 'reveal check PATH'
 
-# dest -> Reader. Measured: each (flag, view) cell was probed on the code before BACK-3046, and a flag a view
-# read without noting it is declared read here; the rest is refused. Grouped by who reads it.
-PATH_READERS = {
+# dest -> Reader. Grouped by who reads it.
+PATH_READERS: Dict[str, Reader] = {
+    # Every answer: how it is printed and where it goes. A format or file an answer does not write is refused by
+    # formats.require_supported_format and reject_unhonored_also_json.
+    'format': Reader(_anywhere, 'every answer'),
+    'output': Reader(lambda t, a: t.view not in MODES, 'an answer with a file to write (reveal help://output)'),
+    'copy': Reader(_anywhere, 'every answer'),
+    'provenance': Reader(_anywhere, 'every answer'),
+    'perf': Reader(_anywhere, 'every answer'),
+    'breadcrumbs': Reader(_anywhere, 'every answer'),
+    'max_items': Reader(_anywhere, 'every answer'),
+    'max_snippet_chars': Reader(_anywhere, 'every answer'),
+    'all': Reader(_anywhere, 'every answer'),
+    'verbose': Reader(_nowhere, 'an answer with detail levels (--detail)'),
+    'fail_on': Reader(_nowhere, 'reveal check, and the nouns whose help lists it'),
+    # What picks the answer (SELECTORS), read by the answer it picks.
+    'meta': Reader(_view('meta'), 'a whole file or directory (reveal PATH --meta)'),
+    'grep': Reader(_view('grep'), 'a whole file or directory (reveal PATH --grep PATTERN)'),
+    'files': Reader(_view('files'), 'a directory (reveal DIR --files)'),
+    'name': Reader(_view('ast'), 'a whole file or directory (reveal PATH --name PATTERN)'),
+    'type': Reader(_view('ast', 'tree', 'files'), 'a directory listing (--type LANGUAGE) or the elements of a file or '
+                                                  'directory (--type KIND)'),
+    'sort': Reader(_view('ast', 'tree', 'files'), 'a directory listing, --files and a --name/--type query'),
+    **{dest: Reader(_view(dest), 'nothing: it is an answer of its own') for dest in (*MODES, 'stdin')},
+    # Rows: how many, which, in what order.
     'limit': Reader(_view('ast'), _limit_instead),
     'since': _history('--since'),
     'until': _history('--until'),
     'head': Reader(_slices, _slice_instead),
     'tail': Reader(_slices, _slice_instead),
-    'range': Reader(lambda t, a: not t.is_dir or t.view in ('grep', 'ast'), _slice_instead),
+    'range': Reader(_slices, _slice_instead),
     'desc': Reader(_orders, _order_instead),
-    'asc': Reader(_orders, _order_instead),
+    'asc': Reader(_orders_up, _order_up_instead),
     # Directory views.
-    'exclude': Reader(lambda t, a: t.is_dir, _LISTING),
+    'exclude': Reader(lambda t, a: t.walks, _LISTING),
+    'respect_gitignore': Reader(lambda t, a: t.walks or (t.view == 'decorator_stats' and t.is_dir)
+                                or (t.viewed and bool(getattr(a, 'transitive', False))),
+                                'a directory, and an element view that follows calls (--transitive)'),
     'ext': Reader(lambda t, a: t.is_dir and t.view in ('tree', 'files', 'grep', 'ast'),
                   'a directory tree, --files, --grep or a --name/--type query'),
     'fast': Reader(_view('tree'), 'the directory tree'),
     'dir_limit': Reader(_view('tree'), 'the directory tree'),
-    'max_entries': Reader(lambda t, a: t.is_dir and t.view in ('tree', 'files'), 'the directory tree and --files'),
-    'depth': Reader(lambda t, a: t.view == 'tree' or (t.view == 'file' and not t.typed) or t.viewed
-                    or (t.view == 'element' and bool(getattr(a, 'outline', False))),
-                    'the directory tree, the file view and an element view (--view boundary --transitive --depth N)'),
-    'fields': Reader(_view('ast'), 'a --name/--type query or a URI answer (reveal ast PATH --fields a,b)'),
+    'max_entries': Reader(_view('tree', 'files'), 'the directory tree and --files'),
+    'depth': Reader(_reads_depth, 'the directory tree, the text file view and an element view '
+                                  '(--view boundary --transitive --depth N)'),
+    'fields': Reader(lambda t, a: t.view == 'ast' or (t.view == 'uri' and not getattr(a, 'check', False)),
+                     'a --name/--type query or a URI answer (reveal ast PATH --fields a,b)'),
     # The file view, a whole file at a time.
+    'fallback': Reader(_view('file', 'element', *REPORTS), 'the file view and an element read'),
     'outline': Reader(_view('file', 'element'), 'the file view and a Markdown section (reveal FILE --outline)'),
-    'frontmatter': Reader(_view('file'), 'the file view (reveal FILE --frontmatter)'),
+    'frontmatter': Reader(lambda t, a: t.markdown and not t.typed, 'the file view of a Markdown file (reveal FILE.md --frontmatter)'),
     'typed': Reader(_view('file'), 'the file view (reveal FILE --typed)'),
-    'related_flat': Reader(_view('file'), 'the file view (reveal FILE --related-flat)'),
-    'filter': Reader(lambda t, a: t.view == 'file' and t.typed, 'the typed file view (reveal FILE --typed --filter CATEGORY)'),
+    'filter': Reader(lambda t, a: t.view == 'file' and t.typed and not t.json,
+                     'the typed file view in text (reveal FILE --typed --filter CATEGORY)'),
     # --grep.
     'ignore_case': Reader(_view('grep'), 'a --grep search'),
     # Markdown and HTML files.
-    'links': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
-    'link_type': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
-    'broken_only': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
-    'domain': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
-    'code': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
-    'language': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
-    'inline': Reader(lambda t, a: t.markdown or t.html, _MARKUP),
+    'links': Reader(_marked_up, _MARKUP),
+    'link_type': Reader(_marked_up, _MARKUP),
+    'broken_only': Reader(_marked_up, _MARKUP),
+    'domain': Reader(_marked_up, _MARKUP),
+    'code': Reader(lambda t, a: t.markdown, _MARKDOWN),
+    'language': Reader(lambda t, a: t.markdown, _MARKDOWN),
+    'inline': Reader(lambda t, a: t.markdown, _MARKDOWN),
+    'related': Reader(lambda t, a: t.markdown, _RELATED_DOCS),
+    'related_all': Reader(lambda t, a: t.markdown, _RELATED_DOCS),
+    'related_flat': Reader(_related, _WITH_RELATED),
+    'related_limit': Reader(_related, _WITH_RELATED),
+    'related_depth': Reader(lambda t, a: _related(t, a) and not getattr(a, 'related_all', False),
+                            _WITH_RELATED + '; --related-all has no depth limit'),
     'section': Reader(lambda t, a: t.markdown, 'a Markdown file (reveal FILE.md --section NAME)'),
-    'validate_schema': Reader(lambda t, a: t.markdown, 'a Markdown file (reveal FILE.md --validate-schema SCHEMA)'),
+    'validate_schema': Reader(_view('validate_schema'), 'a Markdown file (reveal FILE.md --validate-schema SCHEMA)'),
     'metadata': Reader(lambda t, a: t.html, 'the file view of an HTML file'),
     'semantic': Reader(lambda t, a: t.html, 'the file view of an HTML file'),
     'scripts': Reader(lambda t, a: t.html, 'the file view of an HTML file'),
     'styles': Reader(lambda t, a: t.html, 'the file view of an HTML file'),
     # nginx files.
     'server_name': Reader(lambda t, a: t.nginx, _NGINX),
-    'extract': Reader(lambda t, a: t.nginx, _NGINX),
-    'canonical_only': Reader(lambda t, a: t.nginx and bool(getattr(a, 'extract', None)),
-                             'an nginx configuration file read with --extract domains (reveal nginx.conf --extract domains)'),
-    'log_path': Reader(lambda t, a: t.nginx and bool(getattr(a, 'diagnose', False)),
-                       'an nginx configuration file read with --diagnose (reveal nginx.conf --diagnose --log-path PATH)'),
+    'extract': Reader(_view('extract'), _NGINX),
+    'canonical_only': Reader(_view('extract'), 'an nginx configuration file read with --extract domains (reveal nginx.conf --extract domains)'),
+    'log_path': Reader(_view('diagnose'), 'an nginx configuration file read with --diagnose (reveal nginx.conf --diagnose --log-path PATH)'),
     'audit': Reader(_nowhere, _NOTHING),
     'probe': Reader(_nowhere, _NOTHING),
-    # Other nouns' options.
+    # Other commands' options.
+    'check': Reader(_view('uri'), f'a URI; for files, {_CHECK}'),
+    'select': Reader(_picks_rules, f'{_CHECK} --select RULES, --validate-schema and reveal:// --check'),
+    'ignore': Reader(_picks_rules, f'{_CHECK} --ignore RULES, --validate-schema and reveal:// --check'),
+    'severity': Reader(_self_check, f'{_CHECK} --severity LEVEL'),
+    'group': Reader(_nowhere, f'{_CHECK} --group off'),
     'recursive': Reader(_nowhere, 'reveal check DIR --recursive'),
     'config': Reader(_nowhere, 'nothing: reveal check never read it'),
+    'hotspots': Reader(_nowhere, 'nothing: the ranking is reveal metrics PATH --view hotspots'),
+    'summary': Reader(_nowhere, 'reveal health --summary and a list (reveal --stdin --format json --summary)'),
     'advanced': Reader(_nowhere, 'a URI health check (reveal ssl://HOST --check --advanced; '
                                  'reveal domain://HOST --check --advanced)'),
     # The three nginx file audits whose handlers filter their rows by it (BACK-3363: it was refused on all of them).
-    'only_failures': Reader(lambda t, a: t.nginx and any(getattr(a, audit, False) for audit in _NGINX_FAILURE_AUDITS),
+    'only_failures': Reader(_view('validate_nginx_acme', 'global_audit', 'cpanel_certs'),
                             'reveal health (reveal health --stdin --only-failures), an ops URI that reports health '
                             'checks (reveal ssl://HOST --check --only-failures) and the nginx file audits '
                             '--validate-nginx-acme, --global-audit and --cpanel-certs'),
@@ -181,24 +273,99 @@ PATH_READERS = {
     'with_stats': Reader(_nowhere, 'claude:// session lists (reveal claude:// --with-stats)'),
     'code_only': Reader(_nowhere, 'reveal stats and reveal metrics (--code-only)'),
 }
+_UNDECLARED = Reader(_nowhere, lambda t, word: 'reveal help://flags lists every option')
 
 
-def unread_by_path_read(target: PathTarget, args, defaults: dict) -> Optional[tuple]:
-    """The first declared flag the command line gave that this target does not read, as (dest, its Reader); the given
-    flags are those whose value is not the parser's default."""
-    for dest, reader in PATH_READERS.items():
+@lru_cache(maxsize=1)
+def _owned_elsewhere() -> Dict[str, Reader]:
+    """The rows other declarations own: the flags an operations adapter guards, and the element views' controls."""
+    from ...adapters.registry import get_adapter_class, list_supported_schemes
+    from ...nav_params import ELEMENT_VIEW_SPECS
+    from ...utils.query_binding import legacy_flag_dests
+    rows: Dict[str, Reader] = {}
+    for scheme in list_supported_schemes():
+        adapter = get_adapter_class(scheme)
+        for flag in getattr(adapter, 'GUARDED_FLAGS', ()):
+            rows[flag.attr] = Reader(_view(flag.attr), getattr(adapter, 'GUARDED_FLAG_CONTEXT', '') or f'{scheme}://')
+    for spec in ELEMENT_VIEW_SPECS:
+        for dest in ((spec.cli.dest if spec.cli else None) or spec.name, *legacy_flag_dests(spec)):
+            rows[dest] = Reader(lambda t, a: t.viewed, 'a view of a code element (reveal FILE ELEMENT --view VIEW)')
+    return rows
+
+
+def reader_of(dest: str) -> Reader:
+    """Who reads *dest*; an option no table declares is read by nothing."""
+    return PATH_READERS.get(dest) or _owned_elsewhere().get(dest) or _UNDECLARED
+
+
+def unread_option(target: PathTarget, args, word: str, answer: Optional[str] = None) -> Optional[str]:
+    """The refusal of the first option the command line gave that *target* does not read, or None. A given option is
+    one whose value is not the parser's default. *word* is the target as a shell word, *answer* what to call it when
+    its view's name does not."""
+    defaults = _parser_defaults()
+    for dest in dict.fromkeys((*PATH_READERS, *_option_names())):
         value = getattr(args, dest, None)
-        if value is None or value is False or value == defaults.get(dest) or reader.where(target, args):
+        if value is None or value == defaults.get(dest):
             continue
-        return dest, reader
+        reader = reader_of(dest)
+        if not reader.where(target, args):
+            flag = typed_spelling(dest, _option_names().get(dest, '--' + dest.replace('_', '-')))
+            return f'{flag} is not read by {answer or VIEW_NAMES[target.view]}: {reader.instead(target, word)}'
     return None
 
 
-# The flags that each pick the answer, as a refusal names them (dest -> spelling); --files picks one of a directory. Two of
-# them in one request are refused (COMMAND_MODEL "One answer per request", BACK-3047).
-SELECTORS = {'meta': '--meta', 'grep': '--grep', 'files': '--files', 'name': '--name'}
+# The options that each pick the answer, and the view they pick, in the order a refusal names them. --name, --type KIND
+# and --sort are one query.
+SELECTORS = {'show_ast': 'show_ast', 'decorator_stats': 'decorator_stats', **{dest: dest for dest in REPORTS}, 'meta': 'meta', 'grep': 'grep', 'files': 'files',
+             'name': 'ast', 'type': 'ast', 'sort': 'ast'}
 
 
-def selected_answers(is_dir: bool, args) -> list:
-    """The spellings of the answer selectors the request gave."""
-    return [spelling for dest, spelling in SELECTORS.items() if getattr(args, dest, None) and (is_dir or dest != 'files')]
+def _reports_on(dest: str, path: Path) -> bool:
+    """Whether *path* is a file the report option *dest* reads; on any other it picks nothing and is refused as unread."""
+    return path.suffix.lower() == '.conf' if dest in NGINX_REPORTS else path.suffix.lower() in get_markdown_extensions()
+
+
+def selected_answers(path: Path, args) -> Dict[str, str]:
+    """view -> the option that picked it, for every answer the request chose. On a directory --sort and --type LANGUAGE
+    order and filter the listing; on a file --files picks nothing."""
+    picked: Dict[str, str] = {}
+    is_dir = path.is_dir()
+    for dest, view in SELECTORS.items():
+        value = getattr(args, dest, None)
+        if not value or (dest == 'files' and not is_dir) or (is_dir and dest == 'sort'):
+            continue
+        if dest in REPORTS and (is_dir or not _reports_on(dest, path)):
+            continue
+        if is_dir and dest == 'type' and lists_language(value, args):
+            continue
+        picked.setdefault(view, typed_spelling(dest, '--' + dest.replace('_', '-')))
+    return picked
+
+
+def two_answers(picked: Dict[str, str]) -> Optional[str]:
+    """The refusal of a request that chose two answers (COMMAND_MODEL "One answer per request", BACK-3047), or None."""
+    options = list(picked.values())
+    return f'{options[0]} and {options[1]} each select the answer: give one of them' if len(options) > 1 else None
+
+
+# A directory's --type that names a file type filters the listing by extension; any other value is an AST kind.
+_DIR_TYPE_TO_EXT = {
+    'python': 'py', 'py': 'py',
+    'markdown': 'md,markdown', 'md': 'md,markdown',
+    'yaml': 'yaml,yml', 'yml': 'yaml,yml',
+    'json': 'json', 'toml': 'toml', 'ini': 'ini', 'cfg': 'cfg',
+    'sql': 'sql', 'sh': 'sh', 'bash': 'sh',
+    'typescript': 'ts,tsx', 'ts': 'ts,tsx',
+    'javascript': 'js,jsx', 'js': 'js,jsx',
+    'html': 'html,htm', 'css': 'css',
+    'rust': 'rs', 'go': 'go', 'java': 'java', 'kotlin': 'kt',
+    'ruby': 'rb', 'php': 'php',
+}
+
+
+def language_extensions(word: str) -> Optional[str]:
+    return _DIR_TYPE_TO_EXT.get(word.lower())
+
+
+def lists_language(word: str, args) -> bool:
+    return language_extensions(word) is not None and not getattr(args, 'ext', None)

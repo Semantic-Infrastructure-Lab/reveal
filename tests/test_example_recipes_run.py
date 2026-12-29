@@ -557,14 +557,13 @@ def test_the_recipe_gate_bites(harness):
     """Positive control: each check sees the drift it is for, so a clean run is not a check
     that can't fail -- an ignored flag/key in JSON warnings, text stderr, and a
     type the recipe would misname."""
-    # An ignored flag needs an undeclared adapter: after a declared noun's URI a flag it does not take exits 2
-    # (BACK-2673), which the gate's exit check catches instead.
-    _, out, err, _ = harness.run_subcommand('reveal://', '--expiring-within', '30', '--format', 'json')  # env:// is declared
+    # Only a presentation option is ever noted (BACK-2744): any other exits 2, which the gate's exit check catches.
+    _, out, err, _ = harness.run_subcommand('env://PATH', '--max-items', '1', '--format', 'json')
     warnings = [w for w in json.loads(out)['meta']['warnings'] if w['type'] == 'unused_flag']
-    assert [(w['code'], w['fields']) for w in warnings] == [('unused_flag', ['--expiring-within'])]
-    assert '--expiring-within' not in err
+    assert [(w['code'], w['fields']) for w in warnings] == [('unused_flag', ['--max-items'])]
+    assert '--max-items' not in err
     with pytest.raises(AssertionError, match='meta.warnings'):
-        _assert_runs_as_written(harness, 'reveal reveal:// --expiring-within 30', 'reveal_structure')
+        _assert_runs_as_written(harness, 'reveal env://PATH --max-items 1', 'env_variable')
     # limit (canonical since BACK-2620) caps only the ranking: elsewhere it is refused (BACK-2656), which fails a recipe.
     code, _, err, _ = harness.run_subcommand('imports', 'proj', '--limit', '1', '--format', 'json')
     assert code == 2 and "control 'limit' is not read by this answer" in err
@@ -573,7 +572,7 @@ def test_the_recipe_gate_bites(harness):
     with pytest.raises(AssertionError, match='meta.warnings'):
         _assert_runs_as_written(harness, 'reveal ast proj --where no_such_key=1', 'ast_query')
     with pytest.raises(AssertionError, match='text stderr'):
-        _assert_text_as_written(harness, 'reveal reveal:// --expiring-within 30')
+        _assert_text_as_written(harness, 'reveal env://PATH --max-items 1')
     with pytest.raises(AssertionError, match='the recipe says'):
         _assert_runs_as_written(harness, 'reveal ast proj', 'contracts')
     _assert_runs_as_written(harness, 'reveal ast proj --kind function', 'ast_query')

@@ -172,7 +172,7 @@ def test_the_flag_catalog_does_not_claim_adapter_options_work_everywhere(tmp_pat
     assert 'each adapter reads the ones it supports' in out
 
 
-def test_an_adapter_that_ignores_only_failures_names_it(tmp_path):
-    # reveal:// is undeclared; env:// is declared since BACK-2626 and refuses the flag naming its controls
-    assert 'Note: --only-failures has no effect on reveal://' in _cli(
-        'reveal://', '--only-failures', cwd=tmp_path).stderr
+def test_an_adapter_that_does_not_read_only_failures_refuses_it(tmp_path):
+    # reveal:// noted it until BACK-3191; env:// refuses it naming its controls (BACK-2626)
+    run = _cli('reveal://', '--only-failures', cwd=tmp_path)
+    assert run.returncode == 2 and '--only-failures is not read by reveal://' in run.stderr

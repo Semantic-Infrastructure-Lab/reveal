@@ -1070,8 +1070,8 @@ These flags apply specifically to markdown files:
 | `--related` | Show related documents from front matter |
 | `--related-depth N` | Traversal depth for `--related` (default: 1, 0=unlimited) |
 | `--related-all` | Follow all related links (equivalent to `--related --related-depth 0`) |
-| `--related-flat` | Output related docs as flat path list (grep-friendly) |
-| `--related-limit N` | Max files to traverse for `--related` (default: 100) |
+| `--related-flat` | With `--related` or `--related-all`: output related docs as flat path list (grep-friendly) |
+| `--related-limit N` | Max files to traverse for `--related` or `--related-all` (default: 100) |
 | `--section NAME` | Extract section by heading name |
 
 For directory queries with flags: `reveal markdown /path/ --where type=guide`

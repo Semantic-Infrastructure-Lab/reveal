@@ -134,8 +134,8 @@ shapes:
       review: refused
       reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
-      review: not-applicable
-      reason: a single resolved file has no directory walk for .gitignore to apply to.
+      review: refused
+      reason: a single resolved file has no directory walk for .gitignore to apply to (BACK-3191).
     limit:
       review: refused
       reason: the file view slices with --head/--tail/:N-M; it exits 2 naming them and reveal ast PATH --limit N (BACK-3041).
@@ -164,8 +164,8 @@ shapes:
       review: refused
       reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
-      review: not-applicable
-      reason: a single resolved file has no directory walk for .gitignore to apply to.
+      review: refused
+      reason: a single resolved file has no directory walk for .gitignore to apply to (BACK-3191).
     limit:
       review: refused
       reason: it exits 2 naming --max-items N and --all (BACK-3041).

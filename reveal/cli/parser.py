@@ -556,13 +556,13 @@ def _add_markdown_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--related', action='store_true',
                         help='Show related documents from front matter (related, related_docs, see_also, references)')
     parser.add_argument('--related-depth', type=nonnegative_count, default=1,
-                        help='Depth for --related traversal (default: 1, 0=unlimited)')
+                        help='With --related: traversal depth (default: 1, 0=unlimited)')
     parser.add_argument('--related-all', action='store_true',
                         help='Follow all related links (sets --related --related-depth 0)')
     parser.add_argument('--related-flat', action='store_true',
-                        help='Output related docs as flat path list (grep-friendly)')
+                        help='With --related or --related-all: print a flat path list (grep-friendly)')
     parser.add_argument('--related-limit', type=nonnegative_count, default=100,
-                        help='Max files to traverse for --related (default: 100)')
+                        help='With --related or --related-all: max files to traverse (default: 100)')
     parser.add_argument('--section', type=str, metavar='NAME',
                         help='Extract section by heading name (e.g., --section "Installation")')
 
@@ -593,8 +593,8 @@ def _add_schema_validation_options(parser: argparse.ArgumentParser) -> None:
 def _add_universal_operation_flags(parser: argparse.ArgumentParser) -> None:
     """Add the operation flags URI adapters share by name.
 
-    Each adapter reads the ones it supports; on any other target the flag ledger
-    names the flag as having no effect (BACK-1606: the group was titled "work with
+    Each adapter reads the ones it supports; another target refuses the flag, or, on a hosting-operations
+    adapter, the flag ledger names it as having no effect (BACK-1606: the group was titled "work with
     any URI adapter", and most adapters ignore --advanced and --only-failures).
     """
     parser.add_argument('--advanced', action='store_true',

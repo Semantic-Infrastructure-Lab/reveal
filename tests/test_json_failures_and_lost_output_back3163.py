@@ -53,8 +53,13 @@ def test_a_mode_that_reads_one_path_answers_its_refusal(folder, words, code):
     (folder / 'binary').write_bytes(b'\xff\xfe\x00')
     text, done = run(folder, *words), run(folder, *words, '--format', 'json')
     answer = json.loads(done.stdout)
-    assert (text.returncode, done.returncode, text.stdout) == (code, code, '')
-    assert answer['error'] in text.stderr and text.stderr == done.stderr
+    if not words[0].startswith('@'):  # these modes print text only, which a JSON request is told first (BACK-3191)
+        assert (text.returncode, text.stdout) == (code, '') and text.stderr
+        assert answer['error'].startswith('--format json is not supported by --')
+        code = 2
+    else:
+        assert answer['error'] in text.stderr and text.stderr == done.stderr
+    assert (done.returncode, text.stdout) == (code, '')
     assert answer['source'] == (words[0] if words[0] != '--show-ast' else '.')
     assert answer['meta']['errors'][0]['code'] == ('invalid_request' if code == 2 else 'analysis')
 

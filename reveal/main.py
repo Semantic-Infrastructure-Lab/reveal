@@ -537,7 +537,7 @@ def _run_special_mode(dest: str, handler: Callable[[Any], Any], args: Any) -> No
         return
     ledger = FlagLedger(args, view=f"--{dest.replace('_', '-')}")
     tracked = ledger.track(args)
-    mark(tracked, dest)
+    mark(tracked, dest, 'all')  # --all: the answer is already every row (BACK-3044)
     if dest in _JSON_ONLY_MODES and peek(tracked, 'format') == 'json':
         mark(tracked, 'format')
     try:
@@ -565,17 +565,16 @@ def _handle_special_modes(args: Any) -> bool:
         if not getattr(args, dest, None):
             continue
         from .cli.invocation import refuse_effects_beside
+        from .cli.routing.file import refuse_beside_mode
         refuse_effects_beside(args, '--' + dest.replace('_', '-'))
         if getattr(args, 'fail_on', None) is not None:
             print('Error: --fail-on is not supported by discovery, stdin or special modes.', file=sys.stderr)
-            sys.exit(2)
-        if dest == 'show_ast' and getattr(args, 'grep', None):  # two answers, one request (BACK-3047)
-            print('Error: --show-ast and --grep each select the answer: give one of them', file=sys.stderr)
             sys.exit(2)
         reject_stdin_for_path_mode(args, dest)  # --stdin cannot reach a mode that runs before it (BACK-1764)
         if dest == 'stdin':
             reject_stdin_check(args)  # the batch quality check is `reveal check --stdin` (BACK-3042)
         reject_ignored_path(args, dest)  # a mode that reads no path must not drop one (BACK-1751)
+        refuse_beside_mode(args, dest)  # nor an option it does not read (BACK-3191)
         if dest == 'stdin':  # each piped path or URI is answered by its own route
             handler(args)
         else:

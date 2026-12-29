@@ -29,9 +29,10 @@ from ...display.formatting import print_result_control_notes
 from ...utils.results import (ExecutionFacts, FailureCause, Outcome, ResultBuilder, echo_source,
                              dotted_holder, failure_execution_facts, grouped_rows, note_truncation, outcome_of, regroup_rows,
                              restate_shown_counts, slice_items, text_view, truncations_of)
-from ..invocation import RetiredSpellingError, uri_retirement_keys
+from ..invocation import COMMANDS, RetiredSpellingError, uri_retirement_keys
 from .flag_specs import exclude_fragment, inject_query_flags, reject_unreceived_controls, strip_result_control_keys
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
+from .path_reads import PathTarget, unread_option
 from .formats import declared_output_formats, require_supported_format
 from reveal.utils.lines import split_lines
 
@@ -530,6 +531,19 @@ def _validate_display_limit(renderer_class: Optional[type], resource: str) -> No
         raise UriUsageError(str(exc), exit_code=2) from None
 
 
+def _refuse_unread_options(adapter_class: Any, scheme: str, args: 'Namespace') -> None:
+    """A declared adapter read with the main parser (``reveal://``, the one without a command of its own) refuses an option
+    it does not read, as a path read does (BACK-3191, R8); every other noun's flags are its own parser's."""
+    if not isinstance(getattr(adapter_class, 'PARAM_SPECS', None), tuple) or scheme in COMMANDS:
+        return
+    ledger = ledger_of(args)
+    carried = {*ledger.used, *ledger.delegated} if ledger is not None else set()  # in the query now, judged there
+    given = Namespace(**{dest: value for dest, value in vars(args).items() if not dest.startswith('_') and dest not in carried})
+    reason = unread_option(PathTarget('uri'), given, 'PATH', f'{scheme}://')
+    if reason:
+        raise RequestValidationError(reason)
+
+
 @contextmanager
 def _dispatch(uri: str, element: Optional[str], args: 'Namespace',
               consumed: Iterable[str]) -> Iterator[Tuple[type, str, str, 'Namespace']]:
@@ -562,11 +576,12 @@ def _dispatch(uri: str, element: Optional[str], args: 'Namespace',
 
     # --grep is only implemented for file-path targets (routing/file.py).  Warn rather
     # than silently ignoring so users know their filter didn't apply (BACK-351).
-    if getattr(args, 'grep', None):
+    grep = peek(args, 'grep')
+    if grep:
         pipe_uri = uri if '?' not in uri else f"'{uri}'"
         print(
             f"Note: --grep is not supported for URI schemes. "
-            f"Use: reveal {pipe_uri} | grep '{args.grep}'",
+            f"Use: reveal {pipe_uri} | grep '{grep}'",
             file=sys.stderr,
         )
 
@@ -590,6 +605,8 @@ def _dispatch(uri: str, element: Optional[str], args: 'Namespace',
         reject_unreceived_controls(adapter_class, args)
         resource = _inject_exclude_flag(resource, scheme, args, adapter_class=adapter_class)
         resource = inject_query_flags(resource, scheme, args)
+        _refuse_unread_options(adapter_class, scheme, args)
+        mark(args, 'grep')  # noted above
         from ...adapters.base import get_renderer_class
         _validate_display_limit(get_renderer_class(scheme), resource)
 

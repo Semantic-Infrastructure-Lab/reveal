@@ -28,11 +28,9 @@ CASES = [
     ('md', ['--links']), ('md', ['--link-type', 'internal']), ('md', ['--broken-only']),
     ('md', ['--domain', 'x.y']), ('md', ['--code']), ('md', ['--language', 'python']),
     ('md', ['--inline']), ('md', ['--frontmatter']), ('md', ['--related']),
-    ('md', ['--related-all']), ('md', ['--related-flat']),
+    ('md', ['--related-all']),
     ('py', ['--typed']), ('py', ['--typed', '--filter', 'function']),
     ('conf', ['--server-name', 'a.example.com']), ('conf', ['--log-path', 'x.log']),
-    ('py', ['--select', 'E501']), ('py', ['--ignore', 'E501']), ('py', ['--severity', 'high']),
-    ('py', ['--group', 'off']),
 ]
 CONTENT = {'html': HTML, 'md': MD, 'py': PY, 'conf': CONF}
 
@@ -64,20 +62,12 @@ def test_flag_refuses_a_second_path(files, kind, flag):
 @pytest.mark.parametrize('kind,flag', CASES, ids=_ids(CASES))
 def test_a_named_element_with_the_flag_is_refused_naming_what_reads_it(files, kind, flag):
     """Beside a NAMED element the element view does not read a whole-file flag: exit 2, as every unread control (BACK-3046,
-    Scott 2026-12-18: consistency over past consumers; BACK-1728 had the element answer and the flag noted). A flag
-    no path-read declaration covers (--select, --group, ...) keeps its ledger note."""
-    from reveal.cli.routing.path_reads import PATH_READERS
+    Scott 2026-12-18: consistency over past consumers; BACK-1728 had the element answer and the flag noted)."""
     element = {'html': '#x', 'md': 'S', 'py': 'f', 'conf': 'server'}[kind]
     proc = _reveal(files, f'a.{kind}', element, *flag)
     assert 'reads no element' not in proc.stderr, proc.stdout + proc.stderr
-    if flag[0].lstrip('-').replace('-', '_') in PATH_READERS:
-        assert proc.returncode == 2 and not proc.stdout, proc.stdout + proc.stderr
-        assert f'{flag[0]} is not read by an element read' in proc.stderr, proc.stderr
-    elif kind != 'conf':  # the nginx fixture has no extractable element by that name
-        assert proc.returncode == 0, proc.stdout + proc.stderr
-        assert f'{flag[0]} has no effect' in proc.stderr
-    else:  # a lookup miss (exit 2, BACK-2492), not a refused flag
-        assert "Element 'server' not found" in proc.stderr
+    assert proc.returncode == 2 and not proc.stdout, proc.stdout + proc.stderr
+    assert f'{flag[0]} is not read by an element read' in proc.stderr, proc.stderr
 
 
 @pytest.mark.parametrize('kind,flag', CASES, ids=_ids(CASES))
@@ -95,8 +85,8 @@ def test_the_stdin_hint_is_truthful(files, kind, flag):
 
 
 # Negative controls: what must not change.
-@pytest.mark.parametrize('kind,flag', [c for c in CASES if c[1][0] not in ('--log-path', '--severity')],
-                         ids=_ids([c for c in CASES if c[1][0] not in ('--log-path', '--severity')]))
+@pytest.mark.parametrize('kind,flag', [c for c in CASES if c[1][0] != '--log-path'],
+                         ids=_ids([c for c in CASES if c[1][0] != '--log-path']))
 def test_one_path_with_the_flag_still_works(files, kind, flag):
     proc = _reveal(files, f'a.{kind}', *flag)
     assert 'reads no element' not in proc.stderr

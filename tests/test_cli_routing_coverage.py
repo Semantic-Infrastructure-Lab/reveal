@@ -37,7 +37,6 @@ from reveal.cli.routing import (
     _guard_cpanel_flags,
     _guard_letsencrypt_flags,
     _guard_autossl_flags,
-    _guard_related_flags,
     _handle_file_path,
 )
 
@@ -59,9 +58,9 @@ def _emitting(site):
 
 
 (_validate_path_exists, _guard_hotspots_flag, _guard_nginx_flags, _guard_ssl_flags, _guard_cpanel_flags,
- _guard_letsencrypt_flags, _guard_autossl_flags, _guard_related_flags, _handle_file_path) = map(
+ _guard_letsencrypt_flags, _guard_autossl_flags, _handle_file_path) = map(
     _emitting, (_validate_path_exists, _guard_hotspots_flag, _guard_nginx_flags, _guard_ssl_flags, _guard_cpanel_flags,
-                _guard_letsencrypt_flags, _guard_autossl_flags, _guard_related_flags, _handle_file_path))
+                _guard_letsencrypt_flags, _guard_autossl_flags, _handle_file_path))
 
 
 def _args(**kwargs):
@@ -1039,34 +1038,6 @@ class TestGuardAutosslFlags:
     def test_no_autossl_flags_passes(self):
         args = _args()
         _guard_autossl_flags(args)  # should not raise
-
-
-# ─── _guard_related_flags ────────────────────────────────────────────────────
-
-class TestGuardRelatedFlags:
-    def test_related_on_py_file_exits(self, capsys):
-        """Cover lines 648-659: --related on .py file → error."""
-        args = _args(related=True, related_all=False)
-        with pytest.raises(SystemExit):
-            _guard_related_flags(args, 'app.py')
-        captured = capsys.readouterr()
-        assert '--related' in captured.err
-
-    def test_related_all_on_py_file_exits(self, capsys):
-        """Cover lines 666-667: --related-all on .py → flag name in error."""
-        args = _args(related=False, related_all=True)
-        with pytest.raises(SystemExit):
-            _guard_related_flags(args, 'app.py')
-        captured = capsys.readouterr()
-        assert '--related-all' in captured.err
-
-    def test_related_on_md_file_passes(self):
-        args = _args(related=True, related_all=False)
-        _guard_related_flags(args, 'README.md')  # should not raise
-
-    def test_no_related_flags_passes(self):
-        args = _args(related=False, related_all=False)
-        _guard_related_flags(args, 'app.py')  # should not raise
 
 
 # ─── _handle_file_path — section on non-md ───────────────────────────────────

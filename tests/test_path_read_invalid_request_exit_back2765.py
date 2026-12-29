@@ -6,6 +6,7 @@ already carried invalid-request facts (``api.analyze`` raises ``RequestValidatio
 the JSON document unchanged.
 """
 import json
+import re
 
 import pytest
 
@@ -18,8 +19,8 @@ DOC_MD = '# Intro\n\nSee [b](b.md).\n'
 
 # argv, the message (the site's first stderr line without its label)
 REFUSALS = [
-    (['ok.py', '--related'], '--related only works with markdown files'),
-    (['ok.py', '--related-all'], '--related-all only works with markdown files'),
+    (['ok.py', '--related'], '--related is not read by the file view: it reads a Markdown file (reveal doc.md --related)'),
+    (['ok.py', '--related-all'], '--related-all is not read by the file view: it reads a Markdown file (reveal doc.md --related)'),
     (['ok.py', '--section', 'X'], '--section is not read by the file view: it reads a Markdown file (reveal FILE.md --section NAME)'),
     (['ok.py', '--summary'], '--summary only works with the ssl:// adapter'),
     (['ok.py', '--check-acl'], '--check-acl only works with nginx config files'),
@@ -54,7 +55,7 @@ API_REFUSALS = [r for r in REFUSALS if r[0][1] in ('--related', '--related-all',
 
 @pytest.mark.parametrize('argv, message', API_REFUSALS, ids=[' '.join(r[0]) for r in API_REFUSALS])
 def test_control_the_api_already_raised_the_refusal(fx, argv, message):
-    with pytest.raises(RequestValidationError, match=message):
+    with pytest.raises(RequestValidationError, match=re.escape(message)):
         api.analyze(argv[0], **{argv[1].lstrip('-').replace('-', '_'): True})
 
 

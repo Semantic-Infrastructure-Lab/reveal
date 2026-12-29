@@ -151,11 +151,11 @@ def test_other_no_flags_are_not_switches_yet(flag):
 
 @pytest.mark.parametrize('typed', [['--group', 'off']])
 def test_a_switch_typed_off_is_a_given_flag_beside_a_second_path(project, typed):
-    """A switch off is a value (False), not an absent flag: beside a second path it is refused like --group on, and
-    the refusal names the switch by its flag; the legacy spelling also prints its note."""
+    """A switch off is a value (False), not an absent flag: it is refused like any option
+    the answer does not read, and the refusal names the switch by its flag; the legacy spelling also prints its note."""
     from conftest import _run_reveal_direct
     result = _run_reveal_direct('a.py', 'long.py', *typed)
-    assert result.returncode == 2 and 'long.py' in result.stderr and '--group' in result.stderr, result.stderr
+    assert result.returncode == 2 and '--group is not read by' in result.stderr, result.stderr
     assert (f'note: {RETIREMENTS["flag:--no-group"].text}' in result.stderr) == (typed == ['--no-group'])
 
 
@@ -187,12 +187,11 @@ def test_bare_respect_gitignore_still_means_on(project):
 # --- item D2: notes name a switch as typed (the item F principle) -------------------------------------------
 
 @pytest.mark.parametrize('typed, named', [(['--group', 'off'], '--group')])
-def test_the_ledger_names_a_switch_as_typed(project, typed, named):
+def test_a_refusal_names_a_switch_as_typed(project, typed, named):
     from conftest import _run_reveal_direct
     target = ['a.py', 'f'] if named.endswith('group') else ['ast', '.']
     err = _run_reveal_direct(*target, *typed).stderr
-    note = next((line for line in err.splitlines() if 'has no effect' in line), '')
-    assert note.startswith(f'Note: {named} has no effect'), err
+    assert err.startswith(f'Error: {named} is not read by an element read'), err
 
 
 @pytest.mark.parametrize('typed', [['-q'], ['--breadcrumbs', 'off']])
@@ -203,8 +202,8 @@ def test_a_quieting_switch_the_answer_satisfies_answers_silently(project, typed)
     assert 'has no effect' not in run.stderr, run.stderr
 
 
-@pytest.mark.parametrize('typed, hint', [(['--group', 'off'], 'reveal --stdin --group on|off')])
-def test_the_second_path_refusal_names_a_switch_as_typed(project, typed, hint):
+@pytest.mark.parametrize('typed, hint', [(['--group', 'off'], 'reveal check PATH --group off')])
+def test_the_refusal_beside_a_second_path_names_a_switch_as_typed(project, typed, hint):
     from conftest import _run_reveal_direct
     err = _run_reveal_direct('a.py', 'long.py', *typed).stderr
     refusal = '\n'.join(line for line in err.splitlines() if not line.startswith('note:'))

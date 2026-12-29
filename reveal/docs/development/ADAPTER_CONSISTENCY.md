@@ -94,10 +94,11 @@ table mirrors those groups; verified live against reveal-cli 0.129.0.
 > enforced, and any other value exits 2 with the supported list. On a noun that
 > declares its controls, `--sort` or `--limit` its selected answer does not read
 > exits 2 naming the answers that read it ([Ignored inputs](OUTPUT_CONTRACT.md#ignored-inputs),
-> BACK-2656). A file or directory read refuses `--limit`, `--since`/`--until`, `--desc`/`--asc`
-> without `--sort` (or `--files`), `--head`/`--tail`/`--range` on a directory and an unknown directory
-> sort field the same way, naming what works there (BACK-3041); other flags it does not use print a
-> `Note: ... has no effect`.
+> BACK-2656). A file or directory read, `--show-ast`, `--decorator-stats` and `reveal://` refuse every
+> option they do not read the same way, naming what reads it (BACK-3041, BACK-3191): the rows are
+> `PATH_READERS` in `reveal/cli/routing/path_reads.py`, and an option with no row is refused. Only
+> `--max-items`, `--max-snippet-chars` and `--breadcrumbs` print a `Note: ... has no effect` on an
+> answer with nothing for them to shape.
 
 **`--check` is universal; its own options are file-target-scoped** (`Quality
 checks` group):
@@ -113,8 +114,8 @@ see the next group.
 
 **Adapter options** — shared by name across URI adapters (`ssl://`, `git://`,
 `ast://`, ...), not bare file/subcommand targets. They are **not** universal:
-each adapter reads the ones it supports, and on any other adapter the flag
-ledger prints `Note: --X has no effect on <scheme>:// queries` (BACK-1606 —
+each adapter reads the ones it supports; a noun and `reveal://` refuse the others (exit 2), and on
+a hosting-operations adapter the flag ledger prints `Note: --X has no effect on <scheme>:// queries` (BACK-1606 —
 the `--help-all` group was titled "work with any URI adapter", while most
 adapters ignore `--advanced`, `--only-failures` and `--max-items`):
 ```bash

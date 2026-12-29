@@ -82,18 +82,22 @@ def require_supported_format(args: Any, supported: Optional[Sequence[str]], labe
     if supported is None:
         return
     _require_supported_sinks(args, supported, label)
+    message = unsupported_format(args, supported, label)
+    if message:
+        print(message, file=sys.stderr)  # boundary-ok: print -- the unsupported-format error line
+        sys.exit(2)
+
+
+def unsupported_format(args: Any, supported: Sequence[str], label: str) -> Optional[str]:
+    """The refusal of a typed --format `label` does not render, or None. One REVEAL_FORMAT set falls back to text, noted."""
     fmt = getattr(args, 'format', None) or 'text'
     if fmt in supported:
-        return
+        return None
     if env_text('REVEAL_FORMAT') == fmt and not _format_flag_given():
         print(f"Note: REVEAL_FORMAT={fmt} is not supported by {label}; using text", file=sys.stderr)
         args.format = 'text'
-        return
-    print(
-        f"Error: --format {fmt} is not supported by {label} (supported: {', '.join(supported)}).",
-        file=sys.stderr,
-    )
-    sys.exit(2)
+        return None
+    return f"Error: --format {fmt} is not supported by {label} (supported: {', '.join(supported)})."
 
 
 def require_format_default(args: Any, invocation: Any) -> None:

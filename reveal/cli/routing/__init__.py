@@ -57,7 +57,6 @@ from .file import (
     _guard_cpanel_flags,
     _guard_letsencrypt_flags,
     _guard_autossl_flags,
-    _guard_related_flags,
     _handle_directory_path,
     _handle_file_path,
 )
@@ -106,7 +105,6 @@ __all__ = [
     '_guard_cpanel_flags',
     '_guard_letsencrypt_flags',
     '_guard_autossl_flags',
-    '_guard_related_flags',
     '_handle_directory_path',
     '_handle_file_path',
     # Compat

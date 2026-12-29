@@ -19,13 +19,16 @@ from typing import Any, Callable, NoReturn, Optional
 from .uri import handle_uri  # noqa: E402
 from .declared import PathReadRefused, invalid_path_read, is_path_read, path_read_refusal  # noqa: E402
 from .formats import (  # noqa: E402
-    DEFAULT_OUTPUT_FORMATS, reject_unhonored_also_json, require_supported_format,
+    DEFAULT_OUTPUT_FORMATS, reject_unhonored_also_json, require_supported_format, unsupported_format,
 )
 from ...file_handler import handle_file  # noqa: E402
 from .grep import handle_grep, handle_grep_directory
 from .ledger import FlagLedger, ledger_of, mark, peek  # noqa: E402
+from .path_reads import (  # noqa: E402
+    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, language_extensions, selected_answers, target_of, two_answers, unread_option,
+)
 from ..defaults import _parser_defaults  # noqa: E402
-from ..invocation import internal_request, typed_spelling  # noqa: E402
+from ..invocation import internal_request, retirement_note, typed_spelling  # noqa: E402
 from ...utils.json_utils import json_answer, print_json_result  # noqa: E402
 from ...utils.path_utils import to_posix  # noqa: E402
 from ...registry import get_markdown_extensions  # noqa: E402
@@ -285,26 +288,13 @@ def _guard_autossl_flags(args: 'Namespace') -> None:
     _guard_adapter_flags(args, 'autossl', None)
 
 
-def _guard_related_flags(args: 'Namespace', path_str: str) -> None:
-    """Exit with error if --related/--related-all are used on non-markdown files."""
-    if not (getattr(args, 'related', False) or getattr(args, 'related_all', False)):
-        return
-    md_ext = Path(path_str).suffix.lower() if '.' in Path(path_str).name else ''
-    if md_ext in get_markdown_extensions():
-        return
-    flag = '--related-all' if getattr(args, 'related_all', False) else '--related'
-    _refuse(path_str, args, [
-        f"❌ Error: {flag} only works with markdown files", '', "Examples:",
-        "  reveal docs/ --related          # on a markdown directory",
-        "  reveal doc.md --related         # on a .md file", '', "Learn more: reveal help://markdown"])
-
-
 def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) -> None:
     """Route a resolved directory path to directory-meta, file-list, or tree view."""
     from ...tree_view import (
         show_directory_tree, show_file_list, show_directory_tree_json, show_file_list_json,
     )
     if getattr(args, 'meta', False):
+        _require_summary_output(args)
         _show_directory_meta(path, args)
         return
     # A search's hit list is a flat result list: --max-items caps it (BACK-1633), so the
@@ -315,16 +305,6 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
         handle_grep_directory(to_posix(path), args.grep, args, _parse_ext_arg(getattr(args, 'ext', None)),
                               answer_consumer=answer_consumer)
         return
-    # BACK-1203: --max-items/--max-snippet-chars have no analog on a bare
-    # directory listing (a recursive tree, not a flat result list) — the
-    # equivalent flag here is --max-entries. Hint instead of silently
-    # ignoring, matching BACK-1202's "honest not-applicable" precedent.
-    if getattr(args, 'max_items', None) is not None or getattr(args, 'max_snippet_chars', None) is not None:
-        print(
-            "Note: --max-items/--max-snippet-chars have no effect on a directory listing "
-            "(use --max-entries to bound the number of entries shown)",
-            file=sys.stderr,
-        )
     # --type on a directory without --name can mean two different things:
     #   1. File-type filter (--type markdown, --type python) — user wants to
     #      filter the directory listing to files of that language/format.
@@ -336,7 +316,7 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     type_from_args = getattr(args, 'type', None)
     ext_from_args = getattr(args, 'ext', None)
     if type_from_args and not getattr(args, 'name', None):
-        mapped = _DIR_TYPE_TO_EXT.get(type_from_args.lower())
+        mapped = language_extensions(type_from_args)
         if mapped and not ext_from_args:
             ext_from_args = mapped  # treat as file-type filter; fall through
         else:
@@ -348,6 +328,16 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
         with internal_request():
             handle_uri(_build_ast_query_from_flags(path, args), args.element, args, answer_consumer=answer_consumer)
         return
+    # BACK-1203: --max-items/--max-snippet-chars have no analog on a bare
+    # directory listing (a recursive tree, not a flat result list) — the
+    # equivalent flag here is --max-entries. Hint instead of silently
+    # ignoring, matching BACK-1202's "honest not-applicable" precedent.
+    if getattr(args, 'max_items', None) is not None or getattr(args, 'max_snippet_chars', None) is not None:
+        print(
+            "Note: --max-items/--max-snippet-chars have no effect on a directory listing "
+            "(use --max-entries to bound the number of entries shown)",
+            file=sys.stderr,
+        )
     require_supported_format(args, DEFAULT_OUTPUT_FORMATS, 'a directory listing')
     reject_unhonored_also_json(args, 'a directory listing')
     sort_by, descending = _listing_sort(args)
@@ -369,6 +359,12 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
                        failures=failures)
         build = show_directory_tree_json if output_format == 'json' else show_directory_tree
     _hand_off(_listing_answer(str(path), output_format, build, listing, failures, lost_dirs), answer_consumer)
+
+
+def _require_summary_output(args: 'Namespace') -> None:
+    """--meta prints text or JSON and writes no file: another format, or a file sink, exits 2 (BACK-3193)."""
+    require_supported_format(args, DEFAULT_OUTPUT_FORMATS, '--meta')
+    reject_unhonored_also_json(args, '--meta')
 
 
 def _listing_answer(path: str, output_format: str, build, listing: dict, failures: list, lost_dirs: list):
@@ -425,7 +421,6 @@ WHOLE_FILE_FLAGS = {
     'related': '--related', 'related_all': '--related-all', 'related_flat': '--related-flat',
     'typed': '--typed', 'filter': '--filter',
     'server_name': '--server-name', 'log_path': '--log-path',
-    'select': '--select', 'ignore': '--ignore', 'severity': '--severity', 'group': '--group',
 }
 
 # Flags that ARE the element, spelled as a flag (dest -> spelling). Beside an element argument
@@ -581,40 +576,14 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
             handle_uri(_build_ast_query_from_flags(path, args), args.element, args, answer_consumer=answer_consumer)
         return
 
+    if args.meta:
+        _require_summary_output(args)
     element = element_from_path or args.element
     if not element and getattr(args, 'section', None):  # a non-Markdown file was refused before this (path_reads)
         element = args.section
     reject_unhonored_also_json(args, 'the file view')
     handle_file(str(path), element, args.meta, args.format, args, element_request=request,
                 answer_consumer=answer_consumer)
-
-
-def _run_check_with_ledger(args: 'Namespace') -> None:
-    """``reveal PATH --check``: run check under the flag ledger, as ``reveal check PATH`` is.
-
-    This route called run_check with no ledger, so a flag check never reads was dropped
-    without a note: ``reveal f.py --outline --check`` printed exactly what ``--check``
-    alone prints, and ``--help`` taught it as "Outline with quality checks" (BACK-1606).
-    It takes the formats ``reveal check`` takes: ``--format typed`` printed text (BACK-1644).
-    """
-    from ...cli.commands.check import run_check
-    from ..invocation import COMMANDS, retirement_note
-    if not getattr(args, 'stdin', False):
-        retirement_note('flag:--check')
-    require_supported_format(args, COMMANDS['check'].formats, 'reveal --check')
-    if ledger_of(args) is not None or not isinstance(args, Namespace):
-        run_check(args)
-        return
-    ledger = FlagLedger(args, view='--check')
-    args = ledger.track(args)
-    mark(args, 'check')  # the flag that chose this route
-    try:
-        with ledger.dispatching(''):
-            run_check(args)
-        ledger.complete = True
-    finally:
-        if ledger.complete:
-            ledger.report()
 
 
 # The main-parser inputs every element view reads beside the global options and the element declarations (the S3b-1
@@ -627,38 +596,8 @@ _ELEMENT_READS = frozenset({'fallback', 'respect_gitignore', 'stdin'})
 _ELEMENT_EXEMPT_GLOBALS = frozenset({'max_items', 'max_snippet_chars', 'breadcrumbs'})
 
 
-# A directory's --type that names a file type filters the listing by extension; any other value is an AST kind.
-_DIR_TYPE_TO_EXT = {
-    'python': 'py', 'py': 'py',
-    'markdown': 'md,markdown', 'md': 'md,markdown',
-    'yaml': 'yaml,yml', 'yml': 'yaml,yml',
-    'json': 'json', 'toml': 'toml', 'ini': 'ini', 'cfg': 'cfg',
-    'sql': 'sql', 'sh': 'sh', 'bash': 'sh',
-    'typescript': 'ts,tsx', 'ts': 'ts,tsx',
-    'javascript': 'js,jsx', 'js': 'js,jsx',
-    'html': 'html,htm', 'css': 'css',
-    'rust': 'rs', 'go': 'go', 'java': 'java', 'kotlin': 'kt',
-    'ruby': 'rb', 'php': 'php',
-}
 # The fields a directory listing sorts by (tree_view); a leading '-' sorts descending, as on every noun.
 DIR_SORT_FIELDS = ('name', 'size', 'mtime', 'modified')
-
-
-def _path_read_view(path: Path, args: 'Namespace') -> str:
-    """Which answer a path read gives, decided as the routes below decide it: ``ast`` (the --name/--sort/--type
-    convenience query), ``grep``, ``meta``, ``files``, ``tree`` (directories) or ``file`` (the file view, an element)."""
-    if getattr(args, 'meta', False) and path.is_dir():
-        return 'meta'
-    if getattr(args, 'grep', None):
-        return 'grep'
-    if path.is_dir():
-        kind = getattr(args, 'type', None)
-        if getattr(args, 'name', None) or (kind and (kind.lower() not in _DIR_TYPE_TO_EXT or getattr(args, 'ext', None))):
-            return 'ast'
-        return 'files' if getattr(args, 'files', False) else 'tree'
-    if getattr(args, 'name', None) or getattr(args, 'sort', None) or getattr(args, 'type', None):
-        return 'ast'
-    return 'file'
 
 
 def _listing_sort(args: 'Namespace') -> 'tuple[Optional[str], bool]':
@@ -674,21 +613,17 @@ def _listing_sort(args: 'Namespace') -> 'tuple[Optional[str], bool]':
 
 def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', request=None) -> None:
     """A path read refuses a control its answer never reads, exit 2 before any file is read, naming what does work
-    there, as every noun does (COMMAND_MODEL Applicability; BACK-3041, BACK-3046): two selectors of the answer, a flag
-    ``path_reads.PATH_READERS`` says this answer does not read, and a directory sort field the listing does not know.
+    there, as every noun does (COMMAND_MODEL Applicability; BACK-3041, BACK-3046, BACK-3191): two selectors of the
+    answer, an option ``path_reads`` does not declare read by it, and a directory sort field the listing does not know.
     It used to print 'has no effect' and exit 0, which an agent reading the exit code never saw."""
-    from .path_reads import VIEW_NAMES, selected_answers, target_of, unread_by_path_read
-    selected = selected_answers(path.is_dir(), args)
-    if len(selected) > 1:
-        _refuse(path_str, args, [f"Error: {selected[0]} and {selected[1]} each select the answer: give one of them"])
-    view = _path_read_view(path, args)
+    picked = selected_answers(path, args)
+    view = next(iter(picked), 'tree' if path.is_dir() else 'file')
     element = _parse_file_line_syntax(path_str)[1] or getattr(args, 'element', None)
-    target = target_of(path, view, element, args, request)
-    unread = unread_by_path_read(target, args, _parser_defaults())
-    if unread is not None:
-        dest, reader = unread
-        _refuse(path_str, args, [f"Error: {typed_spelling(dest, '--' + dest.replace('_', '-'))} is not read by "
-                                 f"{VIEW_NAMES[target.view]}: {reader.instead(target, shlex.quote(path_str))}"])
+    reason = two_answers(picked) or unread_option(target_of(path, view, element, args, request), args, shlex.quote(path_str))
+    if reason:
+        _refuse(path_str, args, [f'Error: {reason}'])
+    if view in NGINX_REPORTS:
+        require_supported_format(args, DEFAULT_OUTPUT_FORMATS if view in JSON_REPORTS else ('text',), VIEW_NAMES[view])
     sort = getattr(args, 'sort', None)
     if view in ('tree', 'files') and sort and sort.lstrip('-') not in DIR_SORT_FIELDS:
         _refuse(path_str, args, [f"Error: {VIEW_NAMES[view]} sorts by {', '.join(DIR_SORT_FIELDS[:3])} (--sort=-FIELD for "
@@ -801,34 +736,42 @@ def _mark_element_controls(args: 'Namespace', request) -> None:
     mark(args, *(dest for dest in dests if peek(args, dest) is not None), *(('outline',) if peek(args, 'outline') else ()))
 
 
-def _mark_uncapped_all(args: 'Namespace', path: Path, element_from_path: Optional[str]) -> None:
-    """``--all`` on a directory listing or an element has no capped list to lift: the answer is already every row, so it
-    answers silently, as on a noun whose answer has no cap (COMMAND_MODEL "Applicability", BACK-3046)."""
-    if path.is_dir() or element_from_path or getattr(args, 'element', None):
-        mark(args, 'all')
-
-
-# The flags that turn the file view into a whole-file answer: an ast:// query or a text search.
-_WHOLE_FILE_FLAGS = (('grep', '--grep'), ('name', '--name'), ('type', '--type'), ('sort', '--sort'))
-
-
-def _reject_unread_element(path: Path, path_str: str, element: Optional[str], args: 'Namespace') -> None:
+def _reject_unread_element(path: Path, path_str: str, line: Optional[str], name: Optional[str], args: 'Namespace') -> None:
     """A positional element the chosen view never reads is an invalid request (D6 exit 2).
 
     ``reveal DIR NAME`` printed the tree and ``reveal FILE NAME --grep X`` (or ``--name``, ``--type``,
-    ``--sort``) answered for the whole file, exit 0, without a word (BACK-2522). Runs on the untracked
-    args, before the flag ledger: reading a flag here is not applying it."""
+    ``--sort``) answered for the whole file, exit 0, without a word (BACK-2522); ``reveal FILE:7 NAME`` answered the line
+    (BACK-3191). Runs on the untracked args, before the flag ledger: reading a flag here is not applying it."""
+    element = line or name
     if not element:
         return
+    if line and name:
+        _refuse(path_str, args, [f"Error: '{line}' and '{name}' both name what to extract from {to_posix(path)}; give one of them"])
     if path.is_dir():
         _refuse(path_str, args, [f"Error: {path_str} is a directory; it has no element '{element}'",
                                  f"Hint: name a file (reveal {shlex.quote(path_str.rstrip('/') + '/')}FILE {shlex.quote(element)}) or filter by name "
                                  f"(reveal {shlex.quote(path_str)} --name {shlex.quote(element)})"])
-    flag = next((typed_spelling(dest, spelling) for dest, spelling in _WHOLE_FILE_FLAGS
-                 if getattr(args, dest, None)), None)
+    flag = next(iter(selected_answers(path, args).values()), None)
     if flag:
         _refuse(path_str, args, [f"Error: {flag} answers for the whole of {path_str}; it does not select '{element}'",
                                  f"Hint: drop '{element}' to search or query the file, or drop {flag} to show '{element}'"])
+
+
+def refuse_beside_mode(args: 'Namespace', dest: str) -> None:
+    """A mode that answers beside the path reads (``path_reads.MODES``) refuses a second answer, an option it does not
+    read and a format it does not print, as they do; it used to answer and note them, exit 0 (BACK-3191)."""
+    from .declared import refuse_mode
+    if dest not in MODES or not isinstance(args, Namespace):
+        return
+    path_str = getattr(args, 'path', None) or '.'
+    path = Path(path_str)
+    reason = two_answers(selected_answers(path, args)) or unread_option(target_of(path, dest, args=args), args,
+                                                                         shlex.quote(path_str))
+    if reason:
+        refuse_mode(path_str, f'Error: {reason}', args)
+    unsupported = unsupported_format(args, ('text',), MODES[dest])
+    if unsupported:
+        refuse_mode(path_str, unsupported, args)
 
 
 def handle_file_or_directory(path_str: str, args: 'Namespace', *, answer_consumer=None) -> None:
@@ -880,8 +823,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
     request = _element_request(path_str, args)
 
     if getattr(args, 'check', False):
-        _run_check_with_ledger(args)
-        return
+        retirement_note('flag:--check')  # reveal check PATH
 
     _guard_hotspots_flag(args, path_str)
     _guard_nginx_flags(args, path_str)
@@ -889,7 +831,6 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
     _guard_cpanel_flags(args)
     _guard_letsencrypt_flags(args)
     _guard_autossl_flags(args)
-    _guard_related_flags(args, path_str)
 
     path, element_from_path = _parse_file_line_syntax(path_str)
     _validate_path_exists(path, path_str, getattr(args, 'element', None), args=args)
@@ -897,7 +838,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
     if not path.is_dir() and not path.is_file():
         # D6: a path that is neither (a named pipe, a socket) is an invalid resource, 2, not the findings code 1.
         _refuse(path_str, args, [f"Error: {path_str} is neither file nor directory"])
-    _reject_unread_element(path, path_str, element_from_path or getattr(args, 'element', None), args)
+    _reject_unread_element(path, path_str, element_from_path, getattr(args, 'element', None), args)
     _refuse_path_read_verbose(path, path_str, element_from_path or getattr(args, 'element', None), args)
     _refuse_unread_path_controls(path, path_str, args, request)
 
@@ -909,7 +850,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
         ledger = FlagLedger(args, view='a directory listing' if path.is_dir() else 'the file view')
         args = ledger.track(args)
         _mark_element_controls(args, request)
-        _mark_uncapped_all(args, path, element_from_path)
+        mark(args, 'all', 'asc')  # satisfied, silently: an answer already every row (BACK-3046), a sort already ascending
     try:
         with ledger.dispatching('') if ledger is not None else nullcontext():
             if path.is_dir():
