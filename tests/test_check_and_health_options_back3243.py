@@ -88,7 +88,9 @@ def tree(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def every_hint(monkeypatch):
-    """A hint shown once ever is shown each time: whether --breadcrumbs is read shows in the answer."""
+    """A hint shown once ever is shown each time, and only when --breadcrumbs asks: whether it is read shows in the
+    answer, whatever the user's own configuration says."""
+    monkeypatch.setenv('REVEAL_BREADCRUMBS', 'off')
     from reveal.utils import breadcrumbs
     monkeypatch.setattr(breadcrumbs, '_show_hint_once', lambda hint, lines: [breadcrumbs._emit(line) for line in lines] or True)
     monkeypatch.setattr(breadcrumbs, '_show_breadcrumb_hint_once', lambda: None)
