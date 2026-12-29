@@ -226,19 +226,3 @@ class RevealAdapter(ResourceAdapter):
         """Get current configuration (backward compatibility)."""
         from .config import get_config
         return get_config(self.reveal_root)
-
-    def _format_metadata_section(self, meta: Dict[str, Any]) -> List[str]:
-        """Format metadata/overview section (backward compatibility)."""
-        return formatting.format_metadata_section(meta)
-
-    def _format_sources_section(self, sources: Dict[str, Any]) -> List[str]:
-        """Format configuration sources section (backward compatibility)."""
-        return formatting.format_sources_section(sources)
-
-    def _format_active_config_section(self, active: Dict[str, Any]) -> List[str]:
-        """Format active configuration section (backward compatibility)."""
-        return formatting.format_active_config_section(active)
-
-    def _format_config_output(self, structure: Dict[str, Any]) -> str:
-        """Format configuration structure for text display (backward compatibility)."""
-        return formatting.format_config_output(structure)

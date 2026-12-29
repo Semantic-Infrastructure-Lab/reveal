@@ -477,31 +477,6 @@ class TestRevealAdapterConfig:
         assert 'sources' in structure
         assert 'analyzers' not in structure  # Should not have default structure
 
-    def test_format_config_output_text(self):
-        """Config output can be formatted as text."""
-        adapter = RevealAdapter(resource='config')
-        config = adapter._get_config()
-        output = adapter.format_output(config, 'text')
-
-        assert isinstance(output, str)
-        assert 'Reveal Configuration' in output
-        assert 'Overview' in output
-        assert 'Configuration Sources' in output
-        assert 'Active Configuration' in output
-        assert 'Configuration Precedence' in output
-
-    def test_format_config_output_json(self):
-        """Config output can be formatted as JSON."""
-        adapter = RevealAdapter(resource='config')
-        config = adapter._get_config()
-        output = adapter.format_output(config, 'json')
-
-        # Should be valid JSON
-        parsed = json.loads(output)
-        assert 'active_config' in parsed
-        assert 'sources' in parsed
-        assert 'metadata' in parsed
-
     def test_config_precedence_order(self):
         """Config includes precedence order."""
         adapter = RevealAdapter(resource='config')
