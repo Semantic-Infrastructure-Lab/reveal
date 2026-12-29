@@ -181,7 +181,7 @@ shapes:
   dir_ast_or_file_ast:
     verbose:
       review: forwarded
-      see: "reveal <path> --name/--type/--sort forwards into handle_uri(_build_ast_query_from_flags(...))
+      see: "reveal <path> --name/--type/--sort binds the ast noun's controls (_answer_query)
         exactly like a URI invocation -- see tests/flag_routing_matrix.yaml's `ast` adapter row
         for the honored/not-applicable verdict per flag; nothing new to classify here."
     all:

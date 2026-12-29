@@ -14,10 +14,8 @@ from argparse import Namespace
 from contextlib import nullcontext
 from typing import Any, Callable, NoReturn, Optional
 
-# Module-level imports so callers can mock reveal.cli.routing.file.handle_uri
-# and reveal.cli.routing.file.handle_file in tests.
-from .uri import handle_uri  # noqa: E402
-from .declared import PathReadRefused, invalid_path_read, is_path_read, path_read_refusal  # noqa: E402
+# A module-level import so callers can mock reveal.cli.routing.file.handle_file in tests.
+from .declared import PathReadRefused, invalid_path_read, is_path_read, path_read_refusal, run_declared_controls  # noqa: E402
 from .formats import (  # noqa: E402
     DEFAULT_OUTPUT_FORMATS, reject_unhonored_also_json, require_supported_format, unsupported_format,
 )
@@ -25,13 +23,13 @@ from ...file_handler import handle_file  # noqa: E402
 from .grep import handle_grep, handle_grep_directory
 from .ledger import FlagLedger, ledger_of, mark, peek  # noqa: E402
 from .path_reads import (  # noqa: E402
-    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, language_extensions, selected_answers, target_of, two_answers, unread_option,
+    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, selected_answers, target_of, two_answers, two_languages, unread_option,
 )
 from ..defaults import _parser_defaults  # noqa: E402
-from ..invocation import internal_request, retirement_note, typed_spelling  # noqa: E402
+from ..invocation import retirement_note, typed_spelling  # noqa: E402
 from ...utils.json_utils import json_answer, print_json_result  # noqa: E402
 from ...utils.path_utils import to_posix  # noqa: E402
-from ...registry import get_markdown_extensions  # noqa: E402
+from ...registry import get_markdown_extensions, language_extensions  # noqa: E402
 
 
 def _parse_file_line_syntax(path_str: str) -> tuple[Path, Optional[str]]:
@@ -209,23 +207,28 @@ def _parse_ext_arg(ext_arg: Optional[str]) -> Optional[list]:
     return [e.strip().lower().lstrip('.') for e in ext_arg.split(',') if e.strip()]
 
 
-def _build_ast_query_from_flags(path: Path, args: 'Namespace') -> str:
-    """Build AST query URI from convenience flags."""
-    query_params = []
-    if getattr(args, 'name', None):
-        query_params.append(f"name~={args.name}")
-    if getattr(args, 'type', None):
-        query_params.append(f"kind={args.type}")  # the canonical AST kind (BACK-2654: type is its legacy word)
-    if getattr(args, 'sort', None):
-        sort_field = args.sort
-        if getattr(args, 'desc', False) and not sort_field.startswith('-'):
-            sort_field = f"-{sort_field}"
-        query_params.append(f"sort={sort_field}")
-    if getattr(args, 'limit', None) is not None:  # ast's own row cap: reveal FILE --sort=-complexity --limit 5 (BACK-3041)
-        query_params.append(f"limit={args.limit}")
+def _answer_query(path: Path, args: 'Namespace', answer_consumer=None) -> None:
+    """--name, --type KIND, --sort, --limit and --ext as the ast noun's own typed controls: the request ``reveal ast PATH
+    --where 'name~=X' --kind K`` binds. A query string split a pattern at ``&`` and a path at ``?`` (BACK-3434)."""
+    extensions = _query_extensions(args)
+    kind = None if extensions and not getattr(args, 'ext', None) else getattr(args, 'type', None)  # --type LANGUAGE
+    sort = getattr(args, 'sort', None)
+    if sort and getattr(args, 'desc', False) and not sort.startswith('-'):
+        sort = f'-{sort}'
+    where = [f'name~={args.name}'] if getattr(args, 'name', None) else []
+    if extensions:
+        where.append(rf"file~=(?i:\.({'|'.join(map(re.escape, extensions))}))$")
+    given = {'where': (where or None, '--name' if getattr(args, 'name', None) else '--ext'), 'kind': (kind, '--type'),
+             'sort': (sort, '--sort'), 'limit': (getattr(args, 'limit', None), '--limit')}
+    given = {name: pair for name, pair in given.items() if pair[0] is not None}
+    run_declared_controls('ast', to_posix(path), args, {name: value for name, (value, _) in given.items()},
+                          {name: flag for name, (_, flag) in given.items()}, answer_consumer=answer_consumer)
 
-    query_string = '&'.join(query_params)
-    return f"ast://{to_posix(path)}?{query_string}"
+
+def _query_extensions(args: 'Namespace') -> Optional[list]:
+    """The extensions a request keeps, from --ext or --type LANGUAGE; None for every file."""
+    given = _parse_ext_arg(getattr(args, 'ext', None))
+    return given or language_extensions(getattr(args, 'type', None) or '') or None
 
 
 def _guard_hotspots_flag(args: 'Namespace', path_str: str) -> None:
@@ -310,23 +313,9 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     #      filter the directory listing to files of that language/format.
     #   2. AST node-type filter (--type class, --type function) — user wants to
     #      search for AST nodes of that type across the directory.
-    # Distinguish by checking against known file-type names. If the value
-    # matches a known file type, translate to extensions and fall through to
-    # the directory display. Otherwise, route to the AST handler as before.
-    type_from_args = getattr(args, 'type', None)
-    ext_from_args = getattr(args, 'ext', None)
-    if type_from_args and not getattr(args, 'name', None):
-        mapped = language_extensions(type_from_args)
-        if mapped and not ext_from_args:
-            ext_from_args = mapped  # treat as file-type filter; fall through
-        else:
-            # AST node-type filter (class, function, etc.) or --ext already set
-            with internal_request():
-                handle_uri(_build_ast_query_from_flags(path, args), args.element, args, answer_consumer=answer_consumer)
-            return
-    elif getattr(args, 'name', None):
-        with internal_request():
-            handle_uri(_build_ast_query_from_flags(path, args), args.element, args, answer_consumer=answer_consumer)
+    # selected_answers decides which, by the languages the registry knows.
+    if 'ast' in selected_answers(path, args):
+        _answer_query(path, args, answer_consumer)
         return
     # BACK-1203: --max-items/--max-snippet-chars have no analog on a bare
     # directory listing (a recursive tree, not a flat result list) — the
@@ -341,7 +330,7 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     require_supported_format(args, DEFAULT_OUTPUT_FORMATS, 'a directory listing')
     reject_unhonored_also_json(args, 'a directory listing')
     sort_by, descending = _listing_sort(args)
-    include_extensions = _parse_ext_arg(ext_from_args)
+    include_extensions = _query_extensions(args)
     output_format = getattr(args, 'format', 'text')
     listing = dict(respect_gitignore=args.respect_gitignore, exclude_patterns=args.exclude, sort_by=sort_by,
                    include_extensions=include_extensions, max_entries=args.max_entries)
@@ -572,8 +561,7 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
         handle_grep(to_posix(path), args.grep, args, answer_consumer=answer_consumer)
         return
     if getattr(args, 'name', None) or getattr(args, 'sort', None) or getattr(args, 'type', None):
-        with internal_request():
-            handle_uri(_build_ast_query_from_flags(path, args), args.element, args, answer_consumer=answer_consumer)
+        _answer_query(path, args, answer_consumer)
         return
 
     if args.meta:
@@ -619,7 +607,7 @@ def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', r
     picked = selected_answers(path, args)
     view = next(iter(picked), 'tree' if path.is_dir() else 'file')
     element = _parse_file_line_syntax(path_str)[1] or getattr(args, 'element', None)
-    reason = two_answers(picked) or unread_option(target_of(path, view, element, args, request), args, shlex.quote(path_str))
+    reason = two_answers(picked) or two_languages(path, args) or unread_option(target_of(path, view, element, args, request), args, shlex.quote(path_str))
     if reason:
         _refuse(path_str, args, [f'Error: {reason}'])
     if view in NGINX_REPORTS:

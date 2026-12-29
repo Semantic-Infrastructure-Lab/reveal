@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Union
 
-from ...registry import get_markdown_extensions
+from ...registry import get_markdown_extensions, language_extensions
 from ..defaults import _option_names, _parser_defaults
 from ..invocation import typed_spelling
 
@@ -336,7 +336,7 @@ def selected_answers(path: Path, args) -> Dict[str, str]:
             continue
         if dest in REPORTS and (is_dir or not _reports_on(dest, path)):
             continue
-        if is_dir and dest == 'type' and lists_language(value, args):
+        if is_dir and dest == 'type' and language_extensions(value):
             continue
         picked.setdefault(view, typed_spelling(dest, '--' + dest.replace('_', '-')))
     return picked
@@ -348,24 +348,9 @@ def two_answers(picked: Dict[str, str]) -> Optional[str]:
     return f'{options[0]} and {options[1]} each select the answer: give one of them' if len(options) > 1 else None
 
 
-# A directory's --type that names a file type filters the listing by extension; any other value is an AST kind.
-_DIR_TYPE_TO_EXT = {
-    'python': 'py', 'py': 'py',
-    'markdown': 'md,markdown', 'md': 'md,markdown',
-    'yaml': 'yaml,yml', 'yml': 'yaml,yml',
-    'json': 'json', 'toml': 'toml', 'ini': 'ini', 'cfg': 'cfg',
-    'sql': 'sql', 'sh': 'sh', 'bash': 'sh',
-    'typescript': 'ts,tsx', 'ts': 'ts,tsx',
-    'javascript': 'js,jsx', 'js': 'js,jsx',
-    'html': 'html,htm', 'css': 'css',
-    'rust': 'rs', 'go': 'go', 'java': 'java', 'kotlin': 'kt',
-    'ruby': 'rb', 'php': 'php',
-}
-
-
-def language_extensions(word: str) -> Optional[str]:
-    return _DIR_TYPE_TO_EXT.get(word.lower())
-
-
-def lists_language(word: str, args) -> bool:
-    return language_extensions(word) is not None and not getattr(args, 'ext', None)
+def two_languages(path: Path, args) -> Optional[str]:
+    """The refusal of --type LANGUAGE beside --ext, which says the same thing (R9), or None."""
+    word, ext = getattr(args, 'type', None), getattr(args, 'ext', None)
+    if not (path.is_dir() and word and ext and language_extensions(word)):
+        return None
+    return f'--type {word} and --ext {ext} each say which files: give one of them'

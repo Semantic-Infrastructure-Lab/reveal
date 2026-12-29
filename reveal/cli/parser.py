@@ -410,7 +410,7 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
     add_exclude_argument(parser, help='Exclude files/directories matching pattern (e.g., --exclude "*.log" --exclude "tmp/")')
     parser.add_argument('--ext', type=comma_list, metavar='EXTS',
                         help='Filter to files with these extensions, comma-separated (e.g., --ext md or --ext py,md). '
-                             'Works on directory trees and --stdin pipelines.')
+                             'Works on directory trees, --files, --grep, --name and --type KIND, and --stdin pipelines.')
     parser.add_argument('--files', action='store_true',
                         help='Flat file list with timestamps sorted by mtime — replaces find|sort. '
                              'Combine with --ext to filter by type, --sort name/size/mtime, --desc.')
@@ -484,7 +484,8 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--asc', action='store_true',
                         help='Sort ascending (use with --files to reverse its default newest-first order)')
     parser.add_argument('--type', type=str, metavar='TYPE',
-                        help='Filter by element type (function, class, method, etc.)')
+                        help='Filter by element kind (function, class, method, etc.); on a directory, a language (python, typescript, '
+                             'cpp, ... or an extension reveal reads) lists its files instead')
     parser.add_argument('--all', action='store_true',
                         help='Show all results (no limit, e.g., reveal claude:// --all; on a file, lifts the '
                              '500-per-category outline cap)')

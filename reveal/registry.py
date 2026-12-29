@@ -778,6 +778,22 @@ def display_name_for_extension(ext: str) -> str:
     return LANGUAGE_DISPLAY_NAMES.get(lang, lang.capitalize())
 
 
+def language_extensions(word: str) -> list:
+    """Every extension, without its dot, of the language *word* names: by an extension reveal reads (``ts``, ``mts``), by
+    its display name (``TypeScript``, ``C#``) or by its grammar's (``csharp``, ``bash``), in any case; empty when it
+    names none. ``--type LANGUAGE`` on a directory reads it (BACK-3432: a hand table knew 21 words)."""
+    analyzers = get_all_analyzers()
+    names = {ext: display_name_for_extension(ext) or (analyzers[ext]['name'] if ext in analyzers else '')
+             for ext in {*analyzers, *fallback_languages()} if ext.startswith('.')}
+    wanted = word.lower().lstrip('.')
+    if f'.{wanted}' in names:
+        named = {names[f'.{wanted}']}
+    else:
+        named = ({name for name in names.values() if name.lower() == wanted}
+                 or {name for ext, name in names.items() if language_for_extension(ext) == wanted})
+    return sorted(ext[1:] for ext, name in names.items() if name in named)
+
+
 def _drop_extension_caches() -> None:
     """Forget the cached extension sets: the registry they are derived from changed."""
     get_code_extensions.cache_clear()

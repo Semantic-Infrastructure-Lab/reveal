@@ -30,7 +30,6 @@ from reveal.cli.routing import (
     _render_dir_meta_text,
     _show_directory_meta,
     _parse_ext_arg,
-    _build_ast_query_from_flags,
     _guard_hotspots_flag,
     _guard_nginx_flags,
     _guard_ssl_flags,
@@ -880,22 +879,6 @@ class TestParseExtArg:
         assert _parse_ext_arg('.py,.md') == ['py', 'md']
 
 
-# ─── _build_ast_query_from_flags ─────────────────────────────────────────────
-
-class TestBuildAstQueryFromFlags:
-    def test_desc_sort_prepends_dash(self):
-        """Cover line 577: --desc flag prepends - to sort field."""
-        args = _args(name=None, type=None, sort='name', desc=True)
-        result = _build_ast_query_from_flags(Path('app.py'), args)
-        assert 'sort=-name' in result
-
-    def test_name_and_type_combined(self):
-        args = _args(name='foo', type='function', sort=None, desc=False)
-        result = _build_ast_query_from_flags(Path('app.py'), args)
-        assert 'name~=foo' in result
-        assert 'kind=function' in result  # the canonical AST kind; type is its legacy word (BACK-2654)
-
-
 # ─── _guard_nginx_flags ───────────────────────────────────────────────────────
 
 class TestGuardNginxFlags:
@@ -1647,27 +1630,6 @@ class TestHandleDirectoryPath:
             mock_fl.assert_called_once()
         captured = capsys.readouterr()
         assert 'file list output' in captured.out
-
-
-# ─── _handle_file_path — name/sort/type flag → handle_uri (lines 697-698) ──
-
-class TestHandleFilePathNameFlag:
-    def test_name_flag_routes_to_handle_uri(self, tmp_path):
-        """Cover lines 697-698: args.name set → _build_ast_query_from_flags + handle_uri."""
-        from reveal.cli.routing import _handle_file_path
-
-        f = tmp_path / 'app.py'
-        f.write_text('def foo(): pass\n')
-        args = _args(name='foo', sort=None, type=None, element=None,
-                     section=None, meta=False, format='text',
-                     respect_gitignore=True, exclude=[], depth=3,
-                     max_entries=100, fast=False, asc=False, desc=False,
-                     ext=None, dir_limit=0)
-
-        with patch('reveal.cli.routing.file.handle_uri') as mock_handle_uri:
-            with patch('reveal.cli.routing.file._build_ast_query_from_flags', return_value='ast://app.py?name~=foo'):
-                _handle_file_path(f, None, args)
-                mock_handle_uri.assert_called_once()
 
 
 # ─── _handle_file_path — section on markdown file (line 703) ─────────────────
