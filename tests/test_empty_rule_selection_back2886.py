@@ -1,4 +1,5 @@
-"""An empty --select is refused, never read as "every rule" (BACK-2886)."""
+"""An empty --select is refused, never read as "every rule" (BACK-2886), and an empty --ignore with it: every blank value
+is (BACK-3241, ruled in BACK-3514)."""
 
 import pytest
 
@@ -23,11 +24,11 @@ def test_empty_select_exits_2(source, form, value):
     assert 'names no rule' in result.stderr
 
 
-def test_empty_ignore_still_ignores_nothing(source):
-    plain = _run_reveal_direct('check', source)
-    empty = _run_reveal_direct('check', source, '--ignore=')
-    assert (empty.returncode, empty.stdout) == (plain.returncode, plain.stdout)
-    assert 'B001' in empty.stdout
+@pytest.mark.parametrize('value', [',', '', ' , '])
+def test_empty_ignore_exits_2(source, value):
+    empty = _run_reveal_direct('check', source, f'--ignore={value}')
+    assert (empty.returncode, empty.stdout) == (2, '') and 'names no rule' in empty.stderr
+    assert 'B001' in _run_reveal_direct('check', source).stdout
 
 
 def test_a_real_selection_still_runs(source):
@@ -39,3 +40,4 @@ def test_mcp_refuses_a_selection_of_nothing_and_keeps_its_default(source):
     refused = str(mcp_server.reveal_check(source, select=','))
     assert 'names no rule' in refused and 'B001' not in refused
     assert 'B001' in mcp_server.reveal_check(source)
+    assert 'names no rule' in str(mcp_server.reveal_check(source, ignore=','))

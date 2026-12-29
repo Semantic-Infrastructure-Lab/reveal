@@ -51,7 +51,6 @@ CELLS = {
     ('*', 'fields'): 'a text answer says to add --format json',
     ('extract', 'canonical_only'): 'no site here is marked canonical',
     ('markdown', 'frontmatter'): 'the text answer says to add --format json',
-    ('reveal-check', 'severity'): 'ruled as kept with --check (R8), though the self-check reads no severity',
 }
 # A valid value that changes these files, where option_cells' does not.
 VALUES = {'exclude': '*.py', 'ext': 'md', 'related_depth': '2', 'related_limit': '1', 'log_path': 'n.log', 'depth': '1',
@@ -104,7 +103,7 @@ def _cells(given):
 
 def _allowed(answer, dest, verdict):
     if verdict == 'noted':
-        return dest in NOTED or (answer, dest) == ('reveal-check', 'severity')
+        return dest in NOTED
     return verdict != 'same' or dest in SATISFIED or dest in NOTED or (answer, dest) in CELLS or ('*', dest) in CELLS
 
 

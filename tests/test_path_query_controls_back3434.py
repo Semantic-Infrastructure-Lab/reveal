@@ -74,6 +74,16 @@ def test_a_language_beside_a_name_keeps_its_files(tree):
     assert {name for name, _ in _rows(tree, '.', '--name', 'alpha', '--type', 'typescript')} == {'b.ts', 'c.mts'}
 
 
+@pytest.mark.parametrize('words,said', [
+    (['--name', 'alpha', '--ext', 'ts,mts'], 'name~=alpha AND --ext ts,mts'), (['--ext', '.py', '--type', 'function'], '--ext .py AND kind==function'),
+    (['--name', 'alpha', '--type', 'typescript'], 'name~=alpha AND --type typescript'), (['--name', 'alpha'], 'name~=alpha'),
+    (['--name', 'zz', '--ext', 'py'], 'name~=zz AND --ext py')], ids=str)
+def test_the_answer_echoes_the_files_as_they_were_asked_for(tree, words, said):
+    """It said ``file~=(?i:\\.(py))$``, and on no match that 'file' is not a filter key."""
+    run = _run_reveal_in(tree, '.', *words)
+    assert run.returncode == 0 and f'Filter: {said}\n' in run.stdout and 'not a recognized filter' not in run.stdout
+
+
 @pytest.fixture(scope='module')
 def one_of_each(tmp_path_factory):
     root = tmp_path_factory.mktemp('languages')

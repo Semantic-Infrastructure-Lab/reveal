@@ -136,6 +136,30 @@ def test_an_element_beside_a_list_is_an_invalid_request(files):
     assert (run.returncode, run.stdout) == (2, '') and "'f'" in run.stderr
 
 
+@pytest.mark.parametrize('command', [['--stdin'], ['--stdin', '--format', 'json'], ['check', '--stdin'], ['check', '--stdin', '--format', 'json']],
+                         ids=' '.join)
+def test_a_file_reveal_does_not_read_is_passed_over(files, command):
+    """An added image in ``git diff --name-only`` fails no list (BACK-3240, BACK-3514); the JSON list had an exit-2 entry."""
+    (files / 'logo.png').write_bytes(b'\x89PNG\x00\x00')
+    run = _run_reveal_in(files, *command, stdin='logo.png\nr.md\n')
+    assert run.returncode == 0 and 'logo.png is not a file reveal reads, skipping' in run.stderr
+    if 'json' in command:
+        document = json.loads(run.stdout)
+        assert [entry.get('request') or entry['file'] for entry in document.get('results') or document['files']] == ['r.md']
+        assert [entry['code'] for entry in document['meta']['warnings']] == ['input_skipped']
+
+
+def test_a_line_whose_configuration_is_wrong_fails_as_it_does_alone(tmp_path):
+    (tmp_path / 'bad').mkdir()
+    (tmp_path / 'bad' / '.reveal.yaml').write_text('display:\n  breadcrumbs: maybe\n', encoding='utf-8')
+    for name in ('bad/a.py', 'ok.py'):
+        (tmp_path / name).write_text('def f():\n    return 1\n', encoding='utf-8')
+    alone = _run_reveal_in(tmp_path, 'bad/a.py')
+    listed = _run_reveal_in(tmp_path, '--stdin', stdin='bad/a.py\nok.py\n')
+    assert (alone.returncode, listed.returncode) == (2, 2) and 'ok.py' in listed.stdout and 'breadcrumbs' in alone.stderr
+    assert alone.stderr.strip().splitlines()[0] in listed.stderr
+
+
 @pytest.mark.parametrize('format_words', [[], ['--format', 'json']], ids=['text', 'json'])
 def test_a_missing_path_and_a_directory_are_passed_over(files, format_words):
     """Not the direct request's exit 2: ``git diff --name-only`` lists deleted files (BACK-1426)."""

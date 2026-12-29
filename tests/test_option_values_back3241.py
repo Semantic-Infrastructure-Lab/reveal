@@ -6,7 +6,7 @@ BACK-3246).
 parser and the declared nouns refused some of these, each by its own list.
 
 Every value option of every parser is tried, from the parser's own actions, so a new option or command is covered without
-being listed. ``WAITING`` holds the cells a ruling has not settled; it must stay true, so a settled cell leaves it.
+being listed.
 A rule selection is not a setting: ``--select`` and ``--ignore`` given again add to it, as ``--exclude`` does (R1).
 """
 import json
@@ -21,11 +21,6 @@ from reveal.cli.parser import create_argument_parser
 
 pytestmark = [pytest.mark.cli, pytest.mark.expects_refusal]  # a retired option's row may answer first
 
-# (command, option, what is given) -> why it answers. '*' is every command.
-WAITING = {
-    # 0.136 published "an empty --ignore still ignores nothing" (BACK-2886).
-    ('*', '--ignore', 'empty'): 'BACK-2886', ('*', '--ignore', 'space'): 'BACK-2886',
-}
 # What each command is given to read, one request per kind of file the main parser's options are for.
 TARGETS = {'main': [['a.py'], ['r.md'], ['n.conf'], ['.']], 'check': [['check', '.']], 'health': [['health', 'n.conf']]}
 NOUNS = sorted(name for name, spec in COMMANDS.items() if spec.declared_adapter and name not in ('diff', 'help'))
@@ -64,25 +59,17 @@ def tree(tmp_path_factory):
     return root
 
 
-def _waits(command, option, given):
-    return WAITING.get((command, option, given)) or WAITING.get(('*', option, given))
-
-
 @pytest.mark.parametrize('command,option,given,words', _params(TARGETS))
 def test_a_blank_or_second_value_is_refused(tree, command, option, given, words):
     exits = {' '.join(request): _run_reveal_in(tree, *request, *words).returncode for request in TARGETS[command]}
-    if _waits(command, option, given):
-        assert 0 in exits.values() or 1 in exits.values(), f'{words} is refused now: take it out of WAITING'
-    else:
-        assert set(exits.values()) == {2}, exits
+    assert set(exits.values()) == {2}, exits
 
 
 @pytest.mark.parametrize('command,option,given,words', _params(NOUNS))
 def test_a_declared_noun_refuses_it_too(tree, command, option, given, words):
     """The nouns' binder refused all but one of these before, in its own words: the rule is the same on every command."""
-    if not _waits(command, option, given):
-        run = _run_reveal_in(tree, command, '.', *words)
-        assert run.returncode == 2, (run.returncode, run.stdout[:200])
+    run = _run_reveal_in(tree, command, '.', *words)
+    assert run.returncode == 2, (run.returncode, run.stdout[:200])
 
 
 @pytest.mark.parametrize('command', NOT_RUN)
@@ -93,7 +80,7 @@ def test_a_command_not_run_here_has_the_same_parser_rule(command, capsys):
     for one in parsers:
         required = ['x' for action in one._actions if not action.option_strings and action.nargs is None and one is not parser]
         for spelling, action in options(one):
-            if takes_value(action) and not _waits(command, spelling, 'empty'):
+            if takes_value(action):
                 tried += 1
                 with pytest.raises(SystemExit) as refused:
                     one.parse_args([*required, f'{spelling}='])
@@ -118,7 +105,6 @@ def _found(tree, *words):
 @pytest.mark.parametrize('repeated,joined', [
     (['--select', 'B', '--select', 'S'], ['--select', 'B,S']), (['--select', 'S', '--select', 'B'], ['--select', 'S,B']),
     (['--ignore', 'B', '--ignore', 'S'], ['--ignore', 'B,S']), (['--ignore', 'S', '--ignore', 'B'], ['--ignore', 'S,B']),
-    (['--ignore', 'B', '--ignore', ''], ['--ignore', 'B']), (['--ignore', '', '--ignore', 'S'], ['--ignore', 'S']),
 ], ids=' '.join)
 def test_a_repeated_rule_selection_combines(tree, repeated, joined):
     """The last one won: ``--select B --select S`` ran S alone and exited 0 on a file with a B finding."""
@@ -141,6 +127,13 @@ def test_the_fixture_has_a_finding_a_selection_can_lose(tree):
 def test_a_list_of_nothing_is_blank(tree, words):
     run = _run_reveal_in(tree, *words)
     assert run.returncode == 2 and 'needs a value' in run.stdout + run.stderr
+
+
+@pytest.mark.parametrize('words', [['check', 'a.py', '--ignore=,'], ['check', 'a.py', '--ignore', 'B', '--ignore=,'],
+                                   ['r.md', '--validate-schema', 'session', '--ignore=,']], ids=' '.join)
+def test_an_ignore_list_of_nothing_is_blank_too(tree, words):
+    run = _run_reveal_in(tree, *words)
+    assert run.returncode == 2 and 'names no rule' in run.stderr
 
 
 def test_the_refusal_names_both_values_or_the_metavar(tree):

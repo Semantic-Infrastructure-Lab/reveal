@@ -54,7 +54,10 @@ def test_a_mode_that_reads_one_path_answers_its_refusal(folder, words, code):
     text, done = run(folder, *words), run(folder, *words, '--format', 'json')
     answer = json.loads(done.stdout)
     if not words[0].startswith('@'):  # these modes print text only, which a JSON request is told first (BACK-3191)
-        assert (text.returncode, text.stdout) == (code, '') and text.stderr
+        assert (text.returncode, text.stdout) == (code, '')
+        why = {'gone.py': 'not found: gone.py', 'a.csv': 'a.csv is read by CsvAnalyzer', 'gone': 'gone not found',
+               'closed.py': 'cannot read closed.py: PermissionError', '--show-ast': 'Usage: reveal <file> --show-ast'}
+        assert why[words[0]] in text.stderr
         assert answer['error'].startswith('--format json is not supported by --')
         code = 2
     else:
