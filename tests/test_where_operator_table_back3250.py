@@ -13,7 +13,8 @@ pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BA
 git's rule, a range may be open at either end, and a bound no value can be compared with is refused (BACK-3252, BACK-3354).
 A field the noun does not have is named under every operator: a noun that declares its fields refuses it, and one whose
 fields come from the data warns when nothing it scanned has the field (BACK-3254). ``!F`` answers the rows whose field is
-missing, null, ``""``, ``[]`` or ``{}``, and a bare ``F`` the others (ruling M3).
+missing, null, ``""``, ``[]`` or ``{}``, and a bare ``F`` the others (ruling M3). A range between numbers lists no text that is
+no number, as ``>=`` and ``<=`` do not, and a text equals itself though it holds ``..`` (BACK-3252).
 """
 import json
 from datetime import datetime
@@ -390,6 +391,81 @@ def test_two_conditions_in_one_term_name_the_repeated_flag(tmp_path):
     argv, _ = _json(tmp_path)
     result = run(*argv, '--where', 'n>=2&flag=true')
     assert result.returncode == 2 and "'2&flag=true'" in result.stderr and 'repeat --where' in result.stderr
+
+
+# --- a range between numbers, a text that holds "..", a bound written to the minute (BACK-3252, ruled 2026-12-28) ----
+
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_range_between_numbers_lists_no_text_that_is_no_number(answer, noun):
+    """``priority=5..`` listed the text ``high`` too, which ``priority>=5`` does not."""
+    field = NOUNS[noun]['text']
+    for bounds, ordered in (('5..', '>=5'), ('..5', '<=5'), ('-1..', '>=-1'), ('..1e9', '<=1e9')):
+        assert answer(noun, f'{field}={bounds}') == answer(noun, field + ordered) == [], bounds
+        assert answer(noun, f'{field}!={bounds}') == sorted(NAMES), bounds
+    assert answer(noun, f'{field}=5..m') == answer(noun, f'{field}=..m')  # an end that is text: text order
+
+
+def test_a_range_between_numbers_still_reads_a_number_in_a_text(listed):
+    values = ['1.10.2', '1.5', 'high', 7, None, '2.0']
+    assert listed(values, '=1.0..2.0') == ['1.5', '2.0']
+    assert listed(values, '=5..') == listed(values, '>=5') == [7]
+    assert listed(values, '=..5') == listed(values, '<=5') == ['1.5', '2.0']
+    assert listed(values, '=1.0..z') == ['1.10.2', '1.5', 'high', '2.0']
+    assert listed(['2026-02-01', '2027', 'v2026'], '=2025..2026') == ['2026-02-01']  # years are dates first
+
+
+def _write_dotted(noun, root):
+    """One row whose text, such as ``z/../a``, lies outside the range it spells, and one
+    other: (request, field, text, the key of the rows, how many hold the text)."""
+    if noun == 'json':
+        (root / 'd.json').write_text('[{"at": "z/../a"}, {"at": "q"}, {"at": ["q", "z/../a"]}]', encoding='utf-8')
+        return ['json', (root / 'd.json').as_posix()], 'at', 'z/../a', 'value', 2
+    if noun == 'markdown':
+        for name, text in (('a', 'z/../a'), ('b', 'q')):
+            (root / f'{name}.md').write_text(f'---\nat: {text}\n---\n', encoding='utf-8')
+        return ['markdown', root.as_posix()], 'at', 'z/../a', 'results', 1
+    if noun == 'ast':
+        (root / 'm.py').write_text('def f() -> int["z..A"]:\n    pass\n\n\ndef g() -> int:\n    pass\n', encoding='utf-8')
+        return ['ast', (root / 'm.py').as_posix()], 'return_type', 'int["z..A"]', 'results', 1
+    if noun == 'metrics':
+        for name in ('z..a', 'q'):
+            (root / f'{name}.py').write_text('x = 1\n', encoding='utf-8')
+        return ['metrics', root.as_posix()], 'file', 'z..a.py', 'files', 1
+    pygit2 = pytest.importorskip('pygit2')
+    repo, parents = pygit2.init_repository(str(root)), []
+    for message in ('z/../a', 'q'):
+        who = pygit2.Signature('w', 'a@example.com', NOONS['alice'], 0)
+        parents = [repo.create_commit('HEAD', who, who, message, repo.index.write_tree(), parents)]
+    return ['git', root.as_posix(), '--view', 'history'], 'message', 'z/../a', 'history', 1
+
+
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_text_that_holds_two_dots_equals_itself(tmp_path, noun):
+    """``path=a/../b`` was only a range, so it did not find that path and said nothing; ``!=`` listed it."""
+    argv, field, text, rows, held = _write_dotted(noun, tmp_path)
+
+    def count(term):
+        result = run(*argv, '--where', field + term, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return len(json.loads(result.stdout)[rows])
+    everything = count('~=.')
+    assert count(f'={text}') == count(f'=={text}') == held
+    assert count(f'!={text}') == everything - held
+    assert count(f'={text.upper()}') == (0 if noun == 'ast' else held)  # the noun's case rule
+    assert count(f'={text}x') == 0
+
+
+@pytest.mark.parametrize('term, names', [
+    ('=2026-03-01 12:00', ['alice']), ('=2026-03-01T12:00', ['alice']), ('!=2026-03-01 12:00', but('alice')),
+    ('>2026-03-01 12:00', ['yes']), ('>=2026-03-01 12:00', ['alice', 'yes']), ('<2026-03-01 12:00', ['Royal', 'no', 'true']),
+    ('<=2026-03-01 12:00', ['Royal', 'alice', 'no', 'true']), ('=2026-03-01 12:00..2026-03-01 12:00', ['alice']),
+    ('=..2026-03-01T12:00', ['Royal', 'alice', 'no', 'true']), ('=2026-03-01 12:00:00', ['alice']),
+    ('=2026-03-01 12:00:01', []), ('=2026-03-01 11:59', []), ('=2026-03-01', ['alice'])])
+def test_a_bound_written_to_the_minute_starts_at_its_first_second(answer, listed, term, names):
+    """The commits are made at noon. git compared the digits, so ``12:00`` was before 12:00:00 and equal to no commit."""
+    assert answer('git', f'date{term}') == names
+    noons = {f'{day}T12:00:00': name for name, day in DATES.items()}
+    assert sorted(noons[value] for value in listed(list(noons), term)) == names  # json answers the same
 
 
 # --- on a list, a negated operator is the negation (BACK-3251) -----------------------------------------------------
