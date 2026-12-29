@@ -271,6 +271,7 @@ def run_check(args: Namespace) -> None:
     # Resolve --profile into select/ignore before running checks
     profile_name = getattr(args, 'profile', None)
     if profile_name:
+        from reveal.rules import RuleRegistry
         from reveal.rules.profiles import resolve_profile
         from reveal.config import RevealConfig
 
@@ -285,11 +286,15 @@ def run_check(args: Namespace) -> None:
         except KeyError as e:
             from ..routing.declared import refuse_request
             refuse_request('check', path_for_config, str(e.args[0]), args)
+        RuleRegistry.require_known_rules(cfg, profile_name)
         # Profile values are lower-priority than explicit --select/--ignore
+        ignore = args.ignore.split(',') if args.ignore else resolved['ignore']
         if not args.select:
             args.select = ','.join(resolved['select'])
-        if not args.ignore and resolved['ignore']:
-            args.ignore = ','.join(resolved['ignore'])
+            # A profile's prefix, like rules.select's, never turns on a rule that is off by default (BACK-3258).
+            ignore = ignore + RuleRegistry.off_by_default(resolved['select'])
+        if ignore:
+            args.ignore = ','.join(ignore)
 
     path = _resolve_check_path(args)
 

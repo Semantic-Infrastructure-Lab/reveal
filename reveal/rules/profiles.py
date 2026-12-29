@@ -54,10 +54,7 @@ def resolve_profile(
         available = ', '.join(sorted(profiles.keys()))
         raise KeyError(f"Unknown profile '{name}'. Available: {available}")
     entry = profiles[name]
-    return {
-        'select': list(entry.get('select', [])),
-        'ignore': list(entry.get('ignore', [])),
-    }
+    return {key: [word.strip() for word in entry.get(key, []) if word.strip()] for key in ('select', 'ignore')}
 
 
 def list_profiles(user_profiles: Optional[Dict[str, Dict]] = None) -> List[Dict]:

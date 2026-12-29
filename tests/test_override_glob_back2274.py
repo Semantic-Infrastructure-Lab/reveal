@@ -14,6 +14,7 @@ import yaml
 
 from conftest import _run_reveal_in
 from reveal.config import RevealConfig, glob_match
+from reveal.rules import RuleRegistry
 from reveal.utils.gitignore import PatternSet
 
 
@@ -81,7 +82,8 @@ def test_override_applies_through_file_config(tmp_path, pattern, suppressed):
     root = _project(tmp_path, pattern)
     cfg = RevealConfig.get(root)
     files = ['src/app.py', 'tests/deep/test_g.py', 'tests/test_top.py']
-    disabled = [rel for rel in files if not cfg.get_file_config(root / rel).is_rule_enabled('E501')]
+    e501 = RuleRegistry.get_rule('E501')
+    disabled = [rel for rel in files if not RuleRegistry.runs_by_config(e501, cfg.get_file_config(root / rel))]
     assert disabled == suppressed
 
 

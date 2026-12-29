@@ -58,7 +58,7 @@ def select_test_layout(target: Path) -> TestLayout:
 
 def _disclosure_roots(files: List[Path], select, test_layout: Optional[TestLayout] = None) -> Set[Path]:
     """Eligible/configured targets, not a ledger of actual rule execution."""
-    from .. import _as_checked, _file_config
+    from .. import RuleRegistry, _as_checked, _file_config
     rule = M102()
     rule.test_layout = test_layout
     roots = set()
@@ -66,7 +66,7 @@ def _disclosure_roots(files: List[Path], select, test_layout: Optional[TestLayou
         path = Path(_as_checked(str(file)))
         if not rule.matches_target(str(path)) or rule._is_entry_point(path):
             continue
-        if not select and not _file_config(str(path)).is_rule_enabled('M102'):
+        if not select and not RuleRegistry.runs_by_config(M102, _file_config(str(path))):
             continue
         if rule._is_test_file(path):
             continue

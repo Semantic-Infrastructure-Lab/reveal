@@ -92,8 +92,8 @@ def test_partial_inventory_scope_uses_native_per_file_config_and_preserves_same_
     write(root / '.reveal.yaml', 'root: true\noverrides:\n  - files: disabled.py\n    rules:\n      disable: [M102]\n')
     inventory = build_partial(worker, observed)
     assert inventory == ({'stable_symbol'} if positive else set())
-    assert _file_config(str(worker)).is_rule_enabled('M102')
-    assert not _file_config(str(disabled)).is_rule_enabled('M102')
+    assert RuleRegistry.runs_by_config(RuleRegistry.get_rule('M102'), _file_config(str(worker)))
+    assert not RuleRegistry.runs_by_config(RuleRegistry.get_rule('M102'), _file_config(str(disabled)))
     before = (len(observed['calls']), len(observed['reads']))
     assert note([disabled]) == []
     assert_loss(note([worker, disabled, worker]), root)

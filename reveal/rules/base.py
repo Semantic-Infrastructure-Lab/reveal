@@ -365,9 +365,6 @@ class BaseRule(ABC):
                 class MockConfig:
                     def get_rule_config(self, code, key, default=None):
                         return default
-
-                    def is_rule_enabled(self, code, path=None):
-                        return True
                 self._config = MockConfig()
         return self._config
 

@@ -3825,10 +3825,11 @@ def _lazy_import_heavy():
 
 **L002: Broken external link** *(opt-in — disabled by default)*
 - An `http://` or `https://` URL returns a non-2xx response
-- **Disabled by default** — network I/O is slow and flaky in CI. Enable via `.reveal.yaml`:
+- **Disabled by default** — network I/O is slow and flaky in CI. Run it with `--select L002`, or name its full code in `.reveal.yaml`
+  (a prefix such as `L` does not turn it on there; `select` runs only what it names):
   ```yaml
   rules:
-    select: [L002]
+    select: [L, L002]
   ```
 - Timeout: 5 seconds per request
 

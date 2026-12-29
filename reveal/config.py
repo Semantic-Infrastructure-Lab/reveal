@@ -26,7 +26,7 @@ import sys
 import logging
 import json
 import re
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, Dict, Iterator, List, NamedTuple, Optional, Tuple, Union, cast
 from dataclasses import dataclass, replace
 import functools
 import hashlib
@@ -141,13 +141,47 @@ def config_env_vars() -> Dict[str, str]:
     return {name: value for name in CONFIG_ENV_VARS if (value := env_text(name))}
 
 
+class RuleWords(NamedTuple):
+    """Rule codes and prefixes as one setting names them. Which exist is the rule registry's to say
+    (``RuleRegistry.require_known_rules``): this module only knows where they were written."""
+    source: str  # the config file (POSIX), or the variable's name
+    key: str     # 'rules.select', 'overrides.0.rules.disable', 'profiles.NAME.ignore'; '' for a variable
+    use: str     # 'select', 'disable' (a profile calls it ignore), or 'settings' for a rule's own block
+    words: Tuple[str, ...]
+
+
+def _rule_words(source: str, config: Dict[str, Any]) -> Iterator[RuleWords]:
+    """Every rule named in one config file."""
+    blocks = [('rules', config.get('rules'))]
+    blocks += [(f'overrides.{index}.rules', override.get('rules'))
+               for index, override in enumerate(config.get('overrides', []))]
+    for where, block in blocks:
+        for name, value in (block or {}).items():
+            if name in ('select', 'disable'):
+                yield RuleWords(source, f'{where}.{name}', name, tuple(value))
+            elif RULE_CODE.match(str(name)):
+                yield RuleWords(source, f'{where}.{name}', 'settings', (name,))
+    for profile, lists in config.get('profiles', {}).items():
+        for name, use in (('select', 'select'), ('ignore', 'disable')):
+            if name in lists:
+                yield RuleWords(source, f'profiles.{profile}.{name}', use, tuple(lists[name]))
+
+
+def _env_rule_words() -> Iterator[RuleWords]:
+    """The rules ``REVEAL_RULES_SELECT`` and ``REVEAL_RULES_DISABLE`` name."""
+    for row in _ENV_LAYER:
+        raw = env_text(row.name)
+        if raw is not None and row.config_key in (('rules', 'select'), ('rules', 'disable')):
+            yield RuleWords(row.name, '', row.config_key[1], tuple(raw.split(',')))
+
+
 @dataclass(frozen=True)
 class ConfigSource:
     """One config file that was read into a RevealConfig (BACK-2275).
 
     *layer* is 'system', 'user', 'project' (a .reveal.yaml or a pyproject.toml [tool.reveal])
     or 'custom' (the file REVEAL_CONFIG names); *root* is its ``root: true``, *sets_layers* whether it
-    declares ``architecture.layers`` (or an ``architecture`` no reader can use).
+    declares ``architecture.layers`` (or an ``architecture`` no reader can use), *rule_words* the rules it names.
     """
     layer: str
     path: Path
@@ -155,6 +189,7 @@ class ConfigSource:
     test_layout_json: Optional[str] = None
     test_layout_error: Optional[str] = None
     sets_layers: bool = False
+    rule_words: Tuple[RuleWords, ...] = ()
 
 
 def _capture_test_layout(config: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
@@ -190,7 +225,8 @@ def _validate_declaration_keys(value: Any) -> None:
 def _config_source(layer: str, path: Path, config: Dict[str, Any]) -> ConfigSource:
     raw, error = _capture_test_layout(config)
     return ConfigSource(layer, Path(os.path.abspath(path)), config_file_is_root(path), raw, error,
-                        config.get('architecture') not in (None, {}, {'layers': []}))
+                        config.get('architecture') not in (None, {}, {'layers': []}),
+                        tuple(_rule_words(to_posix(path), config)))
 
 
 _ResolveKey = Union[Path, Tuple[str, Path]]  # absolute path, or (cwd, relative path)
@@ -405,38 +441,13 @@ class Override:
         return glob_match(rel_path, self.files_pattern)
 
 
-def _check_rule_enabled(rules: Dict[str, Any], rule_code: str) -> bool:
-    """Return True if rule_code is enabled under the given rules config dict."""
-    if not rules.get('enabled', True):
-        return False
-    if rule_code in rules.get('disable', []):
-        return False
-    selected = rules.get('select', [])
-    if selected:
-        if rule_code not in selected:
-            prefix = rule_code[0] if rule_code else ""
-            if prefix not in selected:
-                return False
-    return True
-
-
 @dataclass
 class FileConfig:
     """Configuration effective for a specific file (after applying overrides)."""
 
     _config: Dict[str, Any]
     _file_path: Path
-
-    def is_rule_enabled(self, rule_code: str) -> bool:
-        """Check if a rule is enabled for this file.
-
-        Args:
-            rule_code: Rule code (e.g., "E501", "C901")
-
-        Returns:
-            True if rule should run on this file
-        """
-        return _check_rule_enabled(self._config.get('rules', {}), rule_code)
+    settings: 'RevealConfig'  # the config it was taken from
 
     def get_rule_config(self, rule_code: str, key: str, default: Optional[Any] = None) -> Any:
         """Get configuration value for a specific rule.
@@ -493,6 +504,8 @@ class RevealConfig:
         self.warnings: List[Dict[str, Any]] = []
         # The files that were read into this config, lowest precedence first (BACK-2275).
         self.sources: List[ConfigSource] = []
+        # Every rule those files and the REVEAL_RULES_* variables name (BACK-3258).
+        self.rule_words: Tuple[RuleWords, ...] = ()
         self._selected_custom_config: Optional[str] = None
         self._selected_custom_failure: Optional[str] = None
         self._selected_custom_missing = False
@@ -677,6 +690,7 @@ class RevealConfig:
             if not record_warning(entry):  # outside an invocation: logged once per load, as before
                 logger.log(level, log_format, *log_args)
         instance.sources = sources
+        instance.rule_words = (*(words for source in sources for words in source.rule_words), *_env_rule_words())
         return instance
 
     def _note_selected_custom(self, selected: Optional[str]) -> None:
@@ -1068,22 +1082,7 @@ class RevealConfig:
             if override.matches(file_path, self._project_root):
                 effective = deep_merge(effective, override.config)
 
-        return FileConfig(effective, file_path)
-
-    def is_rule_enabled(self, rule_code: str, file_path: Optional[Path] = None) -> bool:
-        """Check if a rule is globally enabled.
-
-        Args:
-            rule_code: Rule code (e.g., "E501")
-            file_path: Optional file path for per-file config
-
-        Returns:
-            True if rule should run
-        """
-        self.require('rules', 'overrides')
-        if file_path:
-            return self.get_file_config(file_path).is_rule_enabled(rule_code)
-        return _check_rule_enabled(self._config.get('rules', {}), rule_code)
+        return FileConfig(effective, file_path, self)
 
     def get_rule_config(self, rule_code: str, key: str, default: Optional[Any] = None) -> Any:
         """Get configuration for a specific rule.

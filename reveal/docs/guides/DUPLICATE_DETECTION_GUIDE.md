@@ -86,7 +86,8 @@ app.py:23:1 ⚠️  D001 Duplicate function detected: 'process_c' identical to '
 
 ### D002: Similar Code (Opt-in)
 
-**Status:** opt-in: runs with `--select D002` or `--select D`, off in a plain `reveal check`
+**Status:** opt-in: runs with `--select D002` or `--select D`, off in a plain `reveal check`; in a config file only
+`rules.select: [D002]`, the full code, turns it on
 **Scope:** Single file only
 **Method:** a cosine pre-filter on body features, then a token-sequence match with local
 names alpha-renamed (≥0.5) or a literal-identifier match (≥0.7). Functions under 8 lines

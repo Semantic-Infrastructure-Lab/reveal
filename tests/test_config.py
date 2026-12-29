@@ -30,9 +30,15 @@ from reveal.config import (
     Override,
     CONFIG_SCHEMA
 )
+from reveal.rules import RuleRegistry
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
+
+
+def _runs(cfg, code, path='x.py'):
+    """Whether *cfg* lets the rule *code* run on *path*."""
+    return RuleRegistry.runs_by_config(RuleRegistry.get_rule(code), cfg.get_file_config(Path(path)))
 
 
 class TestDeepMerge(unittest.TestCase):
@@ -386,13 +392,13 @@ class TestRuleConfiguration(unittest.TestCase):
         with open(path, 'w') as f:
             yaml.dump(config, f)
 
-    def test_is_rule_enabled_default(self):
+    def test_rules_run_by_default(self):
         """Test rules are enabled by default."""
         self.write_config({'root': True})
         cfg = RevealConfig.get(Path(self.temp_dir))
 
-        self.assertTrue(cfg.is_rule_enabled('E501'))
-        self.assertTrue(cfg.is_rule_enabled('C901'))
+        self.assertTrue(_runs(cfg, 'E501'))
+        self.assertTrue(_runs(cfg, 'C901'))
 
     def test_is_rule_disabled_explicit(self):
         """Test explicitly disabled rules."""
@@ -404,9 +410,9 @@ class TestRuleConfiguration(unittest.TestCase):
         })
         cfg = RevealConfig.get(Path(self.temp_dir))
 
-        self.assertFalse(cfg.is_rule_enabled('E501'))
-        self.assertFalse(cfg.is_rule_enabled('D001'))
-        self.assertTrue(cfg.is_rule_enabled('C901'))
+        self.assertFalse(_runs(cfg, 'E501'))
+        self.assertFalse(_runs(cfg, 'D001'))
+        self.assertTrue(_runs(cfg, 'C901'))
 
     def test_select_category(self):
         """Test selecting specific rule categories."""
@@ -418,10 +424,10 @@ class TestRuleConfiguration(unittest.TestCase):
         })
         cfg = RevealConfig.get(Path(self.temp_dir))
 
-        self.assertTrue(cfg.is_rule_enabled('B001'))
-        self.assertTrue(cfg.is_rule_enabled('S701'))
-        self.assertFalse(cfg.is_rule_enabled('E501'))
-        self.assertFalse(cfg.is_rule_enabled('C901'))
+        self.assertTrue(_runs(cfg, 'B001'))
+        self.assertTrue(_runs(cfg, 'S701'))
+        self.assertFalse(_runs(cfg, 'E501'))
+        self.assertFalse(_runs(cfg, 'C901'))
 
     def test_select_specific_rule(self):
         """Test selecting specific individual rules."""
@@ -433,9 +439,9 @@ class TestRuleConfiguration(unittest.TestCase):
         })
         cfg = RevealConfig.get(Path(self.temp_dir))
 
-        self.assertTrue(cfg.is_rule_enabled('E501'))
-        self.assertTrue(cfg.is_rule_enabled('C901'))
-        self.assertFalse(cfg.is_rule_enabled('E502'))
+        self.assertTrue(_runs(cfg, 'E501'))
+        self.assertTrue(_runs(cfg, 'C901'))
+        self.assertFalse(_runs(cfg, 'B001'))
 
     def test_get_rule_config_value(self):
         """Test getting rule-specific config values."""
@@ -470,8 +476,8 @@ class TestRuleConfiguration(unittest.TestCase):
         })
         cfg = RevealConfig.get(Path(self.temp_dir))
 
-        self.assertFalse(cfg.is_rule_enabled('E501'))
-        self.assertFalse(cfg.is_rule_enabled('C901'))
+        self.assertFalse(_runs(cfg, 'E501'))
+        self.assertFalse(_runs(cfg, 'C901'))
 
 
 class TestFileOverrides(unittest.TestCase):
@@ -595,8 +601,8 @@ class TestFileOverrides(unittest.TestCase):
         self.assertIn('C901', disabled)
         self.assertIn('E501', disabled)
 
-    def test_file_config_is_rule_enabled(self):
-        """Test FileConfig.is_rule_enabled() respects overrides."""
+    def test_an_override_decides_which_rules_run(self):
+        """A rule an override disables does not run on the files it matches."""
         self.write_config({
             'root': True,
             'overrides': [
@@ -609,11 +615,10 @@ class TestFileOverrides(unittest.TestCase):
         cfg = RevealConfig.get(Path(self.temp_dir))
 
         script_file = Path(self.temp_dir) / 'scripts' / 'deploy.py'
-        script_config = cfg.get_file_config(script_file)
 
-        self.assertFalse(script_config.is_rule_enabled('E501'))
-        self.assertFalse(script_config.is_rule_enabled('D001'))
-        self.assertTrue(script_config.is_rule_enabled('C901'))
+        self.assertFalse(_runs(cfg, 'E501', script_file))
+        self.assertFalse(_runs(cfg, 'D001', script_file))
+        self.assertTrue(_runs(cfg, 'C901', script_file))
 
 
 class TestIgnorePatterns(unittest.TestCase):

@@ -6,20 +6,19 @@ Industry-aligned pattern detection following Ruff, ESLint, and Semgrep patterns.
 import importlib
 import importlib.util
 import logging
-import re
 import sys
 import time
 from pathlib import Path
-from typing import List, Type, Optional, Dict, Any, FrozenSet, Tuple
+from typing import List, Type, Optional, Dict, Any, FrozenSet, Iterable, Sequence, Tuple
 
 from .base import BaseRule, Detection, RulePrefix, RuleScope, Severity
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
-from reveal.config import config_warning, get_config, note_config_warning
+from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
 from reveal.utils.path_utils import TestLayout, failure_of, to_posix
 from reveal.utils.plugin_trust import project_plugin_dir, project_plugins_trusted, untrusted_warning
 from reveal.utils.plugin_warnings import DiscoveryNotes, plugin_warning
-from reveal.errors import CONFIG_FAILURES, TestLayoutValidationError
+from reveal.errors import CONFIG_FAILURES, ConfigValidationError, TestLayoutValidationError
 from ..utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
@@ -85,6 +84,8 @@ class RuleRegistry:
     _rules: List[Type[BaseRule]] = []
     _rules_by_code: Dict[str, Type[BaseRule]] = {}
     _discovered: bool = False
+    # The project rules directory the last discovery loaded; None when there was none, or it is not trusted.
+    _project_rules_dir: Optional[Path] = None
     # Package rule classes are stable for this process. External discoveries are not.
     _built_in_rules: Optional[Tuple[Type[BaseRule], ...]] = None
 
@@ -111,8 +112,7 @@ class RuleRegistry:
         if filename.startswith('_'):
             return False
 
-        # Rule files match pattern: uppercase letter(s) + digits (e.g., B001, V007)
-        return bool(re.match(r'^[A-Z]+\d+$', filename))
+        return bool(RULE_CODE.match(filename))
 
     @staticmethod
     def _should_warn_about_missing_rule_class(filename: str) -> bool:
@@ -129,7 +129,7 @@ class RuleRegistry:
             True if we should warn, False to silently skip
         """
         # Only warn if filename matches rule code pattern
-        return bool(re.match(r'^[A-Z]+\d+$', filename))
+        return bool(RULE_CODE.match(filename))
 
     @staticmethod
     def _extract_rule_class_from_module(
@@ -304,6 +304,7 @@ class RuleRegistry:
     def _discover_project_rules(cls, config):
         """Discover project-local rules from <project root>/.reveal/rules/ when the user trusts the
         project (utils/plugin_trust.py, BACK-1056): they run code from the repository."""
+        cls._project_rules_dir = None
         project_root = config.project_config_dir.parent
         project_rules_dir = project_plugin_dir(project_root, 'rules')
         if project_rules_dir is None:
@@ -313,6 +314,7 @@ class RuleRegistry:
                                   "Project rules not loaded (untrusted): %s", project_rules_dir)
             return
         cls._discover_dir(project_rules_dir, "project.rules", external=True)
+        cls._project_rules_dir = project_rules_dir
 
     @classmethod
     def _log_discovery_summary(cls):
@@ -496,6 +498,87 @@ class RuleRegistry:
         if not cls._discovered:
             cls.discover()
         return [p for p in patterns if not any(cls._matches_patterns(r, [p]) for r in cls._rules)]
+
+    @classmethod
+    def _rules_not_loaded(cls, config: RevealConfig) -> bool:
+        """Whether a rule that *config* may name is missing through no fault of it: its project's own rules are not
+        trusted or belong to another project than the current folder's, or some rule module did not load."""
+        own = project_plugin_dir(config.project_root, 'rules')
+        if own is not None and own != cls._project_rules_dir:
+            return True
+        return any(entry.get('code') == 'rule_class_missing' or
+                   (entry.get('code') == 'plugin_load_failed' and entry.get('kind') == 'rule')
+                   for entry in _discovery_notes.entries())
+
+    @classmethod
+    def unknown_rules(cls, config: RevealConfig, profile: Optional[str] = None) -> List[Tuple[RuleWords, str]]:
+        """``(where it is written, the --select/--ignore refusal)`` for each selection in *config* that names a rule
+        that does not exist: those every check reads, or those of the *profile* named."""
+        if not cls._discovered:
+            cls.discover()
+        found = []
+        for named in config.rule_words:
+            if named.use != 'settings' and named.key.startswith('profiles.') == (profile is not None) and (
+                    profile is None or named.key.rpartition('.')[0] == f'profiles.{profile}'):
+                try:
+                    known_patterns(named.words, names_one=named.use == 'select' and bool(named.words))
+                except ValueError as error:
+                    found.append((named, str(error)))
+        return found
+
+    @classmethod
+    def require_known_rules(cls, config: RevealConfig, profile: Optional[str] = None) -> None:
+        """Fail the request when a selection it reads from *config* names a rule that does not exist, as --select
+        does (BACK-3258), naming the file or variable. A warning instead when the rule may be one that was not loaded
+        (an untrusted clone must still be checkable), and for the settings of a rule that does not exist."""
+        for named, refusal in cls.unknown_rules(config, profile):
+            where = (f"config {named.source}: {named.key}" if named.key else f"{named.source}={','.join(named.words)!r}")
+            if not cls._rules_not_loaded(config):
+                raise ConfigValidationError(
+                    f"{where}: {refusal}; fix or {'remove that value' if named.key else f'unset {named.source}'}")
+            cls._note_rule_words(named, f"{where}: {refusal}; some of this project's own rules were not loaded, "
+                                        "so it may be one of them")
+        for named in config.rule_words:
+            if named.use == 'settings' and named.words[0] not in cls._rules_by_code:
+                cls._note_rule_words(named, f"config {named.source}: {named.key}: no rule has that code, "
+                                            "so its settings were ignored")
+
+    @staticmethod
+    def _note_rule_words(named: RuleWords, message: str) -> None:
+        note_config_warning(config_warning('config_schema_invalid', message, named.source, key=named.key),
+                            logging.WARNING, "%s", message)
+
+    @classmethod
+    def runs_by_config(cls, rule_class: Type[BaseRule], file_config: Any) -> bool:
+        """Whether the ``rules`` in effect for one file let *rule_class* run: the one reading of ``enabled``,
+        ``disable`` and ``select`` (``disable`` wins). A rule that is off by default runs when ``select`` names its
+        full code; a prefix never turns one on (L002 makes network requests)."""
+        rules = file_config._config.get('rules', {})
+        select, disable = _named(rules, 'select'), _named(rules, 'disable')
+        if not rules.get('enabled', True) or cls._matches_patterns(rule_class, disable):
+            return False
+        if not rule_class.enabled:
+            return rule_class.code in select
+        return not select or cls._matches_patterns(rule_class, select)
+
+    @classmethod
+    def _candidate_rules(cls, select: Optional[List[str]], ignore: Optional[List[str]],
+                         file_config: Any) -> List[Type[BaseRule]]:
+        """The rules one file's check goes through. Without a CLI select the config's own selection counts, which may
+        name a rule that is off by default; ``runs_by_config`` then judges each."""
+        if select:
+            return cls.get_rules(select=select, ignore=ignore)
+        cls.require_known_rules(file_config.settings)
+        named = _named(file_config._config.get('rules', {}), 'select')
+        return [r for r in cls._apply_ignore_filter(cls._rules, ignore or []) if r.enabled or r.code in named]
+
+    @classmethod
+    def off_by_default(cls, select: List[str]) -> List[str]:
+        """The codes of the rules off by default that *select* reaches only by a prefix."""
+        if not cls._discovered:
+            cls.discover()
+        return [r.code for r in cls._rules
+                if not r.enabled and r.code not in select and cls._matches_patterns(r, select)]
 
     @classmethod
     def get_rules(
@@ -802,8 +885,7 @@ class RuleRegistry:
         file_path = _as_checked(file_path)
         file_config = _file_config(file_path)
 
-        # Get base rules filtered by CLI select/ignore
-        rules = cls.get_rules(select=select, ignore=ignore)
+        rules = cls._candidate_rules(select, ignore, file_config)
         detections: List[Detection] = []
 
         for rule_class in rules:
@@ -813,7 +895,7 @@ class RuleRegistry:
                 continue
 
             # Check if rule is enabled by config (unless CLI select overrides)
-            if not select and not file_config.is_rule_enabled(rule_class.code):
+            if not select and not cls.runs_by_config(rule_class, file_config):
                 record_coverage(coverage, rule_class.code, "skipped", "disabled by config")
                 logger.debug(
                     f"Rule {rule_class.code} disabled by config for {file_path}"
@@ -865,25 +947,40 @@ __all__ = [
 ]
 
 
+def _stripped(words: Iterable[str]) -> List[str]:
+    """Rule codes and prefixes as they are matched: spaces and blanks dropped (a blank would match every rule)."""
+    return [word.strip() for word in words if word.strip()]
+
+
+def _named(rules: Dict[str, Any], key: str) -> List[str]:
+    """What ``rules.select`` or ``rules.disable`` names, in a merged config."""
+    return _stripped(rules.get(key, []))
+
+
+def known_patterns(words: Sequence[str], names_one: bool = False) -> List[str]:
+    """*words* as patterns, or ``ValueError`` for one no rule matches and, with *names_one*, for none at all: the one
+    judgment of a rule selection, typed or configured."""
+    patterns = _stripped(words)
+    unknown = RuleRegistry.unknown_patterns(patterns)
+    if unknown:
+        raise ValueError(f"unknown rule code or prefix: {', '.join(unknown)} "
+                         "(reveal help://rules lists them)")
+    if names_one and not patterns:
+        raise ValueError(f"{','.join(words)!r} names no rule code or prefix (reveal help://rules lists them)")
+    return patterns
+
+
 def parse_rule_patterns(value: str) -> List[str]:
     """Split a --select/--ignore value and reject any pattern no rule matches (BACK-1605).
 
     The one validation behind every --select/--ignore: the CLI forms through
     ``cli.global_flags.rule_patterns`` and MCP's reveal_check directly.
     """
-    patterns = [p.strip() for p in value.split(',') if p.strip()]
-    unknown = RuleRegistry.unknown_patterns(patterns)
-    if unknown:
-        raise ValueError(f"unknown rule code or prefix: {', '.join(unknown)} "
-                         "(reveal help://rules lists them)")
-    return patterns
+    return known_patterns(value.split(','))
 
 
 def parse_rule_selection(value: str) -> List[str]:
     """``parse_rule_patterns`` for a --select value, which must name a rule: an empty
     selection ran every rule (BACK-2886). An empty --ignore ignores nothing and stays valid.
     """
-    patterns = parse_rule_patterns(value)
-    if not patterns:
-        raise ValueError(f"{value!r} names no rule code or prefix (reveal help://rules lists them)")
-    return patterns
+    return known_patterns(value.split(','), names_one=True)

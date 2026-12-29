@@ -172,6 +172,17 @@ rules:
     - C901  # Specific rule
 ```
 
+`select` and `disable` take what `--select` and `--ignore` take: a rule code or any prefix of one (`B`, `B00`,
+`B001`), in upper case. When `select` is given only what it names runs, and `disable` wins over it. A code or prefix
+no rule has exits 2 with the command line's message, naming the file and the key; the same holds in an
+override, in the profile `--profile` names, and in `REVEAL_RULES_SELECT` and `REVEAL_RULES_DISABLE`. (Where the
+project's own `.reveal/rules` were not loaded, because the project is not trusted or a rule file is broken, it is a
+warning instead: the code may be one of theirs.) `--select` on the command line replaces the configured
+selection, which is then not read.
+
+The rules that are off by default, `D002` and `L002` (which makes network requests), run from a config only when
+`select` names the full code: `select: [L, L002]`. On the command line `--select L` includes them.
+
 #### Rule-Specific Settings
 
 ```yaml
@@ -302,7 +313,7 @@ command that reads configuration.
 ### Rule Environment Variables
 
 #### `REVEAL_RULES_DISABLE`
-Comma-separated list of rules to disable:
+Comma-separated list of rules or prefixes to disable, added to `rules.disable`:
 
 ```bash
 export REVEAL_RULES_DISABLE="E501,C901,D001"
@@ -310,7 +321,7 @@ reveal check file.py
 ```
 
 #### `REVEAL_RULES_SELECT`
-Comma-separated list of rules/categories to select:
+Comma-separated list of rules or prefixes to select, added to `rules.select`:
 
 ```bash
 export REVEAL_RULES_SELECT="B,S,C901"
@@ -657,7 +668,7 @@ overrides:
 root: true
 
 rules:
-  # Enable all rules
+  # Every category (D002 and L002, off by default, would need naming in full)
   select: [B, C, D, E, I, L, M, N, R, S, U, V]
 
   # Lower thresholds
@@ -725,7 +736,8 @@ reveal check src/
 2. A `disable` in any layer (system, user, project, env) cannot be undone by a nearer layer: lists
    are concatenated, not replaced, and `disable` is checked before `select`. Only CLI `--select`
    overrides it.
-3. Typo in rule code: `C901` not `C9O1` (zero vs letter O)
+3. An `overrides` pattern that does not match the file (see "Pattern Matching Not Working" below). A typo in the
+   code itself is not a silent cause: it exits 2 naming the file and the key
 
 **Debug:**
 ```bash

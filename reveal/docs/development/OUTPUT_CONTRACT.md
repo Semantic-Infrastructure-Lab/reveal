@@ -514,7 +514,9 @@ exist is an invalid request on every noun (exit 2); a config file that exists bu
 or parsed (unreadable, not UTF-8, not YAML/TOML, not a mapping) fails every answer that reads
 configuration (exit 3); a value of a read key that fails the schema (`ignore`, `rules`, `overrides`,
 `architecture`, `test_layout`, `health`, `profiles`, `display`), or a non-integer `REVEAL_C901_THRESHOLD`/`REVEAL_E501_MAX_LENGTH`, is an
-invalid request naming the file or variable and the key (exit 2). The answer is the invalid-request
+invalid request naming the file or variable and the key (exit 2). So is a selection (`rules.select`,
+`rules.disable`, an override's, the named profile's, `REVEAL_RULES_*`) that names no existing rule, on an answer
+that runs the configured rules (`check`, `metrics`). The answer is the invalid-request
 or failed document with that message in `error`; the library raises `ConfigValidationError` (a
 `RequestValidationError`) or `ConfigLoadError`. `reveal://config` lists them (`load_failures`,
 `invalid_values`) instead of failing.
@@ -527,6 +529,7 @@ A configuration problem that leaves the answer's settings known is a `meta.warni
 |---|---|---|
 | `config_load_failed` | a standalone reader's file or settings could not be used: metrics' `.reveal/stats-quality.yaml` (the default quality scoring is used), a rule's settings, which used their defaults | `path` (when one file is meant), `reason`; `rule` for a rule's settings |
 | `config_schema_invalid` | a key nothing reads, at any level of the file: misspelled, not a setting (`extends`, `cache`, ...), or `network` outside the user's own config file (it is ignored); or a wrong type for `root` or `network` (ignored and its default used) | `path`, `key` (dotted: `rules.disabel`, `overrides.0.ruls`) |
+| `config_schema_invalid` | also, on an answer that runs the configured rules: settings for a rule that does not exist, or a selection naming one while some of the project's own rules were not loaded | `path` (the file or variable), `key` (empty for a variable) |
 | `config_key_unknown` | a `rules.<CODE>` setting the rule does not have (it is ignored) | `rule`, `key` |
 | `config_env_invalid` | a `REVEAL_*` limit, cache or log variable whose value cannot be used (its default is used) | `path` (the variable's name) |
 

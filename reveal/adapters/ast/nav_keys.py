@@ -2,7 +2,7 @@
 
 BACK-439d: dict/object/array shape assumptions are a major source of agent
 mistakes, and no existing nav flag exposes them. Dogfood-confirmed blind
-spot on reveal/config.py's _check_rule_enabled: `--varflow rules` collapses
+spot on reveal's own reader of its rule config: `--varflow rules` collapses
 `rules.get('enabled', ...)`, `rules.get('disable', ...)`, and
 `rules.get('select', ...)` into generic READ lines on the enclosing
 statement — the actual keys never appear in the output. An agent has to

@@ -204,7 +204,7 @@ def m102_test_layout(directory: Path, select, ignore,
     rule = M102()
     eligible = (path for path in files or []
                 if path.suffix == '.py' and not rule._is_entry_point(path)
-                and (select or _file_config(_as_checked(str(path))).is_rule_enabled('M102')))
+                and (select or RuleRegistry.runs_by_config(M102, _file_config(_as_checked(str(path))))))
     return select_test_layout(directory) if next(eligible, None) is not None else None
 
 
