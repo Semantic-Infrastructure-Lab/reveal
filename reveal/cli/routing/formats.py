@@ -163,8 +163,11 @@ def _stdout_sink(args: Any, invocation: Any, stdout_sinks: list) -> None:
 
 def _file_sink(args: Any, invocation: Any, file_sinks: list) -> None:
     checking = getattr(args, 'check', False) or invocation.command == 'check'  # reveal check --stdin (BACK-3042)
-    if (file_sinks or getattr(args, 'also_json', None)) and getattr(args, 'stdin', False) and not checking:
-        _sink_error('a file sink with --stdin needs a check: a list of inputs answers once per input and one '
+    # `reveal @FILE` is a list too, and never the check of one: its lines are requests of their own (BACK-3244).
+    at_file = invocation.command is None and str(getattr(args, 'path', None) or '').startswith('@')
+    listed = '@FILE' if at_file else '--stdin' if getattr(args, 'stdin', False) and not checking else None
+    if (file_sinks or getattr(args, 'also_json', None)) and listed:
+        _sink_error(f'a file sink with {listed} needs a check: a list of inputs answers once per input and one '
                     'file holds one result; use reveal check --stdin, or run once per input')
     if getattr(args, 'stdin', False) and checking:
         require_check_sink_formats(file_sinks, 'check --stdin')
@@ -188,7 +191,7 @@ def apply_output_sinks(args: Any, invocation: Any) -> None:
     ``args.output``, where ``utils.json_utils.file_sinks`` reads it (with ``--also-json``, the retired json
     sink) for whichever writer the command reaches: no writer reads a flag of its own. A bad sink raises
     ``OutputSinkError`` here (exit 2 at the caller): an unknown format, an empty PATH, two stdout sinks, a stdout sink that disagrees with a typed
-    --format, a file sink with ``--stdin`` but no ``--check``, or
+    --format, a file sink with a list (``--stdin``, ``@FILE``) that is not a check, or
     ``--also-json`` mixed with a file sink. A format the target does not render is refused where
     --format is (``require_supported_format``). ``--also-json`` alone is refused as a retired spelling of ``--output json=PATH``.
     """
