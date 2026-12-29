@@ -7,6 +7,7 @@ import pytest
 
 import reveal
 from reveal.rules import _file_config, RuleRegistry
+from reveal.rules.profiles import ProfileSelection
 from reveal.rules.scan_caches import get_scan_disclosures
 
 pytestmark = pytest.mark.component
@@ -98,6 +99,9 @@ def test_partial_inventory_scope_uses_native_per_file_config_and_preserves_same_
     assert note([disabled]) == []
     assert_loss(note([worker, disabled, worker]), root)
     assert_loss(note([disabled], select=['M102']), root)
+    # A profile's selection obeys the config, where the typed one above does not (BACK-3523).
+    assert note([disabled], select=ProfileSelection(['M102'])) == []
+    assert_loss(note([worker], select=ProfileSelection(['M'])), root)
     assert note([worker], select=['E501']) == [] and note([worker], ignore=['M102']) == []
     assert (len(observed['calls']), len(observed['reads'])) == before
     assert mod._import_cache[root] is inventory

@@ -185,7 +185,8 @@ no rule has exits 2 with the command line's message, naming the file and the key
 override, in the profile `--profile` names, and in `REVEAL_RULES_SELECT` and `REVEAL_RULES_DISABLE`. (Where the
 project's own `.reveal/rules` were not loaded, because the project is not trusted or a rule file is broken, it is a
 warning instead: the code may be one of theirs.) `--select` on the command line replaces the configured
-selection, which is then not read.
+selection, which is then not read. `--profile NAME` replaces `rules.select` only: a rule the config turns off, with
+`rules.disable` or its own `enabled: false`, stays off under it.
 
 The rules that are off by default, `D002` and `L002` (which makes network requests), run from a config only when
 the rule's own `enabled` is true (below) and `select`, when given, covers it, or `select` names the full code:
@@ -238,7 +239,7 @@ negative. A value of the wrong type or out of range exits 2 naming the file and 
 rule; so does a rule set to anything but its settings (`E501: false`: use `disable`). A name the rule does not have is
 ignored with one warning. `check --select` replaces the configured selection, `disable` and `enabled` included, and reads
 the settings of the selected rules only: `--select C905` runs C905 where the config disables it or sets its `enabled` to
-`false`.
+`false`. A profile that selects C905 does not.
 
 ### Ignore Patterns
 
@@ -782,7 +783,7 @@ reveal check src/
 1. CLI flag overriding: `--select` ignores config
 2. A `disable` in any layer (system, user, project, env) cannot be undone by a nearer layer: lists
    are concatenated, not replaced, and `disable` is checked before `select`. Only CLI `--select`
-   overrides it.
+   overrides it; `--profile` does not.
 3. An `overrides` pattern that does not match the file (see "Pattern Matching Not Working" below). A typo in the
    code itself is not a silent cause: it exits 2 naming the file and the key
 

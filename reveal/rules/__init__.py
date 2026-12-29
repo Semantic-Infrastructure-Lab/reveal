@@ -13,7 +13,7 @@ from typing import List, Type, Optional, Dict, Any, FrozenSet, Iterable, Iterato
 
 from .base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Severity
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
-from .profiles import ProfileSelection
+from .profiles import ProfileSelection, typed
 from .settings import SettingProblem, require_declared, setting_problems
 from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
@@ -531,14 +531,16 @@ class RuleRegistry:
         return found
 
     @classmethod
-    def require_known_rules(cls, config: RevealConfig, profile: Optional[str] = None) -> None:
-        """Fail the request when a selection it reads from *config* (the *profile* named, else those every check reads)
-        names a rule that does not exist, as --select does (BACK-3258). A warning instead when the rule may be one that
+    def require_known_rules(cls, config: RevealConfig, profile: Optional[str] = None, selects: bool = True) -> None:
+        """Fail the request when a selection it reads from *config* (the *profile* named, else those every check reads,
+        less ``select`` when not *selects*) names a rule that does not exist, as --select does (BACK-3258). A warning instead when the rule may be one that
         was not loaded (an untrusted clone must still be checkable), and for the settings of a rule that does not
         exist."""
         for named, problem in cls.unknown_rules(config):
             block = named.key.rpartition('.')[0]
             if block != f'profiles.{profile}' if profile else block.startswith('profiles.'):
+                continue
+            if named.use == 'select' and not selects:
                 continue
             if not cls.rules_not_loaded(config):
                 raise ConfigValidationError(f"{problem}; fix or {'remove that value' if named.key else f'unset {named.source}'}")
@@ -604,21 +606,19 @@ class RuleRegistry:
     @classmethod
     def _candidate_rules(cls, select: Optional[List[str]], ignore: Optional[List[str]],
                          file_config: Any) -> List[Type[BaseRule]]:
-        """The rules one file's check goes through, their settings judged. Without a CLI select the config's own
-        selection counts, which may turn on a rule that is off by default; ``runs_by_config`` then judges each. A profile's
-        selection turns one on as the config's does, and is otherwise a CLI select."""
-        if not select:
-            cls.require_known_rules(file_config.settings)
+        """The rules one file's check goes through, their settings judged. Without a typed select the configured
+        selection counts, the config's own or a profile's in its place. It may turn on a rule that is off by default;
+        ``runs_by_config`` then judges each."""
+        if not typed(select):
+            cls.require_known_rules(file_config.settings, selects=not select)
         candidates = cls._apply_ignore_filter(cls._rules, ignore or [])
         if select:
             candidates = cls._apply_select_filter(candidates, select)
         cls.require_usable_settings(file_config.settings, {r.code for r in candidates})
-        if isinstance(select, ProfileSelection):
-            return [r for r in candidates if r.enabled or r.code in select or cls.runs_by_config(r, file_config, select)]
-        if select:
+        if typed(select):
             return candidates
         rules = file_config._config.get('rules', {})
-        named = _named(rules, 'select')
+        named = select or _named(rules, 'select')
         return [r for r in candidates if r.enabled or r.code in named or _own_enabled(rules, r)]
 
     @classmethod
@@ -882,8 +882,8 @@ class RuleRegistry:
                 record_coverage(coverage, rule_class.code, "skipped", "target does not match")
                 continue
 
-            # Check if rule is enabled by config (unless CLI select overrides)
-            if not select and not cls.runs_by_config(rule_class, file_config):
+            # Check if rule is enabled by config (unless a typed select overrides)
+            if not typed(select) and not cls.runs_by_config(rule_class, file_config, select):
                 record_coverage(coverage, rule_class.code, "skipped", "disabled by config")
                 logger.debug(
                     f"Rule {rule_class.code} disabled by config for {file_path}"

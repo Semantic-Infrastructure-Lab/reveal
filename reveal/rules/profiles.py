@@ -40,9 +40,14 @@ BUILTIN_PROFILES: Dict[str, Dict] = {
 
 
 class ProfileSelection(List[str]):
-    """What a profile selects. It replaces the configured selection, as --select does, but is read as one a config wrote: a
-    prefix turns on no rule that is off by default (``RuleRegistry.runs_by_config``). A list, so it reaches a pool's worker
-    as every selection does."""
+    """What a profile selects: a configured selection, which stands for ``rules.select`` and is read with the rest of the
+    config (``RuleRegistry.runs_by_config``), where one typed as --select is the whole answer. A list, so it reaches a
+    pool's worker as every selection does."""
+
+
+def typed(select: Optional[List[str]]) -> bool:
+    """Whether *select* was typed, so the config does not say which rules run: not a profile's, and not none at all."""
+    return bool(select) and not isinstance(select, ProfileSelection)
 
 
 def requested_rules(args: Any) -> Tuple[Optional[List[str]], Optional[List[str]]]:
