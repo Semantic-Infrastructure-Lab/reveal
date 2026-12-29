@@ -10,6 +10,12 @@ from reveal.rules.base import Severity
 pytestmark = pytest.mark.component
 
 
+@pytest.fixture(autouse=True)
+def _outside_any_project(tmp_path, monkeypatch):
+    """A rule built by hand reads the current folder's config, and reveal's own sets max_depth."""
+    monkeypatch.chdir(tmp_path)
+
+
 class TestC905Basic(unittest.TestCase):
     """Basic tests for C905 nesting depth detection."""
 
