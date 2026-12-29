@@ -40,7 +40,7 @@ def test_no_digest_names_a_generated_legacy_flag():
 
 def test_other_digests_are_unchanged():
     # Negative control: the groups without generated legacy flags keep their first four flags.
-    assert _digest('Quality checks').startswith('--check, --config, --select, --ignore, +')
+    assert _digest('Quality checks') == '--check, --select, --ignore'  # the group's other options only reveal check reads (BACK-3503)
     assert _digest('Markdown').startswith('--links, --link-type, --broken-only, --domain, +')
     assert _digest('Type-aware output') == '--typed, --filter, --decorator-stats'
 

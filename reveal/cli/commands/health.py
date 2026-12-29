@@ -6,7 +6,7 @@ from argparse import Namespace
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional
-from ..routing.declared import CommandUsageParser, refuse_request
+from ..routing.declared import CommandUsageParser, hide_retired_flags, refuse_request
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
                               requested_fail_on)
 from ..routing.ledger import complete, mark
@@ -70,6 +70,7 @@ def create_health_parser() -> argparse.ArgumentParser:
         dest='health_all',
         help='Also check the targets .reveal.yaml lists under health.targets'
     )
+    hide_retired_flags(parser, 'health', ())  # as check's (BACK-3503)
     return parser
 
 

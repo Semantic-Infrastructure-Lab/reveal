@@ -420,19 +420,24 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
                         help='Exclude data/config files from analysis (requires reveal metrics, filters .json>10KB, .yaml, .xml, .csv, .toml)')
 
 
+# No path, mode or URI reads these (the refusal says what does: ``path_reads``), so --help names none of them;
+# help://flags lists every flag the parser accepts.
+_REFUSED_EVERYWHERE = frozenset({'--hotspots', '--config', '--group', '--recursive', '--severity'})
+
+
 def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
     """Add pattern detection (linting) options."""
     parser.add_argument('--check', '--lint', action='store_true',
                         help='URI health checks; for code quality use reveal check <path> (file --check was removed; a list of URIs is reveal health --stdin, a list of files reveal check --stdin)')
     parser.add_argument('--config', type=str, metavar='FILE',
-                        help='Configuration file to use (.reveal.yaml or pyproject.toml)')
+                        help='Retired: exits 2; set REVEAL_CONFIG=FILE')
     parser.add_argument('--select', type=rule_selection, metavar='RULES',
                         help=f'Select specific rules or categories (e.g., "B,S,T" or "B001,S701"). Categories: {category_legend()}')
     parser.add_argument('--ignore', type=rule_selection, metavar='RULES',
                         help='Ignore specific rules or categories (e.g., "E501" or "C")')
     add_switch_argument(parser, 'group')
     parser.add_argument('--recursive', '-r', action='store_true',
-                        help='Process directory recursively (with --check)')
+                        help='Read by reveal check, which walks a directory anyway')
     parser.add_argument('--rules', action='store_true',
                         help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--profiles', action='store_true',
@@ -442,7 +447,7 @@ def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--explain', type=str, metavar='CODE',
                         help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--severity', type=severity_level, metavar='LEVEL',
-                        help='Minimum severity level to report: low, medium, high, critical. Default: medium and above')
+                        help='Read by reveal check: the lowest severity to report (low, medium, high, critical; default medium)')
 
 
 def _strip_path_quotes(value: str) -> str:
@@ -493,10 +498,8 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
     # cap flag shared by URI adapters and --check.
     parser.add_argument('--limit', type=int, metavar='N', default=None,
                         help='Cap the selected answer at N rows where supported (help://schemas/<noun>; 0 is '
-                             'uncapped); an answer that does not read it exits 2 naming the answers that do. With '
-                             'reveal check --stdin, caps text output at the '
-                             'first N files with issues and prints a "+N more files" footer (default 50, '
-                             '0 disables; ignored with --format json).')
+                             'uncapped); an answer that does not read it exits 2 naming the answers that do. '
+                             'reveal check counts files with issues by it, on a directory and with --stdin.')
     parser.add_argument('--since', type=str, metavar='DATE',
                         help='Filter results since date (YYYY-MM-DD, e.g., reveal claude:// --since 2026-02-27)')
     parser.add_argument('--until', type=str, metavar='DATE',
@@ -856,10 +859,10 @@ def create_argument_parser(
     if not full_help:
         from .routing.declared import hide_retired_flags
         hide_retired_flags(parser, '', ())  # first, so a collapsed group's digest never names a retired flag
-        _collapse_specialized_groups(parser)
         for action in parser._actions:
-            if '--hotspots' in action.option_strings:
+            if _REFUSED_EVERYWHERE.intersection(action.option_strings):
                 action.help = argparse.SUPPRESS
+        _collapse_specialized_groups(parser)
 
     return parser
 
