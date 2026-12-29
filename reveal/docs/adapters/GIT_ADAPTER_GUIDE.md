@@ -745,7 +745,7 @@ The fields a `where` expression (or a bare `FIELD OP VALUE` key) filters commits
 | `author` | string | `=`, `~=` | Filter by author name (case-insensitive) |
 | `email` | string | `=`, `~=` | Filter by author email |
 | `message` | string | `=`, `~=` | Filter by commit message |
-| `hash` | string | `=`, `!=`, `~=` | Filter by commit id: `=` takes the full id or its first 4 or more characters (fewer exits 2); `~=` searches the 7 characters the answer shows |
+| `hash` | string | `=`, `!=`, `~=`, `!~` | Filter by commit id: `=` takes the full id or its first 4 or more characters (fewer exits 2); `~=` and `!~` search the full id, of which the answer shows the first 7 characters |
 | `date` | ISO date | `=`, `!=`, `>`, `<`, `>=`, `<=`, `=a..b` | Filter by commit date, e.g. `date>=2026-01-01`. A year, month or day is the whole period: `date=2026-02-06` is any commit that day, `date>2026-01` excludes January, `date>=P`/`date<=P` include it. A timestamp may use a space or `T` (`2026-01-31T12:00:00`), and may end in a zone (`Z`, `+02:00`); any other value exits 2 |
 | `timestamp` | integer | `=`, `!=`, `>`, `<`, `>=`, `<=` | Filter by commit time in epoch seconds, e.g. `timestamp>1767225600`; a value that is not a number exits 2 |
 | `since` | date | `=` only | Ergonomic alias for `date>=` (`since=2026-01` includes January); `today`, a period or a time, anything else exits 2 |
@@ -867,7 +867,14 @@ reveal git . --where 'message~=feat.*auth'
 ```bash
 # The id as git prints it: any prefix of 4 characters or more, or all 40
 reveal git . --view history --where hash=abc1234
+
+# A regex searches the full id; ^ ties it to the start, which is the part the answer shows
+reveal git . --view history --where 'hash~=^abc1[0-9]'
 ```
+
+A commit in a list shows the first 7 characters of its id. A pattern without `^` can match any of the 40, so
+`hash~=abc` also lists commits whose shown `hash` does not hold `abc`, and `hash!~abc` leaves them out. In JSON the full id
+is `commit.full_hash`, in the answer for one commit (`reveal git://.@abc1234`).
 
 ### Combining Filters
 

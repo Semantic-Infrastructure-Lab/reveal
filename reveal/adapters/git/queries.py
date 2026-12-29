@@ -3,7 +3,6 @@
 import re
 from typing import Any, Dict
 
-from .commits import SHOWN_HASH
 from ...utils import query_eval
 from ...utils.query_eval import NEGATIONS, compare_values
 from ...utils.query_parser import is_range
@@ -46,11 +45,9 @@ def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
 
 def compare_commit_id(commit_id: str, operator: str, target: str) -> bool:
     """A commit's full id against a where term: ``=`` takes any prefix of it (ruling S5, BACK-3255), a wildcard or a range the
-    whole id. ``~=`` searches the characters the answer shows."""
+    whole id, and ``~=`` searches all of it, so it can match past the characters the answer shows (BACK-3514)."""
     if operator in NEGATIONS:
         return not compare_commit_id(commit_id, NEGATIONS[operator], target)
-    if operator == '~=':
-        return compare_values(commit_id[:SHOWN_HASH], operator, target)
     if operator in ('=', '==') and '*' not in target and not is_range(target):
         return commit_id.startswith(target.lower())
     return compare_values(commit_id, operator, target)

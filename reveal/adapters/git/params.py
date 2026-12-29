@@ -71,8 +71,8 @@ COMMIT_FILTER_FIELDS = {
     'date': ('string', 'Commit date: =, !=, >, <, >=, <= and a range =a..b with an ISO date or timestamp. A year, '
                        'month or day bound (2026, 2026-01, 2026-01-31) is the whole period; a zone (Z, +02:00) is '
                        'converted to the local time commit dates are written in'),
-    'hash': ('string', 'Commit id: = takes a prefix of the full id, 4 characters or more (~= searches the 7 characters '
-                       'the answer shows)'),
+    'hash': ('string', 'Commit id: = takes a prefix of the full id, 4 characters or more (~= searches '
+                       'all 40 characters)'),
     'message': ('string', 'Commit message (~= is a regex)'),
     'timestamp': ('integer', 'Commit time in epoch seconds (>, <, >=, <=, =, !=)'),
     'content': ('string', 'Changed-line pickaxe: commits whose diff added or removed a line containing the literal '
