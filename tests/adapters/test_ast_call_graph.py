@@ -1,7 +1,6 @@
-"""Phase 2 call graph tests: AST adapter surface (calls=, callee_of=, show=calls).
+"""Phase 2 call graph tests: AST adapter surface (show=calls).
 
-Tests that calls/called_by propagate through create_element_dict, that the
-calls= and callee_of= filters work, and that show=calls produces a graph result.
+Tests that calls/called_by propagate through create_element_dict, and that show=calls produces a graph result.
 """
 
 import io
@@ -16,7 +15,6 @@ import pytest
 
 from reveal.adapters.ast.adapter import AstAdapter
 from reveal.adapters.ast.analysis import create_element_dict
-from reveal.adapters.ast.filtering import _matches_call_list
 from reveal.rendering.adapters.ast import render_ast_structure
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
@@ -46,35 +44,7 @@ def _results_by_name(path: str, query_string: str) -> Dict[str, Dict]:
 
 
 # ---------------------------------------------------------------------------
-# Unit: _matches_call_list
-# ---------------------------------------------------------------------------
-
-class TestMatchesCallList(unittest.TestCase):
-
-    def test_exact_bare_name(self):
-        cond = {'op': '==', 'value': 'parse'}
-        self.assertTrue(_matches_call_list(['parse', 'run'], cond))
-
-    def test_attribute_suffix_match(self):
-        cond = {'op': '==', 'value': 'bar'}
-        self.assertTrue(_matches_call_list(['self.bar'], cond))
-
-    def test_no_match(self):
-        cond = {'op': '==', 'value': 'baz'}
-        self.assertFalse(_matches_call_list(['parse', 'run'], cond))
-
-    def test_glob(self):
-        cond = {'op': 'glob', 'value': 'self.*'}
-        self.assertTrue(_matches_call_list(['self.bar'], cond))
-        self.assertFalse(_matches_call_list(['parse'], cond))
-
-    def test_empty_list(self):
-        cond = {'op': '==', 'value': 'parse'}
-        self.assertFalse(_matches_call_list([], cond))
-
-
-# ---------------------------------------------------------------------------
-# Integration: calls= and callee_of= filters
+# A module whose functions call each other
 # ---------------------------------------------------------------------------
 
 SAMPLE_CODE = """
@@ -93,42 +63,6 @@ def main():
     run("hello")
     parse("test")
 """
-
-
-class TestCallFilters(unittest.TestCase):
-
-    def setUp(self):
-        self.path = _write_temp(SAMPLE_CODE)
-
-    def tearDown(self):
-        os.unlink(self.path)
-
-    def test_calls_filter_finds_callers(self):
-        """calls=tokenize should find functions that call tokenize."""
-        fns = _results_by_name(self.path, 'calls=tokenize')
-        self.assertIn('parse', fns, f"Expected 'parse' in {list(fns.keys())}")
-        self.assertNotIn('main', fns)
-        self.assertNotIn('tokenize', fns)
-
-    def test_calls_filter_multiple_callers(self):
-        """calls=parse should find run and main (both call parse)."""
-        fns = _results_by_name(self.path, 'calls=parse')
-        self.assertIn('run', fns)
-        self.assertIn('main', fns)
-        self.assertNotIn('parse', fns)
-
-    def test_callee_of_filter(self):
-        """callee_of=main should find functions called by main."""
-        fns = _results_by_name(self.path, 'callee_of=main')
-        self.assertIn('run', fns)
-        self.assertIn('parse', fns)
-        self.assertNotIn('main', fns)
-        self.assertNotIn('tokenize', fns)
-
-    def test_no_match(self):
-        """calls=nonexistent should return nothing."""
-        fns = _results_by_name(self.path, 'calls=nonexistent')
-        self.assertEqual(fns, {})
 
 
 # ---------------------------------------------------------------------------

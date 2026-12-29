@@ -12,7 +12,7 @@ from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition
 # vocabulary regardless of what's present on any scanned element. Keep in
 # sync with the elif chain in matches_filters() below (BACK-1111).
 SPECIAL_FILTER_KEYS = {
-    'type', 'lines', 'decorator', 'calls', 'callee_of',
+    'type', 'lines', 'decorator',
     'param_type', 'return_type', 'has_annotations', 'callers',
 }
 # The filter keys ast names itself: one of them on no scanned element (complexity, among classes) is no misspelling.
@@ -114,17 +114,6 @@ def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:
             if not matches_decorator(decorators, condition):
                 return False
             continue  # Already handled, skip normal comparison
-        elif key == 'calls':
-            # calls=<name>: find functions whose calls list contains <name>
-            # Supports bare name match or attribute suffix: "validate_item" matches "self.validate_item"
-            if not _matches_call_list(element.get('calls', []), condition):
-                return False
-            continue
-        elif key == 'callee_of':
-            # callee_of=<name>: find functions whose called_by list contains <name>
-            if not _matches_call_list(element.get('called_by', []), condition):
-                return False
-            continue
         elif key == 'param_type':
             # param_type=dict: find functions where any param has this type annotation
             if not _matches_param_type(element.get('signature', ''), condition):
@@ -375,39 +364,6 @@ def _matches_return_type(signature: str, condition: Dict[str, Any]) -> bool:
         elif op == '~=':
             if re.search(target, candidate):
                 return True
-    return False
-
-
-def _matches_call_list(call_list: List[str], condition: Dict[str, Any]) -> bool:
-    """Check if any entry in a calls/called_by list satisfies the condition.
-
-    Supports bare name match with attribute suffix stripping:
-    - "validate_item" matches "validate_item" and "self.validate_item"
-    - Glob patterns supported: "self.*" matches "self.bar"
-
-    Args:
-        call_list: List of callee/caller name strings
-        condition: Condition dict with 'op' and 'value'
-
-    Returns:
-        True if any entry in call_list matches the condition
-    """
-    target = str(condition['value'])
-    op = condition['op']
-
-    for entry in call_list:
-        # Also check the bare suffix (strips "self.", "obj.", etc.)
-        local_name = entry.split('.')[-1]
-        for candidate in {entry, local_name}:
-            if op in ('==', '='):
-                if candidate == target:
-                    return True
-            elif op == 'glob':
-                if matches_wildcard(candidate, target, True):
-                    return True
-            elif op == '~=':
-                if re.search(target, candidate):
-                    return True
     return False
 
 
