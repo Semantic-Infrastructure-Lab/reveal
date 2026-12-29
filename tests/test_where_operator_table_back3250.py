@@ -34,6 +34,7 @@ DATES = {'alice': '2026-03-01', 'Royal': '2025-03-01', 'yes': '2026-12-01', 'no'
 PATHS = {'alice': '../x', 'Royal': 'wait...', 'yes': '-1', 'no': '', 'true': 'a..b'}
 OPT = {'no': 'x', 'true': 'y'}  # the other rows have no such field
 NEST = {name: {} if name == 'yes' else {'a': 1} for name in NAMES}
+DECORATORS = {'alice': '@cache\n', 'Royal': '@app.route("/x")\n'}
 TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
 
 NOONS = {name: int(datetime.fromisoformat(f'{day}T12:00').timestamp())  # a commit's time: noon on this machine's clock
@@ -68,8 +69,8 @@ def _markdown(root):
 
 
 def _ast(root):
-    body = ''.join(f"def {name}({'x: int' if name == 'alice' else ''}):\n    return 1\n\n" for name in NAMES
-                   if name not in OPT)
+    body = ''.join(f"{DECORATORS.get(name, '')}def {name}({'x: int' if name == 'alice' else ''}){' -> List[int]' if name == 'alice' else ''}:\n"
+                   "    return 1\n\n" for name in NAMES if name not in OPT)
     body += ''.join(f'class {owner}:\n    def {name}(self):\n        return 1\n\n' for name, owner in OPT.items())
     (root / 'mod.py').write_text(body, encoding='utf-8')
     return ['ast', (root / 'mod.py').as_posix()], lambda doc: [row['name'] for row in doc['results']
@@ -105,7 +106,7 @@ NOUNS = {
     'markdown': dict(build=_markdown, date='when', yaml_date='day', path='path', text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
                  memo='memo'),
     'ast': dict(build=_ast, date=None, yaml_date=None, path=None, text='name', number='lines', flag='has_annotations', big=None,  # numbers are counts
-                list=None, null=None, missing='owner', code=None, memo=None),  # decorator has a comparer of its own (BACK-3225)
+                list=None, null=None, missing='owner', code=None, memo=None),
     'git': dict(build=_git, date='date', yaml_date=None, path=None, text='author', number='timestamp', flag=None, big=None,  # epoch seconds
                 list=None, null=None, missing=None, code=None, memo=None),  # every commit has every field
     'metrics': dict(build=_metrics, date=None, yaml_date=None, path=None, text='file', suffix='.py', number='lines', flag=None, big=None,  # counts
@@ -585,13 +586,42 @@ LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', str(NOONS['alice']), 'x', 'ab
               'a..n', 'n..', '..n', '../x', 'wait...', '2026-01', '2026-03-01', '2026-01..2026-02', '2026-03..', '..2025')
 
 
+AST_FIELDS = ('decorator', 'param_type', 'return_type', 'kind', 'nesting_depth')  # read by ast, not held under the name
+AST_VALUES = ('alice|Royal', 'alice,x', 'al*|Royal', 'null|S*', '1|2', '2|3*', 'cache', '*cache*', '@cache', 'cache|route',
+              'cache,app.route', 'route("/x")', 'int', 'int|str', 'in*', 'List', 'List[int]', 'List*|bool', 'function',
+              'method', 'class|function', 'class,method', 'func*')  # a|b and a,b are alternatives on ast alone (ruling S7)
+
+
 @pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
-                                         if fields[kind]])
+                                         if fields[kind]] + [('ast', field) for field in AST_FIELDS])
 def test_a_negated_operator_answers_exactly_the_other_rows(answer, noun, field):
     for positive, negative in (('=', '!='), ('~=', '!~')):
-        for value in LAW_VALUES:
+        for value in LAW_VALUES + (AST_VALUES if noun == 'ast' else ()):
             held, rest = answer(noun, f'{field}{positive}{value}'), answer(noun, f'{field}{negative}{value}')
             assert rest == (2 if held == 2 else but(*held)), f'{field}{negative}{value}'
+
+
+@pytest.mark.parametrize('term, names', [
+    ('name=alice|Royal', ['Royal', 'alice']), ('name!=alice|Royal', ['no', 'true', 'yes']), ('name!=alice,Royal', ['no', 'true', 'yes']),
+    ('name!=al*|Royal', ['no', 'true', 'yes']), ('kind=function', sorted(NAMES)), ('kind!=function', []),
+    ('kind!=class|import', sorted(NAMES)), ('kind=method', ['no', 'true']), ('kind!=method', ['Royal', 'alice', 'yes']),
+    ('kind!=class|method', ['Royal', 'alice', 'yes']), ('decorator!~x', ['alice', 'no', 'true', 'yes']),
+    ('decorator!~cache', but('alice')), ('decorator!=cache|route', ['no', 'true', 'yes']),
+    ('decorator=null', ['no', 'true', 'yes']), ('decorator!=null', ['Royal', 'alice']),
+    ('param_type!=int', but('alice')), ('param_type!~in', but('alice')), ('param_type!=str', sorted(NAMES)),
+    ('return_type!=List', but('alice')), ('return_type!=List*', but('alice')), ('return_type!=bool', sorted(NAMES)),
+    ('return_type!~int', but('alice')), ('return_type=null', but('alice')), ('return_type=bool|List', ['alice']),
+    ('param_type=int|str', ['alice']), ('lines!=2|3', [])])
+def test_ast_reads_the_same_values_under_a_negated_operator(answer, term, names):
+    """``!=`` kept every element where ``=`` read alternatives, and answered none on a type field (BACK-3225)."""
+    assert answer('ast', term) == names
+
+
+@pytest.mark.parametrize('noun', [noun for noun in NOUNS if noun != 'ast'])
+def test_alternatives_are_read_on_ast_alone(answer, noun):
+    field, suffix = NOUNS[noun]['text'], NOUNS[noun].get('suffix', '')
+    assert answer(noun, f'{field}=alice{suffix}|Royal{suffix}') == []
+    assert answer(noun, f'{field}!=alice{suffix},Royal{suffix}') == sorted(NAMES)
 
 
 # --- the same answer through the Python API and MCP ---------------------------------------------------------------
