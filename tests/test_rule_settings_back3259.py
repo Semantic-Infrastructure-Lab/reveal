@@ -323,18 +323,6 @@ def test_a_profile_and_a_configured_selection_give_one_answer(project, target, r
     assert code == 1 and rows['B001']['files']['run'] == 1
 
 
-@pytest.mark.parametrize('rules', [{'disable': ['B001']}, {'B001': {'enabled': False}}], ids=json.dumps)
-def test_a_pools_workers_obey_it_too(project, monkeypatch, rules):
-    for index in range(8):
-        _write(project, f'm{index}.py', BARE_EXCEPT)
-    monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
-    for settings, runs in ((rules, 0), ({}, 9)):
-        _configure(project, settings, profiles={'mine': {'select': ['B']}})
-        run = _run('check', '.', '--profile', 'mine', '--format', 'json')
-        files = {row['rule']: row['files']['run'] for row in json.loads(run.stdout)['coverage']['rules']}
-        assert (run.returncode, files['B001'], files['B003']) == (1 if runs else 0, runs, 9)
-
-
 @pytest.mark.parametrize('where', ['rules', 'override', 'variable'])
 @pytest.mark.parametrize('target', ['a.py', '.'])
 def test_a_misspelled_disable_is_refused_under_a_profile_that_now_reads_it(project, monkeypatch, target, where):

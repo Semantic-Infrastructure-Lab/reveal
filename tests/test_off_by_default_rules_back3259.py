@@ -155,6 +155,11 @@ def test_the_pools_workers_read_it_too(project, monkeypatch):
     monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     assert 'D002' in _ran(project, 'profile', ['D'], {'D002': {'enabled': True}}, targets=('.',))['.']
     assert 'D002' not in _ran(project, 'profile', ['D'], targets=('.',))['.']
+    # What the config turns off stays off there too, and the other rules run (BACK-3523).
+    for settings, disable in (({'B001': {'enabled': False}}, []), ({}, ['B001'])):
+        ran = _ran(project, 'profile', ['B'], settings, targets=('.',), disable=disable)['.']
+        assert 'B001' not in ran and 'B003' in ran, ran
+    assert 'B001' in _ran(project, 'profile', ['B'], targets=('.',))['.']
 
 
 def test_a_setting_the_profile_covers_is_judged(project):
