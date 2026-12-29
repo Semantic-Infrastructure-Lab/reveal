@@ -15,7 +15,7 @@ from contextlib import nullcontext
 from typing import Any, Callable, NoReturn, Optional
 
 # A module-level import so callers can mock reveal.cli.routing.file.handle_file in tests.
-from .declared import PathReadRefused, invalid_path_read, is_path_read, path_read_refusal, run_declared_controls  # noqa: E402
+from .declared import PathReadRefused, invalid_path_read, is_path_read, path_read_refusal, _labelled, _run_declared  # noqa: E402
 from .formats import (  # noqa: E402
     DEFAULT_OUTPUT_FORMATS, reject_unhonored_also_json, require_supported_format, unsupported_format,
 )
@@ -210,7 +210,7 @@ def _parse_ext_arg(ext_arg: Optional[str]) -> Optional[list]:
 def _answer_query(path: Path, args: 'Namespace', answer_consumer=None) -> None:
     """--name, --type KIND, --sort, --limit and --ext as the ast noun's own typed controls: the request ``reveal ast PATH
     --where 'name~=X' --kind K`` binds. A query string split a pattern at ``&`` and a path at ``?`` (BACK-3434)."""
-    extensions = _query_extensions(args)
+    extensions = _query_extensions(args) if path.is_dir() else None  # on a file --type is a kind
     kind = None if extensions and not getattr(args, 'ext', None) else getattr(args, 'type', None)  # --type LANGUAGE
     sort = getattr(args, 'sort', None)
     if sort and getattr(args, 'desc', False) and not sort.startswith('-'):
@@ -221,8 +221,10 @@ def _answer_query(path: Path, args: 'Namespace', answer_consumer=None) -> None:
     given = {'where': (where or None, '--name' if getattr(args, 'name', None) else '--ext'), 'kind': (kind, '--type'),
              'sort': (sort, '--sort'), 'limit': (getattr(args, 'limit', None), '--limit')}
     given = {name: pair for name, pair in given.items() if pair[0] is not None}
-    run_declared_controls('ast', to_posix(path), args, {name: value for name, (value, _) in given.items()},
-                          {name: flag for name, (_, flag) in given.items()}, answer_consumer=answer_consumer)
+    target = to_posix(path)
+    with _labelled(f'reveal {target}'):  # what an error line names; *spelled* names the option that carried a value
+        _run_declared('ast', args, target, {name: value for name, (value, _) in given.items()}, 'typed',
+                      answer_consumer=answer_consumer, spelled={name: flag for name, (_, flag) in given.items()})
 
 
 def _query_extensions(args: 'Namespace') -> Optional[list]:

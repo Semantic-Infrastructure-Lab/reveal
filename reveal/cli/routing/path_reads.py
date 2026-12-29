@@ -305,7 +305,7 @@ def unread_option(target: PathTarget, args, word: str, answer: Optional[str] = N
     defaults = _parser_defaults()
     for dest in dict.fromkeys((*PATH_READERS, *_option_names())):
         value = getattr(args, dest, None)
-        if value is None or value == defaults.get(dest):
+        if value in (None, '') or value == defaults.get(dest):  # '' is an empty --ignore, which asks nothing (BACK-2886)
             continue
         reader = reader_of(dest)
         if not reader.where(target, args):

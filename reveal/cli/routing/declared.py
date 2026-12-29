@@ -980,14 +980,6 @@ def _global_option(dest: str) -> str:
     return next((typed_option(flag) for flag in FLAG_SPECS if flag.dest == dest), '--' + dest.replace('_', '-'))
 
 
-def run_declared_controls(name: str, path: str, args, controls: Dict[str, Any], spelled: Dict[str, str], *,
-                          answer_consumer=None) -> None:
-    """A declared noun's answer to a request another route read (a path read's --name and --type, BACK-3434): *controls* bind
-    as typed values, so nothing is spelled into a URI; *spelled* is the option that carried each, for a refusal."""
-    with _labelled(f'reveal {path}'):
-        _run_declared(name, args, path, controls, 'typed', answer_consumer=answer_consumer, spelled=spelled)
-
-
 def run_declared_uri(uri: str, element: str | None, args, *, answer_consumer=None) -> None:
     with _labelled(f"{uri.partition('://')[0]}://"):
         _run_declared_uri(uri, element, args, answer_consumer=answer_consumer)

@@ -108,6 +108,11 @@ def test_an_element_kind_is_still_a_kind(tree, kind, named):
     assert named in {name for _, name in _rows(tree, '.', '--type', kind)}
 
 
+def test_on_a_file_a_type_is_a_kind(tree):
+    run = _run_reveal_in(tree, 'a.py', '--type', 'python')
+    assert run.returncode == 0 and "No scanned element has type 'python'" in run.stdout
+
+
 @pytest.mark.parametrize('words,named', [(['--name', '('], 'name~=('), (['--type', 'function', '--limit', '-1'], '--limit')], ids=str)
 def test_a_refusal_names_the_option_typed(tree, words, named):
     run = _run_reveal_in(tree, '.', *words)
