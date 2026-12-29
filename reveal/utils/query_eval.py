@@ -26,19 +26,26 @@ def read_number(value: Any) -> Union[int, float, None]:
     return None
 
 
+def _is_same_text(text: str, target: str, case_sensitive: bool) -> bool:
+    return text == target or not case_sensitive and text.lower() == target.lower()
+
+
 def _in_range(field_value: Any, target: str, case_sensitive: bool) -> bool:
     """``a..b``: between the two ends, both included, either one left open. A number is compared as a number and a date by
-    period; text as a number when it and both ends read as one, else in text order. A bool has no order."""
+    period; text as a number where every given end is one (text that is no number is then outside, as it is for ``>=``),
+    else in text order. Text that is the whole term is equal to it (``a/../b``). A bool has no order (BACK-3252)."""
     if isinstance(field_value, bool) or not is_range(target):
         return False
+    if isinstance(field_value, str) and _is_same_text(field_value, target, case_sensitive):
+        return True
     low, high = (end.strip() for end in target.split('..', 1))
     by_period = None if isinstance(field_value, (int, float)) else compare_date(field_value, '..', target)
     if by_period is not None:
         return by_period
     number = read_number(field_value)
     ends = (read_number(low) if low else float('-inf'), read_number(high) if high else float('inf'))
-    if number is not None and ends[0] is not None and ends[1] is not None:
-        return ends[0] <= number <= ends[1]
+    if ends[0] is not None and ends[1] is not None:
+        return number is not None and ends[0] <= number <= ends[1]
     if isinstance(field_value, (int, float)):
         return False
     text = str(field_value)
@@ -90,8 +97,7 @@ def _is_equal(field_value: Any, target: str, case_sensitive: bool) -> bool:
         return _BOOL_WORDS.get(target.lower()) is field_value
     if isinstance(field_value, (int, float)) and read_number(target) == field_value:
         return True
-    field_str = str(field_value)
-    return (field_str == target or not case_sensitive and field_str.lower() == target.lower()
+    return (_is_same_text(str(field_value), target, case_sensitive)
             or isinstance(field_value, (str, date)) and bool(compare_date(field_value, '=', target)))
 
 

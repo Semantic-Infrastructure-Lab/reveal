@@ -21,8 +21,6 @@ from .query_parser import CliBinding, ParamSpec, ParamValueError, one_value
 # A bound written as a year, a month or a day, no time: `date>2026`, `date>2026-02`,
 # `date>2026-02-01`.
 PERIOD = re.compile(r'\d{4}(-\d{2}(-\d{2})?)?')
-# A timestamp written with 'T' between the day and the time: `2026-02-01T12:00:00`.
-T_SEPARATED = re.compile(r'(\d{4}-\d{2}-\d{2})T(\d)')
 # A timestamp with a zone: `2026-02-01T12:00:00Z`, `2026-02-01 12:00+02:00`, `...12:00:00-1200`.
 ZONED = re.compile(r'(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) ?(Z|[+-]\d{2}:?\d{2})',
                    re.IGNORECASE)
@@ -143,7 +141,7 @@ def _offset(zone: str) -> str:
     return '+00:00' if zone.upper() == 'Z' else f'{zone[:3]}:{zone[-2:]}'
 
 
-def _clock_text(text: str) -> str:
+def clock_text(text: str) -> str:
     """A date or a time as written, its zone dropped, in the one form that orders as text: ``YYYY-MM-DD HH:MM:SS[.f]``. A
     day is its start, and so are a year and a month."""
     zoned = ZONED.fullmatch(text)
@@ -162,7 +160,7 @@ def _data_order(text: str, bound: str) -> int:
         at, limit = (datetime.fromisoformat(f'{day}T{clock}{_offset(zone)}') for day, clock, zone in
                      (zoned[0].groups(), zoned[1].groups()))
         return (at > limit) - (at < limit)
-    return period_order(_clock_text(text), bound if PERIOD.fullmatch(bound) else _clock_text(bound))
+    return period_order(clock_text(text), bound if PERIOD.fullmatch(bound) else clock_text(bound))
 
 
 @lru_cache(maxsize=256)

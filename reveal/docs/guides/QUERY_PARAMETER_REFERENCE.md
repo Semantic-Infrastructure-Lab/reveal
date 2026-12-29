@@ -246,7 +246,7 @@ reveal git . --view history --where 'author~=john' --where 'message~=fix'
 - `~=` - Regex search (ignores case)
 - `!~` - Regex does not match
 - `>`, `<`, `>=`, `<=` - Number or date comparison (a value that is neither matches nothing; a bound that is neither exits 2)
-- `..` - Range (e.g., `age=25..35`; either end may be left open, and text compares in text order)
+- `..` - Range (e.g., `age=25..35`; either end may be left open; text compares in text order, and is left out when the ends are numbers and it is none)
 - `!field` - Field absent or empty: null, `""`, `[]` or `{}` (e.g. `--where '!draft'`; on json `draft=null` also matches a missing key or a null value)
 - `*` - Wildcard over the whole value (`name=john*` starts with john, `name=*john*` contains it); `!=` negates it
 

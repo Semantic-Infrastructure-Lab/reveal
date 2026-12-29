@@ -7,7 +7,7 @@ from .commits import SHOWN_HASH
 from ...utils import query_eval
 from ...utils.query_eval import NEGATIONS, compare_values
 from ...utils.query_parser import is_range
-from ...utils.time_window import T_SEPARATED, ZONED, local_time, meets_period, period_order, resolve_today
+from ...utils.time_window import PERIOD, ZONED, clock_text, local_time, meets_period, period_order, resolve_today
 
 
 _UTC_OFFSET = re.compile(r' [+-]\d{4}$')
@@ -20,16 +20,16 @@ def commit_clock(commit_date: str) -> str:
 
 
 def _date_bound(text: str) -> str:
-    """A bound as the commit dates are written: a zoned timestamp in local time (BACK-2309), and
-    a 'T' between day and time as the space (BACK-2300), since ' ' sorts before 'T' and
-    `date>DTHH:MM:SS` lost the commits of day D. Not cached: a zoned bound's answer depends on
-    the process's local zone, and the conversion costs microseconds beside the commit walk.
-    ``today`` is the local date in a where term as in ``--since`` (BACK-2758)."""
+    """A bound as the commit dates are written: a zoned timestamp in local time (BACK-2309), any other time as
+    ``clock_text`` writes it: the 'T' between day and time as the space (BACK-2300), since ' ' sorts before 'T' and
+    `date>DTHH:MM:SS` lost the commits of day D, and the seconds a minute leaves out as ``:00`` (BACK-3252). Not
+    cached: a zoned bound's answer depends on the process's local zone, and the conversion costs microseconds beside
+    the commit walk. ``today`` is the local date in a where term as in ``--since`` (BACK-2758)."""
     text = resolve_today(text.strip())
     zoned = ZONED.fullmatch(text)
     if zoned:
         return local_time(zoned)
-    return T_SEPARATED.sub(r'\1 \2', text, count=1)
+    return text if PERIOD.fullmatch(text) else clock_text(text)
 
 
 def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:

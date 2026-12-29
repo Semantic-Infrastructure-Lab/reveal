@@ -505,6 +505,7 @@ A date is a YAML date in front matter, a commit's `date`, or text that is wholly
   `F<=P` and a range include all of it
 - A time bound compares the time. When the value and the bound both have a zone (`Z`, `+02:00`), they compare as instants;
   otherwise, and for every period bound, the clock is read as it is written: `2026-02-01T23:30:00+02:00` is in `2026-02-01`
+- A time written to the minute starts at its first second, on every noun: `date=2026-02-01 12:00` is 12:00:00, not 12:00:30
 - A value without a time orders as its start, and a month (`2026-02`) as its first day
 - git writes commit dates in the local time of the machine, so a git bound with a zone is converted to that time first
 - `date` on git takes only a date, `today`, a range of them or a wildcard; any other value exits 2
@@ -543,8 +544,8 @@ A date is a YAML date in front matter, a commit's `date`, or text that is wholly
 **Text ranges**:
 - Text order, ignoring case except on ast
 - `name=a..n` matches "alice", "bob", "mike" (`a..m` would drop "mike", since "mike" > "m")
-- Text that is no number is in text order even when the ends are numbers, so `priority=5..` also lists "high"; write
-  `priority>=5` for numbers only
+- When every end given is a number, only numbers and text that is one are compared: `priority=5..` lists what
+  `priority>=5` lists, not "high", and `version=1.0..2.0` does not list the text "1.10.2"
 
 **Open ranges**: leave out either end: `lines=100..`, `created=..2025`, `name=n..`.
 
@@ -552,6 +553,7 @@ A date is a YAML date in front matter, a commit's `date`, or text that is wholly
 - Use with `=` operator: `field=min..max`; `!=` lists what is outside the range
 - Example: `age=25..35`, `lines=100..500`
 - A value that starts with `../` or holds `...` is text, not a range: `path=../lib`, `title=wait...`
+- Any other text that holds `..` still equals itself: `path=a/../b` finds that path, beside what lies in the range
 
 ---
 
