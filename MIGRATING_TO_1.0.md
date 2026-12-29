@@ -470,6 +470,25 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
   other options of the report exit 2 beside it.
 - `health` has no `--select` and no `--respect-gitignore`: `reveal check PATH --select RULES`.
 - An empty `--ignore` exits 2, as an empty `--select` does: leave the option out.
+- `reveal PATH` and `reveal://` refuse what they do not read too: `reveal a.py --select B001` printed the outline; it is
+  `reveal check a.py --select B001`. In a list (`reveal --stdin`, `reveal @FILE`) each path is refused or answered as it is alone.
+- The MCP tools refuse an argument they do not read: `reveal_structure(FILE, ext=...)`, or one a tool does not declare.
+
+## Filters (`--where`)
+
+An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `reveal help://query` has the rules.
+
+- `!=` and `!~` list every row that `=` and `~=` leave out, so also a row without the field: add `--kind function` to
+  `ast --where 'complexity!=1'`. On a list field they leave out a row when any item matches.
+- `*` is the one wildcard and covers the whole value: `name=an*` found Hanna on every noun but `ast`; write `name=*an*`. On
+  `ast`, `?` and `[...]` are ordinary characters: use `~=` with a regular expression.
+- Text is compared as text: `zip=123` does not find `"00123"`, and `answer=yes` finds the text `yes`.
+- `>`, `<`, `>=` and `<=` take a number or a date; another bound (`name>m`) exits 2. Dates compare by period:
+  `created>2026-02` starts in March.
+- `ast --where 'return_type=str | None'` is that one type; `str|None`, without spaces, is two alternatives. A true/false field
+  (`has_annotations`) takes `true`, `yes`, `1`, `false`, `no`, `0` and `null`; another value exits 2.
+- `git --where hash=ID` takes 4 characters or more; a shorter one exits 2.
+- `--sort` on a field that holds numbers and text warns `sort_mixed`, not `sort_failed`: the rows are sorted.
 
 ## Python API
 
