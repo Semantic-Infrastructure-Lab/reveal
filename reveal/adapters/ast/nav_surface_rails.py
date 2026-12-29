@@ -36,6 +36,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from .nav_surface_common import _get_text, _get_line
 
 from reveal.core import node_children as _children
+from reveal.utils.formatting import pluralize
 
 _VERBS = ('get', 'post', 'put', 'patch', 'delete', 'options')
 _CANONICAL_ACTIONS = ('index', 'create', 'new', 'show', 'update', 'destroy')
@@ -374,7 +375,7 @@ class _Interpreter:
         else:
             actions = tuple(defaults)
         path = opt('path')
-        controller = opt('controller') or (_pluralize(name) if singular else name)
+        controller = opt('controller') or (pluralize(name) if singular else name)
         return _Resource(name=name, singular=singular, path=name if path is None else path,
                          param=opt('param') or 'id', controller=controller, actions=actions)
 
@@ -694,11 +695,3 @@ def _singularize(word: str) -> str:
     if word.endswith('s') and not word.endswith('ss'):
         return word[:-1]
     return word
-
-
-def _pluralize(word: str) -> str:
-    if re.search(r'[^aeiou]y$', word):
-        return word[:-1] + 'ies'
-    if re.search(r'(s|x|z|ch|sh)$', word):
-        return word + 'es'
-    return word + 's'

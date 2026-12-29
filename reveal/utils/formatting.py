@@ -16,6 +16,15 @@ def lines_label(count: Any, grouped: bool = False) -> str:
     return f"{shown} line" if count == 1 else f"{shown} lines"
 
 
+def pluralize(word: str) -> str:
+    """The plural of a regular English noun: ``enum`` is ``enums``, ``query`` is ``queries``, ``class`` is ``classes``."""
+    if re.search(r'[^aeiou]y$', word):
+        return word[:-1] + 'ies'
+    if re.search(r'(s|x|z|ch|sh)$', word):
+        return word + 'es'
+    return word + 's'
+
+
 def format_size(size: int) -> str:
     """Format file size in human-readable form.
 
