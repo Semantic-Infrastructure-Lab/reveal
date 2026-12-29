@@ -589,7 +589,7 @@ class RuleRegistry:
 
     @classmethod
     def runs_by_config(cls, rule_class: Type[BaseRule], file_config: Any,
-                       profile: Optional[ProfileSelection] = None) -> bool:
+                       profile: Optional[List[str]] = None) -> bool:
         """Whether the ``rules`` in effect for one file let *rule_class* run: the one reading of ``enabled`` (all rules'
         and the rule's own), ``disable`` and ``select``. Off wins. A rule that is off by default runs when its own
         ``enabled`` is true, or when ``select`` names its full code; a prefix never turns one on (L002 makes network
