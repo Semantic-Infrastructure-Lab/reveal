@@ -251,6 +251,106 @@ def test_enabled_turns_on_a_rule_that_is_off_by_default(project, rules, runs):
     assert ('B001' in ran) == ('select' not in rules), 'the other rules run as before'
 
 
+# --- a profile obeys the config (BACK-3523, ruled by Scott 2026-12-28) -------------------------------------------
+# A rule that ``rules.disable`` names, or whose own ``enabled`` is false, stays off under ``check --profile`` as it does
+# under ``rules.select``. Only a selection typed on the command line runs it.
+
+EVERY = {'files': '**/*'}
+SELECTIONS = {
+    'rules': lambda words, off: ({'rules': {'select': words, **off}}, ()),
+    'override': lambda words, off: ({'rules': off, 'overrides': [{**EVERY, 'rules': {'select': words}}]}, ()),
+    'profile': lambda words, off: ({'rules': off, 'profiles': {'mine': {'select': words}}}, ('--profile', 'mine')),
+    'profile, off in an override': lambda words, off: (
+        {'rules': {}, 'overrides': [{**EVERY, 'rules': off}], 'profiles': {'mine': {'select': words}}}, ('--profile', 'mine')),
+}
+TURNED_OFF = {
+    'disable': lambda codes, off: {'disable': sorted(off)},
+    'enabled: false': lambda codes, off: {code: {'enabled': False} for code in sorted(off)},
+    'disable beside enabled: true': lambda codes, off: {'disable': sorted(off), **{code: {'enabled': True} for code in codes}},
+}
+
+
+def _found_on(target, *flags):
+    """The rules that find something in the project's folder, or in its files checked one by one."""
+    names = ('.',) if target == 'directory' else TARGETS
+    return set().union(*(_found(('check', name, '--severity', 'low', *flags)) for name in names))
+
+
+@pytest.mark.parametrize('target', ['directory', 'file'])
+@pytest.mark.parametrize('spelled', ['full code', 'prefix'])
+@pytest.mark.parametrize('way', sorted(TURNED_OFF))
+@pytest.mark.parametrize('selection', sorted(SELECTIONS))
+def test_every_rule_the_config_turns_off_stays_off_under_each_selection(
+        project, every_rule_finds_one, selection, way, spelled, target):
+    codes = sorted(every_rule_finds_one[('check', '.', '--severity', 'low')])
+    words = codes if spelled == 'full code' else sorted({code[0] for code in codes})
+    off_by_default = {code for code in codes if not RuleRegistry.get_rule(code).enabled}
+    _configure(project, {})
+    reached = _found_on(target, '--select', ','.join(codes))
+    if target == 'directory':
+        assert reached == set(codes)
+    if spelled == 'prefix' and 'enabled: true' not in way:
+        reached -= off_by_default
+    if target == 'file' and not selection.startswith('profile'):
+        reached -= {'I002'}  # whole-project: one file runs it only when the request selects it (BACK-2853)
+    for half in (0, 1):
+        off = set(codes[half::2])
+        settings, flags = SELECTIONS[selection](words, TURNED_OFF[way](codes, off))
+        _configure(project, **settings)
+        found = _found_on(target, *flags)
+        assert not found & off, 'a rule the config turns off ran'
+        assert found == reached - off, 'the other rules run as before'
+        # Control: what is typed wins over the config, and over the profile.
+        assert _found_on(target, *flags, '--select', ','.join(sorted(off))) == _found_on(
+            target, '--select', ','.join(sorted(off))) != set()
+
+
+@pytest.mark.parametrize('rules', [{'disable': ['B']}, {'disable': ['B001']}, {'B001': {'enabled': False}}, {'enabled': False}],
+                         ids=json.dumps)
+@pytest.mark.parametrize('target', ['a.py', '.'])
+def test_a_profile_and_a_configured_selection_give_one_answer(project, target, rules):
+    """The exit code and the record of every rule, with nothing patched."""
+    def answer(settings, *flags):
+        _configure(project, **settings)
+        run = _run('check', target, *flags, '--format', 'json')
+        return run.returncode, {row['rule']: row for row in json.loads(run.stdout)['coverage']['rules'] if row['rule'][0] == 'B'}
+
+    profile = {'profiles': {'mine': {'select': ['B']}}}
+    configured, by_profile = answer({'rules': {**rules, 'select': ['B']}}), answer({'rules': rules, **profile}, '--profile', 'mine')
+    assert by_profile == configured
+    assert (by_profile[0], by_profile[1]['B001']['files']['run']) == (0, 0)
+    code, rows = answer({'rules': {}, **profile}, '--profile', 'mine')
+    assert code == 1 and rows['B001']['files']['run'] == 1
+
+
+@pytest.mark.parametrize('rules', [{'disable': ['B001']}, {'B001': {'enabled': False}}], ids=json.dumps)
+def test_a_pools_workers_obey_it_too(project, monkeypatch, rules):
+    for index in range(8):
+        _write(project, f'm{index}.py', BARE_EXCEPT)
+    monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
+    for settings, runs in ((rules, 0), ({}, 9)):
+        _configure(project, settings, profiles={'mine': {'select': ['B']}})
+        run = _run('check', '.', '--profile', 'mine', '--format', 'json')
+        files = {row['rule']: row['files']['run'] for row in json.loads(run.stdout)['coverage']['rules']}
+        assert (run.returncode, files['B001'], files['B003']) == (1 if runs else 0, runs, 9)
+
+
+@pytest.mark.parametrize('where', ['rules', 'override', 'variable'])
+@pytest.mark.parametrize('target', ['a.py', '.'])
+def test_a_misspelled_disable_is_refused_under_a_profile_that_now_reads_it(project, monkeypatch, target, where):
+    """It would leave the rule on in silence. ``rules.select``, which the profile replaces, is not read."""
+    off, profile = {'disable': ['B0O1']}, {'profiles': {'mine': {'select': ['B']}}}
+    _configure(project, off if where == 'rules' else {}, overrides=[{**EVERY, 'rules': off}] if where == 'override' else [],
+               **profile)
+    if where == 'variable':
+        monkeypatch.setenv('REVEAL_RULES_DISABLE', 'B0O1')
+    run = _run('check', target, '--profile', 'mine')
+    assert run.returncode == 2 and 'unknown rule code or prefix: B0O1' in run.stderr, (run.returncode, run.stderr[-400:])
+    monkeypatch.delenv('REVEAL_RULES_DISABLE', raising=False)
+    _configure(project, {'select': ['B0O1']}, **profile)
+    assert _run('check', target, '--profile', 'mine').returncode == 1
+
+
 # --- names --------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('where', ['rules', 'override'])
