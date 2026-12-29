@@ -48,7 +48,6 @@ CELLS = {
     ('*', 'outline'): 'JSON always holds the nesting --outline prints, and so does --typed',
     ('*', 'depth'): 'the file is shallower than that',
     ('tree-name', 'sort'): 'the rows are in that order', ('file-name', 'sort'): 'the rows are in that order',
-    ('tree-name', 'ext'): 'waits for BACK-3432', ('tree-kind', 'ext'): 'waits for BACK-3432',
     ('*', 'fields'): 'a text answer says to add --format json',
     ('extract', 'canonical_only'): 'no site here is marked canonical',
     ('markdown', 'frontmatter'): 'the text answer says to add --format json',
