@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from reveal.config import _REQUIRED_KEYS
+from reveal.config import _REQUIRED_KEYS, CONFIG_SCHEMA
 from reveal.utils.request_cache import reset_request_caches
 
 from conftest import _run_reveal_direct
@@ -85,6 +85,15 @@ def test_an_unknown_rule_in_a_variable_is_listed(project, monkeypatch):
     monkeypatch.setenv('REVEAL_RULES_SELECT', 'ZZZ')
     (invalid,) = _sources(project, 'root: true\n')['invalid_values']
     assert (invalid['source'], invalid['key']) == ('REVEAL_RULES_SELECT', 'rules')
+
+
+@pytest.mark.parametrize('text', ['root: true\n', 'root: true\nadapters: {mysql: {timeout: 3}}\n'], ids=['none set', 'one set'])
+def test_the_merged_config_holds_settings_only(project, text):
+    """``active_config.adapters`` named a setting that no longer exists (BACK-3514)."""
+    run = _run(project, text, 'reveal://config', '--format', 'json')
+    active = json.loads(run.stdout)['active_config']
+    assert set(active) <= set(CONFIG_SCHEMA['properties']), sorted(active)
+    assert active['root'] is True and {'rules', 'ignore', 'overrides', 'architecture'} <= set(active)
 
 
 # --- controls -------------------------------------------------------------------------------------------------
