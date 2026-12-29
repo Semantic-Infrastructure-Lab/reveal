@@ -29,7 +29,7 @@
  "reveal/cli/invocation.py": 1350,
  "reveal/cli/routing/declared.py": 1700,
  "reveal/cli/routing/uri.py": 1800,
- "reveal/config.py": 1500,
+ "reveal/config.py": 1450,
  "reveal/display/formatting.py": 1050,
  "reveal/display/structure.py": 1100,
  "reveal/rendering/adapters/help.py": 1200,
