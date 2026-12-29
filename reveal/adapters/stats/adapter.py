@@ -18,7 +18,7 @@ from ...utils.query import (
     parse_result_control,
     unknown_sort_field_warning,
 )
-from ...utils.query_control import sort_failed_warning, sort_nulls_last
+from ...utils.query_control import sort_rows
 from ...utils.query_eval import ABSENT, find_unknown_filter_fields, unknown_filter_field_warning
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
@@ -669,21 +669,11 @@ class MetricsAdapter(ResourceAdapter):
         if not self.result_control.sort_field:
             return list(file_stats)
 
-        # Type narrowing: sort_field is guaranteed non-None after the check above
         sort_field = self.result_control.sort_field
-        assert sort_field is not None
-
-        try:
-            # A missing value goes last in either direction, as on json:// (BACK-2298); it
-            # sorted as 0.
-            return sort_nulls_last(file_stats, lambda x: field_value(x, sort_field),
-                                   self.result_control.sort_descending)
-        except TypeError as error:
-            # Values that do not compare (``sort=elements`` reads a dict per file): walk order,
-            # and the result says it is not sorted (BACK-2308; it said nothing). field_value
-            # reads with ``in`` and raises no KeyError.
-            self._sort_failure = sort_failed_warning(sort_field, error)
-            return list(file_stats)
+        # Values with no order (``sort=elements`` reads a dict per file) keep the walk order, and the result says so (BACK-2308).
+        rows, self._sort_failure = sort_rows(file_stats, lambda stats: field_value(stats, sort_field), sort_field,
+                                             self.result_control.sort_descending)
+        return rows
 
     def _apply_pagination(self, file_stats: list) -> list:
         """Apply offset and limit pagination to file stats."""
