@@ -34,7 +34,7 @@ import functools
 import hashlib
 from contextvars import ContextVar
 
-from .utils.path_utils import TestLayout, resolve_project_root, failure_of, to_posix
+from .utils.path_utils import TestLayout, resolve_project_root, failure_of, search_parents_within_ceiling, to_posix
 from .errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError, TestLayoutConfigError
 
 try:
@@ -488,7 +488,7 @@ class RevealConfig:
 
     # Config instances share a project anchor but may discover different nested layers.
     # Cache each discovery directory and CLI override set until the request resets it.
-    _cache: Dict[Tuple[Path, Path, str, bool, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]],
+    _cache: Dict[Tuple[Optional[Path], Path, str, bool, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]],
                  'RevealConfig'] = {}
 
     @classmethod
@@ -686,10 +686,11 @@ class RevealConfig:
         return instance
 
     @classmethod
-    def _load_instance(cls, start_path: Path, project_root: Path, cli_overrides: Optional[Dict[str, Any]],
+    def _load_instance(cls, start_path: Path, project_root: Optional[Path], cli_overrides: Optional[Dict[str, Any]],
                        no_config: bool) -> 'RevealConfig':
         """Load and merge the configs for *start_path* into a new instance, with the problems the
-        load met kept on it (``warnings``) and recorded in the running invocation."""
+        load met kept on it (``warnings``) and recorded in the running invocation. Without a declared or git
+        *project_root*, its patterns match from the topmost config file read."""
         failures: List[Tuple[str, str]] = []
         sources: List[ConfigSource] = []
         notes: List[_LoadNote] = []
@@ -700,7 +701,7 @@ class RevealConfig:
         finally:
             _LOAD_NOTES.reset(token)
             _LOAD_INVALID.reset(invalid_token)
-        instance = cls(merged, project_root)
+        instance = cls(merged, project_root or cls._topmost_read(start_path, sources) or start_path)
         instance.load_failures = failures
         instance.invalid_values = invalid
         instance.warnings = [entry for entry, _level, _format, _args in notes]
@@ -748,7 +749,7 @@ class RevealConfig:
         return tuple(config_env_vars().items()), custom_identity, user_identity
 
     @classmethod
-    def _find_project_root(cls, start_path: Path, no_config: bool = False) -> Path:
+    def _find_project_root(cls, start_path: Path, no_config: bool = False) -> Optional[Path]:
         """Find project root (where a ``root: true`` config lives, or the git root).
 
         BACK-612: uses the shared, ceiling-bounded resolver — tier 0
@@ -759,17 +760,28 @@ class RevealConfig:
         ``$HOME``/``/usr``/macOS-symlink cases). The package-marker tier is
         deliberately left off: a config-hierarchy boundary is a distinct
         question from "nearest import package" — a bare ``pyproject.toml`` is
-        not a config root. Falls back to ``start_path`` when nothing matches,
-        preserving config's never-None contract. The resolver caches the climb per
+        not a config root. None when nothing matches: ``_load_instance`` then
+        anchors at the topmost config file read. The resolver caches the climb per
         directory.
         """
-        root = resolve_project_root(
+        return resolve_project_root(
             start_path,
             honor_reveal_root=not no_config,  # a file that is not read declares nothing
             use_package_markers=False,
             use_vcs=True,
         )
-        return root if root is not None else _cached_resolve(start_path)
+
+    @staticmethod
+    def _topmost_read(start_path: Path, sources: List[ConfigSource]) -> Optional[Path]:
+        """The highest folder on the way up from *start_path* that holds a config file read for it, a project's own or the
+        one ``REVEAL_CONFIG`` names; None when none does. The climb ends where every root search does, so a file in the
+        home folder does not make that the project (BACK-3262)."""
+        folders = {_cached_resolve(source.path.parent)
+                   for source in sources if source.layer in ('project', 'custom')}
+        for folder in sorted(folders, key=lambda folder: len(folder.parts)):
+            if search_parents_within_ceiling(start_path, folder.__eq__):
+                return folder
+        return None
 
     @classmethod
     def _load_and_merge(cls,

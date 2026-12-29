@@ -444,6 +444,8 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
   a warning.
 - `root` set to anything but `true` or `false` gave a warning; it exits 2. A project's `root: true` no longer counts
   when `REVEAL_CONFIG` or `REVEAL_NO_CONFIG` keeps that file from being read.
+- In a project with neither `root: true` nor git, `overrides` and `ignore` patterns match from the folder of the topmost
+  config file read; they matched from each checked file's own folder, so `src/tests/**` matched nothing.
 - `imports --format json`: `edge_rule.root_source` is `declared`, not `reveal_yaml`, for a root a config file declares.
 - `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
   misspelled key now give a warning.

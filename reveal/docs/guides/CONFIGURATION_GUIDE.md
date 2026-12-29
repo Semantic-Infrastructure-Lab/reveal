@@ -112,6 +112,11 @@ file's folder; for any other target it has no effect. It counts only in a file t
 `REVEAL_NO_CONFIG` set, a project's own `root: true` does nothing, as the rest of that file. A value that is not
 `true` or `false` exits 2 on any answer that reads the config.
 
+Without `root: true` the patterns are matched from the git root. With no git either, they are matched from the folder of
+the topmost config file read: the highest `.reveal.yaml` or `[tool.reveal]` on the way up from the checked file, or the
+`REVEAL_CONFIG` file when it lies there. A file in your home folder is read but does not make that the project root. A
+config file in a folder above the project therefore moves the anchor up: write `root: true` in the project's own.
+
 ### YAML (Recommended)
 ```yaml
 # .reveal.yaml
@@ -913,7 +918,7 @@ code no rule has, is listed under `Cannot Be Used (a command that reads the sett
 **Problem:** `ignore` or `overrides` pattern not matching files
 
 **Common issues:**
-- Overrides anchor at the project root: write `**/name.py` to match at any depth. `*` does
+- Overrides anchor at the project root (`reveal://config` prints it; "File Formats" above says how it is chosen): write `**/name.py` to match at any depth. `*` does
   not cross `/` (`src/*.py` matches `src/b.py`, not `src/a/b.py`; use `src/**/*.py` for both).
   (`ignore:` uses `.gitignore` rules instead, where a bare name matches at any depth.)
 - Absolute vs relative paths: Patterns match relative to project root
