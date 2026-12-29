@@ -285,7 +285,8 @@ def test_a_setting_of_a_rule_the_command_did_not_select_is_not_read(project):
 def test_help_shows_what_the_rule_declares(project):
     for (code, name), _case in SETTINGS.items():
         shown = json.loads(_run(f'help://rules/{code}', '--format', 'json').stdout)
-        assert name in shown['rule']['thresholds'], (code, name)
+        assert name in shown['rule']['settings'], (code, name)
+        assert 'thresholds' not in shown['rule'], 'lists and switches are no thresholds (BACK-3519)'
         assert f'{name}: ' in _run(f'help://rules/{code}').stdout
 
 

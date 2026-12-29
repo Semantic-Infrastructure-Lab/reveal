@@ -32,7 +32,11 @@ def test_a_rule_topic_carries_the_rule_as_data():
     assert answer['type'] == 'help_rule'
     assert answer['rule']['code'] == 'C901'
     assert answer['rule']['severity'] and answer['rule']['description']
-    assert isinstance(answer['rule']['thresholds'], dict)
+    assert answer['rule']['settings'] == {'threshold': 10}
+
+
+def test_a_rule_with_no_settings_of_its_own_says_so():
+    assert _json('help://rules/B001')['rule']['settings'] == {}
 
 
 def test_the_profiles_topic_carries_the_profiles_as_data():
