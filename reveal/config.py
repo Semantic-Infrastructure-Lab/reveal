@@ -143,6 +143,15 @@ def _env_layer_value(row: EnvVar, raw: str) -> Any:
     return value
 
 
+def _is_set(config: Any, key: Tuple[str, ...]) -> bool:
+    """Whether *config* sets the nested *key*."""
+    for part in key:
+        if not isinstance(config, dict) or part not in config:
+            return False
+        config = config[part]
+    return True
+
+
 def config_env_vars() -> Dict[str, str]:
     """The configuration variables that are set to a non-empty value, in CONFIG_ENV_VARS order."""
     return {name: value for name in CONFIG_ENV_VARS if (value := env_text(name))}
@@ -835,7 +844,7 @@ class RevealConfig:
                 read.extend(reversed(project_read))
 
         # 4. Environment variables (always loaded, even with REVEAL_CONFIG or REVEAL_NO_CONFIG)
-        env_config = cls._load_from_env()
+        env_config = cls._load_from_env(cli_overrides)
         if env_config:
             configs.append(env_config)
 
@@ -1064,10 +1073,14 @@ class RevealConfig:
         return Path.home() / '.config' / 'reveal' / 'config.yaml'
 
     @classmethod
-    def _load_from_env(cls) -> Dict[str, Any]:
-        """The config the environment gives: the set variables of ``_ENV_LAYER``, each at its row's ``config_key``."""
+    def _load_from_env(cls, typed: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """The config the environment gives: the set variables of ``_ENV_LAYER``, each at its row's ``config_key``. One whose
+        setting the command line *typed* is left unread, a value that cannot be used included (BACK-3519), but for a list,
+        which adds to the typed one."""
         config: Dict[str, Any] = {}
         for row in _ENV_LAYER:
+            if row.kind != 'list' and _is_set(typed or {}, row.config_key):
+                continue
             raw = env_text(row.name)
             value = None if raw is None else _env_layer_value(row, raw)
             if value is None:

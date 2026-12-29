@@ -266,7 +266,8 @@ display:
 **Note:** Breadcrumbs are hidden when output is piped, unless a config sets `display.breadcrumbs`
 explicitly (an explicit `true` keeps them on in pipes). A value that is not `true` or `false`, here or in
 `REVEAL_BREADCRUMBS`, exits 2 before anything is printed, on the text answers that end in hints (a file read,
-an element read, `check`).
+an element read, `check`). Beside a typed `--breadcrumbs on` or `off` the variable is not read, as a typed `--format`
+leaves `REVEAL_FORMAT`; a config file's bad value still exits 2.
 
 ### Update Check
 
@@ -481,7 +482,7 @@ file's comments. A file it cannot read is left as it is and exits 3; a write tha
 leaves the file as it was.
 
 **Note:** Breadcrumbs are automatically hidden when output is piped (TTY detection). Setting the variable to
-`on` prints them there too.
+`on` prints them there too. A typed `--breadcrumbs on` or `off` wins, and the variable is then not read.
 
 #### `REVEAL_DISK_CACHE`
 Turn the on-disk cache off. It is on unless this is set to `0`, `false`, `no`, `off` or an empty

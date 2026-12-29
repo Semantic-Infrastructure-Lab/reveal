@@ -484,7 +484,8 @@ has the full list.
 - `REVEAL_NO_CONFIG=true` (or `yes`, `on`) was ignored; it skips the config files, as `1` does.
 - `REVEAL_NO_CONFIG=1` also dropped the other `REVEAL_*` settings; it keeps them. A `REVEAL_C901_THRESHOLD` that is no
   number, or is negative, exits 2 beside it, as it does without it.
-- `REVEAL_BREADCRUMBS=off` turned the hints on; it turns them off.
+- `REVEAL_BREADCRUMBS=off` turned the hints on; it turns them off. A typed `--breadcrumbs` wins, and the variable is then
+  not read. `reveal check DIR` reads that flag too; it said that the flag has no effect.
 - `REVEAL_NO_UPDATE_CHECK=0` (or `false`, `no`, `off`) stopped the update check; the check runs. Use `1` to stop it.
 - `REVEAL_PERF_LOG` and `REVEAL_MCP_ACCESS_LOG` took only `1`; they take `true`, `yes` and `on` too.
 - Any other word in `REVEAL_NO_CONFIG` or `REVEAL_BREADCRUMBS` was taken for one of the two states; it exits 2 naming
