@@ -194,7 +194,8 @@ _SCHEMA_QUERY_PARAMS = {
         'type': 'string',
         'description': ('Element kind (also --kind; type is its noted legacy word). function matches every function, methods included; '
                         'method only members of a class, struct, impl, trait or interface (not a mod/namespace or nested function); '
-                        'also struct, import, interface (trait), module, namespace, test'),
+                        'also struct, import, interface (trait), module, namespace, test, and any other category an analyzer reports, '
+                        'by its singular or its plural (enum or enums, union, type)'),
         'operators': ['==', '!=', '|', '~=', '!~'],
         'examples': ['kind=function', 'kind=method', 'kind=class|function'],
         'valid_values': ['function', 'class', 'method', 'struct', 'import', 'interface',
@@ -530,7 +531,8 @@ def get_help() -> Dict[str, Any]:
             'lines': "Number of lines in function/class (e.g., --where 'lines>50', --where lines=10..100)",
             'complexity': 'McCabe cyclomatic complexity (industry threshold: >10 needs refactoring, >20 is high risk)',
             'kind': ('Element kind, also --kind: function (methods included), method (members of a type), class, struct, '
-                     "import, interface, module, namespace, test. OR with | or , (--kind function, --kind 'class|function'); "
+                     "import, interface, module, namespace, test; any other category by its singular or plural (enum, enums). "
+                     "OR with | or , (--kind function, --kind 'class|function'); "
                      'type is its noted legacy word'),
             'name': "Element name pattern with wildcards or regex (e.g., --where 'name=test_*', --where 'name~=^test_')",
             'decorator': ('Decorator, annotation or attribute name - find decorated functions/classes '

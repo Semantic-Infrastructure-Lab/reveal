@@ -205,10 +205,10 @@ def _unknown_type_value_warning(structures: List[Dict[str, Any]], filtered: List
         return None
     present = _types_present(structures)
     missing = []
-    for negated, condition in kind_terms(query):
+    for negated, name, condition in kind_terms(query):
         explains_zero = not filtered and not negated
         if not compare_value(sorted(present if explains_zero else present | set(KIND_CATEGORIES.values())), condition):
-            missing.append(str(condition['value']))
+            missing.append(name)
     if not missing or not present:
         return None
     return {

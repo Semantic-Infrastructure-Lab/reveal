@@ -216,9 +216,11 @@ reveal ast ./src --where 'kind!=function'
 - `function` - Every function, methods included (a method is reported with `category: "functions"`)
 - `method` - Functions whose nearest enclosing definition is a type: a class, struct, impl, trait, interface or object, and a Go receiver method. A function in a Rust `mod` or a namespace, and a function nested in a method's body, still carry an `owner` (the container `--outline` nests them under) but are marked `method: false` and are not methods
 - `class` - Class definitions
-- `struct`, `interface` (`trait` is an alias), `module`, `namespace` - Where the language has them
+- `struct`, `interface` (`trait` is an alias, so PHP's own traits are `--kind traits`), `module`, `namespace` - Where the language has them
 - `import` - Import statements
 - `test` - Test blocks (languages whose analyzer reports them)
+- Any other category an analyzer reports (`enum`, `union`, `type`, `property`, `variable`, `section`, ...) - By its singular or its
+  plural, in any case: `--kind enum` and `--kind enums` list the same rows. The `category` of each row is the plural
 
 ### 6. **Decorator Filtering**
 
@@ -360,7 +362,7 @@ lists the elements without one, `return_type!=null` those with one, and the same
 and the numbers: `complexity=null` lists classes and imports, which have no complexity.
 
 A `kind` value that no scanned element has and ast does not name (`kind!=functoin`) is answered with an `unknown_type_value`
-warning that lists the kinds found, exit 0.
+warning that lists the kinds found, exit 0. A regex, a wildcard or a range reads the category itself: `kind~=^enums$`, `kind=enum*`.
 
 A `name` term with a wildcard and no `--kind` leaves import rows out, so `name=al*` and `name!=al*` together miss an import
 whose text matches; add `--kind import` to search imports.

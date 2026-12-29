@@ -4,6 +4,7 @@ import re
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
+from ...utils.formatting import pluralize
 from ...utils.query_eval import NEGATIONS, compare_values, matches_wildcard, presence_matches
 from .queries import (ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, WHOLE_TERM, condition_pairs,
                       positive_condition)
@@ -64,13 +65,7 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     name = query['name']
     if 'type' in query:
         cond = normalize_type_condition(query['type'])
-        if cond.get('op') == '==' and isinstance(cond.get('value'), str):
-            kinds = [cond['value']]
-        elif cond.get('op') == 'in' and isinstance(cond.get('value'), list):
-            kinds = list(cond['value'])
-        else:
-            return False, None
-        return ('imports' not in kinds), None
+        return (cond['op'] == 'in' and 'imports' not in cond['value']), None
     if name.get('op') == 'glob':
         return True, None
     if name.get('op') == '==':
@@ -230,8 +225,8 @@ def _decorator_glob_matches(dec: str, attributes: List[str], pattern: str, raw: 
     return False
 
 
-# What a kind is called in a query -> the category elements hold. These are the kinds ast itself names; an analyzer may
-# emit more (``enums``, ``sections``), so a kind outside the table is known only by the elements that have it.
+# What a kind is called in a query -> the category elements hold. These are the kinds ast itself names, so one that the scan
+# lacks is no misspelling; an analyzer may emit more (``enums``, ``sections``), known only by the elements that have them.
 KIND_CATEGORIES = {
     'function': 'functions',
     'class': 'classes',
@@ -246,41 +241,47 @@ KIND_CATEGORIES = {
 }
 
 
+# The kinds whose plural is no regular one.
+_IRREGULAR_PLURALS = {'child': 'children'}  # the elements of an XML document
+
+
+def _kind_categories(word: str) -> Tuple[str, ...]:
+    """The categories a kind *word* names, in any case: the one the table gives it, or the word itself and its plural.
+
+    An analyzer names its categories in the plural (``enums``, ``rpcs``) or has one name for them (``data``), so the
+    two spellings reach every category without a list of them, and no category is the singular of another (BACK-3521)."""
+    word = word.lower()
+    if word in KIND_CATEGORIES:
+        return (KIND_CATEGORIES[word],)
+    return (word, _IRREGULAR_PLURALS.get(word) or pluralize(word))
+
+
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
-    """Normalize type condition to handle singular/plural forms.
-
-    Args:
-        condition: Condition dict with 'op' and 'value'
-
-    Returns:
-        Normalized condition (singular -> plural)
-    """
-    # Handle 'in' operator (OR logic) - normalize each type
-    if condition.get('op') == 'in' and isinstance(condition.get('value'), list):
-        normalized = [KIND_CATEGORIES.get(t.lower(), t.lower()) for t in condition['value']]
-        return {'op': 'in', 'value': normalized}
-
-    # Handle single type (type=X)
-    if condition.get('op') == '==' and isinstance(condition.get('value'), str):
-        value = condition['value'].lower()
-        if value in KIND_CATEGORIES:
-            return {'op': '==', 'value': KIND_CATEGORIES[value]}
-
-    return condition
+    """*condition* on ``kind`` with each word it is equal to as the categories the word names; any other operator reads
+    the categories as they are."""
+    op, value = condition['op'], condition['value']
+    if op not in ('==', 'in'):
+        return condition
+    return {'op': 'in', 'value': [category for word in (value if isinstance(value, list) else [value])
+                                  for category in _kind_categories(word)]}
 
 
-def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, Dict[str, Any]]]:
-    """``(negated, condition)`` for each value *query* compares ``kind`` with, one per alternative and as it is compared:
-    ``kind!=class|functoin`` gives ``classes`` and ``functoin``, both negated. A presence term and ``null`` name no kind."""
+def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, str, Dict[str, Any]]]:
+    """``(negated, name, condition)`` for each value *query* compares ``kind`` with, one per alternative, its *name* in a
+    message and as it is compared: ``kind!=class|functoin`` gives ``classes`` and ``functoin``, both negated. A presence
+    term and ``null`` name no kind."""
     for key, condition in condition_pairs(query):
         positive = positive_condition(key, condition)
         op, value = positive['op'], positive['value']
         if key != 'type' or op in ('?', '!'):
             continue
         for part in value if isinstance(value, list) else [value]:
-            if str(part).lower() != 'null':
-                one = {'op': '==', 'value': part.lower()} if op == 'in' else {'op': op, 'value': part}  # as a list is read
-                yield condition['op'] in NEGATIONS, normalize_type_condition(one)
+            if part.lower() == 'null':
+                continue
+            name = part.lower() if op == 'in' else part
+            if op in ('==', 'in'):
+                name = KIND_CATEGORIES.get(name.lower(), name)
+            yield condition['op'] in NEGATIONS, name, normalize_type_condition({'op': op, 'value': part})
 
 
 def compare_value(value: Any, condition: Dict[str, Any]) -> bool:

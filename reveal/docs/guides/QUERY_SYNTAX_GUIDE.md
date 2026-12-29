@@ -436,6 +436,7 @@ nothing that was scanned has the field; a key that holds null is a field.
 
 On ast a misspelled `kind` is named the same way (`unknown_type_value`, exit 0, every operator): `kind=functoin` lists nothing
 and `kind!=functoin` lists everything. The kinds differ by language, so the warning lists the ones the scan found.
+Its singular and its plural name the same kind (`kind=enum`, `kind=enums`).
 
 **File history**:
 ```bash
