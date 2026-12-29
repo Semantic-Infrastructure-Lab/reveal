@@ -23,8 +23,10 @@ from pathlib import PureWindowsPath
 import pytest
 
 from conftest import _run_reveal_direct as run
+from reveal.adapters.git import params as git_params
 from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
 from reveal.utils import query_eval
+from reveal.utils.filter_values import DATE
 from reveal.utils.query_parser import parse_where_filters
 
 NAMES = ('alice', 'Royal', 'yes', 'no', 'true')
@@ -706,6 +708,23 @@ def test_a_number_field_still_refuses_what_is_no_number_and_an_order_by_null(ans
     assert answer('ast', f'complexity{term}') == 2
     if '|' not in term:
         assert answer('metrics', f'complexity{term}') == 2
+
+
+DECLARED_DATES = [('git', field) for field, kind in git_params._FIELD_KINDS.items() if kind == DATE]  # no other noun declares one
+
+
+@pytest.mark.parametrize('noun, field', DECLARED_DATES)
+def test_a_date_field_takes_null(answer, noun, field):
+    """``date=null`` exited 2 (``'null' is not``) where ``timestamp=null`` and ``!date`` answer (ruled 2026-12-28, BACK-3519)."""
+    assert answer(noun, f'{field}=null') == answer(noun, f'{field}==NULL') == answer(noun, f'!{field}') == []
+    assert answer(noun, f'{field}!=null') == answer(noun, f'{field}!=NULL') == answer(noun, field) == sorted(NAMES)
+
+
+@pytest.mark.parametrize('term', ['=nul', '!=nul', '>null', '<null', '>=null', '<=null', '=null..2026', '=2026..null', '!=null..2026',
+                                  '=null..'])
+@pytest.mark.parametrize('noun, field', DECLARED_DATES)
+def test_a_date_field_still_refuses_what_is_no_date_and_an_order_by_null(answer, noun, field, term):
+    assert answer(noun, field + term) == 2
 
 
 def test_the_ast_text_shows_a_presence_term_as_it_is_typed(tmp_path):
