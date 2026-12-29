@@ -12,7 +12,8 @@ without the field differs from every value, on every noun: only ``F!=null`` leav
 pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BACK-3253). A date, quoted or not, compares by
 git's rule, a range may be open at either end, and a bound no value can be compared with is refused (BACK-3252, BACK-3354).
 A field the noun does not have is named under every operator: a noun that declares its fields refuses it, and one whose
-fields come from the data warns when nothing it scanned has the field (BACK-3254).
+fields come from the data warns when nothing it scanned has the field (BACK-3254). ``!F`` answers the rows whose field is
+missing, null, ``""``, ``[]`` or ``{}``, and a bare ``F`` the others (ruling M3).
 """
 import json
 from datetime import datetime
@@ -32,6 +33,7 @@ CODES = {'alice': '00123', 'Royal': '123', 'yes': '1.10', 'no': '50.0', 'true': 
 DATES = {'alice': '2026-03-01', 'Royal': '2025-03-01', 'yes': '2026-12-01', 'no': '2026-01-01', 'true': '2026-02-28'}
 PATHS = {'alice': '../x', 'Royal': 'wait...', 'yes': '-1', 'no': '', 'true': 'a..b'}
 OPT = {'no': 'x', 'true': 'y'}  # the other rows have no such field
+NEST = {name: {} if name == 'yes' else {'a': 1} for name in NAMES}
 TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
 
 NOONS = {name: int(datetime.fromisoformat(f'{day}T12:00').timestamp())  # a commit's time: noon on this machine's clock
@@ -49,7 +51,7 @@ CLOSED = {
 def _rows():
     return [{'name': name, 'n': ALICE_N + index, 'flag': name == 'alice', 'big': BIG + index, 'tags': TAGS[name],
              'note': None if name == 'alice' else name, 'code': CODES[name], 'memo': f'{name}\nend',
-             'when': DATES[name], 'path': PATHS[name], **({'opt': OPT[name]} if name in OPT else {})}
+             'when': DATES[name], 'nest': NEST[name], 'path': PATHS[name], **({'opt': OPT[name]} if name in OPT else {})}
             for index, name in enumerate(NAMES)]
 
 
@@ -530,6 +532,45 @@ def test_a_document_the_text_search_left_out_still_shows_its_fields(tmp_path):
         for term, named in (('!draft', 0), ('!drfat', 1)):
             result = run('markdown', tmp_path.as_posix(), '--match', 'needle', '--where', term, *more, '--format', 'json')
             assert result.returncode == 0 and len(_unknown_fields(result)) == named, (more, term)
+
+
+# --- a bare field is present and not empty, !F is the rest (ruling M3, W1 finding 4) --------------------------------
+
+def _present(answer, noun, field):
+    return answer(noun, *_terms('{}', noun, field))
+
+
+@pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
+                                         if fields[kind]])
+def test_a_bare_field_and_its_negation_split_the_rows(answer, noun, field):
+    """ast answered no row to either, and metrics refused a count (``'' is not a number``) and answered no file to ``file``."""
+    held = _present(answer, noun, field)
+    assert held and answer(noun, f'!{field}') == but(*held)
+
+
+@pytest.mark.parametrize('noun', with_field('list'))
+def test_an_empty_list_mapping_or_text_is_not_present(answer, noun):
+    for field, empty in (('tags', 'yes'), ('nest', 'yes'), ('path', 'no'), ('note', 'alice')):
+        assert answer(noun, f'!{field}') == [empty], field
+        assert _present(answer, noun, field) == but(empty), field
+    assert answer(noun, '!n') == answer(noun, '!flag') == []  # a number and a bool are present, false included
+    assert answer(noun, '!opt') == but(*OPT)
+
+
+@pytest.mark.parametrize('field, held', [
+    ('decorator', ['a']), ('param_type', ['a', 'm']), ('return_type', ['a']), ('complexity', ['a', 'b', 'm']),
+    ('nesting_depth', ['a', 'b', 'm']), ('owner', ['m']), ('name', ['C', 'a', 'b', 'm']), ('kind', ['C', 'a', 'b', 'm']),
+    ('lines', ['C', 'a', 'b', 'm']), ('has_annotations', ['C', 'a', 'b', 'm'])])
+def test_an_ast_element_has_a_field_or_does_not(tmp_path, field, held):
+    (tmp_path / 'mod.py').write_text('@cache\ndef a(x: int) -> int:\n    return x\n\n\ndef b(x):\n    return x\n\n\n'
+                                     'class C:\n    def m(self, y: str):\n        return y\n', encoding='utf-8')
+
+    def listed(term):
+        result = run('ast', (tmp_path / 'mod.py').as_posix(), '--where', term, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return sorted(row['name'] for row in json.loads(result.stdout)['results'])
+    assert listed(field) == held
+    assert listed(f'!{field}') == sorted({'C', 'a', 'b', 'm'} - set(held))
 
 
 # --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
