@@ -73,6 +73,7 @@ reveal-mcp --transport streamable-http --port 8080
 **Error handling:** an unambiguous call failure (bad path, unresolvable element,
 unknown flag, an underlying exception) returns the call with `isError: true` in
 the MCP result — check that field rather than string-matching the response text.
+An argument the tool does not declare is an error naming the ones it takes.
 Input and operating-system failures keep their message, so the error says what to fix.
 Unexpected crashes return a generic message; the details are logged on the server. Source
 text that happens to start with an error-like word is still ordinary output. A tool call
@@ -235,7 +236,7 @@ reveal_grep("src/", "API_TIMEOUT")
 reveal_grep("src/auth.py", "validate_.*token", ignore_case=True)
 ```
 
-### `reveal_health(target, select)`
+### `reveal_health(target)`
 
 Unified PASS/WARN/FAIL health check for a path (code quality) or a URI
 resource (`ssl://`, `mysql://`, `domain://`) — a quicker go/no-go read than

@@ -105,7 +105,27 @@ def _log_mcp_access(tool_name: str, kwargs: dict) -> None:
     except (OSError, ValueError):  # unwritable log dir, or a circular kwarg json.dumps rejects
         pass
 
-mcp = MCPServer(
+
+def _undeclared_arguments(tool_name: str, given, declared) -> str:
+    """The refusal of the arguments in *given* that *tool_name* does not declare, '' when it declares each."""
+    unknown = [name for name in given if name not in declared]
+    return (f"{tool_name} has no parameter {', '.join(map(repr, unknown))}; its parameters: {', '.join(declared)}"
+            if unknown else '')
+
+
+class _DeclaredArgumentsServer(MCPServer):
+    """The SDK's server, with one rule of ours: an argument a tool does not declare is a tool error, as an option a
+    command does not take is. The SDK drops it and answers, so the caller reads an answer to another request."""
+
+    async def call_tool(self, name, arguments, context=None):
+        declared = next((tool.input_schema.get('properties', {}) for tool in await self.list_tools() if tool.name == name), None)
+        refusal = _undeclared_arguments(name, arguments, declared) if declared is not None else ''
+        if refusal:
+            raise ToolError(refusal)
+        return await super().call_tool(name, arguments, context)
+
+
+mcp = _DeclaredArgumentsServer(
     "reveal",
     instructions=(
         "Reveal is a progressive disclosure tool for exploring codebases, "
@@ -542,10 +562,9 @@ def _nav_words(flag: str, flag_value: str, mode, controls: dict) -> list[str]:
     from .cli.parser import create_argument_parser
     from .cli.routing.typed import path_read_options, path_read_words
     types = reveal_nav.nav_types
-    unknown = sorted(set(controls) - set(types))
-    if unknown:
-        raise NavRequestValidationError(f"reveal_nav has no parameter {', '.join(map(repr, unknown))}; "
-                                        f"its parameters: path, element, {', '.join(types)}")
+    undeclared = _undeclared_arguments('reveal_nav', controls, ['path', 'element', *types])
+    if undeclared:
+        raise NavRequestValidationError(undeclared)
     for name, value in {'flag': flag, 'flag_value': flag_value, 'mode': mode, **controls}.items():
         try:
             types[name].validate_python(value)
@@ -792,7 +811,7 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
 
 
 @mcp_tool(annotations=_OPEN_WORLD_READONLY, title='Reveal: Health Verdict')
-def reveal_health(target: str, select: str = '') -> str:
+def reveal_health(target: str) -> str:
     """Run a unified health check on a path or URI resource.
 
     Checks code quality thresholds for a local path, or SSL/database/DNS
@@ -804,12 +823,8 @@ def reveal_health(target: str, select: str = '') -> str:
 
     Args:
         target: Path or URI to check (e.g. './src', 'ssl://example.com', 'mysql://host')
-        select: Rule categories to check for code targets (e.g. 'B,S,I,C')
     """
-    argv = ['health', target]
-    if select:
-        argv += ['--select', select]
-    return _run_command(argv)
+    return _run_command(['health', target])
 
 
 @mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Structural Grep')

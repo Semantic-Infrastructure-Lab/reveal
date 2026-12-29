@@ -103,7 +103,7 @@ def test_example_rule_codes_exist():
     known = {rule['code'] for rule in RuleRegistry.list_rules(include_internal=True)}
     descriptions = _descriptions()
     checked = [c for text in descriptions.values() for c in EXAMPLE_CODES.findall(text)]
-    assert len(checked) >= 3, 'the rule-code example inventory went vacuous'
+    assert len(checked) >= 2, 'the rule-code example inventory went vacuous'
     assert not {n: _unknown_codes(t, known) for n, t in descriptions.items() if _unknown_codes(t, known)}
 
 
