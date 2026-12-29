@@ -207,7 +207,7 @@ settings: they repeat and combine (`--select B --select S` is `--select B,S`).
 
 A blank value is no value: `reveal check . --changed "$RANGE"` with RANGE unset exits 2 (`--changed needs a value: --changed RANGE`)
 instead of checking the whole tree, and so do the other options that take text, a lone space and a list of nothing
-(`--fields ,`) included; `--grep '[ ]'` searches for a space. An empty `--ignore` ignores nothing.
+(`--fields ,`) included; `--grep '[ ]'` searches for a space.
 
 ---
 

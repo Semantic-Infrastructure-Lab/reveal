@@ -111,22 +111,14 @@ def severity_level(text: str) -> str:
     return text.lower()
 
 
-def rule_patterns(value: str) -> str:
-    """argparse ``type`` for every --select/--ignore: an unknown rule code is a usage error.
+def rule_selection(value: str) -> str:
+    """argparse ``type`` for every --select/--ignore: an unknown rule code, or a list that names none, is a usage error.
 
-    Without it a typo selected no rules and the run reported a clean result (BACK-1605).
+    Without it a typo selected no rules and the run reported a clean result (BACK-1605), and an unset variable ran
+    every rule (BACK-2886) or hid none it was meant to (BACK-3514).
     Returns the value normalized (spaces and empty items dropped), still comma-joined,
     so every consumer's ``.split(',')`` keeps working.
     """
-    from ..rules import parse_rule_patterns
-    try:
-        return ','.join(parse_rule_patterns(value))
-    except ValueError as e:
-        raise ArgumentTypeError(str(e)) from None
-
-
-def rule_selection(value: str) -> str:
-    """argparse ``type`` for every --select: as :func:`rule_patterns`, and it must name a rule."""
     from ..rules import parse_rule_selection
     try:
         return ','.join(parse_rule_selection(value))

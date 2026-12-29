@@ -18,7 +18,7 @@ from argparse import Namespace
 from ..argparsing import AppendListAction
 from ..routing.declared import CommandUsageParser, hide_retired_flags
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
-                            rule_patterns, rule_selection, severity_level)
+                            rule_selection, severity_level)
 from ...utils.uri import lower_scheme
 from ...rules.base import category_legend
 from ..invocation import retirement_note
@@ -81,7 +81,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
              f'Categories: {category_legend()}',
     )
     parser.add_argument(
-        '--ignore', type=rule_patterns, metavar='RULES', action=AppendListAction,
+        '--ignore', type=rule_selection, metavar='RULES', action=AppendListAction,
         help='Ignore specific rules or categories (e.g., "E501" or "C"). Repeatable.',
     )
     parser.add_argument(

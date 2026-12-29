@@ -8,12 +8,10 @@ from ..utils.query_binding import ScalarOnceAction
 
 class AppendListAction(argparse.Action):
     """A comma-separated selection given again adds to it, as a repeated ``--exclude`` does (COMMAND_MODEL "Conflicting
-    values": selections repeat and combine; BACK-3241). The value stays one comma-joined string, as its readers split it;
-    an empty one adds nothing."""
+    values": selections repeat and combine; BACK-3241). The value stays one comma-joined string, as its readers split it."""
 
     def __call__(self, parser, namespace, values, option_string=None):
-        given = [part for part in (getattr(namespace, self.dest, None), values) if part]
-        setattr(namespace, self.dest, ','.join(given) or values)
+        setattr(namespace, self.dest, ','.join(filter(None, (getattr(namespace, self.dest, None), values))))
 
 
 def comma_list(value: str) -> str:
@@ -22,11 +20,8 @@ def comma_list(value: str) -> str:
     return value
 
 
-def _is_blank(action: argparse.Action, option: str, value: str) -> bool:
-    """Whether *value* says nothing for *option*: empty, whitespace, or a list of nothing; an empty --ignore ignores
-    nothing (BACK-2886)."""
-    if option == '--ignore':
-        return False
+def _is_blank(action: argparse.Action, value: str) -> bool:
+    """Whether *value* says nothing for *action*: empty, whitespace, or a list of nothing."""
     return not (value.replace(',', ' ') if action.type is comma_list else value).strip()
 
 
@@ -57,7 +52,7 @@ class RevealArgumentParser(argparse.ArgumentParser):
         values = super()._get_values(action, arg_strings)
         if self.judges_blank(action):
             option = next((name for name in action.option_strings if name.startswith('--')), action.option_strings[0])
-            if any(_is_blank(action, option, value) for value in arg_strings):
+            if any(_is_blank(action, value) for value in arg_strings):
                 raise argparse.ArgumentError(None, f'{option} needs a value: {option} {action.metavar or action.dest.upper()}')
         return values
 

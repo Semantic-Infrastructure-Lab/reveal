@@ -151,12 +151,8 @@ def _related(target: PathTarget, args: Any) -> bool:
     return target.markdown and bool(getattr(args, 'related', False) or getattr(args, 'related_all', False))
 
 
-def _self_check(target: PathTarget, args: Any) -> bool:
-    return target.view == 'uri' and bool(getattr(args, 'check', False))
-
-
 def _picks_rules(target: PathTarget, args: Any) -> bool:
-    return target.view == 'validate_schema' or _self_check(target, args)
+    return target.view == 'validate_schema' or (target.view == 'uri' and bool(getattr(args, 'check', False)))
 
 
 _NGINX = 'an nginx configuration file (reveal nginx.conf FLAG) or an nginx:// URI (reveal help://nginx)'
@@ -255,7 +251,7 @@ PATH_READERS: Dict[str, Reader] = {
     'check': Reader(_view('uri'), f'a URI; for files, {_CHECK}'),
     'select': Reader(_picks_rules, f'{_CHECK} --select RULES, --validate-schema and reveal:// --check'),
     'ignore': Reader(_picks_rules, f'{_CHECK} --ignore RULES, --validate-schema and reveal:// --check'),
-    'severity': Reader(_self_check, f'{_CHECK} --severity LEVEL'),
+    'severity': Reader(_nowhere, f'{_CHECK} --severity LEVEL'),
     'group': Reader(_nowhere, f'{_CHECK} --group off'),
     'recursive': Reader(_nowhere, 'reveal check DIR --recursive'),
     'config': Reader(_nowhere, 'nothing: reveal check never read it'),
@@ -303,7 +299,7 @@ def unread_option(target: PathTarget, args, word: str, answer: Optional[str] = N
     defaults = _parser_defaults()
     for dest in dict.fromkeys((*PATH_READERS, *_option_names())):
         value = getattr(args, dest, None)
-        if value in (None, '') or value == defaults.get(dest):  # '' is an empty --ignore, which asks nothing (BACK-2886)
+        if value is None or value == defaults.get(dest):
             continue
         reader = reader_of(dest)
         if not reader.where(target, args):
