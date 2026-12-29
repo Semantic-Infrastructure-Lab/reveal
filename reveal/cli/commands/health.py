@@ -113,7 +113,6 @@ class HealthResult:
     exit_code: int
     summary: str
     outcome: str = 'ok'
-    scan_budget: Optional[dict] = None  # a published key of the row; no target scans files any more
     verdict: Optional[str] = None
 
     def __post_init__(self) -> None:
