@@ -34,7 +34,7 @@ def data(tmp_path):
 # (file, query, the one warning it records with every key it had before the move)
 _CASES = [
     ('mixed.json', 'sort=a', {
-        'type': 'sort_failed',
+        'type': 'sort_mixed',  # BACK-3517
         'message': "'a' holds numbers and text, which do not compare: sorted as numbers, then text",  # BACK-3445
     }),
     ('arr.json', 'sort=-nosuch', {
@@ -84,7 +84,7 @@ def test_text_output_says_it_once(data, name, query, message):
 
 def test_sort_failed_is_a_result_control_note():
     """``?sort=`` did not apply as one order: the answer cannot show that, so the seam prints it."""
-    assert 'sort_failed' in RESULT_CONTROL_WARNINGS
+    assert {'sort_failed', 'sort_mixed'} <= RESULT_CONTROL_WARNINGS
     result = {'meta': {'warnings': [{'type': 'sort_failed', 'message': 'm'}]}}
     assert result_control_notes_of(result) == [{'type': 'sort_failed', 'message': 'm'}]
 

@@ -1,8 +1,8 @@
 """BACK-3445: a sort field that holds several kinds of value has one order, and a JSON key that holds a dot is a field.
 
 markdown sorted 10, 9, 2 and ``high`` as text (high, 9, 2, 10) and said nothing; json left the array in source order. Both
-now sort numbers as numbers, text after them and nulls last, in either direction, and one ``sort_failed`` warning says that
-the field mixes kinds. ``--where a.b=2`` and ``--sort a.b`` found no field in ``{"a.b": 2}``, and the message then offered
+now sort numbers as numbers, text after them and nulls last, in either direction, and one ``sort_mixed`` warning says that
+the field mixes kinds; ``sort_failed`` says that the rows are in source order (BACK-3517). ``--where a.b=2`` and ``--sort a.b`` found no field in ``{"a.b": 2}``, and the message then offered
 ``a.b`` as a field to sort by.
 """
 import json
@@ -14,6 +14,7 @@ from conftest import _run_reveal_direct as run
 from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
 
 ABSENT = object()
+SORT_CODES = ('sort_failed', 'sort_mixed', 'unknown_sort_field')
 
 
 def _json(root, values):
@@ -43,7 +44,7 @@ def ordered(tmp_path):
         result = run(*argv, f'--sort={sort}', '--format', 'json')
         assert result.returncode == 0, result.stderr
         doc = json.loads(result.stdout)
-        return names(doc), [w['message'] for w in doc['meta']['warnings'] if w['type'] in ('sort_failed', 'unknown_sort_field')]
+        return names(doc), [w['message'] for w in doc['meta']['warnings'] if w['type'] in SORT_CODES]
     return ask
 
 
@@ -62,6 +63,21 @@ def test_numbers_then_text_then_nulls_in_either_direction(ordered, noun, sort, n
     assert ''.join(order[:6]) == names and set(order[6:]) == {'c', 'g'}
     message, = warnings
     assert "'p'" in message and 'numbers' in message and 'text' in message
+
+
+@pytest.mark.parametrize('noun', NOUNS)
+@pytest.mark.parametrize('sort', ['p', '-p'])
+@pytest.mark.parametrize('values, codes', [
+    (MIXED, ['sort_mixed']), ({'a': 'x', 'b': 1}, ['sort_mixed']), ({'a': {'z': 1}, 'b': 2}, ['sort_mixed']),
+    ({'a': {'z': 1}, 'b': 'x', 'c': None}, ['sort_mixed']), ({'a': {'z': 1}, 'b': {'y': 1}}, ['sort_failed']),
+    ({'a': {'z': 1}, 'b': None, 'c': {'y': 1}}, ['sort_failed']), ({'a': 2, 'b': '1', 'c': None}, []), ({'a': 'x', 'b': 'y'}, [])])
+def test_the_code_tells_a_sorted_list_from_one_in_source_order(tmp_path, noun, values, sort, codes):
+    """One code named both, so a script could not tell whether the rows were sorted (ruled 2026-12-28, BACK-3517)."""
+    argv, names = NOUNS[noun](tmp_path, values)
+    doc = json.loads(run(*argv, f'--sort={sort}', '--format', 'json').stdout)
+    assert [w['type'] for w in doc['meta']['warnings']] == codes
+    if codes == ['sort_failed']:
+        assert names(doc) == list(values)
 
 
 @pytest.mark.parametrize('noun', NOUNS)
@@ -120,7 +136,7 @@ def test_api_and_mcp_sort_as_the_cli_does(tmp_path, transport):
         pytest.importorskip('mcp')
         from reveal.mcp_server import reveal_run
         doc = json.loads(reveal_run([*argv, '--sort=-p', '--format', 'json']))
-    assert ''.join(names(doc)) == 'bdhfaecg' and [w['type'] for w in doc['meta']['warnings']] == ['sort_failed']
+    assert ''.join(names(doc)) == 'bdhfaecg' and [w['type'] for w in doc['meta']['warnings']] == ['sort_mixed']
 
 
 # --- a JSON key that holds a dot ------------------------------------------------------------------------------------

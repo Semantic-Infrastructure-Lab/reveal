@@ -61,4 +61,4 @@ def test_values_that_do_not_compare_still_disclose(tmp_path):
         result = JsonAdapter(str(path), query).get_structure()
         assert [v['a'] for v in result['value']] == order
         [warning] = result['meta']['warnings']
-        assert warning['type'] == 'sort_failed'
+        assert warning['type'] == 'sort_mixed'  # sorted, kind by kind (BACK-3517)
