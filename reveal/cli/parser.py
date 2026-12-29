@@ -11,7 +11,7 @@ from typing import Any, Optional
 # shadowing the editable dev checkout (BACK-1014) shows up immediately as
 # an unexpected site-packages path instead of silently resolving.
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
-from .argparsing import RevealArgumentParser
+from .argparsing import RevealArgumentParser, comma_list
 from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                            rule_patterns, rule_selection, severity_level)
 from ..utils.env_settings import env_text
@@ -408,7 +408,7 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
                         help='Fast mode: skip line counting for better performance')
     add_gitignore_arguments(parser)
     add_exclude_argument(parser, help='Exclude files/directories matching pattern (e.g., --exclude "*.log" --exclude "tmp/")')
-    parser.add_argument('--ext', type=str, metavar='EXTS',
+    parser.add_argument('--ext', type=comma_list, metavar='EXTS',
                         help='Filter to files with these extensions, comma-separated (e.g., --ext md or --ext py,md). '
                              'Works on directory trees and --stdin pipelines.')
     parser.add_argument('--files', action='store_true',
@@ -612,7 +612,7 @@ def _add_universal_filter_flags(parser: Any, *, compact: bool = False) -> None:
     that does not prints a note (BACK-1606).
     """
     # Field selection
-    parser.add_argument('--fields', type=str, metavar='FIELDS',
+    parser.add_argument('--fields', type=comma_list, metavar='FIELDS',
                         help=('Keep only these JSON fields (comma-separated; help://fields)' if compact else
                               'Keep only these fields of a URI adapter\'s JSON result (with --format json; '
                               'comma-separated; top-level keys, list.key, or a key of each list item; '

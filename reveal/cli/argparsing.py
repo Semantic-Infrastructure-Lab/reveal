@@ -5,18 +5,29 @@ import sys
 
 from ..utils.query_binding import ScalarOnceAction
 
-# The action of an option given twice that keeps the last value: only ``check``'s and ``health``'s --select and --ignore,
-# until it is ruled whether a repeated rule selection combines or is refused (BACK-3241).
-KEEPS_LAST = argparse._StoreAction
+
+class AppendListAction(argparse.Action):
+    """A comma-separated selection given again adds to it, as a repeated ``--exclude`` does (COMMAND_MODEL "Conflicting
+    values": selections repeat and combine; BACK-3241). The value stays one comma-joined string, as its readers split it;
+    an empty one adds nothing."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        given = [part for part in (getattr(namespace, self.dest, None), values) if part]
+        setattr(namespace, self.dest, ','.join(given) or values)
 
 
-def _is_blank(option: str, value: str) -> bool:
-    """Whether *value* says nothing for *option*: empty or whitespace. A single space is still a pattern of --grep and
-    --name, and a blank --fields still selects every field, until those are ruled on (BACK-3246); an empty --ignore
-    ignores nothing (BACK-2886)."""
-    if option in ('--fields', '--ignore'):
+def comma_list(value: str) -> str:
+    """argparse ``type`` of an option holding a comma-separated list: the text as typed. A list that names nothing
+    (``,``) is a blank value (BACK-3246)."""
+    return value
+
+
+def _is_blank(action: argparse.Action, option: str, value: str) -> bool:
+    """Whether *value* says nothing for *option*: empty, whitespace, or a list of nothing; an empty --ignore ignores
+    nothing (BACK-2886)."""
+    if option == '--ignore':
         return False
-    return not value if option in ('--grep', '--name') else not value.strip()
+    return not (value.replace(',', ' ') if action.type is comma_list else value).strip()
 
 
 class RevealArgumentParser(argparse.ArgumentParser):
@@ -26,8 +37,9 @@ class RevealArgumentParser(argparse.ArgumentParser):
     spelling of a flag (COMMAND_MODEL "Spellings"). Subparsers made with ``add_subparsers`` inherit the class.
 
     An option that takes a value is a setting: given twice with different values it is an invalid request naming both, not
-    last-wins (COMMAND_MODEL "Conflicting values", BACK-2654); a repeatable option declares ``append``. A blank value
-    (``--changed "$RANGE"`` with RANGE unset) is an invalid request, not an option left out (BACK-3246)."""
+    last-wins (COMMAND_MODEL "Conflicting values", BACK-2654); a repeatable option declares ``append`` or
+    ``AppendListAction``. A blank value (``--changed "$RANGE"`` with RANGE unset) is an invalid request, not an option
+    left out (BACK-3246)."""
 
     def __init__(self, *args, **kwargs):
         kwargs['allow_abbrev'] = False
@@ -45,7 +57,7 @@ class RevealArgumentParser(argparse.ArgumentParser):
         values = super()._get_values(action, arg_strings)
         if self.judges_blank(action):
             option = next((name for name in action.option_strings if name.startswith('--')), action.option_strings[0])
-            if any(_is_blank(option, value) for value in arg_strings):
+            if any(_is_blank(action, option, value) for value in arg_strings):
                 raise argparse.ArgumentError(None, f'{option} needs a value: {option} {action.metavar or action.dest.upper()}')
         return values
 

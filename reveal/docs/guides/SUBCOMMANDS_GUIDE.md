@@ -711,9 +711,9 @@ reveal check [path] [flags]
 
 | Flag | Description |
 |------|-------------|
-| `--select RULES` | Run only specific rules or categories: `B,S` or `B001,I002` |
+| `--select RULES` | Run only specific rules or categories: `B,S` or `B001,I002`; repeat it to add more |
 | `--changed RANGE` | Check only the files a git range changed (`main..HEAD`; a single ref such as `HEAD` means uncommitted changes). PATH, default `.`, bounds the search. `scope.changed` / a `Scope:` line states the range and file count; an unusable range exits 2 |
-| `--ignore RULES` | Skip rules or categories |
+| `--ignore RULES` | Skip rules or categories; repeatable |
 | `--profile NAME` | Apply a named rule preset (e.g., `maintenance`, `security`, `ci-strict`); list with `reveal help://profiles` |
 | `--config FILE` | Config file (`.reveal.yaml` or `pyproject.toml`) |
 | `--only-failures` | Hide passing checks; show violations only |

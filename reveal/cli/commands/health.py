@@ -6,7 +6,7 @@ from argparse import Namespace
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional
-from ..argparsing import KEEPS_LAST
+from ..argparsing import AppendListAction
 from ..routing.declared import CommandUsageParser, refuse_request
 from ...utils.query_control import ScanBudget, BudgetAccounting
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
@@ -70,7 +70,7 @@ def create_health_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--select',
         type=rule_selection,
-        action=KEEPS_LAST,
+        action=AppendListAction,
         metavar='RULES',
         help='Rule categories to check (e.g., B,S,I,C)'
     )

@@ -202,10 +202,12 @@ reveal ast src --where 'complexity>10' --sort=-lines
 ```
 
 The retired query key and its flag are one setting too: `reveal 'ast://src?sort=name' --sort complexity` exits 2 the same
-way. Filters such as `--where` and `--match` are not settings: they repeat and combine.
+way. Filters and selections such as `--where`, `--match`, `--exclude` and `reveal check`'s `--select` and `--ignore` are not
+settings: they repeat and combine (`--select B --select S` is `--select B,S`).
 
 A blank value is no value: `reveal check . --changed "$RANGE"` with RANGE unset exits 2 (`--changed needs a value: --changed RANGE`)
-instead of checking the whole tree, and so do the other options that take text (an empty `--ignore` ignores nothing).
+instead of checking the whole tree, and so do the other options that take text, a lone space and a list of nothing
+(`--fields ,`) included; `--grep '[ ]'` searches for a space. An empty `--ignore` ignores nothing.
 
 ---
 
