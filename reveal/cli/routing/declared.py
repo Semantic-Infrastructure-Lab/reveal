@@ -1595,7 +1595,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
         facts = merge_execution_facts(facts, failure_execution_facts(FailureCause.OUTPUT))
         if execution_answer is not None:
             execution_answer.exception = failure
-    code = execution_exit_code(facts, fail_on=policy)
+    code = execution_exit_code(facts, fail_on='none' if policy == 'none' else 'findings')  # check's severities gate its own count
     try:
         _write_declared_body(result, output_format, renderer_owns_json, json_document, render, render_kwargs)
     except (ConfigValidationError, ConfigLoadError):
