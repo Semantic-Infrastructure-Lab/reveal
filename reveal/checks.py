@@ -761,11 +761,11 @@ def run_pattern_detection(
         `artifact_failed` is True when a requested artifact (``--also-json``) could not be
         written: a required output failure, exit 3 (BACK-1939), disclosed on stderr here.
     """
+    from .rules.profiles import requested_rules
     if config is not None:
         config.require_hints(output_format)
 
-    select = args.select.split(',') if args.select else None
-    ignore = args.ignore.split(',') if args.ignore else None
+    select, ignore = requested_rules(args)
     check = check_source(analyzer, path, select, ignore)
     if collect is not None:
         collect.add_coverage(check.ledger, len(check.rule_errors))

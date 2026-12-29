@@ -1,6 +1,6 @@
 """Built-in rule profiles for reveal check --profile NAME."""
 
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 # Each profile specifies select and/or ignore lists.
 # select: list of rule codes/prefixes to enable (same syntax as --select)
@@ -37,6 +37,20 @@ BUILTIN_PROFILES: Dict[str, Dict] = {
         'ignore': [],
     },
 }
+
+
+class ProfileSelection(List[str]):
+    """What a profile selects. It replaces the configured selection, as --select does, but is read as one a config wrote: a
+    prefix turns on no rule that is off by default (``RuleRegistry.runs_by_config``). A list, so it reaches a pool's worker
+    as every selection does."""
+
+
+def requested_rules(args: Any) -> Tuple[Optional[List[str]], Optional[List[str]]]:
+    """The rules a check request selects and ignores, typed or by its profile; None for one it does not."""
+    select = args.select.split(',') if args.select else None
+    if select and getattr(args, 'select_by_profile', False) is True:
+        select = ProfileSelection(select)
+    return select, args.ignore.split(',') if args.ignore else None
 
 
 def resolve_profile(

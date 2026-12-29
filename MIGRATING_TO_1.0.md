@@ -433,7 +433,8 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 - `rules.select` and `rules.disable`, there, in an override, in a profile or in `REVEAL_RULES_SELECT` and
   `REVEAL_RULES_DISABLE`, take any prefix `--select` takes (`B00`). A code no rule has (`b001`, a typo) was ignored in
   silence, exit 0; `reveal check` and `reveal metrics` exit 2 naming the file or variable.
-- A profile's prefix no longer turns on `D002` or `L002`, which are off by default: name the full code.
+- A profile's prefix no longer turns on `D002` or `L002`, which are off by default: name the full code, or set
+  the rule's own `enabled: true`.
 - `rules.C905.MAX_DEPTH` is `max_depth` and `rules.R913.MAX_ARGS` is `max_args`; the old names exit 2 with the new one.
 - `rules.CODE.severity` and `rules.CODE.enabled` work for every rule (`severity` stopped the check, `enabled` did
   nothing): a config that holds them now changes findings and the exit code.

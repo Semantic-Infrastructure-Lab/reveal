@@ -188,8 +188,9 @@ warning instead: the code may be one of theirs.) `--select` on the command line 
 selection, which is then not read.
 
 The rules that are off by default, `D002` and `L002` (which makes network requests), run from a config only when
-the rule's own `enabled` is true (below) or `select` names the full code: `select: [L, L002]`. On the command line
-`--select L` includes them.
+the rule's own `enabled` is true (below) and `select`, when given, covers it, or `select` names the full code:
+`select: [L, L002]`. The `select` of an override and of the profile `--profile` names is read the same way. On the
+command line `--select L` includes them.
 
 #### Rule-Specific Settings
 
@@ -235,8 +236,9 @@ These rules have settings of their own:
 `reveal help://rules/CODE` shows a rule's settings, those of a rule of your own included. Numbers are whole and not
 negative. A value of the wrong type or out of range exits 2 naming the file and the key, on any answer that runs the
 rule; so does a rule set to anything but its settings (`E501: false`: use `disable`). A name the rule does not have is
-ignored with one warning. `check --select` replaces the configured selection, `enabled` included, and reads the
-settings of the selected rules only.
+ignored with one warning. `check --select` replaces the configured selection, `disable` and `enabled` included, and reads
+the settings of the selected rules only: `--select C905` runs C905 where the config disables it or sets its `enabled` to
+`false`.
 
 ### Ignore Patterns
 

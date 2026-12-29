@@ -272,8 +272,7 @@ def _apply_profile(args: Namespace) -> None:
         ignore = args.ignore.split(',') if args.ignore else resolved['ignore']
         if not args.select:
             args.select = ','.join(resolved['select'])
-            # A profile's prefix, like rules.select's, never turns on a rule that is off by default (BACK-3258).
-            ignore = ignore + RuleRegistry.off_by_default(resolved['select'])
+            args.select_by_profile = True  # read as a configured selection (rules.profiles.requested_rules)
         if ignore:
             args.ignore = ','.join(ignore)
 

@@ -61,6 +61,7 @@ from reveal.checks import (  # noqa: E402
 # The rules' project-wide indexes, built once here and seeded into every pool
 # worker (BACK-1051); shared with stats://'s pool.
 from reveal.rules import CoverageTally, RuleRegistry  # noqa: E402
+from reveal.rules.profiles import requested_rules  # noqa: E402
 from .check_skips import SkipTally, content_skip  # noqa: E402
 from reveal.rules.scan_caches import (  # noqa: E402
     get_scan_budgets,
@@ -1150,7 +1151,7 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
         _handle_no_files_found(Path(shown), args, collection.changed, collection.hidden, collection.skips)
         return
     sinks = file_sinks(args)
-    select, ignore = _rule_filters(args)
+    select, ignore = requested_rules(args)
     outcomes = CoverageTally()
     checked = _check_json(files_to_check, directory, select, ignore, getattr(args, 'severity', None) or 'medium', outcomes)
     views = _check_views({output_format, *(fmt for fmt, _ in sinks)}, checked, files_to_check, directory,
@@ -1172,13 +1173,6 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
         # the summary's own scan verdict (already printed) cannot change the code: 3.
         sys.exit(check_exit_code(0, output_failed=True))
     sys.exit(result['summary']['exit_code'])
-
-
-def _rule_filters(args: 'Namespace') -> tuple:
-    """--select/--ignore as rule-code lists (None when not given)."""
-    select = args.select.split(',') if args.select else None
-    ignore = args.ignore.split(',') if args.ignore else None
-    return select, ignore
 
 
 def _scan_disclosures(files: List[Path], select, ignore, *,
@@ -1251,7 +1245,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
     """
     from contextlib import redirect_stdout
     from ..rendering.adapters.reveal import render_check_coverage
-    select, ignore = _rule_filters(args)
+    select, ignore = requested_rules(args)
     tally = _tally(checked)
     coverage = outcomes.report(sum(len(c.status.get("rule_errors", [])) for c in checked)) \
         if outcomes is not None else None
@@ -1367,9 +1361,8 @@ def handle_profile_rules(directory: Path, args: 'Namespace') -> None:
         print("No files could be collected; scan incomplete" if disclosures else _no_files_message(directory, collection.changed))
         return
 
-    select, ignore = _rule_filters(args)
-
     from reveal.rules import RuleRegistry
+    select, ignore = requested_rules(args)
     rules_in_scope = RuleRegistry.get_rules(select=select, ignore=ignore)
     rule_message = {r.code: r.message for r in rules_in_scope}
 

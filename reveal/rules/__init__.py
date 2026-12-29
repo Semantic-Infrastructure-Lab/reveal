@@ -13,6 +13,7 @@ from typing import List, Type, Optional, Dict, Any, FrozenSet, Iterable, Iterato
 
 from .base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Severity
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
+from .profiles import ProfileSelection
 from .settings import SettingProblem, require_declared, setting_problems
 from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
@@ -47,10 +48,10 @@ def _file_config(file_path: str) -> Any:
     return get_config(start_path=path.parent).get_file_config(path)
 
 
-# select/ignore -> (the rule list it was resolved from, that list's length, effective codes).
+# select/ignore, whether a profile selects -> (the rule list it was resolved from, that list's length, effective codes).
 # Request-lifetime memo of RuleRegistry.effective_codes (BACK-2114); emptied by every host
 # request reset and by a forced rediscovery.
-_effective_codes_cache: Dict[Tuple[Optional[Tuple[str, ...]], Optional[Tuple[str, ...]]],
+_effective_codes_cache: Dict[Tuple[Optional[Tuple[str, ...]], Optional[Tuple[str, ...]], bool],
                              Tuple[List[Type[BaseRule]], int, FrozenSet[str]]] = {}
 
 
@@ -583,13 +584,14 @@ class RuleRegistry:
                             logging.WARNING, "%s", message)
 
     @classmethod
-    def runs_by_config(cls, rule_class: Type[BaseRule], file_config: Any) -> bool:
+    def runs_by_config(cls, rule_class: Type[BaseRule], file_config: Any,
+                       profile: Optional[ProfileSelection] = None) -> bool:
         """Whether the ``rules`` in effect for one file let *rule_class* run: the one reading of ``enabled`` (all rules'
         and the rule's own), ``disable`` and ``select``. Off wins. A rule that is off by default runs when its own
         ``enabled`` is true, or when ``select`` names its full code; a prefix never turns one on (L002 makes network
-        requests)."""
+        requests). A *profile*'s selection stands for ``select``."""
         rules = file_config._config.get('rules', {})
-        select, disable = _named(rules, 'select'), _named(rules, 'disable')
+        select, disable = profile or _named(rules, 'select'), _named(rules, 'disable')
         if not rules.get('enabled', True) or cls._matches_patterns(rule_class, disable):
             return False
         enabled = _own_enabled(rules, rule_class)
@@ -603,26 +605,21 @@ class RuleRegistry:
     def _candidate_rules(cls, select: Optional[List[str]], ignore: Optional[List[str]],
                          file_config: Any) -> List[Type[BaseRule]]:
         """The rules one file's check goes through, their settings judged. Without a CLI select the config's own
-        selection counts, which may turn on a rule that is off by default; ``runs_by_config`` then judges each."""
-        if select:
-            candidates = cls.get_rules(select=select, ignore=ignore)
-        else:
+        selection counts, which may turn on a rule that is off by default; ``runs_by_config`` then judges each. A profile's
+        selection turns one on as the config's does, and is otherwise a CLI select."""
+        if not select:
             cls.require_known_rules(file_config.settings)
-            candidates = cls._apply_ignore_filter(cls._rules, ignore or [])
+        candidates = cls._apply_ignore_filter(cls._rules, ignore or [])
+        if select:
+            candidates = cls._apply_select_filter(candidates, select)
         cls.require_usable_settings(file_config.settings, {r.code for r in candidates})
+        if isinstance(select, ProfileSelection):
+            return [r for r in candidates if r.enabled or r.code in select or cls.runs_by_config(r, file_config, select)]
         if select:
             return candidates
         rules = file_config._config.get('rules', {})
         named = _named(rules, 'select')
         return [r for r in candidates if r.enabled or r.code in named or _own_enabled(rules, r)]
-
-    @classmethod
-    def off_by_default(cls, select: List[str]) -> List[str]:
-        """The codes of the rules off by default that *select* reaches only by a prefix."""
-        if not cls._discovered:
-            cls.discover()
-        return [r.code for r in cls._rules
-                if not r.enabled and r.code not in select and cls._matches_patterns(r, select)]
 
     @classmethod
     def get_rules(
@@ -647,6 +644,8 @@ class RuleRegistry:
 
         if select:
             rules = cls._apply_select_filter(rules, select)
+        if isinstance(select, ProfileSelection):  # what a file's config turns on is that file's (_candidate_rules)
+            rules = [r for r in rules if r.enabled or r.code in select]
 
         if ignore:
             rules = cls._apply_ignore_filter(rules, ignore)
@@ -671,7 +670,7 @@ class RuleRegistry:
         """
         if not cls._discovered:
             cls.discover()
-        key = (tuple(select) if select else None, tuple(ignore) if ignore else None)
+        key = (tuple(select) if select else None, tuple(ignore) if ignore else None, isinstance(select, ProfileSelection))
         entry = _effective_codes_cache.get(key)
         if entry is not None and entry[0] is cls._rules and entry[1] == len(cls._rules):
             return entry[2]
