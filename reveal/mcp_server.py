@@ -113,19 +113,7 @@ def _undeclared_arguments(tool_name: str, given, declared) -> str:
             if unknown else '')
 
 
-class _DeclaredArgumentsServer(MCPServer):
-    """The SDK's server, with one rule of ours: an argument a tool does not declare is a tool error, as an option a
-    command does not take is. The SDK drops it and answers, so the caller reads an answer to another request."""
-
-    async def call_tool(self, name, arguments, context=None):
-        declared = next((tool.input_schema.get('properties', {}) for tool in await self.list_tools() if tool.name == name), None)
-        refusal = _undeclared_arguments(name, arguments, declared) if declared is not None else ''
-        if refusal:
-            raise ToolError(refusal)
-        return await super().call_tool(name, arguments, context)
-
-
-mcp = _DeclaredArgumentsServer(
+mcp = MCPServer(
     "reveal",
     instructions=(
         "Reveal is a progressive disclosure tool for exploring codebases, "
@@ -184,6 +172,24 @@ mcp = _DeclaredArgumentsServer(
         "reveal_element answer directly."
     ),
 )
+
+
+def _refusing_undeclared(server: MCPServer):
+    """*server*'s ``call_tool`` with one rule of ours: an argument a tool does not declare is a tool error, as an option
+    a command does not take is. The SDK drops it and answers, so the caller reads an answer to another request."""
+    answer = server.call_tool
+
+    async def call_tool(name, arguments, context=None):
+        declared = next((tool.input_schema.get('properties', {}) for tool in await server.list_tools() if tool.name == name), None)
+        refusal = _undeclared_arguments(name, arguments, declared) if declared is not None else ''
+        if refusal:
+            raise ToolError(refusal)
+        return await answer(name, arguments, context)
+    return call_tool
+
+
+# Set on the server, not in a subclass: `reveal surface` lists the tools of a server built by the SDK's own class.
+mcp.call_tool = _refusing_undeclared(mcp)  # type: ignore[method-assign]
 
 # Sync MCP tools are dispatched via anyio.to_thread.run_sync under the
 # sse/streamable-http transports (concurrent clients), not just stdio

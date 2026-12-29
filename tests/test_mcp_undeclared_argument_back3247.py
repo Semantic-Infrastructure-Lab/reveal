@@ -4,12 +4,14 @@
 would be dropped: the MCP SDK answers a call and says nothing of an argument the tool's schema does not hold.
 """
 import asyncio
+import json
 
 import pytest
 
 pytest.importorskip('mcp')
 from mcp.server.mcpserver.exceptions import ToolError
 
+from conftest import _run_reveal_direct
 from reveal import mcp_server
 
 pytestmark = [pytest.mark.mcp, pytest.mark.component]
@@ -44,3 +46,9 @@ def test_an_undeclared_argument_is_refused_naming_the_declared_ones(folder, tool
     with pytest.raises(ToolError) as refused:
         asyncio.run(mcp_server.mcp.call_tool(tool, {**ANSWERED[tool], undeclared: 'B'}))
     assert f"{tool} has no parameter '{undeclared}'; its parameters: {', '.join(_tools()[tool])}" in str(refused.value)
+
+
+def test_the_server_that_refuses_is_still_found_by_the_surface_scan():
+    """``reveal surface`` knows an MCP server by its class's name; under another name it listed none of these tools."""
+    found = _run_reveal_direct('surface', mcp_server.__file__, '--format', 'json')
+    assert len(json.loads(found.stdout)['surfaces']['mcp']) == len(_tools())
