@@ -84,6 +84,8 @@ def _separators(value: str) -> List[Tuple[int, str]]:
 
 def _split_alternatives(value: str) -> List[str]:
     """The alternatives of ``class|function`` or ``main,init`` (at the bars where it has both), or *value* alone."""
+    if '|' not in value and ',' not in value:  # a negated term is split for each element
+        return [value]
     separators = _separators(value)
     separator = '|' if any(mark == '|' for _, mark in separators) else ','
     cuts = [at for at, mark in separators if mark == separator]
