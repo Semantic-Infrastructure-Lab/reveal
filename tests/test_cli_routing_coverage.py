@@ -161,7 +161,7 @@ class TestHandleUriExclude:
             with patch('reveal.adapters.base.get_renderer_class', return_value=mock_renderer_cls):
                 from reveal.cli.routing.uri import _dispatch
                 with _dispatch('overview://src', None,
-                               _args(sort=None, exclude=['skip_me*'], base_path=None), ()) as dispatch:
+                               _args(sort=None, exclude=['skip_me*'], base_path=None)) as dispatch:
                     resource_arg = dispatch[2]
         assert 'exclude=skip_me%2A' in resource_arg or 'exclude=skip_me*' in resource_arg
 
@@ -186,7 +186,7 @@ class TestHandleUriExclude:
             with patch('reveal.adapters.base.get_renderer_class', return_value=mock_renderer_cls):
                 from reveal.cli.routing.uri import _dispatch
                 with _dispatch('overview://src?exclude=uri_pattern*', None,
-                               _args(sort=None, exclude=['flag_pattern*'], base_path=None), ()) as dispatch:
+                               _args(sort=None, exclude=['flag_pattern*'], base_path=None)) as dispatch:
                     resource_arg = dispatch[2]
         assert resource_arg.count('exclude=') == 1
         assert 'flag_pattern' not in resource_arg
