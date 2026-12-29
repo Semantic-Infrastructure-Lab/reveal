@@ -215,6 +215,7 @@ def test_the_ast_echo_holds_the_value_the_field_has(tmp_path):
     assert echo('has_annotations=true', 'has_annotations') is True
     assert echo('lines>1', 'lines') == 1 and echo('lines>1', 'lines') is not True
     assert echo('name=yes', 'name') == 'yes'
+    assert echo('lines=1', 'lines') == 1 and echo('lines=1', 'lines') is not True
 
 
 def _echoed(document):
@@ -573,9 +574,6 @@ def test_a_field_the_noun_does_not_have_is_named(warned, noun, template):
 def test_a_metrics_path_no_file_has_is_named(warned, template):
     """A dotted path is declared by its first part, so only the files can tell."""
     messages = warned('metrics', template.format('elements.nmae'))
-    if 'null' in template:
-        assert messages == 2  # a count is compared with a number only
-        return
     assert len(messages) == 1 and "'elements.nmae'" in messages[0]
 
 
@@ -679,6 +677,35 @@ def test_an_ast_element_has_a_field_or_does_not(tmp_path, field, held):
         return sorted(row['name'] for row in json.loads(result.stdout)['results'])
     assert listed(field) == held
     assert listed(f'!{field}') == sorted({'C', 'a', 'b', 'm'} - set(held))
+
+
+@pytest.mark.parametrize('noun, field', [('ast', field) for field in ('complexity', 'nesting_depth', 'lines', 'line', 'callers')]
+                         + [('metrics', field) for field in ('lines', 'complexity', 'max_complexity', 'quality', 'elements.functions',
+                                                             'elements.nmae')])
+def test_a_number_field_takes_null(tmp_path, noun, field):
+    """``complexity=null`` exited 2 (``'null' is not a number``), where ``!complexity`` lists the elements without it
+    (BACK-3514)."""
+    (tmp_path / 'mod.py').write_text('class C:\n    pass\n\n\ndef f():\n    return 1\n', encoding='utf-8')
+
+    def listed(*terms):
+        result = run(noun, (tmp_path / 'mod.py').as_posix(), *[word for term in terms for word in ('--where', term)], '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        document = json.loads(result.stdout)
+        return [row.get('name', 'file') for row in document['results' if noun == 'ast' else 'files']]
+    absent, present, everything = listed(f'!{field}'), listed(field), listed()
+    assert listed(f'{field}=null') == listed(f'{field}==NULL') == absent
+    assert listed(f'{field}!=null') == present
+    assert sorted(absent + present) == sorted(everything)
+    if field in ('complexity', 'nesting_depth') and noun == 'ast':
+        assert (absent, present) == (['C'], ['f'])
+        assert sorted(listed(f'{field}=null|0|1')) == ['C', 'f'] and listed(f'{field}!=null|0|1') == []
+
+
+@pytest.mark.parametrize('term', ['=nul', '=none', '>null', '<=null', '=null..5', '=1..null', '!=1..null', '!=nul', '=null|x'])
+def test_a_number_field_still_refuses_what_is_no_number_and_an_order_by_null(answer, term):
+    assert answer('ast', f'complexity{term}') == 2
+    if '|' not in term:
+        assert answer('metrics', f'complexity{term}') == 2
 
 
 def test_the_ast_text_shows_a_presence_term_as_it_is_typed(tmp_path):
