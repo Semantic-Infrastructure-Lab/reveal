@@ -500,7 +500,7 @@ class RuleRegistry:
         return [p for p in patterns if not any(cls._matches_patterns(r, [p]) for r in cls._rules)]
 
     @classmethod
-    def _rules_not_loaded(cls, config: RevealConfig) -> bool:
+    def rules_not_loaded(cls, config: RevealConfig) -> bool:
         """Whether a rule that *config* may name is missing through no fault of it: its project's own rules are not
         trusted or belong to another project than the current folder's, or some rule module did not load."""
         own = project_plugin_dir(config.project_root, 'rules')
@@ -511,32 +511,35 @@ class RuleRegistry:
                    for entry in _discovery_notes.entries())
 
     @classmethod
-    def unknown_rules(cls, config: RevealConfig, profile: Optional[str] = None) -> List[Tuple[RuleWords, str]]:
-        """``(where it is written, the --select/--ignore refusal)`` for each selection in *config* that names a rule
-        that does not exist: those every check reads, or those of the *profile* named."""
-        if not cls._discovered:
+    def unknown_rules(cls, config: RevealConfig) -> List[Tuple[RuleWords, str]]:
+        """``(where it is written, what is wrong)`` for each selection in *config*, every profile's included, that names
+        a rule that does not exist: the --select/--ignore refusal, after the file and key or the variable."""
+        if config.rule_words and not cls._discovered:
             cls.discover()
         found = []
         for named in config.rule_words:
-            if named.use != 'settings' and named.key.startswith('profiles.') == (profile is not None) and (
-                    profile is None or named.key.rpartition('.')[0] == f'profiles.{profile}'):
-                try:
-                    known_patterns(named.words, names_one=named.use == 'select' and bool(named.words))
-                except ValueError as error:
-                    found.append((named, str(error)))
+            if named.use == 'settings':
+                continue
+            try:
+                known_patterns(named.words, names_one=named.use == 'select' and bool(named.words))
+            except ValueError as error:
+                where = f"config {named.source}: {named.key}" if named.key else f"{named.source}={','.join(named.words)!r}"
+                found.append((named, f"{where}: {error}"))
         return found
 
     @classmethod
     def require_known_rules(cls, config: RevealConfig, profile: Optional[str] = None) -> None:
-        """Fail the request when a selection it reads from *config* names a rule that does not exist, as --select
-        does (BACK-3258), naming the file or variable. A warning instead when the rule may be one that was not loaded
-        (an untrusted clone must still be checkable), and for the settings of a rule that does not exist."""
-        for named, refusal in cls.unknown_rules(config, profile):
-            where = (f"config {named.source}: {named.key}" if named.key else f"{named.source}={','.join(named.words)!r}")
-            if not cls._rules_not_loaded(config):
-                raise ConfigValidationError(
-                    f"{where}: {refusal}; fix or {'remove that value' if named.key else f'unset {named.source}'}")
-            cls._note_rule_words(named, f"{where}: {refusal}; some of this project's own rules were not loaded, "
+        """Fail the request when a selection it reads from *config* (the *profile* named, else those every check reads)
+        names a rule that does not exist, as --select does (BACK-3258). A warning instead when the rule may be one that
+        was not loaded (an untrusted clone must still be checkable), and for the settings of a rule that does not
+        exist."""
+        for named, problem in cls.unknown_rules(config):
+            block = named.key.rpartition('.')[0]
+            if block != f'profiles.{profile}' if profile else block.startswith('profiles.'):
+                continue
+            if not cls.rules_not_loaded(config):
+                raise ConfigValidationError(f"{problem}; fix or {'remove that value' if named.key else f'unset {named.source}'}")
+            cls._note_rule_words(named, f"{problem}; some of this project's own rules were not loaded, "
                                         "so it may be one of them")
         for named in config.rule_words:
             if named.use == 'settings' and named.words[0] not in cls._rules_by_code:

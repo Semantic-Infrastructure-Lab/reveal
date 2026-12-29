@@ -2,11 +2,25 @@
 
 import os
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from ...utils.env_settings import env_on, env_text
 from ...utils.path_utils import TestLayout, to_posix
 from ...utils.secrets import redact_secrets
+
+if TYPE_CHECKING:
+    from ...config import RevealConfig
+
+
+def _invalid_values(config: 'RevealConfig') -> List[Tuple[str, str, str]]:
+    """(file or variable, top-level key, what is wrong): the values that failed the schema, then the rule selections
+    that name no rule (unless a rule of the project's own may be missing: then they are no failure)."""
+    from ...rules import RuleRegistry
+    found = [(source, key, entry['message']) for source, key, entry in config.invalid_values]
+    unknown = RuleRegistry.unknown_rules(config)
+    if unknown and not RuleRegistry.rules_not_loaded(config):
+        found += [(named.source, named.key.partition('.')[0] or 'rules', problem) for named, problem in unknown]
+    return found
 
 
 def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
@@ -76,10 +90,10 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
             'load_failures': [
                 {'path': to_posix(path), 'reason': redact_secrets(why)} for path, why in config.load_failures
             ],
-            # Values that failed the schema: an answer that reads the key fails naming it (BACK-2677).
+            # Values an answer that reads the key fails on, naming it (BACK-2677).
             'invalid_values': [
-                {'source': source, 'key': key, 'message': redact_secrets(entry['message'])}
-                for source, key, entry in config.invalid_values
+                {'source': source, 'key': key, 'message': redact_secrets(message)}
+                for source, key, message in _invalid_values(config)
             ],
         },
         'metadata': {

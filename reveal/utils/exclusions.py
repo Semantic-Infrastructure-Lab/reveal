@@ -113,17 +113,22 @@ def dispatch_scope(target: str, exclude: Optional[List[str]]) -> Tuple[Optional[
     Patterns are ``--exclude`` plus the REVEAL_IGNORE / config ``ignore:`` patterns
     (BACK-1266), discovered relative to the walk root the way ``check``'s walker does. The
     root is None when ``target`` is not an existing path: an empty target (env://, help://)
-    means the command takes no path at all, not "the current directory". Every CLI entry
+    means the command takes no path at all, not "the current directory". Nothing is walked then, so the
+    ``ignore:`` patterns are not read: a config they cannot be read from failed ``reveal://config``, the view
+    that shows what is wrong with it (BACK-3311). Every CLI entry
     point computes its scope here -- URI dispatch and the subcommands (BACK-1539) -- so
     REVEAL_IGNORE cannot again reach one form and not the other.
     """
-    from ..config import RevealConfig
+    from ..config import RevealConfig, require_selected_config
 
     exclude_values = list(exclude or [])
     path = Path(target) if target else None
     walk_root = None
     if path is not None and path.exists():
         walk_root = path if path.is_dir() else path.parent
+    if walk_root is None:
+        require_selected_config()  # on every request, whatever it reads (BACK-2677)
+        return None, exclude_values
     ignore_values = RevealConfig.get(start_path=walk_root).ignore_patterns()
     return walk_root, exclude_values + [p for p in ignore_values if p not in exclude_values]
 

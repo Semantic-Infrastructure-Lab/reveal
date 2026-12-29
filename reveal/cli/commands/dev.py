@@ -89,6 +89,8 @@ def _print_config_files(sources: Dict[str, Any], meta: Dict[str, Any]) -> None:
         print("No config files found.")
     for failure in sources['load_failures']:
         print(f"  could not load {failure['path']}: {failure['reason']} (its settings are not applied)")
+    for invalid in sources['invalid_values']:
+        print(f"  cannot be used: {invalid['message']} (a command that reads the setting fails)")
     print()
 
 

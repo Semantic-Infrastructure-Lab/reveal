@@ -638,6 +638,23 @@ def _uri_exclude_patterns(resource: str) -> List[str]:
     return patterns
 
 
+def _walk_target(adapter_class: Optional[type], resource: str) -> str:
+    """The path a walk of this URI's resource starts from; '' for a scheme that declares it walks nothing:
+    ``reveal://config`` is a view, whatever folder ``config`` the current directory has (BACK-3311)."""
+    path = resource.partition('?')[0]
+    if adapter_class is None:
+        return path
+    from ...utils.query_binding import bind_resource_path
+    from ...adapters.factory import scope_path_of
+    spec = getattr(adapter_class, 'RESOURCE_SPEC', None)
+    if spec is not None:
+        if not spec.walks:
+            return ''
+        path = bind_resource_path(spec, path, transport='uri',
+                                  resolve=getattr(adapter_class, 'resource_path', None), validate_kind=False)
+    return scope_path_of(adapter_class, path)
+
+
 def _inject_exclude_flag(resource: str, scheme: str, args: 'Namespace', *,
                          adapter_class: Optional[type] = None) -> str:
     """Inject --exclude into the URI query string of a scheme that declares the walk control ``exclude``
@@ -661,15 +678,7 @@ def _inject_exclude_flag(resource: str, scheme: str, args: 'Namespace', *,
     # help://, git://, sqlite://, ssl://, ...) never walk, so they keep the advisory.
     # BACK-1266: the scope also carries REVEAL_IGNORE / config 'ignore:'.
     from ...utils.exclusions import dispatch_scope, set_active_exclusions
-    scope_path = resource.partition('?')[0]
-    if adapter_class is not None:
-        from ...utils.query_binding import bind_resource_path
-        from ...adapters.factory import scope_path_of
-        spec = getattr(adapter_class, 'RESOURCE_SPEC', None)
-        if spec is not None:
-            scope_path = bind_resource_path(spec, scope_path, transport='uri',
-                                            resolve=getattr(adapter_class, 'resource_path', None), validate_kind=False)
-        scope_path = scope_path_of(adapter_class, scope_path)
+    scope_path = _walk_target(adapter_class, resource)
     uri_values = _uri_exclude_patterns(resource) if declares else []
     walk_root, combined_values = dispatch_scope(os.path.expanduser(scope_path),
                                                 exclude_values + [p for p in uri_values if p not in exclude_values])

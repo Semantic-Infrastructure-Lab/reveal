@@ -128,6 +128,9 @@ def _render_config_sources(sources: Dict[str, Any]) -> None:
     _render_optional_section("Could Not Load (settings not applied)", [
         f"{failure['path']}: {failure['reason']}" for failure in sources.get('load_failures', [])
     ])
+    _render_optional_section("Cannot Be Used (a command that reads the setting fails)", [
+        invalid['message'] for invalid in sources.get('invalid_values', [])
+    ])
     _render_optional_section("Other REVEAL_* Variables (set, not read by the config loader)",
                              sources.get('other_env_vars'))
 

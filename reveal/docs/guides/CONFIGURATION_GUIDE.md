@@ -724,7 +724,7 @@ reveal check src/
 1. Check file is in project root or parent directory
 2. Verify YAML syntax: `python -c "import yaml; yaml.safe_load(open('.reveal.yaml'))"`
 3. Check for `root: true` in parent directory stopping discovery
-4. Use `reveal reveal://config` (or the shorter `reveal dev inspect-config`) to see which config files were read; a file that exists but could not be loaded is listed under `Could Not Load` with the parse error
+4. Use `reveal reveal://config` (or the shorter `reveal dev inspect-config`) to see which config files were read; a file that exists but could not be loaded is listed under `Could Not Load` with the parse error, and a value no command can use under `Cannot Be Used`. The view itself exits 0 on such a config; only a `REVEAL_CONFIG` that names no file fails it
 5. A missing `REVEAL_CONFIG` file exits 2 and a config file (including `.reveal/stats-quality.yaml`) that could not be loaded exits 3 on every command that reads configuration (the plain file read included), naming the file; a value that fails the schema exits 2 on the commands that read that key (including `health`, `profiles`, `display`, and `.reveal/stats-quality.yaml` thresholds/penalties). Read the answer's own warnings for the rest: an unknown rule setting, or a key nothing reads, is a `config_warning` entry in `meta.warnings` with `--format json`, and one `warning:` line on stderr after any other answer
 
 ### Rule Still Running After Disable
@@ -762,6 +762,7 @@ reveal reveal://config
 # Shows:
 # - Every config file read (project files nearest first, user, system, or the REVEAL_CONFIG file)
 # - Files that exist but could not be loaded (their settings are not applied)
+# - Values that cannot be used, a rule code that does not exist included
 # - The config REVEAL_* variables that are set, and apart from them any other REVEAL_* variable
 #   set that the config loader does not read (a cache setting, or a misspelt name)
 # - The merged active config for the current directory (rules, ignore, overrides, root)
@@ -823,7 +824,7 @@ REVEAL_C901_THRESHOLD=20 reveal reveal://config
 - **Sources**: the config `REVEAL_*` variables that are set (`REVEAL_NO_CONFIG`, `REVEAL_CONFIG`,
   `REVEAL_RULES_DISABLE`, `REVEAL_RULES_SELECT`, `REVEAL_IGNORE`,
   `REVEAL_C901_THRESHOLD`, `REVEAL_E501_MAX_LENGTH`, `REVEAL_BREADCRUMBS`), the `REVEAL_CONFIG`
-  file, the project, user and system files read, files that could not be loaded, and any other
+  file, the project, user and system files read, files that could not be loaded, values that cannot be used, and any other
   `REVEAL_*` variable set (JSON `sources.other_env_vars`), which does not change the config
 - **Active Config**: Merged rules (disabled, selected and per-rule settings), ignore patterns, root
   flag, overrides
@@ -864,7 +865,9 @@ Active Configuration:
 ```
 
 A `.reveal.yaml` that fails to parse is listed, with the parser's first line, under
-`Could Not Load (settings not applied):` (JSON `sources.load_failures`).
+`Could Not Load (settings not applied):` (JSON `sources.load_failures`). A value of the wrong type, or a rule
+code no rule has, is listed under `Cannot Be Used (a command that reads the setting fails):` (JSON
+`sources.invalid_values`).
 
 ### Pattern Matching Not Working
 
