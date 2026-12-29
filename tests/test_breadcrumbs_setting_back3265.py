@@ -5,6 +5,7 @@ printed all of it and then exited 2, so a script had a whole answer on stdout an
 """
 import io
 import os
+import shutil
 
 import pytest
 
@@ -35,6 +36,7 @@ def project(tmp_path, monkeypatch):
             monkeypatch.delenv(name)
     monkeypatch.setenv('REVEAL_NO_UPDATE_CHECK', '1')
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'xdg'))
+    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'data'))
     root = tmp_path / 'proj'
     root.mkdir()
     (root / 'a.py').write_text(PY, encoding='utf-8')
@@ -82,3 +84,46 @@ def test_a_usable_one_answers(project, monkeypatch, route):
 def test_an_answer_without_hints_does_not_read_it(monkeypatch, unusable, route):
     """Control: only an answer that reads a setting fails on it."""
     assert _run(monkeypatch, SILENT[route]).returncode in (0, 1)
+
+
+# --- a typed --breadcrumbs (BACK-3519 point 7) ------------------------------------------------------------------
+
+def _run_afresh(project, monkeypatch, argv):
+    """``_run`` as a user's first: some hints are printed once and marked as shown in the data folder."""
+    shutil.rmtree(project.parent / 'data', ignore_errors=True)
+    return _run(monkeypatch, argv)
+
+
+TYPED = {'on': ('--breadcrumbs', 'on'), 'off': ('--breadcrumbs', 'off'), '-q': ('-q',)}
+
+
+@pytest.mark.parametrize('typed', sorted(TYPED))
+@pytest.mark.parametrize('route', sorted(ROUTES))
+def test_a_typed_flag_leaves_the_variable_unread(project, monkeypatch, route, typed):
+    """As a typed --format leaves REVEAL_FORMAT: one that cannot be used no longer fails the request, and the answer is the
+    one given without the variable."""
+    plain = _run_afresh(project, monkeypatch, (*ROUTES[route], *TYPED[typed]))
+    monkeypatch.setenv('REVEAL_BREADCRUMBS', 'maybe')
+    run = _run_afresh(project, monkeypatch, (*ROUTES[route], *TYPED[typed]))
+    assert (run.returncode, run.stdout, run.stderr) == (plain.returncode, plain.stdout, plain.stderr)
+    assert run.returncode in (0, 1) and run.stdout, (run.returncode, run.stderr[-300:])
+    assert 'REVEAL_BREADCRUMBS' not in run.stderr
+
+
+@pytest.mark.parametrize('route', ['file', 'element', 'check directory'])
+def test_a_typed_flag_wins_over_a_usable_variable(project, monkeypatch, route):
+    """On prints hints that off does not, whatever the variable says. (Of these files the other routes have none to print.)
+    ``check DIR`` read no typed flag: it said that the flag has no effect."""
+    monkeypatch.setenv('REVEAL_BREADCRUMBS', 'off')
+    on = _run_afresh(project, monkeypatch, (*ROUTES[route], '--breadcrumbs', 'on'))
+    monkeypatch.setenv('REVEAL_BREADCRUMBS', 'on')
+    off = _run_afresh(project, monkeypatch, (*ROUTES[route], '--breadcrumbs', 'off'))
+    assert len(on.stdout) > len(off.stdout), (route, on.stdout[-200:], on.stderr[-300:])
+    assert 'no effect' not in on.stderr
+
+
+def test_the_config_loader_still_reads_the_other_variables(project, monkeypatch):
+    """Control: only the variable of the flag typed is left unread."""
+    monkeypatch.setenv('REVEAL_C901_THRESHOLD', 'x')
+    run = _run(monkeypatch, ('check', 'a.py', '--breadcrumbs', 'on'))
+    assert run.returncode == 2 and 'REVEAL_C901_THRESHOLD' in run.stderr
