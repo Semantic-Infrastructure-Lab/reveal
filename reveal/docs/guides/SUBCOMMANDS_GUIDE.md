@@ -115,10 +115,15 @@ reveal health [TARGET ...] --all
 
 | Flag | Description |
 |------|-------------|
-| `--all` | Also check `health.targets` from `.reveal.yaml` (with no target named and none listed: the detected source dir, a code path, so noted) |
-| `--select RULES` | Rule categories for a code path (retired; use `reveal check --select`) |
+| `--all` | Also check `health.targets` from `.reveal.yaml` (with no target named and none listed it exits 2) |
+| `--stdin` | Check the targets piped in, one per line: one report and one exit code. Takes no TARGET and no `--all` |
+| `--only-failures` | List only the targets that are not healthy; the counts still cover every target |
+| `--summary` | Print the counts and the verdict, without a row per target |
+| `--expiring-within DAYS` | `ssl://` targets: a certificate expiring within DAYS is a finding; exits 2 when no target is `ssl://` |
 | `--format json` | Machine-readable output |
-| `--verbose` | Show detailed check results |
+
+An option no target reads is an error, exit 2: health takes no rule selection (`reveal check --select`) and walks no
+tree, so `--select` and `--respect-gitignore` are not its options.
 
 ### Target Types (Auto-detected)
 
@@ -156,7 +161,7 @@ reveal health ssl://api.example.com mysql://localhost
 
 # Configure targets in .reveal.yaml for `--all`:
 # health:
-#   targets: [src/, ssl://api.example.com]
+#   targets: [ssl://api.example.com, mysql://localhost]
 
 # CI/CD: fail on warnings or failures
 reveal health ssl://example.com --format json | jq -e '.overall_exit == 0'
@@ -715,15 +720,26 @@ reveal check [path] [flags]
 | `--changed RANGE` | Check only the files a git range changed (`main..HEAD`; a single ref such as `HEAD` means uncommitted changes). PATH, default `.`, bounds the search. `scope.changed` / a `Scope:` line states the range and file count; an unusable range exits 2 |
 | `--ignore RULES` | Skip rules or categories; repeatable |
 | `--profile NAME` | Apply a named rule preset (e.g., `maintenance`, `security`, `ci-strict`); list with `reveal help://profiles` |
-| `--config FILE` | Config file (`.reveal.yaml` or `pyproject.toml`) |
-| `--only-failures` | Hide passing checks; show violations only |
-| `--recursive, -r` | Recurse into directories (default: on) |
-| `--advanced` | Enable deeper validation checks |
+| `--stdin` | Check the files piped in, one path per line: one report and one exit code for the list |
+| `--exclude PATTERN`, `--respect-gitignore on\|off`, `--recursive, -r` | What a directory check walks (always recursive) |
+| `--limit N` | Show the first N files with issues, in every format; `0` shows every file. Without it a directory's text report shows 50; JSON, grep and a list show every file |
+| `--max-items N` | Stop after N findings in all, over the files; the totals and the exit code still count every one |
 | `--severity LEVEL` | Display threshold: `low`, `medium` (default), `high`, `critical`; does not narrow the severity gate |
 | `--fail-on LEVEL` | Exit 1 at `low`, `medium`, or `high` (default), including critical findings. `none` suppresses findings only; `findings` gates on displayed rows before pagination |
 | `--format` | `text` (default), `json`, `grep` |
-| `--rules` | List all available rules with descriptions |
-| `--explain CODE` | Explain a specific rule (e.g., `--explain B001`) |
+| `--profile-rules` | Print what each rule costs on a directory (with `--changed`, on its changed files) instead of the findings; text only |
+
+An option the answer does not read exits 2 before any file is read, naming what reads it, so it never looks applied:
+
+| Checked | Not read, exit 2 |
+|---------|------------------|
+| one file | `--exclude`, `--recursive`, `--respect-gitignore`, `--changed`, `--limit`, `--profile-rules` |
+| a list (`--stdin`) | `--exclude`, `--recursive`, `--respect-gitignore`, `--changed`, `--profile-rules`; filter the list itself |
+| a directory with `--profile-rules` | `--fail-on`, `--severity`, `--limit`, `--max-items`, `--output FORMAT=PATH`, `--group`, `--snippets`, `--format json` or `grep` |
+
+A hook that passes `-r` or `--exclude` with a single file drops them: `reveal check "$FILE"`. A cut `--limit` or
+`--max-items` makes is one `truncated` entry in `meta.warnings` (JSON), a line in the text report, or a line on stderr
+(grep).
 
 ### Rule Categories
 

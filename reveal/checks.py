@@ -195,6 +195,7 @@ def _detections_result(
     verdict: Optional[dict] = None,
     rule_load_failures: Optional[List[Dict[str, Any]]] = None,
     hidden: Optional[Dict[str, Any]] = None,
+    cut_noted: bool = True,
 ) -> dict:
     """The single-file check result as plain data; the subcommand seam
     (emit_subcommand_result / subcommand_json) adds the Output Contract envelope
@@ -202,7 +203,8 @@ def _detections_result(
     are one document (BACK-1248).
 
     A --max-items cut (``total_available`` > ``len(detections)``) is recorded with
-    note_truncation (``meta.warnings``; the seam prints it once in text). The
+    note_truncation (``meta.warnings``; the seam prints it once in text), unless the run
+    this file is one of notes it for all of them (*cut_noted* False). The
     ``meta.truncated/total_available/returned`` triple stays for compatibility.
 
     Args:
@@ -250,8 +252,9 @@ def _detections_result(
             'total_available': total_available,
             'returned': len(detections),
         }
-        note_truncation(result, 'detections', len(detections), total_available,
-                        cause='max_items')
+        if cut_noted:
+            note_truncation(result, 'detections', len(detections), total_available,
+                            cause='max_items')
     if source_degraded:
         result['warning'] = (
             f"{parse_error_description(parse_error_at, parse_error_reason)}; "
@@ -301,23 +304,36 @@ def _coverage_tally() -> Any:
 
 @dataclass
 class CheckSinkCollection:
-    """The native stdin check's one aggregate (its JSON document, BACK-2095) plus requested rendered streams.
+    """One check of a list of files (``reveal check --stdin``): its totals, its caps, its aggregate (the JSON document,
+    BACK-2095) and the requested rendered streams.
 
     *stdout_json*: ``--format json`` on stdout answers that document once at the end instead of a document per file
     (BACK-1907). *outcomes* folds every file's rule ledger, as ``check <dir>`` does, for the document's ``coverage``
-    (BACK-2260); *rules_failed* counts the rule crashes it records."""
+    (BACK-2260); *rules_failed* counts the rule crashes it records. *caps* (``cli.check_caps.CheckCaps``) cuts what the
+    answer lists, as on a directory; the totals count every file."""
+    caps: Any
     results: List[dict] = field(default_factory=list)
     chunks: Dict[str, List[str]] = field(default_factory=dict)
     stdout_json: bool = False
     outcomes: Any = field(default_factory=_coverage_tally)
     rules_failed: int = 0
+    files_checked: int = 0
+    total_issues: int = 0
     _json: Optional[str] = field(default=None, repr=False)
 
-    def append(self, result: dict, bodies: Dict[str, str]) -> None:
-        # Aggregate rows keep their established raw file-result shape; provenance is on the aggregate.
-        self.results.append({key: value for key, value in result.items() if key != 'execution'})
-        for fmt, body in bodies.items():
-            self.chunks.setdefault(fmt, []).append(body)
+    def shows(self, detections: List[Any], incomplete: bool) -> Optional[List[Any]]:
+        """Count one checked file; the findings to list for it, or None when ``--limit`` leaves the file out."""
+        self.files_checked += 1
+        self.total_issues += len(detections)
+        return self.caps.take(detections) if self.caps.admit(len(detections), incomplete=incomplete) else None
+
+    def hold(self, views: Dict[str, Tuple[dict, str, str]], sinks: List[str]) -> None:
+        """Keep one file's *views* (format -> result, text, diagnostics) for the end of the run: its row, when the run
+        answers a JSON document, and its text for each of the *sinks*' formats."""
+        if 'json' in views:  # the raw file result; provenance is on the aggregate
+            self.results.append({key: value for key, value in views['json'][0].items() if key != 'execution'})
+        for fmt in set(sinks) - {'json'}:
+            self.chunks.setdefault(fmt, []).append(views[fmt][1])
 
     def add_coverage(self, ledger: List[dict], rules_failed: int) -> None:
         self.outcomes.add(ledger)
@@ -329,7 +345,7 @@ class CheckSinkCollection:
         if fmt != 'json':
             return ''.join(self.chunks.get(fmt, []))
         if self._json is None:
-            self._json = stdin_check_artifact(self.results, self.outcomes.report(self.rules_failed), exit_code)
+            self._json = stdin_check_artifact(self, self.outcomes.report(self.rules_failed), exit_code)
         return self._json
 
 
@@ -344,24 +360,26 @@ def write_check_artifact(fmt: str, path: str, document: str, result: Optional[di
     return write_requested_artifact(write, result) is not None
 
 
-def stdin_check_artifact(results: List[dict], coverage: Optional[Dict[str, Any]] = None,
+def stdin_check_artifact(run: CheckSinkCollection, coverage: Optional[Dict[str, Any]] = None,
                          exit_code: Optional[int] = None) -> str:
     """The one document a ``--stdin --check`` run answers in JSON, on stdout and to its json sinks (BACK-2095,
-    BACK-1907): every file's result in input order under ``files``, the totals the directory report keeps in
-    ``summary`` (with the run's ``exit_code`` once it is known) and the rule *coverage* folded across the files
-    (BACK-2260)."""
+    BACK-1907): every file's result in input order under ``files`` (those the caps let through, each cut noted), the
+    totals the directory report keeps in ``summary`` (with the run's ``exit_code`` once it is known) and the rule
+    *coverage* folded across the files (BACK-2260)."""
     from reveal.cli.routing.subcommand import subcommand_json
     report: Dict[str, Any] = {
-        'files': results,
+        'files': run.results,
         'summary': {
-            'files_checked': len(results),
-            'files_with_issues': sum(1 for r in results if r['total']),
-            'total_issues': sum(r['total'] for r in results),
+            'files_checked': run.files_checked,
+            'files_with_issues': run.caps.files,
+            'total_issues': run.total_issues,
             **({'exit_code': exit_code} if exit_code is not None else {}),
         },
     }
     if coverage is not None:
         report['coverage'] = coverage
+    run.caps.note_files(report)
+    run.caps.note_items(report)
     return subcommand_json(report, name='check', source='stdin', source_type='stdin')
 
 
@@ -406,6 +424,7 @@ def _emit_detections(path: str, output_format: str, detections: List[Any],
                 coverage=result_fields.get('coverage'),
                 coverage_selected=coverage_selected,
                 findings_hidden=bool(result_fields.get('hidden')),
+                found=len(detections),
             )
             if result_fields.get('hidden'):
                 # boundary-ok: print -- one line in the existing single-file text renderer.
@@ -468,6 +487,7 @@ def _format_detections_text(
     coverage: Optional[dict] = None,
     coverage_selected: bool = False,
     findings_hidden: bool = False,
+    found: int = 0,
 ) -> None:
     """Format detections as human-readable text.
 
@@ -497,10 +517,14 @@ def _format_detections_text(
         coverage: this file's rule outcomes (BACK-2137), printed as the shared ``Checks:`` block
             before the verdict; *coverage_selected*: --select named the rules, so the rules not
             applicable to the file print too (render_check_coverage).
+        found: how many findings the file has, when --max-items cut *detections*: a file whose every finding
+            was cut is not clean.
     """
     _print_run_notes(path, rule_errors, disclosures, coverage, coverage_selected)
 
-    if not detections:
+    count = len(detections)
+    found = max(found, count)
+    if not found:
         if source_degraded:
             print(f"{path}: ⚠️  {parse_error_description(parse_error_at, parse_error_reason)}"
                   " — results may be incomplete or incorrect")
@@ -509,11 +533,10 @@ def _format_detections_text(
             print(f"{path}: {verdict}")
         return
 
-    count = len(detections)
     if source_degraded:
         print(f"{path}: ⚠️  {parse_error_description(parse_error_at, parse_error_reason)}"
               " — results below may be incomplete or incorrect")
-    print(f"{path}: Found {count} issue{'s' if count != 1 else ''}\n")
+    print(f"{path}: Found {found} issue{'s' if found != 1 else ''}\n")
 
     if no_group or count < _GROUP_THRESHOLD:
         for d in sorted(detections, key=lambda x: (x.line, x.column)):
@@ -584,7 +607,7 @@ def _emit_check_outputs(analyzer: FileAnalyzer, path: str, output_format: str, a
     primary, body, errors = views[output_format]
     failed = False
     if collect is not None:
-        collect.append(views['json'][0], {fmt: views[fmt][1] for fmt, _ in sinks if fmt != 'json'})
+        collect.hold(views, [fmt for fmt, _ in sinks])
     else:
         for fmt, destination in sinks:
             document = views[fmt][1]
@@ -706,10 +729,6 @@ def run_pattern_detection(
     # findings from the exit code / summary.
     max_items = getattr(args, 'max_items', None)
     max_snippet_chars = getattr(args, 'max_snippet_chars', None)
-    total_available = len(detections)
-    rendered_detections = detections
-    if max_items is not None and total_available > max_items:
-        rendered_detections = detections[:max_items]
 
     # BACK-2668: a configured rule module that did not load checked nothing; the answer is incomplete.
     unloaded = RuleRegistry.load_failures()
@@ -721,13 +740,16 @@ def run_pattern_detection(
                'exit_code': check_exit_code(
                    gated_count, files_degraded=int(degraded), fail_on=policy,
                    exit_zero=getattr(args, 'exit_zero', False))}
+    rendered_detections = detections[:max_items] if collect is None else collect.shows(detections, degraded)
+    if rendered_detections is None:
+        return gated_count, degraded, False
     artifact_failed = _emit_check_outputs(
         analyzer, path, output_format, args, config, detections, rendered_detections, collect,
         no_group=no_group, source_degraded=source_degraded, rule_errors=rule_errors,
         no_snippets=no_snippets,
         parse_error_at=_analyzer_error_position(analyzer) if source_degraded else None,
         parse_error_reason=structure.get('error'), max_snippet_chars=max_snippet_chars,
-        total_available=total_available, disclosures=disclosures,
+        total_available=len(detections), cut_noted=collect is None, disclosures=disclosures,
         hidden=hidden_gate_warning(counts, severity_arg, policy),
         scan_incomplete=scan_incomplete, coverage=outcomes.report(len(rule_errors)),
         rule_load_failures=unloaded,

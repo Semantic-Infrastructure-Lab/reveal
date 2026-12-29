@@ -73,7 +73,8 @@ def _seven(project):
 
 
 def _run(root, *flags):
-    severity = () if '--severity' in flags else ('--severity', 'low')  # a setting is given once (BACK-3241)
+    # a setting is given once (BACK-3241), and the cost table reads none (BACK-3243)
+    severity = () if {'--severity', '--profile-rules'} & set(flags) else ('--severity', 'low')
     return run('check', str(root), '--select', 'E501', *severity, *flags)
 
 

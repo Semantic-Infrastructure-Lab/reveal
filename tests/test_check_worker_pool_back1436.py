@@ -50,7 +50,7 @@ def _run_json(files, root):
 
 def _run_text(files, root, capsys):
     report = text_report(files, root, None, None)
-    file_checker._print_text_report(report, 50)
+    file_checker._print_text_report(report)
     entries, _budget = file_checker._json_file_entries(report.checked_files)
     tally = report.tally
     counts = (tally.total_issues, tally.files_with_issues, tally.files_errored, tally.files_degraded)

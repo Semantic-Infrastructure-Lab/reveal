@@ -52,11 +52,11 @@ SAME = {
     ('check', '*', 'grep', 'snippets'): 'a grep line holds no source',
     ('check', 'profile-rules', '*', 'exit_zero'): 'it exits 0',
     ('check', 'nothing changed', '*', '*'): 'there is nothing to check, so nothing to hide, cap or fail on',
-    ('check', 'changed', '*', 'respect_gitignore'): 'no changed file is ignored',
+    ('check', 'changed', '*', 'respect_gitignore'): 'no changed file is ignored', ('check', 'changed', '*', 'limit'): 'one file changed',
     ('health', 'configured', '*', '*'): 'a healthy target', ('health', 'database', '*', '*'): 'a healthy target, already the configured one',
     ('health', 'file', '*', 'fail_on'): 'a healthy target',
 }
-VALUES = {'exclude': 'a.py', 'respect_gitignore': 'off', 'breadcrumbs': 'on', 'group': 'off', 'snippets': 'off', 'severity': 'high',
+VALUES = {'exclude': 'b.py', 'respect_gitignore': 'off', 'breadcrumbs': 'on', 'group': 'off', 'snippets': 'off', 'severity': 'high',
           'limit': '1', 'max_items': '1', 'changed': 'HEAD~1..HEAD', 'select': 'B001', 'ignore': 'B', 'fail_on': 'none', 'profile': 'maintenance'}
 SKIPPED = {'copy': 'the clipboard', 'perf': 'it writes a log',
            'format': 'test_the_cost_table_is_text_only and the columns here', 'stdin': 'an answer here'}
@@ -102,7 +102,7 @@ def _normal(text):
 def _cells(command, given=()):
     for spelling, action in options(COMMANDS[command].load()[0]):
         if spelling not in given and action.dest not in SKIPPED:
-            value = VALUES.get(action.dest) or (samples(action)[0] if takes_value(action) else None)
+            value = (VALUES.get(action.dest) or samples(action)[0]) if takes_value(action) else None
             yield spelling, action.dest, [spelling] if value is None else [spelling, value]
 
 
@@ -133,7 +133,8 @@ def test_an_option_is_read_or_refused(tree, command, answer, form):
         said[spelling, dest] = verdict(before, _run_reveal_in(tree, *base, *words, stdin=LISTED[command]), sink, _normal)
     assert {spelling: v for (spelling, dest), v in said.items() if not _allowed(command, answer, form, dest, v)} == {}
     refused = {dest for (spelling, dest), v in said.items() if v == 'refused' and not _never(command, spelling, dest)}
-    assert refused == REFUSED[command, answer]
+    text_only = {'profile_rules'} if form != 'text' and command == 'check' and answer not in ('file', 'list') else set()
+    assert refused == REFUSED[command, answer] | text_only
     assert {v for (spelling, dest), v in said.items() if _never(command, spelling, dest)} == {'refused'}
 
 

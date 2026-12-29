@@ -17,7 +17,7 @@ def source(tmp_path):
 
 
 @pytest.mark.parametrize('value', [',', '', ' , '])
-@pytest.mark.parametrize('form', [('check', '{path}'), ('{path}', '--check'), ('health', '{path}')])
+@pytest.mark.parametrize('form', [('check', '{path}'), ('{path}', '--check')])
 def test_empty_select_exits_2(source, form, value):
     result = _run_reveal_direct(*[part.format(path=source) for part in form], f'--select={value}')
     assert result.returncode == 2, result.stdout

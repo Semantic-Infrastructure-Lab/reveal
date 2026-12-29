@@ -33,7 +33,7 @@ from .batch import (
     _passes_ext_filter,
 )
 
-from .check_list import check_stdin_paths
+from .check_list import check_listed_files
 
 from .decorators import (
     handle_decorator_stats,
@@ -72,7 +72,7 @@ __all__ = [
     'handle_list_schemas',
     # Batch
     'handle_stdin_mode',
-    'check_stdin_paths',
+    'check_listed_files',
     '_passes_ext_filter',
     # Decorators
     'handle_decorator_stats',

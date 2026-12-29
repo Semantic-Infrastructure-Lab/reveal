@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 from reveal.cli.commands import health
-from reveal.cli.commands.health import HEALTH_VERDICTS, HealthResult, _code_result, _uri_health_result
+from reveal.cli.commands.health import HEALTH_VERDICTS, HealthResult, _uri_health_result
 
 _CHECK_FAIL = {'type': 'ssl_check', 'status': 'failure', 'exit_code': 2,
                'checks': [{'name': 'connection', 'status': 'failure', 'severity': 'critical'}]}
@@ -67,33 +67,6 @@ def test_failure_status_without_a_check_list_is_not_a_finding():
 def test_uri_child_that_printed_no_json_is_failed():
     result = _uri_health_result('ssl', 2, 'Traceback (most recent call last)', 'boom')
     assert (result.verdict, result.exit_code) == ('failed', 2)
-
-
-_ACCOUNTING = {'total': 1, 'returned': 1, 'exact': True}
-
-
-@pytest.mark.parametrize('data, code, verdict', [
-    ({'total': 0, 'detections': []}, 0, 'healthy'),
-    ({'total': 2, 'detections': [{'severity': 'medium'}, {'severity': 'low'}]}, 1, 'finding'),
-    ({'total': 1, 'detections': [{'severity': 'high'}]}, 1, 'finding'),
-    ({'total': 1, 'detections': [{'severity': 'critical'}]}, 1, 'finding'),
-    ({'total': 0, 'detections': [], 'warning': 'parse incomplete'}, 3, 'incomplete'),
-    ({'total': 0, 'detections': [], 'errors': [{'rule': 'I002', 'error': 'broken'}]}, 3, 'failed'),
-    ({'total': 0, 'detections': []}, -9, 'failed'),
-    ({'applicable': False}, 0, 'not_applicable'),
-    ({'error': 'check blew up'}, 2, 'failed'),
-    ({'summary': {'total_issues': 0, 'files_checked': 0}}, 0, 'not_applicable'),
-    ({'summary': {'total_issues': 0, 'files_checked': 1, 'scan_disclosures': ['I002 skipped']}}, 3, 'incomplete'),
-])
-def test_code_results_classify_findings_apart_from_lost_analysis(data, code, verdict):
-    assert _code_result(data, code, dict(_ACCOUNTING)).verdict == verdict
-
-
-def test_skipped_oversized_directory_is_incomplete_not_healthy(tmp_path):
-    (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
-    with patch.object(health, '_HEALTH_MAX_FILES', 0):
-        result = health._check_code(tmp_path, type('A', (), {'select': None})())
-    assert (result.outcome, result.verdict) == ('skipped', 'incomplete')
 
 
 def test_missing_and_unreadable_targets_are_unavailable(tmp_path):
@@ -232,26 +205,3 @@ def test_real_cli_codes(tmp_path):
     assert _cli('health', 'ssl://127.0.0.1:9', '--fail-on', 'none').returncode == 3  # lost evidence is never advisory
     assert _cli('health', str(tmp_path / 'missing'), '--fail-on', 'none').returncode == 3
     assert _cli('health').returncode == 2           # no target: usage
-
-
-_CAPABILITY_NOTE = 'W-CAP-2: I001 has no unused-import detection for these languages; 8 file(s) were not checked by it: .php (4)'
-
-
-def _capability_report(issues):
-    return {'summary': {'total_issues': issues, 'files_checked': 1, 'scan_disclosures': [_CAPABILITY_NOTE]},
-            'files': [{'detections': [{'severity': 'medium'}] * issues}]}
-
-
-def test_capability_note_alone_is_not_lost_evidence():
-    # check keeps exit 0/1 for a language-capability note and exit 3 only for a capped or lost scan;
-    # health follows the child, and still shows the note.
-    clean = _code_result(_capability_report(0), 0, dict(_ACCOUNTING))
-    assert (clean.verdict, clean.exit_code) == ('healthy', 0)
-    assert 'W-CAP-2' in clean.summary
-    found = _code_result(_capability_report(2), 1, dict(_ACCOUNTING))
-    assert (found.verdict, found.exit_code) == ('finding', 1)
-    assert 'W-CAP-2' in found.summary
-
-
-def test_capped_scan_disclosure_with_child_exit_3_stays_incomplete():
-    assert _code_result(_capability_report(0), 3, dict(_ACCOUNTING)).verdict == 'incomplete'

@@ -28,7 +28,6 @@ from .handlers import (
     handle_list_schemas,
     handle_discover,
     handle_stdin_mode,
-    check_stdin_paths,
     handle_decorator_stats,
 )
 
@@ -71,7 +70,6 @@ __all__ = [
     'handle_list_schemas',
     'handle_discover',
     'handle_stdin_mode',
-    'check_stdin_paths',
     'handle_decorator_stats',
     # Scaffolding
     'handle_scaffold_adapter',

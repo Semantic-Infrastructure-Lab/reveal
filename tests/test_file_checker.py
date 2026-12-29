@@ -5,6 +5,7 @@ import pytest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 
+from conftest import _run_reveal_direct
 from text_report import text_report
 from reveal.cli.file_checker import (
     should_skip_file,
@@ -836,12 +837,12 @@ class TestScanDisclosures:
         """_print_json_output always emits scan_disclosures (empty list when
         nothing capped), not an omitted key -- [] must mean 'confirmed
         complete', not 'this run predates the field'."""
-        from reveal.cli.file_checker import _check_report, _CheckTally, _ItemBudget
+        from reveal.cli.file_checker import _check_report, _CheckTally, CheckCaps
 
-        data = _check_report(_CheckTally(), 0, _ItemBudget(None), [])
+        data = _check_report(_CheckTally(), 0, CheckCaps(), [])
         assert data["summary"]["scan_disclosures"] == []
 
-        data = _check_report(_CheckTally(), 0, _ItemBudget(None), [], scan_disclosures=["I002: capped"])
+        data = _check_report(_CheckTally(), 0, CheckCaps(), [], scan_disclosures=["I002: capped"])
         assert data["summary"]["scan_disclosures"] == ["I002: capped"]
 
 
@@ -1432,7 +1433,7 @@ class TestCheckFilesTextLimit:
         with patch('reveal.cli.file_checker._PARALLEL_THRESHOLD', 999), \
              patch('reveal.cli.file_checker.check_and_collect_file', return_value=(1, [det], {"status": "ok"})):
             report = text_report(files, tmp_path, None, None, limit=3)
-        _print_text_report(report, 3)
+        _print_text_report(report)
         total, files_with = report.tally.total_issues, report.tally.files_with_issues
 
         # Counts reflect ALL files, not just the ones printed in full.
@@ -1451,7 +1452,7 @@ class TestCheckFilesTextLimit:
         with patch('reveal.cli.file_checker._PARALLEL_THRESHOLD', 999), \
              patch('reveal.cli.file_checker.check_and_collect_file', return_value=(1, [det], {"status": "ok"})):
             report = text_report(files, tmp_path, None, None, limit=0)
-        _print_text_report(report, 0)
+        _print_text_report(report)
         total, files_with = report.tally.total_issues, report.tally.files_with_issues
 
         assert total == 10
@@ -1468,7 +1469,7 @@ class TestCheckFilesTextLimit:
         with patch('reveal.cli.file_checker._PARALLEL_THRESHOLD', 999), \
              patch('reveal.cli.file_checker.check_and_collect_file', return_value=(1, [det], {"status": "ok"})):
             report = text_report(files, tmp_path, None, None, limit=50)
-        _print_text_report(report, 50)
+        _print_text_report(report)
         total, files_with = report.tally.total_issues, report.tally.files_with_issues
 
         assert total == 5
@@ -1478,11 +1479,16 @@ class TestCheckFilesTextLimit:
         assert "more files" not in out
 
     def test_default_limit_is_50(self, tmp_path):
-        """The check subcommand parser defaults --limit to 50 (matches file_checker's default)."""
-        from reveal.cli.commands.check import create_check_parser
-        parser = create_check_parser()
-        args = parser.parse_args([str(tmp_path)])
-        assert args.limit == 50
+        """A directory's text report shows 50 files with issues when no --limit is typed, and its JSON all of them; a
+        typed 50 is told from the default (BACK-3503)."""
+        import json
+        for file in self._files_with_issues(tmp_path, 60):
+            file.write_text("try:\n    pass\nexcept:\n    pass\n", encoding='utf-8')
+        text = _run_reveal_direct('check', tmp_path, '--select', 'B001')
+        assert text.stdout.count('Found 1 issue\n') == 50 and '+10 more files' in text.stdout
+        listed = [len(json.loads(_run_reveal_direct('check', tmp_path, '--select', 'B001', '--format', 'json', *typed).stdout)['files'])
+                  for typed in ([], ['--limit', '50'])]
+        assert listed == [60, 50]
 
 
 class TestCheckSubcommandURIDetection:

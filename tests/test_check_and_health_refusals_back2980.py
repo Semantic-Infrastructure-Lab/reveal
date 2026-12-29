@@ -27,7 +27,8 @@ def tree(tmp_path):
 REFUSALS = [
     (['check', 'missing.py'], 'missing.py: no such file or directory'),
     (['check', 'ast://src'], "'ast://src' looks like a URI, not a file path"),
-    (['check', 'src/a.py', '--changed', 'HEAD~1..HEAD'], "cannot check --changed 'HEAD~1..HEAD'"),
+    (['check', 'src/a.py', '--changed', 'HEAD~1..HEAD'], '--changed is not read by the check of one file'),
+    (['check', 'src', '--changed', 'HEAD~1..HEAD'], "cannot check --changed 'HEAD~1..HEAD'"),
     (['check'], 'path is required'),
     (['health'], 'name a target'),
 ]

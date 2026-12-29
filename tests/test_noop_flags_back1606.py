@@ -64,10 +64,11 @@ def test_check_help_does_not_advertise_its_no_op_flags(pkg):
     assert '--only-failures' not in out and '--advanced' not in out
 
 
-def test_check_still_accepts_them_and_names_them(pkg):
-    run = _cli('check', 'pkg/a.py', '--only-failures', '--advanced', cwd=pkg)
-    assert run.returncode != 2, run.stderr
-    assert "--only-failures, --advanced has no effect on 'reveal check'" in run.stderr
+@pytest.mark.parametrize('flag', ['--only-failures', '--advanced'])
+def test_check_refuses_them_naming_who_reads_them(pkg, flag):
+    run = _cli('check', 'pkg/a.py', flag, cwd=pkg)
+    assert run.returncode == 2 and not run.stdout
+    assert f'{flag} is not read by the check of one file' in run.stderr and 'health' in run.stderr
 
 
 # --- (5) --rules / --languages / --adapters --format json, and the other special modes ----

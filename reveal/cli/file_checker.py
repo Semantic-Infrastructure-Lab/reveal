@@ -16,7 +16,9 @@ from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
 from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
-from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_truncation, note_warning
+from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_warning
+from .check_caps import CheckCaps
+from .routing.ledger import complete, mark
 from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, hidden_gate_warning, severity_counts
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +43,8 @@ from ..utils.path_utils import (
 
 if TYPE_CHECKING:
     from argparse import Namespace
+
+TEXT_FILE_LIMIT = 50  # files with issues a directory's text report shows when no --limit is typed
 
 # Minimum files before paying process-pool startup overhead.
 # On Linux (fork), startup is cheap; on Windows/macOS (spawn) it's heavier,
@@ -530,26 +534,6 @@ def check_and_collect_file(
         return 0, [], {"status": "error", "detail": f"{failure_cause(e)}"}
 
 
-def _build_cli_overrides(args: 'Namespace') -> dict:
-    """Build CLI overrides dictionary from args.
-
-    Args:
-        args: Parsed arguments
-
-    Returns:
-        CLI overrides dict for config system
-    """
-    cli_overrides = {}
-    if args.select or args.ignore:
-        rules_override = {}
-        if args.select:
-            rules_override['select'] = [r.strip() for r in args.select.split(',')]
-        if args.ignore:
-            rules_override['disable'] = [r.strip() for r in args.ignore.split(',')]
-        cli_overrides['rules'] = rules_override
-    return cli_overrides
-
-
 def _no_files_message(directory, changed: Optional[Dict[str, object]] = None) -> str:
     if changed:
         return (f"No supported files among the {changed['files']} file(s) changed in {changed['range']} "
@@ -564,6 +548,7 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
     everything (*hidden*), the answer says so instead of "No supported files found"
     (BACK-2848): the shared ``scope_hidden`` warning in JSON, its message in text."""
     from .routing.subcommand import emit_subcommand_result
+    mark(args, *vars(args))  # nothing to check: there is nothing for an option to hide, cap or fail on
     scope_hidden = None if changed else hidden_entries_warning(hidden or {}, 0)
     result: Dict[str, Any] = {
         "files": [],
@@ -647,37 +632,6 @@ def _build_file_entry(
     return entry
 
 
-class _ItemBudget:
-    """--max-items: a running cap on rendered detections across the whole scan
-    (BACK-1181), not per file. Each render (text, JSON, --also-json) holds its own.
-    """
-
-    def __init__(self, max_items: Optional[int]):
-        self.remaining = max_items
-        self.truncated = False
-        self.offered = 0   # detections the render reached
-        self.shown = 0     # of those, the ones it kept
-
-    def take(self, detections: list) -> list:
-        """The part of *detections* the budget still allows; the rest is cut."""
-        rendered = detections
-        if self.remaining is not None:
-            rendered = detections[:max(self.remaining, 0)]
-            self.remaining -= len(rendered)
-        if len(rendered) < len(detections):
-            self.truncated = True
-        self.offered += len(detections)
-        self.shown += len(rendered)
-        return rendered
-
-    def note_cut(self, result: dict) -> None:
-        """Record the cut on *result* the way every other result records one
-        (note_truncation, BACK-1545): JSON gets a ``meta.warnings`` entry and the
-        subcommand seam prints ``⚠ Truncated ...`` after a text render. Nothing is
-        recorded when nothing was cut."""
-        note_truncation(result, 'detections', self.shown, self.offered, cause='max_items')
-
-
 @dataclass
 class _CheckedFile:
     """One file's check result with display rows and unfiltered severity counts: the data every
@@ -691,6 +645,10 @@ class _CheckedFile:
     @property
     def state(self) -> str:
         return str(self.status.get("status", "ok"))
+
+    @property
+    def incomplete(self) -> bool:
+        return self.state != "ok" or bool(self.status.get("rule_errors"))
 
     @property
     def reportable(self) -> bool:
@@ -763,19 +721,21 @@ def _json_file_entries(
     max_items: Optional[int] = None,
     no_snippets: bool = False,
     max_snippet_chars: Optional[int] = None,
+    limit: Optional[int] = None,
 ) -> tuple:
-    """The JSON report's ``files[]`` and the --max-items budget that cut it.
+    """The JSON report's ``files[]`` and the caps that cut it.
     Shared by --format json/grep and text's --also-json (BACK-1248), so the
     artifact is the document --format json prints."""
-    budget = _ItemBudget(max_items)
+    caps = CheckCaps(limit, max_items)
     entries = [
         _build_file_entry(
-            checked.relative, len(checked.detections), budget.take(checked.detections),
+            checked.relative, len(checked.detections), caps.take(checked.detections),
             checked.status, no_snippets=no_snippets, max_snippet_chars=max_snippet_chars,
         )
-        for checked in checked_files if checked.reportable
+        for checked in checked_files
+        if checked.reportable and caps.admit(len(checked.detections), incomplete=checked.incomplete)
     ]
-    return entries, budget
+    return entries, caps
 
 
 def _check_files_json(
@@ -812,10 +772,10 @@ def _check_files_json(
     """
     checked_files = _check_json(files, directory, select, ignore, severity)
     tally = _tally(checked_files)
-    file_results, budget = _json_file_entries(
+    file_results, caps = _json_file_entries(
         checked_files, max_items, no_snippets=no_snippets, max_snippet_chars=max_snippet_chars,
     )
-    return tally.total_issues, tally.files_with_issues, file_results, tally.files_errored, budget.truncated
+    return tally.total_issues, tally.files_with_issues, file_results, tally.files_errored, caps.truncated
 
 
 def _check_json(files: List[Path], directory: Path, select, ignore,
@@ -886,15 +846,13 @@ class _TextFileBlock:
 @dataclass
 class _TextReport:
     """The text report as plain data, before printing (BACK-1534; the print half
-    is what BACK-916's single rendering layer takes over). ``budget`` is the
-    --max-items cut of what the text prints; ``checked_files`` feed --also-json."""
+    is what BACK-916's single rendering layer takes over). ``caps`` holds the
+    --limit and --max-items cuts of what the text prints; ``checked_files`` feed --also-json."""
 
     blocks: List[_TextFileBlock]
     tally: _CheckTally
-    budget: _ItemBudget
+    caps: CheckCaps
     checked_files: List[_CheckedFile]
-    hidden_files: int = 0
-    hidden_issues: int = 0
 
 
 def _build_text_report(
@@ -902,19 +860,14 @@ def _build_text_report(
 ) -> _TextReport:
     """Apply --limit (files with issues shown in full) and --max-items (detections
     shown across the run). Both only shorten what prints: every file still counts.
-    The budget only reaches the files --limit lets print, so its cut counts those;
+    --max-items only reaches the files --limit lets print, so its cut counts those;
     the rest are --limit's footer to disclose."""
-    budget = _ItemBudget(max_items)
-    report = _TextReport(blocks=[], tally=_CheckTally(), budget=budget, checked_files=checked_files)
+    report = _TextReport(blocks=[], tally=_CheckTally(), caps=CheckCaps(limit, max_items), checked_files=checked_files)
     for checked in checked_files:
         report.tally.add(checked)
         block = _TextFileBlock(checked)
-        if checked.detections:
-            if limit > 0 and report.tally.files_with_issues > limit:
-                report.hidden_files += 1
-                report.hidden_issues += len(checked.detections)
-            else:
-                block.shown = budget.take(checked.detections)
+        if checked.detections and report.caps.admit(len(checked.detections)):
+            block.shown = report.caps.take(checked.detections)
         report.blocks.append(block)
     return report
 
@@ -932,7 +885,6 @@ def _print_file_status(checked: _CheckedFile) -> None:
 
 def _print_text_report(
     report: _TextReport,
-    limit: int,
     no_group: bool = False,
     no_snippets: bool = False,
     max_snippet_chars: Optional[int] = None,
@@ -954,19 +906,15 @@ def _print_text_report(
             no_snippets=no_snippets, max_snippet_chars=max_snippet_chars,
         )
 
-    hidden_files, hidden_issues = report.hidden_files, report.hidden_issues
-    if hidden_files:
-        print(
-            f"\n… +{hidden_files} more file{'s' if hidden_files != 1 else ''} "
-            f"with {hidden_issues} issue{'s' if hidden_issues != 1 else ''} hidden "
-            f"(--limit {limit}) — narrow with --select, or raise/disable with --limit N/--limit 0"
-        )
+    footer = report.caps.footer()
+    if footer:
+        print(f"\n{footer}")
 
 
 def _check_report(
     tally: _CheckTally,
     files_checked: int,
-    budget: _ItemBudget,
+    caps: CheckCaps,
     file_results: Optional[List[dict]] = None,
     scope: Optional[ScopeCensus] = None,
     select: Optional[List[str]] = None,
@@ -988,7 +936,7 @@ def _check_report(
             be checked at all; individual reasons are on each file_results entry's
             "detail". files_degraded parsed via error recovery.
         files_checked: Total files checked
-        budget: The --max-items budget the answer was cut with. Its cut is a
+        caps: What the answer was cut with. A --max-items cut is a
             ``note_truncation`` (``meta.warnings``); ``summary.items_truncated``
             stays for compatibility (BACK-1181).
         file_results: The ``files[]`` entries. None for the text report's result,
@@ -1033,7 +981,7 @@ def _check_report(
             tally.files_errored, tally.files_degraded, exit_zero=exit_zero,
             scan_incomplete=scan_incomplete, fail_on=fail_on),
         "scan_disclosures": scan_disclosures or [],
-        "items_truncated": budget.truncated,
+        "items_truncated": caps.truncated,
     }
     if scope is not None:
         result["scope"] = _scope_dict(scope, select, ignore)
@@ -1048,7 +996,7 @@ def _check_report(
         # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
         # loss above is that warning already; note_completeness keeps it rather than adding a second.
         note_completeness(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
-    budget.note_cut(result)
+    caps.note_items(result)
     return result
 
 
@@ -1189,6 +1137,26 @@ def _print_text_summary(
     )
 
 
+def _collect_requested(directory: Path, shown: str, args: 'Namespace') -> FileCollectionResult:
+    """The files a check of *directory* (*shown*: as the user named it) covers: the walk under --exclude and the gitignore
+    policy, within the git range --changed names."""
+    changed_range = getattr(args, 'changed', None)
+    listed = None
+    if changed_range:
+        from ..errors import AnalysisFailedError
+        from ..utils.git_range import changed_files
+        try:
+            listed = changed_files(changed_range)
+        except AnalysisFailedError as error:
+            from .routing.declared import refuse_request
+            refuse_request('check', shown, f'cannot check --changed {changed_range!r}: {error}', args, lost_analysis=True)
+    collection = collect_files_to_check(directory, getattr(args, 'respect_gitignore', True) is not False,
+                                        getattr(args, 'exclude', None) or [], only=None if listed is None else set(listed))
+    if listed is not None:
+        collection.changed = {'range': changed_range, 'files': len(listed)}
+    return collection
+
+
 def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
     """Handle recursive quality checking of a directory.
 
@@ -1209,28 +1177,13 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
     shown = as_spelled(directory, named)  # the envelope names it as the user did (BACK-1366)
 
     # Build CLI overrides and initialize config
-    cli_overrides = _build_cli_overrides(args)
     from reveal.config import RevealConfig
+    from reveal.file_handler import _build_file_cli_overrides
+    cli_overrides = _build_file_cli_overrides(args)
     config = RevealConfig.get(start_path=directory, cli_overrides=cli_overrides if cli_overrides else None)
     config.require_hints(getattr(args, 'format', 'text'))
 
-    # Collect files to check
-    respect_gitignore = getattr(args, 'respect_gitignore', True) is not False
-    exclude_patterns = getattr(args, 'exclude', None) or []
-    changed_range = getattr(args, 'changed', None)
-    only = None
-    if changed_range:
-        from ..errors import AnalysisFailedError
-        from ..utils.git_range import changed_files
-        try:
-            listed = changed_files(changed_range)
-        except AnalysisFailedError as error:
-            from .routing.declared import refuse_request
-            refuse_request('check', shown, f'cannot check --changed {changed_range!r}: {error}', args, lost_analysis=True)
-        only = set(listed)
-    collection = collect_files_to_check(directory, respect_gitignore, exclude_patterns, only=only)
-    if changed_range:
-        collection.changed = {'range': changed_range, 'files': len(listed)}
+    collection = _collect_requested(directory, shown, args)
     files_to_check = collection.files
 
     output_format = getattr(args, 'format', 'text')
@@ -1254,7 +1207,6 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
     # previously fed only the disclosure text/JSON summary, never the
     # actual process exit code, so a directory containing an unparseable
     # file exited 0 identically to an all-clean directory).
-    from .routing.ledger import complete
     complete(args)  # the exit code is the result: the flag ledger still reports
     if artifact_failed:
         # A requested output that failed outranks every scan fact (findings, --exit-zero), so
@@ -1298,9 +1250,9 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
     """_check_report with this run's arguments, so --format json and both
     --also-json writers describe the run the same way (BACK-1248): same scope,
     same scan disclosures, same exit_zero and fail_on."""
-    def report(tally: _CheckTally, budget: _ItemBudget, file_results: Optional[List[dict]] = None) -> dict:
+    def report(tally: _CheckTally, caps: CheckCaps, file_results: Optional[List[dict]] = None) -> dict:
         result = _check_report(
-            tally, len(files) - sum(tally.skipped.values()), budget, file_results,
+            tally, len(files) - sum(tally.skipped.values()), caps, file_results,
             scope=collection.to_scope_census() if file_results is not None else None,
             select=select, ignore=ignore, scan_disclosures=disclosures,
             exit_zero=getattr(args, 'exit_zero', False),
@@ -1311,6 +1263,8 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
             discovery_loss=traversal_failed_warning(collection.traversal_failures, directory),
         )
         note_warning(result, _hidden_gate(tally, args))
+        if file_results is not None:  # the text report prints this cut as its footer
+            caps.note_files(result)
         if 'scope' in result:
             result['scope'].update(collection.skips.plus(tally.skipped).scope_fields())
             if collection.changed:
@@ -1329,9 +1283,9 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
     (BACK-2145): the primary output and every file sink are views of the same data, so a second sink is a
     second render, never a second scan. Scan disclosures are read once, after the scan recorded its caps.
 
-    The views differ in what they print, not in what they found: json carries ``files[]`` under the
-    --max-items budget and the snippet flags; grep prints every detection (BACK-1035: no budget, no
-    snippets); text carries the summary and the cut of what its blocks print, under --limit and --max-items.
+    The views differ in what they print, not in what they found: a typed --limit caps the files of each (BACK-3503),
+    text alone capping at 50 without one; json carries ``files[]`` under the --max-items budget and the snippet flags;
+    grep prints every detection of a file (BACK-1035: no budget, no snippets); text carries the summary and the cut of what its blocks print, under --limit and --max-items.
     Every view carries the rule outcomes (*outcomes*, BACK-2137): JSON as ``coverage``, text as one
     ``Checks:`` block before the summary (unavailable rules always; not-applicable ones under --select),
     grep as the unavailable lines on stderr.
@@ -1350,6 +1304,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
     report = _report_for(files, collection, args, select, ignore, disclosures, scan_incomplete, coverage, unloaded,
                          directory)
     skipped = collection.skips.plus(tally.skipped).sentence()
+    limit = getattr(args, 'limit', None)
     views: dict = {}
     for fmt in formats:
         # Read a flag only in the view that applies it: the flag ledger reports a flag nobody read (grep never
@@ -1358,13 +1313,10 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
             max_items = getattr(args, 'max_items', None)
             no_snippets = getattr(args, 'snippets', None) is False
             max_snippet_chars = getattr(args, 'max_snippet_chars', None)
-            limit = getattr(args, 'limit', None)
-            if limit is None:  # --limit not typed (parser default is None; URI targets share the flag)
-                limit = 50
-            text = _build_text_report(checked, limit, max_items)
+            text = _build_text_report(checked, TEXT_FILE_LIMIT if limit is None else limit, max_items)
 
-            def render_text(_result: dict, text=text, limit=limit) -> None:
-                _print_text_report(text, limit, no_group=getattr(args, 'group', None) is False,
+            def render_text(_result: dict, text=text) -> None:
+                _print_text_report(text, no_group=getattr(args, 'group', None) is False,
                                    no_snippets=no_snippets, max_snippet_chars=max_snippet_chars)
                 render_check_coverage(coverage, selected=bool(select), said=disclosures)
                 low = tally.severity_totals.get('low', 0)
@@ -1378,9 +1330,10 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
                     hidden=_hidden_gate(tally, args), skipped_no_analyzer=collection.skipped_no_analyzer,
                     skipped=skipped,
                 )
-            views[fmt] = (report(text.tally, text.budget), render_text)
+            views[fmt] = (report(text.tally, text.caps), render_text)
         elif fmt == 'grep':
-            entries, budget = _json_file_entries(checked)
+            mark(args, 'group', 'snippets')  # met: a line for each finding, with no source
+            entries, caps = _json_file_entries(checked, limit=limit)
 
             def render_grep(_result: dict, entries=entries) -> None:
                 _print_grep_output(entries)
@@ -1393,12 +1346,13 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
                     print(f"⚠️  {reason}", file=sys.stderr)
                 with redirect_stdout(sys.stderr):
                     render_check_coverage(coverage, selected=False)
-            views[fmt] = (report(tally, budget, entries), render_grep)
+            views[fmt] = (report(tally, caps, entries), render_grep)
         else:
-            entries, budget = _json_file_entries(
+            mark(args, 'group')  # met: each finding is listed
+            entries, caps = _json_file_entries(
                 checked, getattr(args, 'max_items', None), no_snippets=getattr(args, 'snippets', None) is False,
-                max_snippet_chars=getattr(args, 'max_snippet_chars', None))
-            views[fmt] = (attach_provenance(report(tally, budget, entries)), None)
+                max_snippet_chars=getattr(args, 'max_snippet_chars', None), limit=limit)
+            views[fmt] = (attach_provenance(report(tally, caps, entries)), None)
     return views
 
 
@@ -1443,21 +1397,18 @@ def handle_profile_rules(directory: Path, args: 'Namespace') -> None:
         directory: Directory to check recursively
         args: Parsed arguments
     """
-    directory = directory.resolve()
-
-    respect_gitignore = getattr(args, 'respect_gitignore', True) is not False
-    exclude_patterns = getattr(args, 'exclude', None) or []
-    collection = collect_files_to_check(directory, respect_gitignore, exclude_patterns)
+    named, directory = directory, directory.resolve()
+    collection = _collect_requested(directory, as_spelled(directory, named), args)
+    mark(args, 'exit_zero')  # it always exits 0
     files_to_check = collection.files
     disclosures = _collection_disclosures(collection, directory)
     for message in disclosures:
         print(f"⚠️  {message}", file=sys.stderr)
     if not files_to_check:
-        print("No files could be collected; scan incomplete" if disclosures else _no_files_message(directory))
+        print("No files could be collected; scan incomplete" if disclosures else _no_files_message(directory, collection.changed))
         return
 
-    select = args.select.split(',') if args.select else None
-    ignore = args.ignore.split(',') if args.ignore else None
+    select, ignore = _rule_filters(args)
 
     from reveal.rules import RuleRegistry
     rules_in_scope = RuleRegistry.get_rules(select=select, ignore=ignore)

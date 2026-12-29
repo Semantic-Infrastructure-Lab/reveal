@@ -12,11 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from reveal.cli.file_checker import FileCollectionResult
 from reveal.cli.commands.health import (
-    _detect_targets,
     _check_target,
-    _check_code,
     _check_uri,
     _check_nginx,
     _render_results,
@@ -26,41 +23,6 @@ from reveal.cli.commands.health import (
 
 # BACK-1149: exercises reveal.main's CLI entry point via conftest's _run_reveal_direct/subprocess
 pytestmark = pytest.mark.cli
-
-
-# ---------------------------------------------------------------------------
-# _detect_targets
-# ---------------------------------------------------------------------------
-
-class TestDetectTargets(unittest.TestCase):
-
-    def test_returns_list(self):
-        result = _detect_targets()
-        self.assertIsInstance(result, list)
-        self.assertTrue(len(result) > 0)
-
-    def test_fallback_is_dot(self):
-        import os
-        orig = os.getcwd()
-        with tempfile.TemporaryDirectory() as d:
-            os.chdir(d)
-            try:
-                result = _detect_targets()
-                self.assertIn('.', result)
-            finally:
-                os.chdir(orig)
-
-    def test_detects_src_dir(self):
-        import os
-        orig = os.getcwd()
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'src').mkdir()
-            os.chdir(d)
-            try:
-                result = _detect_targets()
-                self.assertIn('src', result)
-            finally:
-                os.chdir(orig)
 
 
 # ---------------------------------------------------------------------------
@@ -93,158 +55,14 @@ class TestCheckTarget(unittest.TestCase):
             code, _ = result.exit_code, result.summary
             mock.assert_called_once()
 
-    def test_directory_routes_to_code_check(self):
-        with tempfile.TemporaryDirectory() as d:
-            args = Namespace(select=None)
-            with patch('reveal.cli.commands.health._check_code', return_value=HealthResult(0, 'code: healthy')) as mock:
-                result = _check_target(d, args)
-                code, summary = result.exit_code, result.summary
-                mock.assert_called_once()
-                self.assertEqual(code, 0)
-
-
-# ---------------------------------------------------------------------------
-# _check_code
-# ---------------------------------------------------------------------------
-
-class TestCheckCode(unittest.TestCase):
-
-    def setUp(self):
-        # Prevent _check_code from walking real directories during these unit tests.
-        # Tests that specifically exercise the file-count guard patch this themselves.
-        self._collect_patcher = patch(
-            'reveal.cli.file_checker.collect_files_to_check', return_value=FileCollectionResult(files=[Path('sample.py')])
-        )
-        self._collect_patcher.start()
-
-    def tearDown(self):
-        self._collect_patcher.stop()
-
-    @patch('subprocess.run')
-    def test_healthy_returns_0(self, mock_run):
-        data = {'total': 0, 'detections': []}
-        mock_run.return_value = MagicMock(returncode=0, stdout=json.dumps(data))
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 0)
-        self.assertIn('healthy', summary)
-
-    @patch('subprocess.run')
-    def test_warnings_returns_1(self, mock_run):
-        data = {'total': 2, 'detections': [
-            {'severity': 'warning', 'rule': 'C001'},
-            {'severity': 'warning', 'rule': 'C002'},
-        ]}
-        mock_run.return_value = MagicMock(returncode=0, stdout=json.dumps(data))
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 1)
-        self.assertIn('2', summary)
-
-    @patch('subprocess.run')
-    def test_critical_returns_2(self, mock_run):
-        data = {'total': 1, 'detections': [
-            {'severity': 'critical', 'rule': 'B001'},
-        ]}
-        mock_run.return_value = MagicMock(returncode=0, stdout=json.dumps(data))
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 2)
-        self.assertIn('critical', summary)
-
-    @patch('subprocess.run')
-    def test_empty_stdout_with_zero_returncode_returns_2(self, mock_run):
-        """Empty/unparseable output on a *successful* subprocess exit is an
-        unknown state, not a clean bill of health — must not report
-        code 0/"healthy" (regression: previously fell through to healthy
-        whenever returncode == 0, masking a `reveal check` output-format
-        regression as passing)."""
-        mock_run.return_value = MagicMock(returncode=0, stdout='')
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 2)
-        self.assertNotIn('healthy', summary)
-
-    @patch('subprocess.run')
-    def test_nonzero_returncode_returns_2(self, mock_run):
-        # stdout must be non-empty but unparseable to trigger the except branch
-        mock_run.return_value = MagicMock(returncode=1, stdout='not valid json')
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 2)  # a dead checker is FAIL, not WARN (BACK-1828)
-
-    @patch('subprocess.run')
-    def test_empty_stdout_with_nonzero_returncode_returns_2(self, mock_run):
-        """A crashed `reveal check` subprocess (traceback on stderr, empty stdout)
-        must not be reported as healthy (BACK-853)."""
-        mock_run.return_value = MagicMock(returncode=1, stdout='')
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 2)  # a dead checker is FAIL, not WARN (BACK-1828)
-        self.assertIn('failed', summary)
-
-    @patch('subprocess.run')
-    def test_malformed_json_with_zero_returncode_returns_2(self, mock_run):
-        """A successful subprocess exit with output that doesn't parse as the
-        expected JSON shape is an unknown state, not "healthy"."""
-        mock_run.return_value = MagicMock(returncode=0, stdout='not valid json')
-        result = _check_code(Path('/tmp'), Namespace(select=None))
-        code, summary = result.exit_code, result.summary
-        self.assertEqual(code, 2)
-        self.assertNotIn('healthy', summary)
+class TestChildProcess(unittest.TestCase):
 
     @patch('subprocess.run')
     def test_children_run_under_the_parents_interpreter(self, mock_run):
         # BACK-2125: a bare 'reveal' resolves through PATH, which can be another venv or version.
-        from reveal.cli.commands.health import _check_code
         mock_run.return_value = MagicMock(returncode=0, stdout='{}', stderr='')
         _check_uri('custom', 'custom://host', Namespace())
-        uri_cmd = mock_run.call_args[0][0]
-        with tempfile.TemporaryDirectory() as tmp:
-            _check_code(Path(tmp), Namespace())
-        code_cmd = mock_run.call_args[0][0]
-        for cmd in (uri_cmd, code_cmd):
-            self.assertEqual(cmd[:4], [sys.executable, '-P', '-m', 'reveal'])  # -P: BACK-3155
-
-    @patch('subprocess.run')
-    def test_subprocess_called_with_timeout(self, mock_run):
-        """subprocess.run must include timeout= to prevent indefinite hangs (BACK-094)."""
-        mock_run.return_value = MagicMock(returncode=0, stdout='')
-        _check_code(Path('/tmp'), Namespace(select=None))
-        call_kwargs = mock_run.call_args[1]
-        self.assertIn('timeout', call_kwargs)
-        self.assertGreater(call_kwargs['timeout'], 0)
-
-    def test_large_directory_skipped_without_subprocess(self):
-        """_check_code returns warning (exit 1) for directories exceeding file limit (BACK-094)."""
-        from reveal.cli.commands.health import _HEALTH_MAX_FILES
-        with tempfile.TemporaryDirectory() as d:
-            fake_files = [Path(d) / f'f{i}.py' for i in range(_HEALTH_MAX_FILES + 1)]
-            with patch(
-                'reveal.cli.file_checker.collect_files_to_check',
-                return_value=FileCollectionResult(files=fake_files),
-            ), patch('subprocess.run') as mock_run:
-                result = _check_code(Path(d), Namespace(select=None))
-                code, summary = result.exit_code, result.summary
-            # subprocess must NOT have been called
-            mock_run.assert_not_called()
-        self.assertEqual(code, 1)
-        self.assertIn('skipped', summary)
-        self.assertIn(str(_HEALTH_MAX_FILES), summary)
-
-    def test_small_directory_proceeds_to_subprocess(self):
-        """_check_code proceeds normally for directories under the file limit (BACK-094)."""
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'a.py').write_text('x = 1')
-            fake_files = [Path(d) / f'f{i}.py' for i in range(10)]
-            with patch(
-                'reveal.cli.file_checker.collect_files_to_check',
-                return_value=FileCollectionResult(files=fake_files),
-            ), patch('subprocess.run') as mock_run:
-                mock_run.return_value = MagicMock(returncode=0, stdout='')
-                _check_code(Path(d), Namespace(select=None))
-            mock_run.assert_called_once()
-
+        self.assertEqual(mock_run.call_args[0][0][:4], [sys.executable, '-P', '-m', 'reveal'])  # -P: BACK-3155
 
 # ---------------------------------------------------------------------------
 # _check_uri

@@ -1,8 +1,8 @@
 """A rule that raises must read the same for a directory as for a single file (BACK-1828).
 
-A single-file check carries the crash as ``errors`` (exit 3, health FAILED). The directory
-check used to leave the file's status ``ok`` and count it as neither errored nor degraded, so
-the same crash exited 0, printed "No issues found" and health read ``healthy``.
+A single-file check carries the crash as ``errors`` (exit 3). The directory check used to leave the file's
+status ``ok`` and count it as neither errored nor degraded, so the same crash exited 0 and printed
+"No issues found".
 """
 import contextlib
 import io
@@ -10,7 +10,6 @@ import json
 
 import pytest
 
-from reveal.cli.commands.health import _code_result
 from reveal.rules import RuleRegistry
 
 
@@ -40,19 +39,13 @@ def _run_check(monkeypatch, target, *extra):
     return code, out.getvalue()
 
 
-def _health(data, code):
-    checked = data.get('summary', {}).get('files_checked', 1)
-    return _code_result(data, code, {'total': checked, 'returned': checked, 'exact': True})
-
-
-def test_directory_rule_crash_exits_incomplete_and_health_fails(crashing_b001, monkeypatch, tmp_path):
+def test_directory_rule_crash_exits_incomplete(crashing_b001, monkeypatch, tmp_path):
     (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
     code, out = _run_check(monkeypatch, tmp_path, '--format', 'json')
     data = json.loads(out)
     assert code == 3
     assert data['summary']['files_errored'] == 1
     assert data['summary']['exit_code'] == 3
-    assert _health(data, code).outcome == 'failed'
 
 
 def test_directory_rule_crash_text_does_not_say_clean(crashing_b001, monkeypatch, tmp_path):
@@ -69,10 +62,10 @@ def test_single_file_and_directory_agree(crashing_b001, monkeypatch, tmp_path):
     file_code, file_out = _run_check(monkeypatch, f, '--format', 'json')
     dir_code, dir_out = _run_check(monkeypatch, tmp_path, '--format', 'json')
     assert file_code == dir_code == 3
-    assert _health(json.loads(file_out), file_code).outcome == _health(json.loads(dir_out), dir_code).outcome
+    assert json.loads(file_out)['summary']['files_errored'] == json.loads(dir_out)['summary']['files_errored'] == 1
 
 
-def test_clean_directory_is_still_healthy(monkeypatch, tmp_path):
+def test_clean_directory_is_still_clean(monkeypatch, tmp_path):
     RuleRegistry.discover()
     monkeypatch.setenv('REVEAL_MAX_WORKERS', '1')
     (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
@@ -80,31 +73,11 @@ def test_clean_directory_is_still_healthy(monkeypatch, tmp_path):
     data = json.loads(out)
     assert code == 0
     assert data['summary']['files_errored'] == 0
-    assert _health(data, code).outcome == 'ok'
 
 
 # --- health child outcomes (BACK-1828 findings 2-4) -------------------------------------
 
-from argparse import Namespace
-from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-from reveal.cli.commands.health import _check_code, _render_results, _uri_health_result
-
-
-@pytest.mark.parametrize('returncode, stdout', [
-    (-9, ''),
-    (1, 'Traceback (most recent call last):\n...'),
-    (-9, '{"summary": {"total_issues": 0, "files_checked": 1'),
-])
-def test_dead_code_checker_is_fail_not_warn(returncode, stdout):
-    fake = MagicMock(returncode=returncode, stdout=stdout, stderr='boom: it died\n')
-    with patch('subprocess.run', return_value=fake), \
-         patch('reveal.cli.file_checker.collect_files_to_check') as collect:
-        collect.return_value.files = [1]
-        result = _check_code(Path('/nonexistent-health-target'), Namespace(select=None))
-    assert (result.exit_code, result.outcome) == (2, 'failed')
-    assert 'boom: it died' in result.summary
+from reveal.cli.commands.health import _render_results, _uri_health_result
 
 
 def test_uri_child_error_text_is_kept():
@@ -138,22 +111,3 @@ def test_ssl_failure_answer_with_exit_zero_is_not_healthy():
     failing = {'type': 'ssl_check', 'status': 'failure', 'exit_code': 2, 'summary': {'failures': 1}}
     result = _uri_health_result('ssl', 0, json.dumps(failing))
     assert (result.exit_code, result.outcome) == (2, 'failed')
-
-
-def test_capped_scan_does_not_claim_an_exact_budget():
-    from reveal.cli.commands.health import _code_result
-    data = {'summary': {'total_issues': 0, 'files_checked': 3, 'files_errored': 0, 'files_degraded': 0,
-                        'scan_disclosures': ['I002: skipped, tree too large']}, 'files': []}
-    result = _code_result(data, 3, {'scope': 'scan', 'total': 3, 'returned': 3, 'exact': True,
-                                    'limit': 5000, 'analyzed_files': 0, 'skipped': False})
-    assert result.outcome == 'partial'
-    assert result.scan_budget['exact'] is False
-
-
-def test_complete_scan_keeps_its_exact_budget():
-    from reveal.cli.commands.health import _code_result
-    data = {'summary': {'total_issues': 0, 'files_checked': 3, 'files_errored': 0, 'files_degraded': 0,
-                        'scan_disclosures': []}, 'files': []}
-    result = _code_result(data, 0, {'scope': 'scan', 'total': 3, 'returned': 3, 'exact': True,
-                                    'limit': 5000, 'analyzed_files': 0, 'skipped': False})
-    assert result.outcome == 'ok' and result.scan_budget['exact'] is True

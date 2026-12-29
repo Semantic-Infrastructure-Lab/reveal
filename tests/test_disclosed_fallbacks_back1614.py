@@ -41,4 +41,4 @@ def test_health_targets_of_the_wrong_shape_are_named(tmp_path, monkeypatch):
     (tmp_path / '.reveal.yaml').write_text('health: [not, a, mapping]\n', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ConfigValidationError, match=r'health'):
-        health._detect_targets()
+        health._configured_targets()

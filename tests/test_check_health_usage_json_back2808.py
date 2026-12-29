@@ -17,7 +17,7 @@ def project(tmp_path):
 @pytest.mark.parametrize('command', ['check', 'health'])
 @pytest.mark.parametrize('words, said', [
     (['--bogus'], '--bogus'),
-    (['--select', 'ZZZ'], 'ZZZ'),
+    (['--fail-on', 'zzz'], 'zzz'),
     (['--lim'], '--lim'),
 ], ids=['unknown-flag', 'bad-value', 'abbreviation'])
 @pytest.mark.parametrize('spelling', [['--format', 'json'], ['--output', 'json']], ids=['format', 'output'])

@@ -55,8 +55,8 @@ over time. Appends one JSON line (`elapsed_s`, `peak_rss_kb`, `argv`,
 `exit_code`, `pid`, `ts`) per invocation to `~/.reveal/perf.jsonl` (override
 with `REVEAL_PERF_LOG_PATH`). Never fails the underlying command even if the
 log write itself fails. For a slow `check` specifically, follow up with
-`check --profile-rules` — a per-rule wall-time breakdown in one real pass,
-not a diff of two runs.
+`check DIR --profile-rules` — a per-rule wall-time breakdown in one real pass,
+not a diff of two runs (text only; `--changed RANGE` times the changed files).
 
 **Known gap**: none of the above currently breaks down time *inside* a
 composite command (`overview`/`metrics --view hotspots`/`imports` may sequentially

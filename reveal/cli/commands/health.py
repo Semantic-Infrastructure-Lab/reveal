@@ -6,13 +6,10 @@ from argparse import Namespace
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional
-from ..argparsing import AppendListAction
 from ..routing.declared import CommandUsageParser, refuse_request
-from ...utils.query_control import ScanBudget, BudgetAccounting
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
                               requested_fail_on)
-from ..global_flags import add_gitignore_arguments, rule_selection
-from ..routing.ledger import complete
+from ..routing.ledger import complete, mark
 from ..routing.subcommand import emit_subcommand_result
 from ...utils.env_settings import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
@@ -28,7 +25,7 @@ def create_health_parser() -> argparse.ArgumentParser:
     from reveal.cli.invocation import exit_codes_text
     parser = CommandUsageParser(
         prog='reveal health',
-        parents=[_build_global_options_parser()],
+        parents=[_build_global_options_parser(main_modes=False)],
         description='Ops health check across SSL, databases, DNS and nginx (code quality: reveal check).',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
@@ -68,19 +65,11 @@ def create_health_parser() -> argparse.ArgumentParser:
         '--expiring-within', metavar='DAYS',
         help='ssl:// targets: a certificate expiring within DAYS is a finding')
     parser.add_argument(
-        '--select',
-        type=rule_selection,
-        action=AppendListAction,
-        metavar='RULES',
-        help='Rule categories to check (e.g., B,S,I,C)'
-    )
-    parser.add_argument(
         '--all',
         action='store_true',
         dest='health_all',
         help='Also check the targets .reveal.yaml lists under health.targets'
     )
-    add_gitignore_arguments(parser)
     return parser
 
 
@@ -97,43 +86,10 @@ def _all_targets(named: List[str], args: Namespace) -> List[str]:
     """``--all``: the targets named, then the configured ones, each once. With neither, the request is refused: health checks no
     code path, so it has nothing to check (BACK-2982)."""
     targets = list(dict.fromkeys([*named, *_configured_targets()]))
-    if targets:
-        return targets
-    from ..invocation import RETIREMENTS
-    if RETIREMENTS['target:health.code'].stage == 'error':
+    if not targets:
         refuse_request('health', '.', '--all found no target: name one, or list them under health.targets in '
                                       '.reveal.yaml', args)
-    return _detect_targets()
-
-
-def _detect_targets() -> List[str]:
-    """Detect health check targets from context.
-
-    Priority:
-    1. `health.targets` in .reveal.yaml (user-configured)
-    2. Known source directories (src/, lib/, app/, or a top-level Python package)
-    3. Current directory (fallback)
-    """
-    # 1. Check .reveal.yaml for configured targets under `health.targets`
-    health_targets = _configured_targets()
-    if health_targets:
-        return health_targets
-
-    # 2. Look for common source directories
-    _SOURCE_DIRS = ['src', 'lib', 'app']
-    for name in _SOURCE_DIRS:
-        if Path(name).is_dir():
-            return [name]
-
-    # 2b. Top-level Python package (dir with __init__.py, not tests/docs)
-    _SKIP = {'tests', 'test', 'docs', 'doc', 'vendor', 'node_modules', '.git'}
-    for d in sorted(Path('.').iterdir()):
-        if d.is_dir() and d.name not in _SKIP and not d.name.startswith('.'):
-            if (d / '__init__.py').exists():
-                return [str(d)]
-
-    # 3. Fallback
-    return ['.']
+    return targets
 
 
 # What one target's check established (BACK-2051). A numeric child exit code does not say which:
@@ -153,11 +109,11 @@ _OUTCOME_VERDICTS = {'not_applicable': 'not_applicable', 'partial': 'incomplete'
 
 @dataclass(frozen=True)
 class HealthResult:
-    """One target's status and source accounting, carried to both output formats."""
+    """One target's status, carried to both output formats."""
     exit_code: int
     summary: str
     outcome: str = 'ok'
-    scan_budget: Optional[dict] = None
+    scan_budget: Optional[dict] = None  # a published key of the row; no target scans files any more
     verdict: Optional[str] = None
 
     def __post_init__(self) -> None:
@@ -255,12 +211,10 @@ def _requested_targets(args: Namespace) -> List[str]:
 
 def _stdin_targets(args: Namespace) -> List[str]:
     """``reveal health --stdin``: the targets piped in, one per line; blank lines and ``#`` comments are skipped
-    (BACK-3049, as ``reveal check --stdin`` reads paths). The list is the request, so a TARGET or --all beside it is
-    refused."""
-    for dest, spelling in (('targets', 'a TARGET'), ('health_all', '--all')):
-        if getattr(args, dest, None):
-            refuse_request('health', '.', f'--stdin checks the targets piped in, so {spelling} would be ignored: '
-                                          'give one of them', args)
+    (BACK-3049, as ``reveal check --stdin`` reads paths). The list is the request, so a TARGET beside it is refused
+    (--all is too, ``command_reads``)."""
+    if getattr(args, 'targets', None):
+        refuse_request('health', '.', '--stdin checks the targets piped in, so a TARGET would be ignored: give one of them', args)
     lines = (line.strip() for line in sys.stdin)
     return [line for line in lines if line and not line.startswith('#')]
 
@@ -269,6 +223,7 @@ def _shown_rows(results: List[dict], args: Namespace) -> List[dict]:
     """The rows the answer lists: none for --summary, the targets that are not healthy for --only-failures, else
     every one."""
     if getattr(args, 'summary', False):
+        mark(args, 'only_failures')  # no row is listed, a healthy one included
         return []
     if getattr(args, 'only_failures', False):
         return [r for r in results if r['verdict'] != 'healthy']
@@ -311,24 +266,16 @@ def _check_target(target: str, args: Namespace):
 
     # Local path routing
     path = Path(target)
-    if path.exists():
-        if path.suffix.lower() in ('.conf',):
-            code, summary = _check_nginx(path, args)
-            unreadable = 'cannot read' in summary
-            if summary.startswith(_NGINX_UNPARSED):
-                return HealthResult(1, summary, 'partial', verdict='incomplete')
-            return HealthResult(code, summary, 'failed' if unreadable else 'ok',
-                                verdict='unavailable' if unreadable else None)
-        return _check_code(path, args)
+    if path.exists():  # an nginx .conf: _run_health refused a code path before any check
+        code, summary = _check_nginx(path, args)
+        unreadable = 'cannot read' in summary
+        if summary.startswith(_NGINX_UNPARSED):
+            return HealthResult(1, summary, 'partial', verdict='incomplete')
+        return HealthResult(code, summary, 'failed' if unreadable else 'ok',
+                            verdict='unavailable' if unreadable else None)
 
     print(f"  ⚠  {target}: not found", file=sys.stderr)
     return HealthResult(1, f"not found: {target}", "failed", verdict='unavailable')
-
-
-# Maximum supported files before health bails and tells the user to run reveal check directly.
-# At this scale, capture_output=True in the subprocess double-buffers all output in the parent
-# process which can exhaust RAM on machines with limited swap.
-_HEALTH_MAX_FILES = 5000
 
 
 def _reveal_child(*argv: str) -> tuple:
@@ -343,136 +290,6 @@ def _reveal_child(*argv: str) -> tuple:
     env = dict(os.environ)
     env['PYTHONPATH'] = os.pathsep.join(entry for entry in sys.path if entry)
     return [sys.executable, '-P', '-m', 'reveal', *argv], env
-
-
-def _check_code(path: Path, args: Namespace) -> HealthResult:
-    """Use the same scan policy and the actual check result shapes."""
-    import subprocess
-    import json
-    from reveal.cli.file_checker import collect_files_to_check
-    from reveal.utils.gitignore import gitignore_enabled
-    budget = ScanBudget(_HEALTH_MAX_FILES)
-    count = len(collect_files_to_check(path.resolve()).files) if path.is_dir() else 1
-    skipped = count > _HEALTH_MAX_FILES
-    accounting = {**asdict(BudgetAccounting('scan', count, 0 if skipped else count)), 'limit': budget.limit,
-                  'analyzed_files': 0, 'skipped': skipped}
-    if skipped:
-        return HealthResult(1,
-            f"code: skipped — {count} files exceeds health check limit "
-            f"({_HEALTH_MAX_FILES}). Use `reveal check {path}` directly.", 'skipped', accounting)
-    select = getattr(args, 'select', None) or 'B,S,I,C'
-    cmd, env = _reveal_child('check', str(path), f'--select={select}', '--only-failures', '--format=json')
-    if not gitignore_enabled():
-        cmd.append('--respect-gitignore=off')
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120,
-                            encoding='utf-8', errors='replace', env=env)
-    try:
-        data = json.loads(result.stdout)
-        return _code_result(data, result.returncode, accounting)
-    except (ValueError, TypeError, KeyError) as exc:
-        if result.returncode != 0:
-            # A checker that died (signal, traceback) produced no answer: FAIL, like the
-            # same death inside a parsed answer and like a dead URI child (BACK-1828).
-            return HealthResult(2, f'code: check failed (exit {result.returncode}'
-                                   f'{_child_reason(result.stderr)})', 'failed', accounting)
-        return HealthResult(2, f'code: could not parse check results ({exc})',
-                            'failed', accounting)
-
-
-@dataclass(frozen=True)
-class CodeReport:
-    total: int
-    checked: int
-    errors: int
-    degraded: int
-    detections: list
-    disclosures: list
-
-
-def _read_code_report(data: dict, candidates: int) -> CodeReport:
-    """Normalize the two current check envelopes; reject unknown or malformed shapes."""
-    summary = data.get('summary')
-    if isinstance(summary, dict):
-        total = summary['total_issues']
-        files = data.get('files', [])
-        if not isinstance(files, list) or not all(isinstance(f, dict) for f in files):
-            raise ValueError('invalid file results')
-        entries = [d for file in files for d in file.get('detections', [])]
-        report = CodeReport(total, summary.get('files_checked', candidates),
-                            summary.get('files_errored', 0), summary.get('files_degraded', 0),
-                            entries, summary.get('scan_disclosures', []))
-    else:
-        report = CodeReport(data['total'], 1, int(bool(data.get('errors'))),
-                            int(bool(data.get('warning'))), data['detections'],
-                            data.get('scan_disclosures', []))
-    counts = (report.total, report.checked, report.errors, report.degraded)
-    if not all(type(n) is int and n >= 0 for n in counts):
-        raise ValueError('invalid check counts')
-    if (not isinstance(report.detections, list)
-            or not all(isinstance(d, dict) for d in report.detections)
-            or not isinstance(report.disclosures, list) or report.errors > report.checked):
-        raise ValueError('invalid detections, disclosures or failed-file count')
-    return report
-
-
-def _code_result(data: dict, returncode: int, accounting: dict) -> HealthResult:
-    """Interpret a validated answer before allowing a clean health result."""
-    if not isinstance(data, dict):
-        raise ValueError('check result is not an object')
-    _relay_config_warnings(data)
-    if outcome_of(data) == 'failed':
-        return HealthResult(2, f"code: check failed ({data['error']})", 'failed', accounting)
-    if outcome_of(data) == 'not_applicable':
-        return HealthResult(1, 'code: check not applicable', 'not_applicable', accounting)
-    report = _read_code_report(data, accounting['total'])
-    changed = report.checked != accounting['returned']
-    capped = bool(report.disclosures)
-    accounting = {**accounting, 'preflight_files': accounting['total'],
-                  'total': max(accounting['total'], report.checked),
-                  'returned': report.checked, 'exact': accounting['exact'] and not changed and not capped,
-                  'analyzed_files': report.checked - report.errors,
-                  'failed_files': report.errors, 'degraded_files': report.degraded}
-    if report.errors or returncode < 0:
-        return HealthResult(2, f'code: check failed ({report.errors} errored files, exit {returncode})',
-                            'failed', accounting)
-    incomplete = _incomplete_code_result(data, report, accounting, changed, returncode)
-    if incomplete is not None:
-        return incomplete
-    if returncode >= 2:
-        return HealthResult(2, f'code: check failed (exit {returncode})', 'failed', accounting)
-    return _completed_code_result(report, returncode, accounting)
-
-
-def _completed_code_result(report: CodeReport, returncode: int, accounting: dict) -> HealthResult:
-    """A complete scan: healthy, or a finding whose summary carries any capability note."""
-    high = sum(1 for d in report.detections if d.get('severity') == 'high')
-    critical = sum(1 for d in report.detections if d.get('severity') == 'critical')
-    notes = f" — {'; '.join(str(d) for d in report.disclosures)}" if report.disclosures else ''
-    if high or critical:
-        return HealthResult(2, f'code: {report.total} violations ({high} high, {critical} critical){notes}', 'ok', accounting)
-    if report.total:
-        return HealthResult(1, f'code: {report.total} violations{notes}', 'ok', accounting)
-    if returncode:
-        return HealthResult(2, f'code: check failed (exit {returncode})', 'failed', accounting)
-    return HealthResult(0, f'code: healthy{notes}', 'ok', accounting)
-
-
-def _incomplete_code_result(data: dict, report: CodeReport, accounting: dict,
-                            changed: bool, returncode: int) -> Optional[HealthResult]:
-    """Retain child scope disclosures before judging violation severity. Disclosures count as
-    lost evidence only when the child itself exited 3 (a capped or lost scan); a language-capability
-    note leaves check at exit 0 or 1 and stays a note on the summary."""
-    meta = data.get('meta') or {}
-    if not isinstance(meta, dict):
-        raise ValueError('invalid check metadata')
-    if report.checked == 0:
-        return HealthResult(1, 'code: no applicable files were checked', 'not_applicable', accounting)
-    if changed or report.degraded or (report.disclosures and returncode == 3) or meta.get('errors') or _answer_warnings(meta):
-        notices = [*report.disclosures, *(['file population changed between preflight and check'] if changed else [])]
-        detail = '; '.join(str(d) for d in notices)
-        return HealthResult(1, f'code: incomplete check ({report.total} violations, {report.degraded} degraded files)'
-                            + (f' — {detail}' if detail else ''), 'partial', accounting)
-    return None
 
 
 def _check_uri(scheme: str, uri: str, args: Namespace) -> HealthResult:
@@ -496,7 +313,7 @@ def _check_uri(scheme: str, uri: str, args: Namespace) -> HealthResult:
     # internally -- this is the one health-check path reachable straight from
     # MCP's reveal_health(target) for network-facing targets (ssl/mysql/domain
     # today, whatever's added tomorrow), so a hung remote host can't block the
-    # call forever. Mirrors _check_code's timeout=120 below.
+    # call forever.
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=120, encoding='utf-8', errors='replace',
                                 env=env)
@@ -678,13 +495,9 @@ def _icon(row: dict) -> str:
 
 
 def _render_row(r: dict) -> None:
-    """One target's two lines (and its scan budget, when the check was capped)."""
+    """One target's two lines."""
     print(f"  {_icon(r)}  {r['target']}")
     print(f"       {r['summary']}")
-    budget = r.get('scan_budget')
-    if budget:
-        total = str(budget['total']) if budget['exact'] else f"at least {budget['total']}"
-        print(f"       Scan: {total} candidate files, {budget['analyzed_files']} analyzed; limit {budget['limit']}")
 
 
 def _render_results(results: list, shown: Optional[list] = None, counts: Optional[dict] = None) -> None:

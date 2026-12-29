@@ -115,7 +115,6 @@ from .cli import (
     handle_list_schemas,
     handle_discover,
     handle_stdin_mode,
-    check_stdin_paths,
     handle_decorator_stats,
     handle_uri,
     handle_file_or_directory,
@@ -430,10 +429,6 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
         # dispatch_subcommand: reveal.api answers nouns through it (BACK-2951).
         if COMMANDS[name].declared_adapter:
             check_for_updates()
-        if name == 'check' and getattr(sub_args, 'stdin', False):  # the batch quality check (BACK-3042)
-            run_answering_command_refusals(
-                sub_parser, sub_args, lambda: check_stdin_paths(sub_args, run_contained))
-            return
         run_answering_command_refusals(
             sub_parser, sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args))
     return sub_args, run, name

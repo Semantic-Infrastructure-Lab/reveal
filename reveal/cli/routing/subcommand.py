@@ -48,8 +48,11 @@ def dispatch_subcommand(name: str, parser: ArgumentParser,
     ``health``'s several targets or a ``scaffold`` name has no walk root, so nothing is published. A runner that exits after producing its
     result (a findings exit code) calls ``ledger.complete(args)`` first; an error exit reports
     nothing, since the flags never got the chance to apply. *resource*: ``?QUERY`` of the URI a declared noun's
-    request was typed as (BACK-2673), so the ledger tracks its keys as the URI route's does.
+    request was typed as (BACK-2673), so the ledger tracks its keys as the URI route's does. ``check`` and ``health``
+    refuse an option their answer does not read here, before they run (``command_reads``); a declared noun's binder does.
     """
+    from .command_reads import refuse_unread_options
+    refuse_unread_options(name, parser, args)
     ledger = FlagLedger(args, parser=parser, subcommand=name)
     args = ledger.track(args)
     target = peek(args, 'path') or peek(args, 'target')

@@ -1,8 +1,5 @@
 """reveal check subcommand — run quality rules on code.
 
-Canonical implementation of check mode. The deprecated `--check` flag in the
-main parser emits a hint and delegates here, so the logic lives exactly once.
-
 Usage:
     reveal check ./src              # directory (recursive)
     reveal check file.py            # single file
@@ -15,6 +12,7 @@ import argparse
 import textwrap
 from pathlib import Path
 from argparse import Namespace
+from typing import NoReturn
 from ..argparsing import AppendListAction
 from ..routing.declared import CommandUsageParser, hide_retired_flags
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
@@ -22,7 +20,7 @@ from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_s
 from ...utils.uri import lower_scheme
 from ...rules.base import category_legend
 from ..invocation import retirement_note
-from ..routing.ledger import complete
+from ..routing.ledger import complete, mark
 
 
 def create_check_parser() -> argparse.ArgumentParser:
@@ -33,7 +31,7 @@ def create_check_parser() -> argparse.ArgumentParser:
     """
     from reveal.cli.parser import _build_global_options_parser
     from reveal.cli.invocation import exit_codes_text
-    global_opts = _build_global_options_parser()
+    global_opts = _build_global_options_parser(main_modes=False)
     parser = CommandUsageParser(
         prog='reveal check',
         parents=[global_opts],
@@ -73,7 +71,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         '--stdin', action='store_true',
         help='Check the file paths piped on stdin, one per line (git diff --name-only | reveal check --stdin): one '
-             'report, and one exit code for the whole list. Takes no PATH.',
+             'report, and one exit code for the whole list. Takes no PATH. --output json=PATH holds one document for the '
+             'list; text and grep files hold what is printed.',
     )
     parser.add_argument(
         '--select', type=rule_selection, metavar='RULES', action=AppendListAction,
@@ -95,14 +94,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help='Apply a named rule preset (e.g., maintenance, security, ci-strict). '
              'Use reveal help://profiles to list available profiles.',
     )
-    # --only-failures and --advanced are accepted, so an existing script keeps working,
-    # but not advertised: check prints only violations (there are no passing checks to
-    # hide) and has no advanced rule tier, so both always printed "has no effect"
-    # (BACK-1606). The flag ledger still notes them when set.
+    # --only-failures and --advanced are parsed so their refusal can say who reads them (command_reads), and not
+    # advertised: check prints only violations, and has no advanced rule tier (BACK-1606).
     parser.add_argument('--only-failures', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument(
         '--recursive', '-r', action='store_true',
-        help='Process directory recursively (default: on for directories)',
+        help='Process directory recursively (always on for a directory)',
     )
     parser.add_argument('--advanced', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument(
@@ -124,14 +121,16 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help='Minimum severity level to report: low, medium, high, critical. Default: medium and above',
     )
     parser.add_argument(
-        '--limit', type=nonnegative_count, metavar='N', default=50,
-        help='Cap text output to the first N files with issues, then print a "+N more files" '
-             'summary footer. Set to 0 to disable the cap. Ignored for --format json.',
+        '--limit', type=nonnegative_count, metavar='N',
+        help='Show the first N files with issues, in every format; totals and the exit code still count every file, and the '
+             'cut is disclosed. 0 shows every file. Default: 50 in the text report of a directory, else every file. A '
+             'directory or a list (--stdin).',
     )
     parser.add_argument(
         '--profile-rules', action='store_true', dest='profile_rules',
         help='Print a per-rule wall-time cost breakdown instead of the normal issue report '
-             'showing which rules dominate check\'s cost on this tree. Runs serially, in one pass.',
+             'showing which rules dominate check\'s cost on this tree. Runs serially, in one pass. A directory (with '
+             '--changed, its changed files), as text; it takes no option of the issue report.',
     )
     parser.add_argument(
         '--rules', action='store_true',
@@ -143,8 +142,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         '--max-items', type=nonnegative_count, metavar='N', dest='max_items',
-        help='Stop after N violations total (budget mode). Totals and the exit '
-             'code still count every violation, and the cut is disclosed (a directory: a '
+        help='Stop after N violations total (budget mode), over all the files. Totals and the exit '
+             'code still count every violation, and the cut is disclosed (a directory or a list: a '
              '"truncated" meta.warnings entry plus summary.items_truncated in JSON, a '
              '"⚠ Truncated" line in text; a single file: total_available).',
     )
@@ -181,8 +180,8 @@ def _uri_check_spelling(uri: str) -> str:
 
 
 def _resolve_check_path(args: Namespace) -> Path:
-    """The path ``run_check`` checks, or exit 2: required, not a URI, existing, and a directory
-    when ``--changed`` bounds it to a git range (BACK-2068)."""
+    """The path ``run_check`` checks, or exit 2: required, not a URI and existing (``--changed``, which bounds a
+    directory to a git range, defaults it to the current one; BACK-2068)."""
     from ..routing.declared import refuse_request
     changed_range = getattr(args, 'changed', None)
     path_str = getattr(args, 'path', None) or ('.' if changed_range else None)
@@ -202,11 +201,11 @@ def _resolve_check_path(args: Namespace) -> Path:
         refuse_request('check', path_str, f'{path_str}: no such file or directory', args)
 
     if changed_range:
-        _require_changed_range(changed_range, path, path_str, args)
+        _require_changed_range(changed_range, path_str, args)
     return path
 
 
-def _require_changed_range(changed_range: str, path: Path, path_str: str, args) -> None:
+def _require_changed_range(changed_range: str, path_str: str, args) -> None:
     """Refuse a ``--changed`` that names no range of this repository (exit 2), and answer a git that cannot say
     (absent, slow) as a failed analysis (exit 3, plan D6; BACK-3157)."""
     from ..routing.declared import refuse_request
@@ -214,8 +213,7 @@ def _require_changed_range(changed_range: str, path: Path, path_str: str, args) 
     from ...utils.git_range import git_range_error
     lost = False
     try:
-        problem = (git_range_error(changed_range) if path.is_dir()
-                   else f"{path_str} is a file; --changed bounds a directory")
+        problem = git_range_error(changed_range)
     except AnalysisFailedError as error:
         problem, lost = str(error), True
     if problem:
@@ -234,12 +232,6 @@ def _require_single_file_sinks(args) -> None:
 
 def _answer_retired_flags(args: Namespace) -> bool:
     """Say each retired flag's note; True when the flag was the whole request (``--rules``, ``--explain``)."""
-    if getattr(args, 'verbose', False) is True:  # --detail full, which check has no levels of (BACK-2961)
-        from ..invocation import typed_spelling
-        from ..routing.declared import refuse_request
-        from ...utils.query_binding import verbose_without_detail
-        refuse_request('check', getattr(args, 'path', None) or '.',
-                       verbose_without_detail("'reveal check'", typed_spelling('verbose', '--verbose')), args)
     if getattr(args, 'config', None):  # never read (BACK-2885)
         retirement_note('flag:check.--config')
     if getattr(args, 'rules', False):
@@ -256,20 +248,8 @@ def _answer_retired_flags(args: Namespace) -> bool:
     return False
 
 
-def run_check(args: Namespace) -> None:
-    """Run check mode — canonical implementation.
-
-    Called both by `reveal check <path>` (subcommand) and by the deprecated
-    `--check` flag via handle_file_or_directory() in routing.py.
-    Both paths end up here; logic lives exactly once.
-    """
-    from reveal.utils import check_for_updates
-    check_for_updates()
-
-    if _answer_retired_flags(args):  # introspection flags exit early
-        return
-
-    # Resolve --profile into select/ignore before running checks
+def _apply_profile(args: Namespace) -> None:
+    """Resolve ``--profile`` into *args*' select and ignore, for every form of the check."""
     profile_name = getattr(args, 'profile', None)
     if profile_name:
         from reveal.rules import RuleRegistry
@@ -297,50 +277,69 @@ def run_check(args: Namespace) -> None:
         if ignore:
             args.ignore = ','.join(ignore)
 
-    path = _resolve_check_path(args)
 
-    if path.is_dir():
-        args.recursive = True
-        if getattr(args, 'profile_rules', False):
-            from reveal.cli.file_checker import handle_profile_rules
-            handle_profile_rules(path, args)
-        else:
-            from reveal.cli.file_checker import handle_recursive_check
-            handle_recursive_check(path, args)
+def run_check(args: Namespace) -> None:
+    """Run ``reveal check``: the list on stdin, a directory (or its cost table) or one file."""
+    from reveal.utils import check_for_updates
+    check_for_updates()
+
+    if _answer_retired_flags(args):  # introspection flags exit early
+        return
+    if getattr(args, 'stdin', False) and getattr(args, 'path', None):
+        from ..routing.declared import refuse_request
+        refuse_request('check', args.path, '--stdin checks the paths piped in, so a PATH would be ignored: give one of them', args)
+    _apply_profile(args)
+    if getattr(args, 'stdin', False):
+        from reveal.cli.handlers import check_listed_files
+        check_listed_files(args)
+
+    path = _resolve_check_path(args)
+    if not path.is_dir():
+        _check_one_file(path, args)
+    mark(args, 'recursive')  # a directory always is
+    if getattr(args, 'profile_rules', False):
+        from reveal.cli.file_checker import handle_profile_rules
+        handle_profile_rules(path, args)
     else:
-        _require_single_file_sinks(args)
-        from reveal.cli.routing.declared import PathReadRefused
-        from reveal.file_handler import _get_analyzer_or_exit, _build_file_cli_overrides
-        from reveal.checks import run_pattern_detection
-        from reveal.config import RevealConfig
-        allow_fallback = getattr(args, 'fallback', None) is not False
-        # An unreadable file could not be checked: exit 3 like a recursive check
-        # of the same file, or 0 under --exit-zero (BACK-1424).
-        try:
-            analyzer = _get_analyzer_or_exit(
-                str(path), allow_fallback,
-                unreadable_exit_code=0 if getattr(args, 'exit_zero', False) else 3, refusal_args=args,
-            )
-        except PathReadRefused as refused:
-            refused.answer.result['type'] = 'check'  # this command's answer, as the refusal of a missing file is
-            refused.answer.emit()
-        cli_overrides = _build_file_cli_overrides(args)
-        config = RevealConfig.get(start_path=path.parent, cli_overrides=cli_overrides or None)
-        violations, degraded, artifact_failed = run_pattern_detection(
-            analyzer, str(path), getattr(args, 'format', 'text'), args, config=config
+        from reveal.cli.file_checker import handle_recursive_check
+        handle_recursive_check(path, args)
+
+
+def _check_one_file(path: Path, args: Namespace) -> NoReturn:
+    """Check one file and exit with its verdict."""
+    _require_single_file_sinks(args)
+    from reveal.cli.routing.declared import PathReadRefused
+    from reveal.file_handler import _get_analyzer_or_exit, _build_file_cli_overrides
+    from reveal.checks import run_pattern_detection
+    from reveal.config import RevealConfig
+    allow_fallback = getattr(args, 'fallback', None) is not False
+    # An unreadable file could not be checked: exit 3 like a recursive check
+    # of the same file, or 0 under --exit-zero (BACK-1424).
+    try:
+        analyzer = _get_analyzer_or_exit(
+            str(path), allow_fallback,
+            unreadable_exit_code=0 if getattr(args, 'exit_zero', False) else 3, refusal_args=args,
         )
-        # BACK-1099: a file that didn't parse cleanly (or a rule that raised)
-        # means `violations` isn't a trustworthy signal -- "0 issues" here
-        # can mean "clean" or "couldn't actually check it". Exit 3 makes
-        # that distinguishable from clean (0) and from real issues (1) at
-        # the shell level.
-        from reveal.cli.file_checker import check_exit_code
-        from reveal.utils.severity import check_fail_on
-        complete(args)  # the exit code is the result: the flag ledger still reports
-        sys.exit(check_exit_code(
-            violations,
-            files_degraded=1 if degraded else 0,
-            exit_zero=getattr(args, 'exit_zero', False),
-            fail_on=check_fail_on(args),
-            output_failed=artifact_failed,
-        ))
+    except PathReadRefused as refused:
+        refused.answer.result['type'] = 'check'  # this command's answer, as the refusal of a missing file is
+        refused.answer.emit()
+    cli_overrides = _build_file_cli_overrides(args)
+    config = RevealConfig.get(start_path=path.parent, cli_overrides=cli_overrides or None)
+    violations, degraded, artifact_failed = run_pattern_detection(
+        analyzer, str(path), getattr(args, 'format', 'text'), args, config=config
+    )
+    # BACK-1099: a file that didn't parse cleanly (or a rule that raised)
+    # means `violations` isn't a trustworthy signal -- "0 issues" here
+    # can mean "clean" or "couldn't actually check it". Exit 3 makes
+    # that distinguishable from clean (0) and from real issues (1) at
+    # the shell level.
+    from reveal.cli.file_checker import check_exit_code
+    from reveal.utils.severity import check_fail_on
+    complete(args)  # the exit code is the result: the flag ledger still reports
+    sys.exit(check_exit_code(
+        violations,
+        files_degraded=1 if degraded else 0,
+        exit_zero=getattr(args, 'exit_zero', False),
+        fail_on=check_fail_on(args),
+        output_failed=artifact_failed,
+    ))

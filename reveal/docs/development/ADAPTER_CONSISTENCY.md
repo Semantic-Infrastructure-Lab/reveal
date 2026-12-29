@@ -81,7 +81,7 @@ table mirrors those groups; verified live against reveal-cli 0.129.0.
 --breadcrumbs off                  # Scripting mode
 --head N / --tail N / --range      # Semantic slicing
 --sort FIELD / --desc / --asc      # Sort results
---limit N / --all                  # Cap results / lift caps (--limit is also --check's file cap)
+--limit N / --all                  # Cap results / lift caps (--limit caps the files of reveal check)
 --since DATE / --until DATE        # Date filter
 --depth / --max-entries / --dir-limit / --fast   # Tree layout & perf
 --respect-gitignore on|off
@@ -96,7 +96,8 @@ table mirrors those groups; verified live against reveal-cli 0.129.0.
 > exits 2 naming the answers that read it ([Ignored inputs](OUTPUT_CONTRACT.md#ignored-inputs),
 > BACK-2656). A file or directory read, `--show-ast`, `--decorator-stats` and `reveal://` refuse every
 > option they do not read the same way, naming what reads it (BACK-3041, BACK-3191): the rows are
-> `PATH_READERS` in `reveal/cli/routing/path_reads.py`, and an option with no row is refused. Only
+> `PATH_READERS` in `reveal/cli/routing/path_reads.py`, and an option with no row is refused. So do
+> `reveal check` and `reveal health` (BACK-3243; `COMMAND_READERS` in `routing/command_reads.py`). Only
 > `--max-items`, `--max-snippet-chars` and `--breadcrumbs` print a `Note: ... has no effect` on an
 > answer with nothing for them to shape.
 
@@ -104,8 +105,8 @@ table mirrors those groups; verified live against reveal-cli 0.129.0.
 checks` group):
 ```bash
 --check / --lint              # URI health checks; removed on direct file/dir targets (use reveal check <path>)
---select / --ignore / --severity / --config / --explain / --rules
-                               # Scoped to --check on a file/directory target
+--select / --ignore / --severity
+                               # reveal check PATH (--config, --explain and --rules were removed)
 ```
 `--max-items` and `--max-snippet-chars` are **not** part of this group:
 `reveal check` declares its own (BACK-1181), with check's meaning. Don't assume

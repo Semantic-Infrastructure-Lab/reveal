@@ -94,11 +94,12 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2961: --verbose is --detail full and check has no detail levels, so it exits 2 saying so,
-        as a declared noun without detail does (contracts, health).'
+      reason: 'BACK-2961: --verbose is --detail full and check has no detail levels,
+        so it exits 2 saying so, as a declared noun without detail does (contracts,
+        health).'
       review: honored
       via:
-      - declared-read
+      - declared-unused
   claude:
     all:
       reason: 'BACK-2654 item 1c: accepted as on the URI form; the shared post_process
@@ -315,12 +316,9 @@ subcommands:
       review: not-applicable
       via: []
     respect_gitignore:
-      reason: 'BACK-1386: applied by apply_global_flags; health collects its files
-        with collect_files_to_check, which follows the switch (test_gitignore_oracle.py,
-        test_cli_health.py)'
-      review: honored
-      via:
-      - declared-global
+      reason: 'BACK-3247: not declared; no health target walks a tree.'
+      review: not-applicable
+      via: []
     since:
       reason: --since is not declared on `reveal health`'s own parser -- argparse
         rejects it loudly (unrecognized arguments), not a silent gap
@@ -332,9 +330,7 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: health has no truncated display section; its only cap (_HEALTH_MAX_FILES)
-        is a memory safety guard before invoking `reveal check`, not something --verbose
-        should lift
+      reason: '--verbose is --detail full and health has no detail levels, so it exits 2 saying so (BACK-3243).'
       review: not-applicable
       via:
       - declared-unused

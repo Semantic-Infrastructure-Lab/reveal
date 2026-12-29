@@ -824,8 +824,8 @@ included; when every write succeeds, a JSON file equals the stdout document. A f
 request cannot write is refused before analysis (`2`). A write that fails is reported once on
 stderr and in `meta.output_errors`, exits `3` over findings and `--exit-zero`, and leaves the
 printed answer and the other files intact. Closing stdout early alone keeps exit `0`.
-`reveal check` writes text, grep and JSON files from one analysis: grep keeps every finding,
-text and JSON their own caps. `check --stdin` keeps its per-file stdout stream; its JSON file is
+`reveal check` writes text, grep and JSON files from one analysis: a typed
+`--limit` caps the files with issues in each, `--max-items` the findings of text and JSON. `check --stdin` keeps its per-file stdout stream; its JSON file is
 one document (`files[]`, `summary`), its text and grep files hold the stream in input order, and
 it takes file paths only (a URI line exits `2`).
 

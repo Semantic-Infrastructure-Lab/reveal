@@ -448,6 +448,21 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 - `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
   misspelled key now give a warning.
 
+## Options that did nothing
+
+`reveal check` and `reveal health` took options that some of their answers never read; they printed "has no effect", or
+nothing, and exited 0. Each now exits 2 naming what reads it.
+
+- `check FILE` and `check --stdin` do not take `--exclude`, `-r` or `--respect-gitignore`: a hook that runs
+  `reveal check -r "$FILE"` or `reveal check "$FILE" --exclude PATTERN` drops them. `check FILE` does not take `--limit`.
+- `check --only-failures` and `check --advanced` were hidden and did nothing: drop them.
+- `check --stdin` reads `--profile`, `--limit` and `--max-items`, which it ignored; a line that is a command exits 2.
+- `check --limit N` caps the files of `--format json`, `grep` and file sinks too. Without it they still hold every file.
+- `check --profile-rules` prints text, for a directory: `--format json`, `--fail-on`, `--severity`, `--limit` and the
+  other options of the report exit 2 beside it.
+- `health` has no `--select` and no `--respect-gitignore`: `reveal check PATH --select RULES`.
+- An empty `--ignore` exits 2, as an empty `--select` does: leave the option out.
+
 ## Environment variables
 
 These keep their names; some values mean something else at 1.0. `reveal help://configuration`, "On/Off Variables",

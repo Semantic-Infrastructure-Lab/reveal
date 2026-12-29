@@ -111,12 +111,6 @@ def test_a_repeated_rule_selection_combines(tree, repeated, joined):
     assert _found(tree, *repeated) == _found(tree, *joined)
 
 
-@pytest.mark.parametrize('command', ['check', 'health'])
-def test_every_parser_with_a_rule_selection_combines_it(command):
-    parsed = _parser(command).parse_args(['--select', 'B', '--select', 'S,C'])
-    assert parsed.select == 'B,S,C'
-
-
 def test_the_fixture_has_a_finding_a_selection_can_lose(tree):
     code, rules = _found(tree, '--select', 'B')
     assert code == 1 and rules and _found(tree, '--select', 'S') == (0, [])
