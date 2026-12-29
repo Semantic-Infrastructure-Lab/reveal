@@ -316,7 +316,7 @@ Every expensive tier has a cheaper default with a drill-down beneath it:
 | `--help` (~3,300) | `help://flags` (~8,300) |
 | `help://schemas/<adapter>` | `help://schemas/<adapter>/<output_type>`, `/full` |
 | `--agent-help` (~1,700) | `help://agent/full` (~49,000) |
-| `help://<guide>` | `help://<guide>/full`, `--section NAME` |
+| `help://<guide>` | `help://<guide>/full`, `help://<guide>/<heading-words>` |
 
 Costs above measured on v0.110.0. They drift as adapters and guides are added —
 re-measure with `reveal <entry> | wc -c` (÷4 for tokens) rather than trusting

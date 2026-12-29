@@ -20,6 +20,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.lines import split_lines
 from ..utils.path_utils import failure_of
 from ..utils.causes import failure_cause, failure_message
+from ..utils.github_anchors import heading_slug
 
 logger = logging.getLogger(__name__)
 
@@ -440,6 +441,11 @@ def _without_contents_section(lines: List[str]) -> List[str]:
             end = headings[n + 1][0] if n + 1 < len(headings) else len(lines)
             return lines[:start] + lines[end:]
     return lines
+
+
+def _words(text: str) -> str:
+    """*text*'s words alone, lower case with one space between: what a heading and a request for it have in common."""
+    return ' '.join(re.findall(r'\w+', text.lower()))
 
 
 def _markdown_headings(lines: List[str]) -> List[tuple]:
@@ -1130,8 +1136,7 @@ class HelpAdapter(ResourceAdapter):
         # help://git/file-history -> the guide's "File History" section: the
         # footer lists guide sections, and nothing opened one (BACK-1507).
         if is_guide:
-            guide = self._load_static_help(adapter_name, full=True,
-                                           section=uri_section.replace('-', ' '))
+            guide = self._load_static_help(adapter_name, full=True, section=uri_section)
             if guide and 'error' not in guide:
                 guide['topic'] = f'{adapter_name}/{uri_section}'
                 return guide
@@ -1174,7 +1179,7 @@ class HelpAdapter(ResourceAdapter):
             message = f"Unknown section '{section}'. Sections of {adapter_name}: {valid}."
             if adapter_name in self.help_topics:
                 message += (f" Guide sections open by heading: reveal help://{adapter_name}/<heading-words>"
-                            f" (e.g. help://{adapter_name}/quick-start) or --section '<Heading>';"
+                            f" (e.g. help://{adapter_name}/quick-start);"
                             f" they are listed at the end of reveal help://{adapter_name}.")
             return {
                 'type': 'help_section',
@@ -2032,17 +2037,19 @@ class HelpAdapter(ResourceAdapter):
     def _extract_markdown_section(self, lines: list[str], section: str, topic: str) -> Optional[str]:
         """Extract a heading and its body from markdown lines.
 
-        Case-insensitive: an exact heading match wins, else the first heading
-        containing the text. Returns the matched heading line through the line
+        The heading is named by its words, whatever stands between them: ``Fan-in Ranking``, ``fan-in-ranking`` and
+        GitHub's anchor (``whats-new`` for "What's New") each open theirs (BACK-3194). A heading of exactly those words
+        wins, else the first one that contains them. Returns the matched heading line through the line
         before the next heading of equal or lesser depth, or EOF. Returns None
         if no heading matches. Headings inside fenced code are not headings: a
         `# 7. File history` comment in a bash example used to be returned in
         place of the guide's `## File History` section (BACK-1507).
         """
-        needle = section.lower().strip()
         headings = _markdown_headings(lines)
-        match = (next((h for h in headings if h[2].lower() == needle), None)
-                 or next((h for h in headings if needle in h[2].lower()), None))
+        needle, spelled = _words(section), [(h, {_words(h[2]), _words(heading_slug(h[2]))}) for h in headings]
+        match = next((h for h, forms in spelled if needle in forms), None) if needle else None
+        if match is None and needle:
+            match = next((h for h, forms in spelled if any(needle in form for form in forms)), None)
         if match is None:
             return None
         start, level, _ = match

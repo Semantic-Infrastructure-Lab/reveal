@@ -16,18 +16,22 @@ from reveal.utils.github_anchors import heading_slug
 from reveal.utils.lines import split_lines
 
 DOCS = Path(reveal.__file__).parent / 'docs'
-TOPICS = HelpAdapter('help://').help_topics
+HELP = HelpAdapter('help://')
+# One name per guide, its shortest: ``imports``, which is a noun as well, for ``imports-adapter``.
+TOPICS = {min(names, key=len): file for file, names in
+          {entry.file: [name for name, other in HELP.help_topics.items() if other.file == entry.file]
+           for entry in HELP.help_topics.values()}.items()}
 
 
 def _headings(topic):
-    lines = split_lines(_strip_frontmatter((DOCS / TOPICS[topic].file).read_text(encoding='utf-8')))
+    lines = split_lines(_strip_frontmatter((DOCS / TOPICS[topic]).read_text(encoding='utf-8')))
     return list(dict.fromkeys(text for _, level, text in _markdown_headings(lines) if level == 2))
 
 
 def _opened(topic, words):
     """The first line of the section ``help://topic/words`` answers, or what it says instead. An adapter's structured
     section of that name (``help://ast/workflows``) is an answer too: it holds no heading line."""
-    answer = HelpAdapter('help://').get_element(f'{topic}/{words}') or {'error': 'no such topic'}
+    answer = HELP.get_element(f'{topic}/{words}') or {'error': 'no such topic'}
     if answer.get('error'):
         return answer['error']
     return answer['content'].split('\n')[0].lstrip('#').strip() if answer['type'] == 'static_guide' else None
