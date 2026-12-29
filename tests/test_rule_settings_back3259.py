@@ -9,6 +9,7 @@ Rulings (Scott, 2026-12-28): ``enabled`` and ``severity`` work for every rule, `
 ``max_args`` (R4); a rule its config crashed, and M501 with unusable ``ignore_patterns``, exit 2 and not 3 (R9).
 """
 
+import io
 import json
 import os
 
@@ -271,12 +272,16 @@ TURNED_OFF = {
 
 
 def _found_on(target, *flags):
-    """The rules that find something in the project's folder, or in its files checked one by one."""
+    """The rules that find something in the project's folder, in its files checked one by one, or in the list of them."""
+    if target == 'list':
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr('sys.stdin', io.StringIO('\n'.join(TARGETS)))
+            return set(_found(('check', '--stdin', '--severity', 'low', *flags)))
     names = ('.',) if target == 'directory' else TARGETS
     return set().union(*(_found(('check', name, '--severity', 'low', *flags)) for name in names))
 
 
-@pytest.mark.parametrize('target', ['directory', 'file'])
+@pytest.mark.parametrize('target', ['directory', 'file', 'list'])
 @pytest.mark.parametrize('spelled', ['full code', 'prefix'])
 @pytest.mark.parametrize('way', sorted(TURNED_OFF))
 @pytest.mark.parametrize('selection', sorted(SELECTIONS))
@@ -291,7 +296,7 @@ def test_every_rule_the_config_turns_off_stays_off_under_each_selection(
         assert reached == set(codes)
     if spelled == 'prefix' and 'enabled: true' not in way:
         reached -= off_by_default
-    if target == 'file' and not selection.startswith('profile'):
+    if target != 'directory' and not selection.startswith('profile'):
         reached -= {'I002'}  # whole-project: one file runs it only when the request selects it (BACK-2853)
     for half in (0, 1):
         off = set(codes[half::2])

@@ -4,6 +4,7 @@ effect covers it.
 ``rules.D002.enabled: true`` beside ``rules.select: [D]`` ran D002, and beside a profile that selects ``D`` it did not: the
 profile's prefix took the rule out of the whole request. A prefix alone still turns on no rule that is off by default.
 """
+import io
 import json
 import os
 
@@ -15,6 +16,7 @@ from reveal.utils.request_cache import reset_request_caches
 from conftest import _run_reveal_direct
 
 FILES = {'a.py': 'def f(a):\n    b = a + 1\n    return b\n', 'a.md': '# T\n\nNo links.\n'}
+LIST = '--stdin'  # a target: the files as a list on stdin
 EVERY = {'files': '**/*'}
 
 
@@ -57,7 +59,7 @@ def project(tmp_path, monkeypatch):
     reset_request_caches()
 
 
-def _ran(project, selection, words, settings=None, where='rules', targets=('.', *FILES), flags=(), **rules):
+def _ran(project, selection, words, settings=None, where='rules', targets=('.', *FILES, LIST), flags=(), **rules):
     """``{target: the rules that ran}`` under a config whose *selection* names *words*; *settings* maps each rule to its own
     block, written in ``rules`` or in an override."""
     config = {'root': True, 'rules': dict(rules), 'overrides': []}
@@ -70,14 +72,18 @@ def _ran(project, selection, words, settings=None, where='rules', targets=('.', 
     ran = {}
     for target in targets:
         reset_request_caches()
-        run = _run_reveal_direct('check', target, *argv, '--format', 'json')
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr('sys.stdin', io.StringIO('\n'.join(FILES)))
+            run = _run_reveal_direct('check', target, *argv, '--format', 'json')
         assert run.returncode in (0, 1), (run.returncode, run.stderr[-600:])
-        ran[target] = {row['rule'] for row in json.loads(run.stdout)['coverage']['rules'] if row['files']['run']}
+        answer = json.loads(run.stdout)
+        records = [part['coverage'] for part in answer['files']] if target == LIST else [answer['coverage']]
+        ran[target] = {row['rule'] for record in records for row in record['rules'] if row['files']['run']}
     return ran
 
 
-def _in_the_folder_and_its_file(ran, code):
-    return code in ran['.'] and any(code in ran[name] for name in FILES)
+def _in_the_folder_its_file_and_the_list(ran, code):
+    return code in ran['.'] and code in ran[LIST] and any(code in ran[name] for name in FILES)
 
 
 def test_there_are_such_rules():
@@ -92,7 +98,7 @@ def test_its_own_enabled_runs_it_where_the_selection_covers_it(project, selectio
     for code in _off_by_default():
         for words in ([code[0]], [code[:-1]]):
             ran = _ran(project, selection, words, {code: {'enabled': True}}, where)
-            assert _in_the_folder_and_its_file(ran, code), (code, words, ran)
+            assert _in_the_folder_its_file_and_the_list(ran, code), (code, words, ran)
 
 
 @pytest.mark.parametrize('settings', [{}, {'enabled': False}, {'severity': 'low'}], ids=json.dumps)
@@ -114,7 +120,7 @@ def test_a_selection_that_does_not_cover_it_leaves_it_off(project, selection):
 @pytest.mark.parametrize('selection', sorted(SELECTIONS))
 def test_its_full_code_turns_it_on(project, selection):
     for code in _off_by_default():
-        assert _in_the_folder_and_its_file(_ran(project, selection, [code]), code), code
+        assert _in_the_folder_its_file_and_the_list(_ran(project, selection, [code]), code), code
 
 
 # --- what wins over enabled: true -------------------------------------------------------------------------------
@@ -135,7 +141,7 @@ def test_a_typed_ignore_wins_over_its_own_enabled(project):
 def test_a_profile_replaces_the_configured_selection(project):
     for code in _off_by_default():
         ran = _ran(project, 'profile', [code[0]], {code: {'enabled': True}}, select=['B'])
-        assert _in_the_folder_and_its_file(ran, code) and not any(rule.startswith('B') for rule in ran['.']), ran
+        assert _in_the_folder_its_file_and_the_list(ran, code) and not any(rule.startswith('B') for rule in ran['.']), ran
 
 
 def test_an_override_turns_it_on_for_its_own_files_only(project):
