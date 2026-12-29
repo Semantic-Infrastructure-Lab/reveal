@@ -21,7 +21,7 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `--adapters --all` | `reveal help://adapters --where internal=true (the internal adapter --all added) and reveal help://adapters` | error |
 | `--discover --all` | `reveal help://schemas/reveal (the internal adapter --all added) and reveal help://schemas/all` | error |
 | `--format typed` | `--typed --format json, the same answer` | error |
-| `--output typed=PATH` | `--typed --output json=PATH, the same answer` | error |
+| `--output typed=PATH` | `--typed --format json > PATH, the same answer` | error |
 | `ast --head` | `--limit N` | error |
 | `ast --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
 | `ast --range` | `--offset START-1 --limit END-START+1` | error |

@@ -100,7 +100,7 @@ workflows:
     steps:
       - 'reveal metrics ./src --view hotspots              # See worst files'
       - "reveal metrics ./src --where 'avg_complexity>=15'   # High complexity files"
-      - 'reveal <hotspot-file> --check        # Analyze specific issues'
+      - 'reveal check <hotspot-file>          # Analyze specific issues'
   - name: 'CI/CD Findings Gate'
     scenario: 'Fail the build on a file below quality 70 or a function above complexity 20'
     steps:
@@ -152,5 +152,5 @@ output_formats:
 see_also:
   - 'reveal metrics <path> - CLI subcommand form (the same answer; --view hotspots, --view provenance, --where ''lines>=N'', --sort=-lines --limit N)'
   - 'reveal help://ast - Query code structure'
-  - 'reveal --check - Run quality checks'
+  - 'reveal check <path> - Run quality checks'
   - 'reveal help://tricks - Power user workflows'

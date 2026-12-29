@@ -500,7 +500,7 @@ def query(
     adapter_class = get_adapter_class(scheme)
     if adapter_class is None:
         from .cli.invocation import current_schemes
-        supported = ", ".join(f"{s}://" for s in current_schemes())
+        supported = ", ".join(f"{s}://" for s in current_schemes(requests=True))
         raise ValueError(
             f"Unsupported URI scheme: {scheme}://\n"
             f"Supported schemes: {supported}"

@@ -829,7 +829,7 @@ class XlsxAdapter(ResourceAdapter):
             'try_now': _HELP_TRY_NOW,
             'workflows': _HELP_WORKFLOWS,
             'output_formats': ['text', 'json', 'csv'],
-            'see_also': ['metrics://']
+            'see_also': ['reveal json <file.json> - JSON data by path, filter and view', 'reveal help://examples/data - Recipes for data files']
         }
 
     def __init__(self, resource: str, query: Optional[str] = None, *,

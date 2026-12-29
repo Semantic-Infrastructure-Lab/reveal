@@ -277,7 +277,7 @@ _EXAMPLE_RECIPES: Dict[str, Dict[str, Any]] = {
             {'goal': 'Inspect a table', 'query': 'reveal sqlite:///path/to/app.db/users', 'description': 'Columns and types, indexes, foreign keys, row count, CREATE statement (schema only: sqlite:// returns no row data)', 'output_type': 'sqlite_table'},
             {'goal': 'MySQL server overview', 'query': 'reveal mysql://user:pass@host', 'description': 'Server health: connections, InnoDB, replication, storage (the path names a section, e.g. mysql://host/databases, not a database)', 'output_type': 'mysql_server'},
             {'goal': 'Inspect an Excel workbook', 'query': 'reveal xlsx:///path/to/data.xlsx', 'description': 'Sheet names numbered for --sheet N, dimensions, row and column counts (reveal data.xlsx is the file view of the same sheets)', 'output_type': 'xlsx_workbook'},
-            {'goal': 'Query a JSON file by path', 'query': 'reveal json config.json --view flatten', 'description': 'Flatten to grep-able dotted-path format (also: ?schema for type structure, ?gron as an alias for ?flatten)', 'output_type': 'json_flatten'},
+            {'goal': 'Query a JSON file by path', 'query': 'reveal json config.json --view flatten', 'description': 'Flatten to grep-able dotted-path format (--view schema shows the type structure)', 'output_type': 'json_flatten'},
         ]
     },
     'runtime': {
@@ -1605,7 +1605,7 @@ class HelpAdapter(ResourceAdapter):
         {'want': 'search markdown docs or notes by content',
          'use': 'reveal markdown', 'example': 'reveal markdown docs/ --match keyword', 'noun': 'markdown'},
         {'want': 'read one section of a markdown document',
-         'use': 'reveal FILE --section HEADING', 'example': 'reveal README.md --section "Install"', 'noun': ''},
+         'use': 'reveal FILE.md --section HEADING', 'example': 'reveal README.md --section "Install"', 'noun': ''},
         {'want': 'read one key of a JSON file, or its schema',
          'use': 'reveal json', 'example': "reveal json package.json/scripts", 'noun': 'json'},
         {'want': 'inspect a SQLite database (its tables, one table, its health)',

@@ -444,7 +444,7 @@ RETIREMENTS: Dict[str, Retirement] = {
        for dest, replacement in _ALL_REPLACEMENTS.items()},
     # --format typed and --output typed=PATH are --typed beside json (ruling S4, BACK-1055): the same document.
     'flag:--format=typed': Retirement('--format typed', '--typed --format json, the same answer'),
-    'flag:--output=typed': Retirement('--output typed=PATH', '--typed --output json=PATH, the same answer'),
+    'flag:--output=typed': Retirement('--output typed=PATH', '--typed --format json > PATH, the same answer'),
     **{f'flag:{noun}.{flag}': Retirement(f'{noun} {flag}', replacement, standalone=True)
        for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag, replacement in flags.items()},
     # MCP tools reveal_run replaces (D20, plan W7; BACK-2872).
@@ -770,16 +770,19 @@ RETIREMENTS: Dict[str, Retirement] = {
 }
 
 
-def current_schemes(*, core_only: bool = False) -> list:
+def current_schemes(*, core_only: bool = False, requests: bool = False) -> list:
     """Registered schemes to teach a reader: every one the RETIREMENTS table does not retire.
 
     Retired schemes stay registered (a request to one exits 2 naming its replacement), so registry
     consumers that check adapters keep the full list; hints and listings use this one (BACK-2532).
+    *requests*: only the schemes a ``NOUN://`` request is taken for, as a list of URIs to type needs: a noun that is a
+    command alone (``reveal ast``) has a help topic and a schema under its name, and its URI exits 2 (BACK-3194).
     """
-    from ..adapters.registry import OPS_SCHEMES, is_internal_scheme, list_supported_schemes
+    from ..adapters.registry import OPS_SCHEMES, get_adapter_class, is_internal_scheme, list_supported_schemes
     return [scheme for scheme in list_supported_schemes()
             if f'scheme:{scheme}' not in RETIREMENTS
-            and (not core_only or (scheme not in OPS_SCHEMES and not is_internal_scheme(scheme)))]
+            and (not core_only or (scheme not in OPS_SCHEMES and not is_internal_scheme(scheme)))
+            and not (requests and REQUEST_STAGE == 'error' and get_adapter_class(scheme).ANALYSIS_ONLY)]
 
 
 class RetiredSpellingError(Exception):

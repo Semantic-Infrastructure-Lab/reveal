@@ -149,7 +149,7 @@ workflows:
     steps:
       - "reveal ssl://nginx:///etc/nginx/conf.d/*.conf --check --validate-nginx  # Cross-validate"
       - "reveal ssl://domain-with-issues.com --check --advanced                  # Inspect specific issue"
-      - "reveal /etc/nginx/conf.d/domain.conf --check                            # Check nginx config"
+      - "reveal check /etc/nginx/conf.d/domain.conf                              # Check nginx config"
 
   - name: 'Monitor Certificate Expiry'
     scenario: 'Find certificates expiring soon across infrastructure'
@@ -234,4 +234,4 @@ output_formats:
 
 see_also:
   - 'reveal help://mysql - Database inspection'
-  - 'reveal /etc/nginx/nginx.conf --check - N004 ACME path rule'
+  - 'reveal check /etc/nginx/nginx.conf - N004 ACME path rule'

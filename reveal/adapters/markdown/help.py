@@ -278,7 +278,7 @@ _HELP_WORKFLOWS = [
         'scenario': 'Find and traverse related documents',
         'steps': [
             "reveal markdown sessions/ --where topics=reveal",
-            "reveal <found-file> --related-all    # Follow links",
+            "reveal <found-file.md> --related-all    # Follow links",
         ],
     },
     {
@@ -386,7 +386,7 @@ def get_help() -> Dict[str, Any]:
             'Field values in lists are matched if any item matches',
             'Numeric comparisons work on numeric frontmatter fields',
             'Use --sort/--limit/--offset for pagination and result control',
-            'Combine with reveal --related for graph exploration',
+            'Follow one document\'s links with reveal FILE.md --related',
         ],
         'try_now': [
             'reveal markdown .',

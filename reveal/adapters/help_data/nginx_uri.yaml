@@ -53,7 +53,7 @@ workflows:
     steps:
       - "reveal nginx://app.example.com          # see all location blocks"
       - "reveal nginx://app.example.com/locations # inspect location targets"
-      - "reveal check domain://app.example.com     # verify DNS + HTTP response"
+      - "reveal domain://app.example.com --check  # verify DNS + HTTP response"
 
   - name: "Auth audit"
     steps:

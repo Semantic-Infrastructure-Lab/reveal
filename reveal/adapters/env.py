@@ -311,7 +311,7 @@ class EnvAdapter(ResourceAdapter):
             'output_formats': ['text', 'json', 'grep'],
             'see_also': [
                 'reveal help://tricks - Power user workflows',
-                'reveal ast:// - Code structure analysis'
+                'reveal ast <path> - Code structure analysis'
             ]
         }
 

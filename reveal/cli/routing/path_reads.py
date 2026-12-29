@@ -256,7 +256,7 @@ PATH_READERS: Dict[str, Reader] = {
     'recursive': Reader(_nowhere, 'reveal check DIR --recursive'),
     'config': Reader(_nowhere, 'nothing: reveal check never read it'),
     'hotspots': Reader(_nowhere, 'nothing: the ranking is reveal metrics PATH --view hotspots'),
-    'summary': Reader(_nowhere, 'reveal health --summary and a list (reveal --stdin --format json --summary)'),
+    'summary': Reader(_nowhere, 'reveal health TARGET --summary and a list (reveal --stdin --format json --summary)'),
     'advanced': Reader(_nowhere, 'a URI health check (reveal ssl://HOST --check --advanced; '
                                  'reveal domain://HOST --check --advanced)'),
     # The three nginx file audits whose handlers filter their rows by it (BACK-3363: it was refused on all of them).

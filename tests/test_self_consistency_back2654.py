@@ -1068,7 +1068,9 @@ def _fixture_path(word):
         return word, False
     if word.startswith('@'):
         return '@proj/hosts.txt', True
-    kind = re.search(r'\.[a-z]\w*$', word)
+    if word == 'TARGET':  # health's word for what it checks
+        return 'sqlite://proj/app.db', True
+    kind = re.search(r'\.[a-z]\w*(?=>?$)', word)
     if kind:
         return _KINDS.get(kind.group(0), 'proj/app.py'), True
     return ('proj/app.py' if re.search(r'(?:<[\w-]*(?:file|path)[\w-]*>|PATH|FILE)$', word) else 'proj'), True

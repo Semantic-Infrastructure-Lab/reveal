@@ -105,6 +105,6 @@ def test_unknown_scheme_lists_core_and_points_to_other_adapters():
     proc = subprocess.run([sys.executable, '-m', 'reveal', 'missingzz://'],
                           capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 2
-    assert 'calls://' in proc.stderr
+    assert 'git://' in proc.stderr
     assert 'ssl://' not in proc.stderr and 'reveal://' not in proc.stderr
     assert 'help://adapters' in proc.stderr

@@ -104,4 +104,4 @@ output_formats:
 see_also:
   - 'reveal cpanel://USER/ssl  — disk cert health per domain (cPanel servers)'
   - 'reveal ssl://DOMAIN       — live TLS cert inspection'
-  - "reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf --check'  — nginx SSL audit"
+  - "reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check  — nginx SSL audit"
