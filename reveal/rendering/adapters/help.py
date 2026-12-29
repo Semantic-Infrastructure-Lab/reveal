@@ -1,5 +1,6 @@
 """Renderer for help:// documentation adapter."""
 
+import json
 import sys
 from typing import Any, Dict, List, Optional
 
@@ -1095,14 +1096,14 @@ def _render_rule_thresholds(rule: Dict[str, Any]) -> None:
     thresholds = rule['thresholds']
     if not thresholds:
         return
-    print("\nThresholds:")
+    print("\nSettings:")
     for key, default in thresholds.items():
-        print(f"  {key}: {default} (default)")
+        print(f"  {key}: {json.dumps(default)} (default)")
     print("\nConfigure in .reveal.yaml:")
     print("  rules:")
     print(f"    {rule['code']}:")
     for key, default in thresholds.items():
-        print(f"      {key}: {default}  # change to suit your project")
+        print(f"      {key}: {json.dumps(default)}  # change to suit your project")
 
 
 def render_profiles(profiles: List[Dict[str, Any]]) -> None:

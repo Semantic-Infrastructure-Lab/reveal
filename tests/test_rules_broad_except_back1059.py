@@ -620,24 +620,13 @@ def test_m105_readable_main_still_reports_an_unwired_handler(tmp_path):
 
 # --- M501 ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize('bad', [5, 'remove in v', ['ok', 3], {'a': 1}])
-def test_m501_unusable_ignore_patterns_config_is_unavailable(monkeypatch, bad):
-    from reveal.rules.maintainability.M501 import M501
-    monkeypatch.setattr(M501, 'get_threshold', lambda self, key, default: bad)
-    rule = M501()
-    assert rule.check('a.py', None, '# TODO: x\n') == []
-    unavailable = _unavailable(rule)
-    assert len(unavailable) == 1 and unavailable[0]['subject'] == 'a.py'
-    assert 'ignore_patterns' in unavailable[0]['reason']
-
-
 def test_m501_valid_ignore_patterns_and_default_control(monkeypatch):
     from reveal.rules.maintainability.M501 import M501
     content = '# TODO: x\n# TODO: remove in v2\n'
     plain = M501()
     assert len(plain.check('a.py', None, content)) == 2
     assert plain.outcomes == []
-    monkeypatch.setattr(M501, 'get_threshold', lambda self, key, default: ['remove in v'])
+    monkeypatch.setattr(M501, 'get_threshold', lambda self, key, default=None: ['remove in v'])
     filtered = M501()
     assert len(filtered.check('a.py', None, content)) == 1
     assert filtered.outcomes == []

@@ -1442,7 +1442,7 @@ class TestHotspotThresholdsRespectRuleConfig:
         from reveal.adapters.stats.metrics import extract_complexity_metrics
 
         (tmp_path / ".reveal.yaml").write_text(
-            "root: true\nrules:\n  C905:\n    MAX_DEPTH: 6\n"
+            "root: true\nrules:\n  C905:\n    max_depth: 6\n"
         )
         target = tmp_path / "deep.py"
         target.write_text("def fn_depth_5(): pass\n")
@@ -1453,7 +1453,7 @@ class TestHotspotThresholdsRespectRuleConfig:
         functions = [self._make_deep_function(5)]
         metrics = extract_complexity_metrics(functions, "", file_path=target)
 
-        # Depth 5 is within this project's override (MAX_DEPTH: 6) — must NOT
+        # Depth 5 is within this project's override (max_depth: 6) — must NOT
         # be flagged, matching what `--check` already reports for such a file.
         assert metrics['deep_nesting'] == []
 
@@ -1462,7 +1462,7 @@ class TestHotspotThresholdsRespectRuleConfig:
         from reveal.adapters.stats.metrics import extract_complexity_metrics
 
         (tmp_path / ".reveal.yaml").write_text(
-            "root: true\nrules:\n  C905:\n    MAX_DEPTH: 6\n"
+            "root: true\nrules:\n  C905:\n    max_depth: 6\n"
         )
         target = tmp_path / "deep.py"
         target.write_text("def fn_depth_7(): pass\n")

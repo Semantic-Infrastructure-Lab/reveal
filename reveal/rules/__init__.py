@@ -9,10 +9,11 @@ import logging
 import sys
 import time
 from pathlib import Path
-from typing import List, Type, Optional, Dict, Any, FrozenSet, Iterable, Sequence, Tuple
+from typing import List, Type, Optional, Dict, Any, FrozenSet, Iterable, Iterator, Sequence, Tuple
 
-from .base import BaseRule, Detection, RulePrefix, RuleScope, Severity
+from .base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Severity
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
+from .settings import SettingProblem, require_declared, setting_problems
 from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
 from reveal.utils.path_utils import TestLayout, failure_of, to_posix
@@ -260,6 +261,7 @@ class RuleRegistry:
         Args:
             rule_class: The rule class to register
         """
+        require_declared(rule_class)
         cls._normalize_rule_class(rule_class)
         cls._rules.append(rule_class)
         cls._rules_by_code[rule_class.code] = rule_class
@@ -546,6 +548,35 @@ class RuleRegistry:
                 cls._note_rule_words(named, f"config {named.source}: {named.key}: no rule has that code, "
                                             "so its settings were ignored")
 
+    @classmethod
+    def _setting_problems(cls, config: RevealConfig,
+                          codes: Optional[Iterable[str]] = None) -> Iterator[Tuple[RuleWords, SettingProblem]]:
+        """What is wrong with the rule settings in *config*, those of the rules *codes* only when given."""
+        blocks = [named for named in config.rule_words if named.use == 'settings']
+        if blocks and not cls._discovered:
+            cls.discover()
+        for named in blocks:
+            code = named.words[0]
+            if codes is None or code in codes:
+                for problem in setting_problems(named, [rule for rule in cls._rules if rule.code == code]):
+                    yield named, problem
+
+    @classmethod
+    def unusable_settings(cls, config: RevealConfig) -> List[Tuple[RuleWords, str]]:
+        """``unknown_rules`` for the rule settings in *config* whose value the rule cannot use."""
+        return [(named, problem.message) for named, problem in cls._setting_problems(config) if problem.fails]
+
+    @classmethod
+    def require_usable_settings(cls, config: RevealConfig, codes: Iterable[str]) -> None:
+        """Fail the request when a setting of one of the rules *codes* cannot be used; warn of a name that is none of
+        theirs (BACK-3259)."""
+        for named, problem in cls._setting_problems(config, codes):
+            if problem.fails:
+                raise ConfigValidationError(f"{problem.message}; fix or remove that value")
+            note_config_warning(
+                config_warning('config_key_unknown', problem.message, rule=named.words[0], key=problem.name),
+                logging.WARNING, "%s", problem.message)
+
     @staticmethod
     def _note_rule_words(named: RuleWords, message: str) -> None:
         note_config_warning(config_warning('config_schema_invalid', message, named.source, key=named.key),
@@ -553,27 +584,37 @@ class RuleRegistry:
 
     @classmethod
     def runs_by_config(cls, rule_class: Type[BaseRule], file_config: Any) -> bool:
-        """Whether the ``rules`` in effect for one file let *rule_class* run: the one reading of ``enabled``,
-        ``disable`` and ``select`` (``disable`` wins). A rule that is off by default runs when ``select`` names its
-        full code; a prefix never turns one on (L002 makes network requests)."""
+        """Whether the ``rules`` in effect for one file let *rule_class* run: the one reading of ``enabled`` (all rules'
+        and the rule's own), ``disable`` and ``select``. Off wins. A rule that is off by default runs when its own
+        ``enabled`` is true, or when ``select`` names its full code; a prefix never turns one on (L002 makes network
+        requests)."""
         rules = file_config._config.get('rules', {})
         select, disable = _named(rules, 'select'), _named(rules, 'disable')
         if not rules.get('enabled', True) or cls._matches_patterns(rule_class, disable):
             return False
-        if not rule_class.enabled:
+        enabled = _own_enabled(rules, rule_class)
+        if enabled is False:
+            return False
+        if not (enabled or rule_class.enabled):
             return rule_class.code in select
         return not select or cls._matches_patterns(rule_class, select)
 
     @classmethod
     def _candidate_rules(cls, select: Optional[List[str]], ignore: Optional[List[str]],
                          file_config: Any) -> List[Type[BaseRule]]:
-        """The rules one file's check goes through. Without a CLI select the config's own selection counts, which may
-        name a rule that is off by default; ``runs_by_config`` then judges each."""
+        """The rules one file's check goes through, their settings judged. Without a CLI select the config's own
+        selection counts, which may turn on a rule that is off by default; ``runs_by_config`` then judges each."""
         if select:
-            return cls.get_rules(select=select, ignore=ignore)
-        cls.require_known_rules(file_config.settings)
-        named = _named(file_config._config.get('rules', {}), 'select')
-        return [r for r in cls._apply_ignore_filter(cls._rules, ignore or []) if r.enabled or r.code in named]
+            candidates = cls.get_rules(select=select, ignore=ignore)
+        else:
+            cls.require_known_rules(file_config.settings)
+            candidates = cls._apply_ignore_filter(cls._rules, ignore or [])
+        cls.require_usable_settings(file_config.settings, {r.code for r in candidates})
+        if select:
+            return candidates
+        rules = file_config._config.get('rules', {})
+        named = _named(rules, 'select')
+        return [r for r in candidates if r.enabled or r.code in named or _own_enabled(rules, r)]
 
     @classmethod
     def off_by_default(cls, select: List[str]) -> List[str]:
@@ -690,7 +731,9 @@ class RuleRegistry:
         rule_class = cls.get_rule(code)
         if rule_class is None:
             return None
-        return cls._configured_rule(rule_class, _file_config(_as_checked(file_path)))
+        file_config = _file_config(_as_checked(file_path))
+        cls.require_usable_settings(file_config.settings, {code})
+        return cls._configured_rule(rule_class, file_config)
 
     @classmethod
     def _matches_patterns(cls, rule_class: Type[BaseRule], patterns: List[str]) -> bool:
@@ -768,41 +811,18 @@ class RuleRegistry:
             rules = [r for r in rules if not r.internal]
 
         sorted_rules = sorted(rules, key=lambda r: r.code)
-        from .describe import rule_row
+        from .coverage import rule_row
         return [rule_row(rule_class) for rule_class in sorted_rules]
-
-    _ALLOWED_RULE_CONFIG_KEYS = frozenset({
-        'enabled', 'severity', 'threshold', 'message', 'description',
-        'max_length', 'MAX_DEPTH', 'MAX_ARGS', 'skip_categories',
-    })
 
     @classmethod
     def _configured_rule(cls, rule_class: Type[BaseRule], file_config: Any,
                          test_layout: Optional[TestLayout] = None) -> BaseRule:
-        """An instance of *rule_class* configured for one file: its ``rules.<CODE>`` keys set
-        as attributes, and ``get_config``/``get_threshold`` reading that file's config
-        (overrides applied) instead of the cwd's (BACK-1571)."""
+        """An instance of *rule_class* configured for one file: ``get_config``/``get_threshold`` read
+        that file's config (overrides applied) instead of the cwd's (BACK-1571)."""
         rule = rule_class()
         rule._config = file_config
         rule.test_layout = test_layout
-        rule_config = file_config._config.get('rules', {}).get(rule_class.code, {})
-        if rule_config and isinstance(rule_config, dict):
-            cls._apply_rule_config(rule, rule_config)
         return rule
-
-    @classmethod
-    def _apply_rule_config(cls, rule, rule_config: dict) -> None:
-        """Apply config key-value pairs to a rule instance."""
-        for key, value in rule_config.items():
-            if key not in cls._ALLOWED_RULE_CONFIG_KEYS:
-                note_config_warning(
-                    config_warning('config_key_unknown',
-                                   f"config key {key!r} for rule {rule.code} is not a setting of that rule, so it was ignored",
-                                   rule=rule.code, key=key),
-                    logging.WARNING, "Unknown rule config key %r for rule %s — ignored", key, rule.code)
-                continue
-            if hasattr(rule, key):
-                setattr(rule, key, value)
 
     @classmethod
     def check_file(cls,
@@ -879,7 +899,10 @@ class RuleRegistry:
                     profile[rule_class.code] = profile.get(rule_class.code, 0.0) + (time.perf_counter() - start)
                 else:
                     rule_detections = rule.check(file_path, structure, content)
+                severity = file_config.get_rule_config(rule_class.code, 'severity')
                 for detection in rule_detections:
+                    if severity:  # every finding's, one the rule graded itself included
+                        detection.severity = Severity(severity)
                     if detection.file_path == file_path:
                         detection.file_path = spelled
                 detections.extend(rule_detections)
@@ -909,6 +932,7 @@ __all__ = [
     'Detection',
     'RulePrefix',
     'RuleScope',
+    'RuleSetting',
     'Severity',
     'RuleRegistry',
     'CoverageTally',
@@ -924,6 +948,12 @@ def _stripped(words: Iterable[str]) -> List[str]:
 def _named(rules: Dict[str, Any], key: str) -> List[str]:
     """What ``rules.select`` or ``rules.disable`` names, in a merged config."""
     return _stripped(rules.get(key, []))
+
+
+def _own_enabled(rules: Dict[str, Any], rule_class: Type[BaseRule]) -> Optional[bool]:
+    """``rules.<CODE>.enabled`` in a merged config; None when it is not set."""
+    enabled: Optional[bool] = rules.get(rule_class.code, {}).get('enabled')
+    return enabled
 
 
 def known_patterns(words: Sequence[str], names_one: bool = False) -> List[str]:

@@ -97,7 +97,7 @@ class TestC901:
         operators), so C901 disagreed with ast://. It now reads the structure's
         score for every language, and same-named methods keep their own."""
         rule = C901()
-        rule.get_threshold = lambda key, default: 5
+        rule.get_threshold = lambda key, default=None: 5
         structure = {'functions': [
             {'name': 'run', 'line': 2, 'line_end': 10, 'complexity': 7},
             {'name': 'run', 'line': 13, 'line_end': 14, 'complexity': 1},
@@ -118,7 +118,7 @@ class TestC901:
         score = structure['functions'][0]['complexity']
         assert score > 1
         rule = C901()
-        rule.get_threshold = lambda key, default: score - 1
+        rule.get_threshold = lambda key, default=None: score - 1
         detections = rule.check(str(path), structure, path.read_text())
         assert f'(complexity: {score},' in detections[0].message
 

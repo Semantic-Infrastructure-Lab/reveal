@@ -7,7 +7,7 @@ Universal rule that works on any text file.
 import logging
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 from reveal.utils.lines import split_lines
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,8 @@ class E501(BaseRule):
     #       max_length: 120
     #       ignore_urls: true
     DEFAULT_MAX_LENGTH = 100
+    settings = {'max_length': RuleSetting('integer', DEFAULT_MAX_LENGTH, minimum=0),
+                'ignore_urls': RuleSetting('switch', True)}
 
     # Default patterns to ignore (URLs, etc.)
     DEFAULT_IGNORE_PATTERNS = [
@@ -66,8 +68,8 @@ class E501(BaseRule):
         lines = split_lines(content)
 
         # Get configuration
-        max_length = self.get_threshold('max_length', self.DEFAULT_MAX_LENGTH)
-        ignore_urls = self.get_threshold('ignore_urls', True)
+        max_length = self.get_threshold('max_length')
+        ignore_urls = self.get_threshold('ignore_urls')
         ignore_patterns = self.DEFAULT_IGNORE_PATTERNS if ignore_urls else []
 
         for i, line in enumerate(lines, start=1):

@@ -241,7 +241,7 @@ class <CODE>(BaseRule):
     file_patterns = ['*']  # or ['*.py'], etc.
     version = "1.0.0"
 
-    DEFAULT_THRESHOLD = 10  # Configurable
+    settings = {'threshold': RuleSetting('integer', 10, minimum=0)}  # rules.<CODE>.threshold
 
     def check(self, file_path: str, structure: dict, content: str) -> List[Detection]:
         """Detect pattern violations."""
@@ -310,7 +310,7 @@ reveal check file --select=<PREFIX>
 
 1. **Clear detection logic**: Make violations obvious
 2. **Helpful suggestions**: Include fix recommendations
-3. **Configurable thresholds**: Use `get_threshold()` for flexibility
+3. **Configurable thresholds**: Declare them in `settings` and read them with `get_threshold()`
 4. **Good test cases**: Cover passing and failing scenarios
 
 ## Overwriting Files

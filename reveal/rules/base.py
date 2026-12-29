@@ -9,6 +9,7 @@ from dataclasses import dataclass, asdict
 from enum import Enum
 from pathlib import Path
 from ..utils.path_utils import TestLayout, failure_of
+from .settings import RuleSetting, settings_of
 import re
 import logging
 
@@ -312,9 +313,9 @@ class BaseRule(ABC):
     # conformance set (see rules/coverage.py) — the default, non-drifting path.
     # Set an explicit list only for a genuine exception the derivation gets wrong.
     verified_languages: Optional[List[str]] = None
-    # Optional: thresholds exposed via --explain (key → default value)
-    # e.g. {"max_lines": 15, "threshold": 10}
-    thresholds: Dict[str, Any] = {}
+    # What rules.<CODE> may set for this rule, beside ``enabled`` and ``severity``, which every rule has;
+    # read with get_threshold(), shown by help://rules/<CODE>. e.g. {'max_lines': RuleSetting('integer', 15, minimum=0)}
+    settings: Dict[str, RuleSetting] = {}
     # Optional: brief compliant code example shown via --explain
     compliant_example: str = ""
 
@@ -368,10 +369,10 @@ class BaseRule(ABC):
                 self._config = MockConfig()
         return self._config
 
-    def get_threshold(self, key: str, default: Any) -> Any:
-        """Get a configuration threshold for this rule.
+    def get_threshold(self, key: str, default: Any = None) -> Any:
+        """The value of this rule's setting *key*: what the config sets, else the default its declaration gives.
 
-        This method allows rules to read their configuration from .reveal.yaml:
+        A name that ``settings`` does not declare is no setting: no config can set it, and *default* is returned.
 
         Example .reveal.yaml:
             rules:
@@ -381,8 +382,8 @@ class BaseRule(ABC):
                 max_length: 120
 
         Args:
-            key: Configuration key (e.g., "threshold", "max_length")
-            default: Default value if not configured
+            key: Name of a declared setting (e.g., "threshold", "max_length")
+            default: What to return for a name that is not declared
 
         Returns:
             Configured value or default
@@ -390,14 +391,16 @@ class BaseRule(ABC):
         Example:
             class C901(BaseRule):
                 code = "C901"
-                DEFAULT_THRESHOLD = 10
+                settings = {'threshold': RuleSetting('integer', 10, minimum=0)}
 
                 def check(self, file_path, structure, content):
-                    threshold = self.get_threshold('threshold', self.DEFAULT_THRESHOLD)
+                    threshold = self.get_threshold('threshold')
                     # Use threshold...
         """
-        config = self.get_config()
-        return config.get_rule_config(self.code, key, default)
+        declared = settings_of(type(self)).get(key)
+        if declared is None:
+            return default
+        return self.get_config().get_rule_config(self.code, key, declared.default)
 
     @abstractmethod
     def check(self,
@@ -571,18 +574,10 @@ class BaseRule(ABC):
     def _effective_skip_categories(cls, target: str) -> set:
         """skip_categories, overridden by rules.<CODE>.skip_categories in the .reveal.yaml
         that governs *target* (not the cwd's, BACK-1571)."""
-        try:
-            from reveal.config import RevealConfig
-            path = Path(target)
-            config = RevealConfig.get(start_path=path.parent).get_file_config(path)
-            override = config.get_rule_config(cls.code, 'skip_categories', None)
-            if override is not None:
-                return set(override)
-        except (ImportError, KeyError, TypeError):
-            # Config module missing, malformed .reveal.yaml, or bad override
-            # shape — fall back to the class-level default rather than fail.
-            pass
-        return cls.skip_categories or set()
+        from reveal.config import RevealConfig
+        path = Path(target)
+        config = RevealConfig.get(start_path=path.parent).get_file_config(path)
+        return set(config.get_rule_config(cls.code, 'skip_categories', cls.skip_categories))
 
     def get_description(self) -> str:
         """Get full rule description."""

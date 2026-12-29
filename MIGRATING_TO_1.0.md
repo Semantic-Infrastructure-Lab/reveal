@@ -434,6 +434,14 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
   `REVEAL_RULES_DISABLE`, take any prefix `--select` takes (`B00`). A code no rule has (`b001`, a typo) was ignored in
   silence, exit 0; `reveal check` and `reveal metrics` exit 2 naming the file or variable.
 - A profile's prefix no longer turns on `D002` or `L002`, which are off by default: name the full code.
+- `rules.C905.MAX_DEPTH` is `max_depth` and `rules.R913.MAX_ARGS` is `max_args`; the old names exit 2 with the new one.
+- `rules.CODE.severity` and `rules.CODE.enabled` work for every rule (`severity` stopped the check, `enabled` did
+  nothing): a config that holds them now changes findings and the exit code.
+- A rule setting of the wrong type, a negative number, or `CODE: false` exits 2 naming the file and key; it crashed the
+  rule or the check, or was ignored. Use `rules.disable` to turn a rule off. `message` and `description` are ignored.
+- A rule of your own must declare the settings a config may set: `settings = {'threshold': RuleSetting('integer', 10)}`
+  (from `reveal.rules.base`). `get_threshold('threshold', 10)` alone no longer reads the config; the config's key gives
+  a warning.
 - `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
   misspelled key now give a warning.
 

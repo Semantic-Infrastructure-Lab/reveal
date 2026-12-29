@@ -127,7 +127,7 @@ def test_rule_settings_fallback_is_recorded_not_logged(monkeypatch, caplog):
     rule = RuleRegistry.get_rule('C901')()  # discovery reads the config too: before the break
     monkeypatch.setattr(RevealConfig, 'get', classmethod(_broken_config))
     with caplog.at_level(logging.WARNING), log_scope(to_stderr=False) as log:
-        assert rule.get_threshold('threshold', 7) == 7
+        assert rule.get_threshold('threshold') == 10
     (entry,) = log.warnings.values()
     assert (entry['code'], entry['rule']) == ('config_load_failed', 'C901')
     assert caplog.records == []

@@ -55,7 +55,7 @@ def _get_check_thresholds(file_path: Optional[Path]) -> tuple:
     Reads the SAME per-file .reveal.yaml rule config the real `--check`
     pipeline applies (RuleRegistry.get_configured_rule), instead of a second
     hardcoded copy of the rules' defaults — so a project that overrides
-    C905's MAX_DEPTH (or any future C902 threshold key) doesn't see the
+    C905's max_depth (or any future C902 threshold key) doesn't see the
     hotspot tally flag functions its own config says are fine (BACK-775).
     Falls back to the rules' class defaults if config resolution fails for
     any reason (e.g. no file_path available).
@@ -68,7 +68,7 @@ def _get_check_thresholds(file_path: Optional[Path]) -> tuple:
         c902 = RuleRegistry.get_configured_rule('C902', str(file_path)) if file_path else None
         c905 = RuleRegistry.get_configured_rule('C905', str(file_path)) if file_path else None
         long_threshold = c902.THRESHOLD_ERROR if c902 else 100
-        depth_threshold = c905.MAX_DEPTH if c905 else 4
+        depth_threshold = c905.get_threshold('max_depth') if c905 else 4
         return long_threshold, depth_threshold
     except (ConfigValidationError, ConfigLoadError):
         raise  # a setting this file's answer reads cannot be used: never the default thresholds (BACK-2677)

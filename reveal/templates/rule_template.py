@@ -8,7 +8,7 @@ RULE_TEMPLATE = '''"""{code}: {name}.
 import logging
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, RuleScope, Severity
+from ..base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Severity
 
 logger = logging.getLogger(__name__)
 
@@ -24,12 +24,9 @@ class {code}(BaseRule):
     file_patterns = {file_patterns}  # File patterns to match (e.g., ['*.py'], ['*'])
     version = "1.0.0"
 
-    # Configuration defaults
-    # Can be overridden in .reveal.yaml:
-    #   rules:
-    #     {code}:
-    #       threshold: 10
-    DEFAULT_THRESHOLD = 10
+    # What rules.{code} in .reveal.yaml may set, beside enabled and severity, with the defaults.
+    # A setting not declared here is ignored there with a warning.
+    settings = {{'threshold': RuleSetting('integer', 10, minimum=0)}}
 
     def check(self,
              file_path: str,
@@ -64,7 +61,7 @@ class {code}(BaseRule):
         #                detections.append(Detection(...))
         #
         # 3. Use configuration:
-        #    threshold = self.get_threshold('threshold', self.DEFAULT_THRESHOLD)
+        #    threshold = self.get_threshold('threshold')
 
         # Example detection:
         # detections.append(Detection(
@@ -141,20 +138,16 @@ class Test{code}Detection:
 class Test{code}Configuration:
     """Test rule configuration."""
 
-    def test_default_threshold(self):
+    def test_default_threshold(self, tmp_path, monkeypatch):
         """Test default threshold is used."""
-        rule = {code}()
-        threshold = rule.get_threshold('threshold', rule.DEFAULT_THRESHOLD)
+        monkeypatch.chdir(tmp_path)
+        assert {code}().get_threshold('threshold') == 10
 
-        assert threshold == rule.DEFAULT_THRESHOLD
-
-    def test_custom_threshold(self):
+    def test_custom_threshold(self, tmp_path, monkeypatch):
         """Test custom threshold can be set."""
-        rule = {code}()
-        rule.thresholds = {{'threshold': 20}}
-        threshold = rule.get_threshold('threshold', rule.DEFAULT_THRESHOLD)
-
-        assert threshold == 20
+        (tmp_path / '.reveal.yaml').write_text('root: true\\nrules:\\n  {code}:\\n    threshold: 20\\n', encoding='utf-8')
+        monkeypatch.chdir(tmp_path)
+        assert {code}().get_threshold('threshold') == 20
 '''
 
 DOC_TEMPLATE = '''# {code}: {name}

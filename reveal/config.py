@@ -148,6 +148,7 @@ class RuleWords(NamedTuple):
     key: str     # 'rules.select', 'overrides.0.rules.disable', 'profiles.NAME.ignore'; '' for a variable
     use: str     # 'select', 'disable' (a profile calls it ignore), or 'settings' for a rule's own block
     words: Tuple[str, ...]
+    settings: Optional[Dict[str, Any]] = None  # what a rule's own block sets
 
 
 def _rule_words(source: str, config: Dict[str, Any]) -> Iterator[RuleWords]:
@@ -160,7 +161,7 @@ def _rule_words(source: str, config: Dict[str, Any]) -> Iterator[RuleWords]:
             if name in ('select', 'disable'):
                 yield RuleWords(source, f'{where}.{name}', name, tuple(value))
             elif RULE_CODE.match(str(name)):
-                yield RuleWords(source, f'{where}.{name}', 'settings', (name,))
+                yield RuleWords(source, f'{where}.{name}', 'settings', (name,), value)
     for profile, lists in config.get('profiles', {}).items():
         for name, use in (('select', 'select'), ('ignore', 'disable')):
             if name in lists:
@@ -296,6 +297,7 @@ _SELF_VALIDATED_KEYS = ('test_layout', 'architecture')
 # What a rule code looks like: a rule module's file name, and the name of a rule's own block under ``rules``.
 RULE_CODE = re.compile(r'^[A-Z]+[0-9]+$')
 
+_RULE_BLOCK = {"type": "object"}  # what it may set is the rule's to say (rules/settings.py)
 _RULES_SCHEMA = {  # ``rules``, and an override's ``rules``
     "type": "object",
     "properties": {
@@ -306,6 +308,7 @@ _RULES_SCHEMA = {  # ``rules``, and an override's ``rules``
     # Any other name is a rule's own block. propertyNames, not patternProperties, which raises on a name YAML
     # reads as a number.
     "propertyNames": {"type": "string", "pattern": f"^(enabled|disable|select)$|{RULE_CODE.pattern}"},
+    "additionalProperties": _RULE_BLOCK,
 }
 
 # JSON Schema for .reveal.yaml validation: every key something reads, and no other (BACK-3266;
@@ -399,6 +402,16 @@ def _unknown_names(error: Any) -> List[Tuple[str, List[str]]]:
         known = list(error.schema['properties'])
         return [(str(name), known) for name in error.instance if name not in known]
     return []
+
+
+def _value_problem(error: Any) -> str:
+    """What the schema *error* says is wrong with a value; '' for the value of a name that is itself no setting."""
+    if error.schema is not _RULE_BLOCK:
+        return str(error.message)
+    if not RULE_CODE.match(str(error.absolute_path[-1])):
+        return ''
+    hint = '; to turn a rule off, list it in rules.disable' if error.instance is False else ''
+    return f"{error.instance!r} is not a mapping of the rule's settings{hint}"
 
 
 def _lookup_rule_config(config: Dict[str, Any], rule_code: str, key: str,
@@ -955,19 +968,20 @@ class RevealConfig:
             for name, known in unknown:
                 cls._note_unread(path, '.'.join(map(str, [*where, name])),
                                  f"not a setting reveal reads{did_you_mean(name, known)}", said)
-            if unknown:
+            problem = '' if unknown else _value_problem(error)
+            if not problem:
                 continue
             key = '.'.join(str(part) for part in where)
             invalid = bool(where) and where[0] not in _SELF_VALIDATED_KEYS
             required = invalid and where[0] in _REQUIRED_KEYS
-            message = (f"config {to_posix(path)}: {key}: {error.message}; that value was ignored and its default used"
-                       if invalid and not required else f"config {to_posix(path)}: {key}: {error.message}")
+            message = (f"config {to_posix(path)}: {key}: {problem}; that value was ignored and its default used"
+                       if invalid and not required else f"config {to_posix(path)}: {key}: {problem}")
             if message not in said:
                 said.add(message)
                 entry = config_warning('config_schema_invalid', message, to_posix(path), key=key)
                 if required:  # its reader fails the answer (BACK-2677)
                     _note_invalid_value(to_posix(path), str(where[0]), entry)
-                _config_note(entry, logging.WARNING, "Invalid config in %s: %s", path, error.message)
+                _config_note(entry, logging.WARNING, "Invalid config in %s: %s", path, problem)
             if invalid and where not in removed:
                 removed.append(where)
         return removed

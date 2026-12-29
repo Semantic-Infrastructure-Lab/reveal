@@ -9,7 +9,7 @@ import logging
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +25,9 @@ class L005(BaseRule):
     file_patterns = ['.md', '.markdown']
     version = "1.0.0"
 
-    # Minimum cross-references expected per doc (configurable)
+    # Minimum cross-references expected per doc
     MIN_CROSS_REFS = 2
+    settings = {'min_cross_refs': RuleSetting('integer', MIN_CROSS_REFS, minimum=0)}
 
     def check(self,
              file_path: str,
@@ -60,14 +61,15 @@ class L005(BaseRule):
 
         # Count internal markdown links
         internal_md_links = self._count_internal_md_links(content, path)
+        min_cross_refs = self.get_threshold('min_cross_refs')
 
-        if internal_md_links < self.MIN_CROSS_REFS:
+        if internal_md_links < min_cross_refs:
             # Find similar docs to suggest references
             suggestions = self._suggest_related_docs(path, content)
 
             suggestion_text = (
                 f"Found only {internal_md_links} cross-reference(s), "
-                f"expected at least {self.MIN_CROSS_REFS}.\n\n"
+                f"expected at least {min_cross_refs}.\n\n"
                 "Cross-references help users discover related documentation.\n\n"
             )
 

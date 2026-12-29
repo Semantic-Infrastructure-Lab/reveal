@@ -516,7 +516,8 @@ configuration (exit 3); a value of a read key that fails the schema (`ignore`, `
 `architecture`, `test_layout`, `health`, `profiles`, `display`), or a non-integer `REVEAL_C901_THRESHOLD`/`REVEAL_E501_MAX_LENGTH`, is an
 invalid request naming the file or variable and the key (exit 2). So is a selection (`rules.select`,
 `rules.disable`, an override's, the named profile's, `REVEAL_RULES_*`) that names no existing rule, on an answer
-that runs the configured rules (`check`, `metrics`). The answer is the invalid-request
+that runs the configured rules (`check`, `metrics`), and a `rules.<CODE>` setting the rule cannot use, on one that runs
+that rule. The answer is the invalid-request
 or failed document with that message in `error`; the library raises `ConfigValidationError` (a
 `RequestValidationError`) or `ConfigLoadError`. `reveal://config` lists them (`load_failures`,
 `invalid_values`) instead of failing.

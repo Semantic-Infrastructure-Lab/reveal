@@ -10,7 +10,7 @@ A keyword count (reveal.complexity.fallback_complexity, shared with ast:// and s
 
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 from reveal.complexity import fallback_complexity
 
 
@@ -36,6 +36,7 @@ class C901(BaseRule):
     #     C901:
     #       threshold: 15
     DEFAULT_THRESHOLD = 10
+    settings = {'threshold': RuleSetting('integer', DEFAULT_THRESHOLD, minimum=0)}
 
     def check(self,
              file_path: str,
@@ -59,7 +60,7 @@ class C901(BaseRule):
             return detections
 
         # Get threshold from config (allows per-project customization)
-        threshold = self.get_threshold('threshold', self.DEFAULT_THRESHOLD)
+        threshold = self.get_threshold('threshold')
 
         # Get functions from structure
         functions = structure.get('functions', [])

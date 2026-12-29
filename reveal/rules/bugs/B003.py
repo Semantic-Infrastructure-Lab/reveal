@@ -36,7 +36,7 @@ defensively by skipping it rather than crashing.
 import logging
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 from ..base_mixins import TreeSitterParsingMixin
 from ...core import node_children
 
@@ -61,7 +61,7 @@ class B003(BaseRule, TreeSitterParsingMixin):
     _KOTLIN_LANGUAGE = 'kotlin'
     _SWIFT_LANGUAGE = 'swift'
 
-    thresholds = {"max_lines": MAX_PROPERTY_LINES}
+    settings = {'max_lines': RuleSetting('integer', MAX_PROPERTY_LINES, minimum=0)}
     compliant_example = """\
 @property
 def status(self) -> str:
@@ -75,7 +75,7 @@ def compute_status(self) -> str:
 
     # ── C# (BACK-1011) ───────────────────────────────────────────────────────
 
-    def _check_csharp(self, file_path: str, content: str) -> List[Detection]:
+    def _check_csharp(self, file_path: str, content: str, max_lines: int) -> List[Detection]:
         """Check C# `get` accessor blocks for line count, mirroring the
         Python @property check. Auto-properties (`{ get; set; }`, no block)
         and expression-bodied properties (`=> expr`, always one line) have
@@ -114,11 +114,11 @@ def compute_status(self) -> str:
                 line = block.start_point.row + 1
                 end_line = block.end_point.row + 1
                 line_count = end_line - line + 1
-                if line_count > self.MAX_PROPERTY_LINES:
+                if line_count > max_lines:
                     detections.append(self.create_detection(
                         file_path=file_path,
                         line=line,
-                        message=f"@property '{name}' is {line_count} lines (max {self.MAX_PROPERTY_LINES})",
+                        message=f"@property '{name}' is {line_count} lines (max {max_lines})",
                         suggestion=f"Consider converting to a regular method: string Get{name}()",
                         context=f"get accessor with {line_count} lines - properties should be simple getters"
                     ))
@@ -127,7 +127,7 @@ def compute_status(self) -> str:
 
     # ── Kotlin (BACK-1011) ───────────────────────────────────────────────────
 
-    def _check_kotlin(self, file_path: str, content: str) -> List[Detection]:
+    def _check_kotlin(self, file_path: str, content: str, max_lines: int) -> List[Detection]:
         """Check Kotlin `getter` blocks for line count. Handles both the
         sibling-of-property_declaration and nested-in-property_declaration
         grammar shapes — see module docstring."""
@@ -153,11 +153,11 @@ def compute_status(self) -> str:
             line = function_body.start_point.row + 1
             end_line = function_body.end_point.row + 1
             line_count = end_line - line + 1
-            if line_count > self.MAX_PROPERTY_LINES:
+            if line_count > max_lines:
                 detections.append(self.create_detection(
                     file_path=file_path,
                     line=line,
-                    message=f"@property '{name}' is {line_count} lines (max {self.MAX_PROPERTY_LINES})",
+                    message=f"@property '{name}' is {line_count} lines (max {max_lines})",
                     suggestion=f"Consider converting to a regular method: fun get{name[:1].upper()}{name[1:]}()",
                     context=f"getter with {line_count} lines - properties should be simple getters"
                 ))
@@ -198,7 +198,7 @@ def compute_status(self) -> str:
 
     # ── Swift (BACK-1011) ────────────────────────────────────────────────────
 
-    def _check_swift(self, file_path: str, content: str) -> List[Detection]:
+    def _check_swift(self, file_path: str, content: str, max_lines: int) -> List[Detection]:
         """Check Swift computed-property getters for line count. Measures an
         explicit `get { }` block or, for the implicit-getter shorthand
         (`var x: T { <body> }`, no `get`/`set` keyword), the whole
@@ -235,11 +235,11 @@ def compute_status(self) -> str:
             line = target.start_point.row + 1
             end_line = target.end_point.row + 1
             line_count = end_line - line + 1
-            if line_count > self.MAX_PROPERTY_LINES:
+            if line_count > max_lines:
                 detections.append(self.create_detection(
                     file_path=file_path,
                     line=line,
-                    message=f"@property '{name}' is {line_count} lines (max {self.MAX_PROPERTY_LINES})",
+                    message=f"@property '{name}' is {line_count} lines (max {max_lines})",
                     suggestion=f"Consider converting to a regular method: func get{name[:1].upper()}{name[1:]}()",
                     context=f"computed property getter with {line_count} lines - properties should be simple getters"
                 ))
@@ -272,12 +272,13 @@ def compute_status(self) -> str:
         Returns:
             List of detections
         """
+        max_lines = self.get_threshold('max_lines')
         if file_path.endswith('.cs'):
-            return self._check_csharp(file_path, content)
+            return self._check_csharp(file_path, content, max_lines)
         if file_path.endswith(('.kt', '.kts')):
-            return self._check_kotlin(file_path, content)
+            return self._check_kotlin(file_path, content, max_lines)
         if file_path.endswith('.swift'):
-            return self._check_swift(file_path, content)
+            return self._check_swift(file_path, content, max_lines)
 
         detections: List[Detection] = []
 
@@ -313,11 +314,11 @@ def compute_status(self) -> str:
                 continue
 
             # Check if property is too complex (too many lines)
-            if line_count > self.MAX_PROPERTY_LINES:
+            if line_count > max_lines:
                 detections.append(self.create_detection(
                     file_path=file_path,
                     line=line,
-                    message=f"@property '{name}' is {line_count} lines (max {self.MAX_PROPERTY_LINES})",
+                    message=f"@property '{name}' is {line_count} lines (max {max_lines})",
                     suggestion=f"Consider converting to a regular method: def get_{name}(self)",
                     context=f"@property with {line_count} lines - properties should be simple getters"
                 ))

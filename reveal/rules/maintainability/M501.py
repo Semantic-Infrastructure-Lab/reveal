@@ -2,7 +2,7 @@ import logging
 import re
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 from reveal.utils.lines import split_lines
 
 logger = logging.getLogger(__name__)
@@ -33,6 +33,8 @@ class M501(BaseRule):
     severity = Severity.LOW
     file_patterns = ['*']  # Universal: all file types
     version = "1.0.0"
+    # A marker on a line that holds one of these texts, in any case, is not reported.
+    settings = {'ignore_patterns': RuleSetting('list', [])}
 
     def check(self,
               file_path: str,
@@ -62,13 +64,7 @@ class M501(BaseRule):
         #   rules:
         #     M501:
         #       ignore_patterns: ["remove in v", "intentional"]
-        ignore_patterns = self.get_threshold("ignore_patterns", []) or []
-        if not isinstance(ignore_patterns, list) or not all(isinstance(p, str) for p in ignore_patterns):
-            # a string would be iterated per character, a number would raise: the user's
-            # setting cannot be applied, so the file is not scanned with a wrong one
-            return self.unavailable(
-                f"rules.M501.ignore_patterns must be a list of strings, got {ignore_patterns!r}",
-                file_path)
+        ignore_patterns = self.get_threshold('ignore_patterns')
 
         for lineno, line in enumerate(split_lines(content), start=1):
             m = _MARKER_RE.search(line)

@@ -502,7 +502,7 @@ sample.java: ✅ No issues found
 ```
 Checks: 1 run, 0 skipped, 0 failed, 1 unavailable
   L001 ran on 1 file, not applicable to 2: target does not match
-  M501 unavailable on 3 files: rules.M501.ignore_patterns must be a list of strings, got 'not-a-list'
+  N007 unavailable on 1 file: certificate certs/site.pem is not a parsable PEM certificate
 ```
 A file that didn't parse cleanly reports `⚠️  file did not parse cleanly — results may be incomplete or incorrect` and `check` exits 3 (exit codes: 0 no issues, 1 issues, 2 usage error, 3 incomplete; `--exit-zero` for CI — see the per-command table under Troubleshooting).
 
@@ -3582,7 +3582,7 @@ class MyClass:
 ```
 
 **B003: @property with complex body**
-Properties should be simple getters. Threshold: 15 lines (configurable via `.reveal.yaml`).
+Properties should be simple getters. Threshold: 8 lines (`rules: {B003: {max_lines: 15}}` in `.reveal.yaml`).
 ```python
 # ❌ Bad - 20-line property with logic
 @property
@@ -3731,7 +3731,7 @@ def process():
 **E501: Line too long**
 - Line exceeds maximum length (default: 100 characters; URLs are ignored by default)
 - Applies to all file types (`*`)
-- Configure in `.reveal.yaml`: `rules: {E501: {max_length: 120, ignore_urls: true}}` — `reveal help://rules/E501` describes the rule but does not print the threshold
+- Configure in `.reveal.yaml`: `rules: {E501: {max_length: 120, ignore_urls: true}}` (`reveal help://rules/E501` shows the settings)
 
 ---
 
@@ -3743,7 +3743,7 @@ def process():
 
 **D002: Similar code (structural similarity)**
 - Similar but not identical code
-- **Disabled by default** (high false positive rate) — enable explicitly with `--select D002`
+- **Disabled by default** (high false positive rate) — run it with `--select D002`, or set `rules: {D002: {enabled: true}}` in `.reveal.yaml`
 - Use D001 for reliable duplicate detection
 
 **D005: Cross-file literal cluster**
@@ -3825,11 +3825,12 @@ def _lazy_import_heavy():
 
 **L002: Broken external link** *(opt-in — disabled by default)*
 - An `http://` or `https://` URL returns a non-2xx response
-- **Disabled by default** — network I/O is slow and flaky in CI. Run it with `--select L002`, or name its full code in `.reveal.yaml`
-  (a prefix such as `L` does not turn it on there; `select` runs only what it names):
+- **Disabled by default** — network I/O is slow and flaky in CI. Run it with `--select L002`, or turn it on beside the other rules in `.reveal.yaml`
+  (a prefix such as `L` in `rules.select` does not):
   ```yaml
   rules:
-    select: [L, L002]
+    L002:
+      enabled: true
   ```
 - Timeout: 5 seconds per request
 
@@ -3844,7 +3845,7 @@ def _lazy_import_heavy():
 **L005: Low cross-reference density**
 - A Markdown file has fewer than 2 outgoing links to other docs
 - Signals isolated documentation that hasn't been linked into the broader knowledge graph
-- Threshold configurable via `.reveal.yaml` `rules.L005.min_cross_refs`
+- Threshold: `rules: {L005: {min_cross_refs: 1}}` in `.reveal.yaml`
 
 ---
 
@@ -3883,29 +3884,28 @@ def _lazy_import_heavy():
     M501:
       ignore_patterns: ["remove in v", "intentional"]
   ```
-- `ignore_patterns` must be a list of strings; any other value is reported as an `unavailable` rule outcome (the file is not scanned) rather than applied wrongly
+- `ignore_patterns` must be a list of texts; any other value exits 2 naming the file and key
 
 ---
 
 ### Frontmatter (F)
 
-*Applies to `.md` / `.markdown` files only.*
+*Applies to `.md` / `.markdown` files only, and only with `--validate-schema NAME` (`reveal FILE.md --validate-schema hugo`).*
 
 **F001: Missing front matter**
 - File has no YAML front matter block (`---` … `---`)
-- Only fires when a front matter schema is configured in `.reveal.yaml`
 
 **F002: Empty front matter**
 - File has a front matter block (`---\n---`) with no fields inside
 
 **F003: Required field missing**
-- A field listed in `.reveal.yaml` `frontmatter.required_fields` is absent from the document's front matter
+- A field in the schema's `required_fields` is absent from the document's front matter
 
 **F004: Field type mismatch**
 - A front matter field is present but has the wrong type (e.g., `date:` is a string instead of a date)
 
 **F005: Custom validation failed**
-- A custom validator defined in `.reveal.yaml` rejected the field value
+- One of the schema's validation rules rejected the field value
 
 ---
 
@@ -4141,7 +4141,7 @@ server {
 
 **R913: Too many arguments**
 - Function has too many parameters — consider a config object or dataclass
-- Use `reveal help://rules/R913` for the threshold
+- Threshold: more than 5 (`rules: {R913: {max_args: 7}}` in `.reveal.yaml`)
 
 ---
 

@@ -182,7 +182,7 @@ def simple():
         score = structure['functions'][0]['complexity']
         rule = C901()
         # Patch get_threshold to return 10 (default)
-        rule.get_threshold = lambda key, default: 10
+        rule.get_threshold = lambda key, default=None: 10
         detections = rule.check('test.py', structure, content)
 
         self.assertEqual(score, 13)

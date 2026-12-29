@@ -181,7 +181,8 @@ warning instead: the code may be one of theirs.) `--select` on the command line 
 selection, which is then not read.
 
 The rules that are off by default, `D002` and `L002` (which makes network requests), run from a config only when
-`select` names the full code: `select: [L, L002]`. On the command line `--select L` includes them.
+the rule's own `enabled` is true (below) or `select` names the full code: `select: [L, L002]`. On the command line
+`--select L` includes them.
 
 #### Rule-Specific Settings
 
@@ -191,11 +192,44 @@ rules:
     threshold: 15  # Complexity threshold (default: 10)
 
   C905:
-    MAX_DEPTH: 5  # Max nesting depth (default: 4)
+    max_depth: 5  # Max nesting depth (default: 4)
 
   E501:
     max_length: 120  # Max line length (default: 100)
+
+  B001:
+    severity: medium  # low, medium, high or critical
+
+  D002:
+    enabled: true  # Off by default
 ```
+
+Every rule takes these two:
+
+| Setting | Effect |
+|---|---|
+| `enabled` | `false` turns the rule off. `true` turns on one that is off by default, beside all the others. `rules.disable`, and a `rules.select` that does not name the rule, win over `true` |
+| `severity` | the severity of every finding of the rule, so also whether it makes `check` exit 1 |
+
+These rules have settings of their own:
+
+| Rule | Setting | Default | Meaning |
+|---|---|---|---|
+| `B003` | `max_lines` | 8 | longest property getter, in lines |
+| `C901` | `threshold` | 10 | highest complexity |
+| `C905` | `max_depth` | 4 | deepest nesting |
+| `E501` | `max_length` | 100 | longest line |
+| `E501` | `ignore_urls` | `true` | skip lines with a URL, `# noqa` or `# type:` |
+| `E501` | `skip_categories` | `[data, doc]` | kinds of file not checked (`code`, `config`, `data`, `doc`) |
+| `L005` | `min_cross_refs` | 2 | fewest links to other Markdown files |
+| `M501` | `ignore_patterns` | `[]` | texts, in any case, that excuse a marker on their line |
+| `R913` | `max_args` | 5 | most arguments |
+
+`reveal help://rules/CODE` shows a rule's settings, those of a rule of your own included. Numbers are whole and not
+negative. A value of the wrong type or out of range exits 2 naming the file and the key, on any answer that runs the
+rule; so does a rule set to anything but its settings (`E501: false`: use `disable`). A name the rule does not have is
+ignored with one warning. `check --select` replaces the configured selection, `enabled` included, and reads the
+settings of the selected rules only.
 
 ### Ignore Patterns
 
@@ -668,7 +702,7 @@ overrides:
 root: true
 
 rules:
-  # Every category (D002 and L002, off by default, would need naming in full)
+  # Every category (D002 and L002 are off by default: name them in full to add them)
   select: [B, C, D, E, I, L, M, N, R, S, U, V]
 
   # Lower thresholds
@@ -676,7 +710,7 @@ rules:
     threshold: 8  # Strict complexity
 
   C905:
-    MAX_DEPTH: 3  # Strict nesting
+    max_depth: 3  # Strict nesting
 
   E501:
     max_length: 100  # Enforce line length

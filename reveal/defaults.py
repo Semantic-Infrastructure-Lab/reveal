@@ -7,7 +7,7 @@ override them are listed once, in ``reveal/utils/env_settings.py``.
 Usage:
     from reveal.defaults import RuleDefaults
 
-    threshold = self.get_threshold('threshold', RuleDefaults.CYCLOMATIC_COMPLEXITY)
+    settings = {'threshold': RuleSetting('integer', RuleDefaults.CYCLOMATIC_COMPLEXITY, minimum=0)}
 """
 
 import re

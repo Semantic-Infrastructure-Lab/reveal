@@ -6,7 +6,7 @@ Detects functions with excessive parameter counts that hurt readability and test
 import ast
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin
 
 
@@ -21,8 +21,9 @@ class R913(BaseRule, ASTParsingMixin):
     file_patterns = ['.py']
     version = "1.0.0"
 
-    # Threshold for "too many" (configurable in future)
+    # Threshold for "too many"
     MAX_ARGS = 5
+    settings = {'max_args': RuleSetting('integer', MAX_ARGS, minimum=0, was='MAX_ARGS')}
 
     @staticmethod
     def _get_def_line(content: str, node) -> str:
@@ -51,6 +52,7 @@ class R913(BaseRule, ASTParsingMixin):
         tree, detections = self._parse_python_or_skip(content, file_path)
         if tree is None:
             return detections
+        max_args = self.get_threshold('max_args')
 
         # Walk the AST looking for function definitions
         for node in self._ast_walk(tree):
@@ -68,11 +70,11 @@ class R913(BaseRule, ASTParsingMixin):
                 # Don't count *args or **kwargs as violations
                 # (they're often used to reduce argument lists)
 
-                if total_args > self.MAX_ARGS:
+                if total_args > max_args:
                     arg_names = [a.arg for a in args.args] + [a.arg for a in args.kwonlyargs]
                     context = self._get_def_line(content, node)
                     suggestion = (
-                        f"Reduce to {self.MAX_ARGS} or fewer arguments. "
+                        f"Reduce to {max_args} or fewer arguments. "
                         f"Consider: 1) Using a config object/dataclass, "
                         f"2) Breaking function into smaller pieces, "
                         f"3) Using **kwargs for optional params"
@@ -81,7 +83,7 @@ class R913(BaseRule, ASTParsingMixin):
                     detections.append(self.create_detection(
                         file_path=file_path,
                         line=node.lineno,
-                        message=f"{self.message} ({total_args} > {self.MAX_ARGS}): {node.name}()",
+                        message=f"{self.message} ({total_args} > {max_args}): {node.name}()",
                         column=node.col_offset + 1,
                         suggestion=suggestion,
                         context=context

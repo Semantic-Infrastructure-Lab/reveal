@@ -5,7 +5,7 @@ in `category` (e.g. "Z") instead of a `RulePrefix` member when the rule code's
 prefix isn't one of the ten known ones (B/C/D/E/F/I/M/N/S/V) — see its
 docstring. Several consumers of `rule_class.category` assumed it was always
 either falsy or a `RulePrefix` enum and called `.value` on it unconditionally,
-crashing `reveal --rules` (rules.describe.rule_row) and
+crashing `reveal --rules` (rules.coverage.rule_row) and
 `reveal --explain <code>` (handle_explain_rule) for the *entire* rule listing
 the moment one such rule was discovered — not just failing to describe the
 one odd rule.
@@ -15,7 +15,7 @@ import pytest
 from unittest.mock import patch
 
 from reveal.rules import RuleRegistry, BaseRule, Severity
-from reveal.rules.describe import rule_row
+from reveal.rules.coverage import rule_row
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component

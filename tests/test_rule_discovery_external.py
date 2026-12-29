@@ -22,7 +22,7 @@ import pytest
 
 from reveal.rules import RuleRegistry
 from reveal.rules.base import Severity, RulePrefix
-from reveal.rules.describe import rule_row
+from reveal.rules.coverage import rule_row
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component

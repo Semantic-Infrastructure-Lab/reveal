@@ -28,7 +28,7 @@ Design (BACK-466 part 1):
   analyzer's structural conformance tier), so they claim their format.
 """
 
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Set, Type
 
 from ..capabilities import (
     CONFORMANCE_TIER1_VERIFIED,
@@ -36,6 +36,9 @@ from ..capabilities import (
     get_capability_for_extension,
 )
 from ..registry import get_markdown_extensions
+
+if TYPE_CHECKING:
+    from .base import BaseRule
 
 
 def _tier1_languages() -> Set[str]:
@@ -183,3 +186,21 @@ def unscoped_rule_categories(
             if lang not in coverage[cat]:
                 gaps.append({"language": lang, "category": cat})
     return gaps
+
+
+def rule_row(rule: Type['BaseRule']) -> Dict[str, Any]:
+    """The rule class *rule* as a row of the rule listing."""
+    category = rule.category
+    return {
+        'code': rule.code,
+        'message': rule.message,
+        # A plain string for a prefix outside RulePrefix (cli/scaffold/rule.py:_get_category_value).
+        'category': category if isinstance(category, str) else (category.value if category else 'unknown'),
+        'severity': rule.severity.value,
+        'file_patterns': rule.file_patterns,
+        'uri_patterns': rule.uri_patterns,
+        'version': rule.version,
+        'enabled': rule.enabled,
+        'internal': rule.internal,
+        'verified_languages': derive_verified_languages(rule),
+    }

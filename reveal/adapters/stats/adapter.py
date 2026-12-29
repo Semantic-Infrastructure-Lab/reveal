@@ -520,10 +520,11 @@ class MetricsAdapter(ResourceAdapter):
         # Metrics reads the rule settings (check-issue counts, hotspot thresholds): one that cannot be used fails the
         # request before analysis (COMMAND_MODEL "Configuration failures", BACK-2677), not per file as lost evidence.
         from ...config import RevealConfig
-        from ...rules import RuleRegistry
+        from ...rules import RuleRegistry, RuleScope
         config = RevealConfig.get(self.path)
         config.require('rules', 'overrides')
         RuleRegistry.require_known_rules(config)
+        RuleRegistry.require_usable_settings(config, set(RuleRegistry.codes_in_scope(RuleScope.FILE)))
         self.query_params = params
         filter_query, self.result_control = parse_result_control(self._control_query())
         self.view = _VIEW.read(self.query_params)  # the binder already checked it against VIEWS

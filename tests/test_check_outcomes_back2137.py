@@ -21,7 +21,14 @@ from worker_patches import dies_on
 pytestmark = pytest.mark.component
 
 _CLEAN_PY = "def f():\n    return 1\n"
-_BAD_M501 = "rules:\n  M501:\n    ignore_patterns: not-a-list\n"
+
+
+def _bad_certificate(tmp_path):
+    """N007 reads the certificate a server names: this one is no certificate, so it cannot answer."""
+    (tmp_path / "site.pem").write_text("not a certificate\n", encoding="utf-8")
+    (tmp_path / "nginx.conf").write_text(
+        "server {\n    listen 443 ssl;\n    ssl_stapling on;\n"
+        f"    ssl_certificate {(tmp_path / 'site.pem').as_posix()};\n}}\n", encoding="utf-8")
 
 
 def _mixed_tree(tmp_path, py=1):
@@ -66,17 +73,16 @@ class TestDirectoryCoverage:
         assert _rule(payload, "L001")["files"]["skipped"] == 1, "JSON keeps every rule"
 
     def test_unavailable_rule_prints_in_the_default_text(self, tmp_path):
-        """M501 cannot apply its setting, so its 'no findings' is not a pass."""
-        _mixed_tree(tmp_path)
-        (tmp_path / ".reveal.yaml").write_text(_BAD_M501, encoding="utf-8")
+        """N007 cannot read the certificate, so its 'no findings' is not a pass."""
+        _bad_certificate(_mixed_tree(tmp_path))
         result = _run_reveal_direct("check", str(tmp_path))
         assert result.returncode == 3, "a rule that could not run leaves the check incomplete (BACK-3200)"
-        assert "M501 unavailable" in result.stdout
+        assert "N007 unavailable" in result.stdout
         _, payload = _json(tmp_path)
-        m501 = _rule(payload, "M501")
-        assert m501["status"] == "unavailable"
-        assert m501["files"]["unavailable"] == payload["summary"]["files_checked"]
-        assert "ignore_patterns" in m501["reason"]
+        n007 = _rule(payload, "N007")
+        assert n007["status"] == "unavailable"
+        assert n007["files"]["unavailable"] == 1
+        assert "not a parsable PEM certificate" in n007["reason"]
         assert payload["coverage"]["unavailable"] >= 1
         assert payload["summary"]["exit_code"] == 3
 
@@ -113,10 +119,10 @@ class TestPooledCoverage:
 
     def test_pooled_unavailable_survives_the_pool(self, tmp_path, monkeypatch):
         _mixed_tree(tmp_path, py=5)
-        (tmp_path / ".reveal.yaml").write_text(_BAD_M501, encoding="utf-8")
+        _bad_certificate(tmp_path)
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "2")
         _, payload = _json(tmp_path)
-        assert _rule(payload, "M501")["files"]["unavailable"] >= 5
+        assert _rule(payload, "N007")["files"]["unavailable"] == 1
 
     def test_a_lost_worker_file_is_not_counted_as_run(self, tmp_path, monkeypatch, patch_workers):
         _mixed_tree(tmp_path, py=5)

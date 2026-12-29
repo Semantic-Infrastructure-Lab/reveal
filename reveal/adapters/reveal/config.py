@@ -14,13 +14,15 @@ if TYPE_CHECKING:
 
 def _invalid_values(config: 'RevealConfig') -> List[Tuple[str, str, str]]:
     """(file or variable, top-level key, what is wrong): the values that failed the schema, then the rule selections
-    that name no rule (unless a rule of the project's own may be missing: then they are no failure)."""
+    that name no rule (unless a rule of the project's own may be missing: then they are no failure), then the rule
+    settings no rule can use."""
     from ...rules import RuleRegistry
     found = [(source, key, entry['message']) for source, key, entry in config.invalid_values]
     unknown = RuleRegistry.unknown_rules(config)
     if unknown and not RuleRegistry.rules_not_loaded(config):
         found += [(named.source, named.key.partition('.')[0] or 'rules', problem) for named, problem in unknown]
-    return found
+    return found + [(named.source, named.key.partition('.')[0], problem)
+                    for named, problem in RuleRegistry.unusable_settings(config)]
 
 
 def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:

@@ -641,7 +641,7 @@ class TestM501TodoFixme(unittest.TestCase):
         """Lines matching ignore_patterns are skipped."""
         rule = M501()
         # Patch get_threshold to return an ignore pattern
-        rule.get_threshold = lambda key, default: (
+        rule.get_threshold = lambda key, default=None: (
             ["remove in v"] if key == "ignore_patterns" else default
         )
         content = "# TODO: remove in v2.0\n# TODO: actual problem\n"

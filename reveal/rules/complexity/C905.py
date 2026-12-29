@@ -7,7 +7,7 @@ Deep nesting indicates complex control flow that's hard to reason about.
 import logging
 from typing import List, Dict, Any, Optional
 
-from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base import BaseRule, Detection, RulePrefix, RuleSetting, Severity, RuleScope
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,7 @@ class C905(BaseRule):
 
     # Depth threshold (standard recommendation)
     MAX_DEPTH = 4
+    settings = {'max_depth': RuleSetting('integer', MAX_DEPTH, minimum=0, was='MAX_DEPTH')}
 
     def check(self,
              file_path: str,
@@ -49,6 +50,7 @@ class C905(BaseRule):
 
         # Get functions from structure
         functions = structure.get('functions', [])
+        max_depth = self.get_threshold('max_depth')
 
         for func in functions:
             depth = func.get('depth', 0)
@@ -58,17 +60,17 @@ class C905(BaseRule):
                 continue
 
             # Check if depth exceeds threshold
-            if depth > self.MAX_DEPTH:
+            if depth > max_depth:
                 line = func.get('line', 0)
                 func_name = func.get('name', '<unknown>')
 
                 detections.append(self.create_detection(
                     file_path=file_path,
                     line=line,
-                    message=f"{self.message}: {func_name} (depth: {depth}, max: {self.MAX_DEPTH})",
+                    message=f"{self.message}: {func_name} (depth: {depth}, max: {max_depth})",
                     column=1,
                     suggestion=(
-                        f"Reduce nesting depth from {depth} to {self.MAX_DEPTH} or less. "
+                        f"Reduce nesting depth from {depth} to {max_depth} or less. "
                         f"Strategies: 1) Use early returns/guard clauses, "
                         f"2) Extract nested blocks into helper functions, "
                         f"3) Use lookup tables instead of nested if/else, "

@@ -132,10 +132,13 @@ OBSERVED = {
     'rules.enabled': (CHECK, {'rules': {'enabled': True}}, {'rules': {'enabled': False}}),
     'rules.disable': (CHECK, {'rules': {'disable': []}}, {'rules': {'disable': ['B001']}}),
     'rules.select': (CHECK, {'rules': {'select': []}}, {'rules': {'select': ['E501']}}),
+    # What each rule's block may hold is the rule's declaration: tests/test_rule_settings_back3259.py.
+    'rules.*': (CHECK, {'rules': {'B001': {}}}, {'rules': {'B001': {'enabled': False}}}),
     'overrides[].files': (CHECK, _override({'disable': ['B001']}, 'b.py'), _override({'disable': ['B001']})),
     'overrides[].rules.enabled': (CHECK, _override({'enabled': True}), _override({'enabled': False})),
     'overrides[].rules.disable': (CHECK, _override({'disable': []}), _override({'disable': ['B001']})),
     'overrides[].rules.select': (CHECK, _override({'select': []}), _override({'select': ['E501']})),
+    'overrides[].rules.*': (CHECK, _override({'B001': {}}), _override({'B001': {'enabled': False}})),
     'architecture.layers[].name': (VIOLATIONS, _layers(), _layers(name='base')),
     'architecture.layers[].paths': (VIOLATIONS, _layers(), _layers(paths=['checks'])),
     'architecture.layers[].allow_imports': (VIOLATIONS, _layers(deny_imports=[]),
