@@ -42,6 +42,12 @@ def _values(op: Any, value: Any) -> List[Any]:
     return list(value or ()) if op == 'in' else [value]
 
 
+def _check_commit_prefix(field: str, value: str, help_topic: str) -> None:
+    if len(value) < MIN_COMMIT_PREFIX and not is_range(value):
+        raise ValueError(f"filter on {field!r}: {field} takes a commit id or the first {MIN_COMMIT_PREFIX} or more characters "
+                         f"of one, and {value!r} is shorter. See: reveal help://{help_topic}")
+
+
 def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic: str) -> None:
     """Raise ValueError (the adapter reports it as exit 2) when ``field op value`` can never match: a value of another
     kind on a number or date field, or an ordering of any field by what has no order. ``~=``, ``!~`` and a wildcard read
@@ -49,9 +55,8 @@ def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic
     typed = kind in (NUMBER, DATE)
     if op in _TEXT_OPS | _PRESENCE_OPS or op in _EQUALITY_OPS and '*' in str(value):
         return
-    if kind == COMMIT_ID and op in _EQUALITY_OPS and not is_range(str(value)) and len(str(value)) < MIN_COMMIT_PREFIX:
-        raise ValueError(f"filter on {field!r}: {field} takes a commit id or the first {MIN_COMMIT_PREFIX} or more characters "
-                         f"of one, and {str(value)!r} is shorter. See: reveal help://{help_topic}")
+    if kind == COMMIT_ID and op in _EQUALITY_OPS:
+        _check_commit_prefix(field, str(value), help_topic)
     if not (typed or op in _ORDERING_OPS):
         return
     comparable, ordered = _COMPARABLE[kind]

@@ -12,7 +12,6 @@
  "threshold": 21,
  "watch": {
   "reveal/adapters/ast/call_graph.py::build_class_attribute_aliases": 16,
-  "reveal/adapters/ast/filtering.py::matches_filters": 19,
   "reveal/adapters/ast/nav_narrow.py::_handle_if": 16,
   "reveal/adapters/ast/nav_narrow.py::_walk_alternatives": 16,
   "reveal/adapters/ast/nav_reveal_type.py::render_type_evidence": 18,
