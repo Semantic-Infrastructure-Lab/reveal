@@ -19,12 +19,14 @@ no number, as ``>=`` and ``<=`` do not, and a text equals itself though it holds
 import json
 from datetime import datetime
 from pathlib import PureWindowsPath
+from typing import get_type_hints
 
 import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters.git import params as git_params
 from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
+from reveal.reveal_types import ASTElement
 from reveal.utils import query_eval
 from reveal.utils.filter_values import DATE
 from reveal.utils.query_parser import parse_where_filters
@@ -394,7 +396,8 @@ def test_a_parent_path_and_an_ellipsis_are_text_not_a_range(answer, noun):
 @pytest.mark.parametrize('noun', with_field('flag'))
 def test_a_bool_has_no_order(answer, noun):
     field = NOUNS[noun]['flag']
-    assert answer(noun, f'{field}>0') == answer(noun, f'{field}<=1') == answer(noun, f'{field}=0..1') == []
+    assert answer(noun, f'{field}>0') == answer(noun, f'{field}<=1') == []
+    assert answer(noun, f'{field}=0..1') == (2 if noun == 'ast' else [])  # ast knows the field is a bool, which no range holds
 
 
 @pytest.mark.parametrize('bound', ['m', '25&status=active', '2026-13', ''])
@@ -708,6 +711,52 @@ def test_a_number_field_still_refuses_what_is_no_number_and_an_order_by_null(ans
     assert answer('ast', f'complexity{term}') == 2
     if '|' not in term:
         assert answer('metrics', f'complexity{term}') == 2
+
+
+BOOL_FIELDS = sorted({'has_annotations', *(name for name, held in get_type_hints(ASTElement).items() if held is bool)})  # ast alone declares any
+
+
+@pytest.fixture
+def flagged(tmp_path):
+    """``flagged(term)``: the elements of an ast answer that meet the term, or the error text of a refused one."""
+    argv, _ = _ast(tmp_path)
+
+    def ask(term):
+        result = run(*argv, '--where', term, '--format', 'json')
+        if result.returncode == 2:
+            return result.stderr
+        assert result.returncode == 0, result.stderr
+        return [row['name'] for row in json.loads(result.stdout)['results']]
+    return ask
+
+
+@pytest.mark.parametrize('term', ['=maybe', '==maybe', '!=maybe', '=2', '!=2', '=', '!=', '=true|maybe', '!=true|maybe', '=maybe,no',
+                                  '=on', '!=nul', '=0..1', '!=0..1', '=maybe..x'])
+@pytest.mark.parametrize('field', BOOL_FIELDS)
+def test_a_bool_field_refuses_a_value_that_is_no_true_or_false_word(flagged, field, term):
+    """``has_annotations!=maybe`` listed every element and ``=maybe`` none, exit 0 (ruled 2026-12-28, BACK-3519)."""
+    refused = flagged(field + term)
+    assert isinstance(refused, str) and f"'{field}'" in refused
+    assert all(word in refused for word in ('true', 'yes', '1', 'false', 'no', '0')) and "'true'" not in refused  # what it takes
+
+
+@pytest.mark.parametrize('term', ['=true', '=TRUE', '!=yes', '=1', '=false', '!=No', '=0', '=true|false', '!=yes,no', '=null', '!=null',
+                                  '==NULL', '=null|true', '~=maybe', '!~maybe', '=may*', '!=may*', '>0', '<=1'])
+@pytest.mark.parametrize('field', BOOL_FIELDS)
+def test_a_bool_field_takes_its_words_null_and_every_text_operator(flagged, field, term):
+    assert isinstance(flagged(field + term), list)
+
+
+@pytest.mark.parametrize('field', BOOL_FIELDS)
+def test_a_bool_field_equal_to_null_is_absent(flagged, field):
+    assert flagged(f'{field}=null') == flagged(f'!{field}') and flagged(f'{field}!=null') == flagged(field)
+
+
+@pytest.mark.parametrize('field', BOOL_FIELDS)
+def test_the_answer_repeats_a_bool_as_a_bool(tmp_path, field):
+    argv, _ = _ast(tmp_path)
+    result = run(*argv, '--where', f'{field}=yes', '--format', 'json')
+    assert json.loads(result.stdout)['query'] == {field: {'op': '==', 'value': True}} and _unknown_fields(result) == []
 
 
 DECLARED_DATES = [('git', field) for field, kind in git_params._FIELD_KINDS.items() if kind == DATE]  # no other noun declares one
