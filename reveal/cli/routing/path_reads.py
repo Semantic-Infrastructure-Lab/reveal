@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Union
+from typing import Any, Callable, Dict, Iterable, Optional, Union
 
 from ...registry import get_markdown_extensions, language_extensions
 from ..defaults import _option_names, _parser_defaults
@@ -296,15 +296,23 @@ def unread_option(target: PathTarget, args, word: str, answer: Optional[str] = N
     """The refusal of the first option the command line gave that *target* does not read, or None. A given option is
     one whose value is not the parser's default. *word* is the target as a shell word, *answer* what to call it when
     its view's name does not."""
-    defaults = _parser_defaults()
-    for dest in dict.fromkeys((*PATH_READERS, *_option_names())):
+    return first_unread(dict.fromkeys((*PATH_READERS, *_option_names())), reader_of, target, args, word,
+                        answer or VIEW_NAMES[target.view], _parser_defaults(), _option_names())
+
+
+def first_unread(dests: Iterable[str], reader_of: Callable[[str], Reader], target: PathTarget, args, word: str, answer: str,
+                 defaults: Dict[str, Any], names: Dict[str, str]) -> Optional[str]:
+    """The one judge behind every table of readers: a path read's here, a command's in ``command_reads``. The refusal of the
+    first of *dests* that *args* gives (*defaults*: the parser's) and *target* does not read, or None. *names*: each
+    option's spelling."""
+    for dest in dests:
         value = getattr(args, dest, None)
         if value is None or value == defaults.get(dest):
             continue
         reader = reader_of(dest)
         if not reader.where(target, args):
-            flag = typed_spelling(dest, _option_names().get(dest, '--' + dest.replace('_', '-')))
-            return f'{flag} is not read by {answer or VIEW_NAMES[target.view]}: {reader.instead(target, word)}'
+            flag = typed_spelling(dest, names.get(dest, '--' + dest.replace('_', '-')))
+            return f'{flag} is not read by {answer}: {reader.instead(target, word)}'
     return None
 
 
