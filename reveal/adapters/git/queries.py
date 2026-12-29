@@ -34,10 +34,10 @@ def _date_bound(text: str) -> str:
 def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
     """A commit's ``date`` against a where term. The date is formatted text (``2026-01-01 15:30:00 -0800``), so a bound,
     an equality or a range compares by period (``time_window.meets_period``), never as a number (BACK-1192). ``!=`` is
-    not ``=``, and a regex or a wildcard reads the text."""
+    not ``=``; a regex or a wildcard reads the text, and ``null`` is no date (BACK-3514)."""
     if operator == '!=':
         return not compare_commit_date(commit_date, '..' if is_range(target) else '=', target)
-    if operator in ('~=', '!~') or '*' in target:
+    if operator in ('~=', '!~') or '*' in target or target.lower() == 'null':
         return compare_values(commit_date, operator, target)
     clock = commit_clock(commit_date)
     return meets_period(operator, target, lambda bound: period_order(clock, _date_bound(bound)))

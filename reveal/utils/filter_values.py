@@ -28,6 +28,7 @@ def _is_number(value: Any) -> bool:
 # What a noun declares a field to hold: a kind whose every value has that form ('number', 'date'), 'text', 'commit id', or
 # 'any' where only the data tells (json, front matter).
 NUMBER, DATE, TEXT, COMMIT_ID, ANY = 'number', 'date', 'text', 'commit id', 'any'
+_TYPED = frozenset({NUMBER, DATE})  # the kinds that refuse a value of another kind
 MIN_COMMIT_PREFIX = 4  # git's own minimum for an abbreviated id
 # kind -> (whether a value can be compared, what an ordering takes)
 _COMPARABLE: Dict[str, Tuple[Callable[[Any], bool], str]] = {
@@ -37,11 +38,11 @@ _COMPARABLE: Dict[str, Tuple[Callable[[Any], bool], str]] = {
 
 def _values(op: Any, value: Any, kind: str) -> List[Any]:
     """The values of one condition that are compared: a range's two ends, each alternative, or the value. ``F=null`` and
-    ``F!=null`` compare none on a number field: they ask which rows have the field (BACK-3514)."""
+    ``F!=null`` compare none on a number or date field: they ask which rows have the field (BACK-3514)."""
     if op == '..' or op in _EQUALITY_OPS and is_range(str(value)):
         return [end.strip() for end in str(value).split('..', 1) if end.strip()]
     values = list(value or ()) if op == 'in' else [value]
-    if kind == NUMBER and op not in _ORDERING_OPS:
+    if kind in _TYPED and op not in _ORDERING_OPS:
         return [part for part in values if str(part).lower() != 'null']
     return values
 
@@ -55,8 +56,8 @@ def _check_commit_prefix(field: str, value: str, help_topic: str) -> None:
 def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic: str) -> None:
     """Raise ValueError (the adapter reports it as exit 2) when ``field op value`` can never match: a value of another
     kind on a number or date field, or an ordering of any field by what has no order. ``~=``, ``!~`` and a wildcard read
-    the field's text, so they take any value, and a presence term has none. ``null`` is a value of every number field."""
-    typed = kind in (NUMBER, DATE)
+    the field's text, so they take any value, and a presence term has none. ``null`` is a value of every field."""
+    typed = kind in _TYPED
     if op in _TEXT_OPS | _PRESENCE_OPS or op in _EQUALITY_OPS and '*' in str(value):
         return
     if kind == COMMIT_ID and op in _EQUALITY_OPS:
