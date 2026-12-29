@@ -488,9 +488,9 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 **Alternatives** (ast only): `kind=class|function` and `name=main,init` match any of the values, and `!=` leaves out all of
 them. On every other noun `|` and `,` are ordinary characters of the value. Every ast field takes alternatives, separated by
 `|`, or by `,` where the value has no `|`. A separator inside closed brackets belongs to the value, so
-`return_type=Dict[str, int]` is one type and `return_type=Dict[str, int]|bool` is two. A type written with a bar is found as
-it is written, beside its alternatives: `return_type=str | None` lists the functions that return `str | None`, `str` or
-`None`. For the union only, use a regex: `return_type~=^str \| None$`.
+`return_type=Dict[str, int]` is one type and `return_type=Dict[str, int]|bool` is two. On `return_type` and `param_type` a bar
+with a space on each side belongs to the type too: `return_type=str | None` lists the functions that return exactly that, and
+`return_type=str|None` those that return `str` or `None` (or the type written `str|None`).
 
 ---
 

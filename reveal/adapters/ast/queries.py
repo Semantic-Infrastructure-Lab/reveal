@@ -18,6 +18,8 @@ NUMERIC_FILTER_KEYS = frozenset({'lines', 'line_count', 'complexity', 'depth', '
 BOOLEAN_FILTER_KEYS = frozenset({'has_annotations', 'method', 'trait_impl', 'is_test_callback'})
 # The spelling the where field takes, where the engine's key differs (BACK-2943).
 _FIELD_SPELLINGS = {'depth': 'nesting_depth'}
+# Filter keys whose element value is a type as the source writes it, in which `` | `` is a union (ruling W1, BACK-3515).
+TYPE_FILTER_KEYS = frozenset({'param_type', 'return_type'})
 
 
 # The key of a condition with alternatives that holds the term as it was typed; the answer's echo leaves it out.
@@ -27,7 +29,7 @@ WHOLE_TERM = 'whole'
 def validate_filter_values(query: Dict[str, Any]) -> None:
     """Reject a filter value that can never match (``utils.filter_values``, BACK-2531)."""
     for key, condition in condition_pairs(query):
-        condition = positive_condition(condition)  # lines!=2|3 takes what lines=2|3 takes
+        condition = positive_condition(key, condition)  # lines!=2|3 takes what lines=2|3 takes
         check_filter_value(_FIELD_SPELLINGS.get(key, key), condition['op'], condition['value'],
                            kind=NUMBER if key in NUMERIC_FILTER_KEYS else TEXT, help_topic='ast')
 
@@ -63,14 +65,18 @@ def _echoed_condition(condition: Dict[str, Any], read: bool) -> Dict[str, Any]:
 # A bracket or a separator. ``<`` opens only before what a type can start with (not in ``operator<`` or ``<<``), and the
 # ``>`` of ``->`` and ``=>`` closes nothing.
 _BRACKET_OR_SEPARATOR = re.compile(r"""[(\[{|,)\]}]|<(?=[\w\s'"&*(\[?:])|(?<![-=])>""")
+_UNION_BAR = re.compile(r'(?<=\s)\|(?=\s)')
 
 
-def _separators(value: str) -> List[Tuple[int, str]]:
-    """Where *value* has a ``|`` or ``,`` outside brackets: the ones in ``Dict[str, int]`` are part of the type (BACK-3515).
-    A value whose brackets are not closed is no such type, and each of its separators counts."""
+def _separators(value: str, is_type: bool) -> List[Tuple[int, str]]:
+    """Where *value* has a ``|`` or ``,`` outside brackets: the ones in ``Dict[str, int]`` are part of the type, and where
+    the value *is_type*, so is a bar with a space on each side (``str | None``; BACK-3515). A value whose brackets are not
+    closed is no such type, and each of its other separators counts."""
     outside, every, depth = [], [], 0
     for found in _BRACKET_OR_SEPARATOR.finditer(value):
         mark = found.group()
+        if is_type and _UNION_BAR.match(value, found.start()):
+            continue
         if mark in '|,':
             every.append((found.start(), mark))
             if not depth:
@@ -82,26 +88,26 @@ def _separators(value: str) -> List[Tuple[int, str]]:
     return every if depth else outside
 
 
-def _split_alternatives(value: str) -> List[str]:
+def _split_alternatives(value: str, is_type: bool) -> List[str]:
     """The alternatives of ``class|function`` or ``main,init`` (at the bars where it has both), or *value* alone."""
     if '|' not in value and ',' not in value:  # a negated term is split for each element
         return [value]
-    separators = _separators(value)
+    separators = _separators(value, is_type)
     separator = '|' if any(mark == '|' for _, mark in separators) else ','
     cuts = [at for at, mark in separators if mark == separator]
     return [value[start:end].strip() for start, end in zip([0, *(at + 1 for at in cuts)], [*cuts, len(value)])]
 
 
-def _condition(op: str, value: Any) -> Dict[str, Any]:
+def field_condition(key: str, op: str, value: Any) -> Dict[str, Any]:
     """The filter condition of one parsed ``key op value``."""
     if op == '=' and isinstance(value, str) and value.startswith('='):
         # ``complexity==5``: the shared parser reads '=' and leaves '=5' as the value, which
         # matched nothing; '==' is equality, as it reads (BACK-2531).
         value = value[1:]
-    alternatives = _split_alternatives(str(value)) if op in ('=', '*') else []
+    alternatives = _split_alternatives(str(value), key in TYPE_FILTER_KEYS) if op in ('=', '*') else []
     if len(alternatives) > 1:
         # OR logic for any field: type=class|function, name=*run*|*process*. The whole term is one more alternative, since
-        # a type may be written with a bar: return_type=str | None (BACK-3515).
+        # a type may be written with a bar and no spaces: return_type=int|str (BACK-3515).
         return {'op': 'in' if op == '=' else 'glob', 'value': alternatives, WHOLE_TERM: value}
     if op == '*':
         return {'op': 'glob', 'value': value}
@@ -115,13 +121,13 @@ def _condition(op: str, value: Any) -> Dict[str, Any]:
     return {'op': op, 'value': value}
 
 
-def positive_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
-    """The condition that ``!=`` or ``!~`` negates (``=`` with its alternatives, wildcard or range, or ``~=``); any other
+def positive_condition(key: str, condition: Dict[str, Any]) -> Dict[str, Any]:
+    """The condition on *key* that ``!=`` or ``!~`` negates (``=`` with its alternatives, wildcard or range, or ``~=``); any other
     condition is returned as it is."""
     op, value = condition['op'], condition['value']
     if op == '!~':
         return {'op': '~=', 'value': value}
-    return _condition('*' if '*' in str(value) else '=', value) if op == '!=' else condition
+    return field_condition(key, '*' if '*' in str(value) else '=', value) if op == '!=' else condition
 
 
 def parse_query(terms) -> Dict[str, Any]:
@@ -140,7 +146,7 @@ def parse_query(terms) -> Dict[str, Any]:
     """
     by_key: Dict[str, List[Dict[str, Any]]] = {}
     for qf in parse_where_filters(terms):
-        by_key.setdefault(qf.field, []).append(_condition(qf.op, qf.value))
+        by_key.setdefault(qf.field, []).append(field_condition(qf.field, qf.op, qf.value))
     return {
         key: conditions[0] if len(conditions) == 1 else {'op': ALL_OP, 'value': conditions}
         for key, conditions in by_key.items()

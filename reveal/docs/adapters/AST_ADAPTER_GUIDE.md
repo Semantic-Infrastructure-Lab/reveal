@@ -316,8 +316,11 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 - **Numeric parameters** (`lines`, `complexity`): Support all comparison operators
 - **String parameters** (`name`, `decorator`): Support wildcards, regex, negation
 - **Every field**: Supports OR logic for several values (`kind=class|function`). A `|` or `,` inside brackets is part of the
-  value (`return_type=Dict[str, int]`), and `return_type=str | None` lists the functions that return `str | None`, `str` or
-  `None`; `return_type~=^str \| None$` lists the first only
+  value (`return_type=Dict[str, int]`)
+- **A union** (`return_type`, `param_type`): a bar with a space on each side is part of the type, so `return_type=str | None`
+  lists the functions that return exactly that, and `return_type=str|None` those that return `str` or `None`. Of a
+  parameter's type only the first name and its brackets are read: `x: str | None` is held as `str`, which `param_type=str`
+  finds and `param_type=str | None` does not
 - **All parameters**: Combine with AND logic by repeating `--where`
 
 ---

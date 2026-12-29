@@ -141,7 +141,7 @@ def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:
     hold for exactly the elements that ``=`` and ``~=`` leave out, whatever the key reads (BACK-3225)."""
     for key, condition in condition_pairs(query):
         negated = condition['op'] in NEGATIONS
-        if _meets(element, key, positive_condition(condition)) == negated:
+        if _meets(element, key, positive_condition(key, condition)) == negated:
             return False
     return True
 
@@ -273,7 +273,7 @@ def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, Dict[str, Any]]]:
     """``(negated, condition)`` for each value *query* compares ``kind`` with, one per alternative and as it is compared:
     ``kind!=class|functoin`` gives ``classes`` and ``functoin``, both negated. A presence term and ``null`` name no kind."""
     for key, condition in condition_pairs(query):
-        positive = positive_condition(condition)
+        positive = positive_condition(key, condition)
         op, value = positive['op'], positive['value']
         if key != 'type' or op in ('?', '!'):
             continue
@@ -286,7 +286,7 @@ def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, Dict[str, Any]]]:
 def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
     """Whether *value* meets *condition*, by the one operator table of ``--where`` (``compare_values``). ``in`` and
     ``glob`` may hold a list, the alternatives of ``kind=class|function`` and ``name=*run*|*process*``, which only ast
-    has: one of them must match, or the whole term, which is a type as it is written in ``return_type=str | None``."""
+    has: one of them must match, or the whole term, which is a type as it is written in ``return_type=int|str``."""
     op, target = condition['op'], condition['value']
     if op in ('in', 'glob'):
         op = '='

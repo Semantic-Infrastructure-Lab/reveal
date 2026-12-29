@@ -218,15 +218,15 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'param_type': {
         'type': 'string',
-        'description': 'Find functions where any parameter has a given type annotation. Parses the signature string; glob patterns supported. Bare type name matches generics too (Dict* matches Dict[str, Any]).',
+        'description': 'Find functions where any parameter has a given type annotation. Parses the signature string; glob patterns supported. Bare type name matches generics too (Dict* matches Dict[str, Any]). A bar with a space on each side is part of the type, as in return_type, but x: str | None is held as str.',
         'operators': ['==', '!=', 'glob', '~=', '!~'],
         'examples': ['param_type=dict', 'param_type=Dict*', 'param_type=Dict[str, int]']
     },
     'return_type': {
         'type': 'string',
-        'description': 'Find functions with a given return type annotation. Parses the -> TYPE suffix of the signature. Glob patterns supported.',
+        'description': 'Find functions with a given return type annotation. Parses the -> TYPE suffix of the signature. Glob patterns supported. A bar with a space on each side is part of the type (return_type=str | None is that union); without spaces it separates alternatives (return_type=str|None).',
         'operators': ['==', '!=', 'glob', '~=', '!~'],
-        'examples': ['return_type=bool', 'return_type=None', 'return_type=List*', 'return_type=Dict[str, int]']
+        'examples': ['return_type=bool', 'return_type=None', 'return_type=List*', 'return_type=Dict[str, int]', 'return_type=str | None']
     },
     'nesting_depth': {
         'type': 'integer',
