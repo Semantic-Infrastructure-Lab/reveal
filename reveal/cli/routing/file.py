@@ -222,9 +222,18 @@ def _answer_query(path: Path, args: 'Namespace', answer_consumer=None) -> None:
              'sort': (sort, '--sort'), 'limit': (getattr(args, 'limit', None), '--limit')}
     given = {name: pair for name, pair in given.items() if pair[0] is not None}
     target = to_posix(path)
-    with _labelled(f'reveal {target}'):  # what an error line names; *spelled* names the option that carried a value
+    from ...rendering.adapters.ast import files_asked_as
+    # What an error line names; *spelled* names the option that carried a value.
+    with _labelled(f'reveal {target}'), files_asked_as(_files_option(args, extensions)):
         _run_declared('ast', args, target, {name: value for name, (value, _) in given.items()}, 'typed',
                       answer_consumer=answer_consumer, spelled={name: flag for name, (_, flag) in given.items()})
+
+
+def _files_option(args: 'Namespace', extensions: Optional[list]) -> Optional[str]:
+    """The option that chose the query's files, as typed: --ext, else --type LANGUAGE; None when it takes every file."""
+    if not extensions:
+        return None
+    return f'--ext {args.ext}' if getattr(args, 'ext', None) else f'--type {args.type}'
 
 
 def _query_extensions(args: 'Namespace') -> Optional[list]:

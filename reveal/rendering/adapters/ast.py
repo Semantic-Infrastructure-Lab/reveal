@@ -4,8 +4,10 @@
 import re
 import shlex
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, Iterator, List, Optional, Tuple, cast
 
 from reveal.reveal_types import ASTElement
 from reveal.utils import print_json_result
@@ -29,6 +31,27 @@ _TAUGHT_FILTER_KEYS = sorted((_KNOWN_FILTER_KEYS - {'type', 'calls', 'callee_of'
 # Caveats true of every answer they appear on (any complexity filter, any row in a below-tier1 language): text prints
 # them as one pointer line, request-specific warnings stay in the warning block (BACK-2599, BACK-2613 Q9).
 _STANDING_RULE_TYPES = frozenset({'complexity_is_unweighted', 'degraded_language_conformance'})
+
+
+_TYPED_FILES: ContextVar[Optional[str]] = ContextVar('ast_typed_files', default=None)
+
+
+@contextmanager
+def files_asked_as(option: Optional[str]) -> Iterator[None]:
+    """While a path read answers its query, the ``file`` term's echo is the option that asked for it (``--ext py``)."""
+    token = _TYPED_FILES.set(option)
+    try:
+        yield
+    finally:
+        _TYPED_FILES.reset(token)
+
+
+def _echoed(query: Dict[str, Any]) -> str:
+    """The ``Filter:`` line's terms."""
+    from ...adapters.ast.params import echo_query
+    option = _TYPED_FILES.get()
+    terms = [option if option and field == 'file' else echo_query({field: condition}) for field, condition in query.items()]
+    return ' AND '.join(terms) or 'none'
 
 
 def _render_meta_warnings(data: Dict[str, Any]) -> None:
@@ -74,8 +97,7 @@ def render_ast_structure(data: Dict[str, Any], output_format: str) -> None:
     # Text/grep format
     raw_query = data.get('query')
     if isinstance(raw_query, dict):
-        from ...adapters.ast.params import echo_query
-        query = echo_query(raw_query)
+        query = _echoed(raw_query)
     else:
         query = raw_query or 'none'
     total_files = data.get('total_files', 0)
