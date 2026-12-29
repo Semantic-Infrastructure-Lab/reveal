@@ -142,15 +142,22 @@ def _note_skipped(message: str, lost: bool = False) -> None:
         record_warning({'type': kind, 'code': kind, 'message': message})
 
 
-def _passed_over(target: str) -> bool:
-    """Whether a path line is left out with a warning: it is gone (a deleted path of ``git diff --name-only``, BACK-1426)
-    or a directory."""
+def _passed_over(target: str, args: 'Namespace') -> bool:
+    """Whether a path line is left out of any list with a warning: it is gone (a deleted path of ``git diff --name-only``,
+    BACK-1426), no regular file, or one reveal does not read (an added image, BACK-3240, BACK-3514)."""
+    from reveal.file_handler import analyzer_class_for
     path = Path(target)
     if not path.exists():
         _note_skipped(f"{target} not found, skipping")
         return True
     if path.is_dir():
         _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
+        return True
+    if not path.is_file():
+        _note_skipped(f"{target} is not a regular file, skipping")
+        return True
+    if os.access(path, os.R_OK) and analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
+        _note_skipped(f"{target} is not a file reveal reads, skipping")  # `check DIR` passes it over too
         return True
     return False
 
@@ -162,21 +169,12 @@ def _unanswered(target: str, args: 'Namespace') -> Optional[bool]:
     An unreadable file is skipped, but unlike a missing one it is required input the answer lacks: the run is
     incomplete (exit 3) without ending the whole list (BACK-1424, BACK-2527).
     """
-    if _passed_over(target):
+    if _passed_over(target, args):
         return False
-    path = Path(target)
-    if not path.is_file():
-        _note_skipped(f"{target} is not a regular file, skipping")
-        return False
-    if not os.access(path, os.R_OK):
+    if not os.access(target, os.R_OK):
         _note_skipped(f"{target} is not readable, skipping", lost=True)
         return True
-    from reveal.file_handler import analyzer_class_for
-    if analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
-        # An added image in `git diff --name-only` must not end the list (BACK-3240); `check DIR` passes it over too.
-        _note_skipped(f"{target} is not a file reveal reads, skipping")
-        return False
-    if _over_limit(path):
+    if _over_limit(Path(target)):
         _note_skipped(f"{target} is over the {FileAnalyzer.MAX_INPUT_SIZE:,}-byte limit, skipping", lost=True)
         return True
     return None
@@ -455,9 +453,10 @@ def _stdin_entry(target: str, run: Callable[[], Optional[int]]) -> dict:
 
 
 def _stdin_path_entry(target: str, args: 'Namespace') -> Optional[dict]:
-    """A path line, as the document answers it: ``reveal PATH``. A missing path or a directory is left out with a
-    warning, as in the text list; an unreadable file is required input the answer lacks (exit 3, BACK-2527)."""
-    if _passed_over(target):
+    """A path line, as the document answers it: ``reveal PATH``. A missing path, a directory or a file reveal does not
+    read is left out with a warning, as in the text list; an unreadable file is required input the answer lacks (exit
+    3, BACK-2527)."""
+    if _passed_over(target, args):
         return None
     if not os.access(target, os.R_OK):
         _note_skipped(f"{target} is not readable, skipping", lost=True)
