@@ -80,7 +80,6 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
             'root': config._config.get('root', False),
             'overrides': config._config.get('overrides', []),
             'architecture': config._config.get('architecture', {}),
-            'adapters': config._config.get('adapters', {}),
         }),
         'sources': {
             'env_vars': redact_secrets(env_vars),

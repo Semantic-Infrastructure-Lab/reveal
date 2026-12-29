@@ -119,7 +119,7 @@ def _toml(table):
     return '\n'.join(lines)
 
 
-# reveal://config shows .reveal.yaml's adapters section and the REVEAL_* variables.
+# reveal://config shows .reveal.yaml's settings and the REVEAL_* variables; `adapters` is none, so no part of it is shown.
 REVEAL_VARIABLES = {'REVEAL_FAKE_TOKEN': canary('REVEAL_FAKE_TOKEN'), 'REVEAL_NOTE': 'visible-variable'}
 REVEAL_YAML = {
     'adapters': {'mysql': {'password': canary('mysql password'), 'host': 'visible-host'}},
@@ -186,12 +186,13 @@ def test_the_section_holding_the_secrets_is_printed(answer, view, form):
     assert [value for value in VIEWS[view][2] if value not in text] == []
 
 
-def test_reveal_config_shows_the_adapters_section_with_its_password_masked(answer):
+def test_reveal_config_shows_the_settings_with_their_secrets_masked(answer):
     config = json.loads(answer('reveal config', 'json'))['active_config']
-    shown = config['adapters']['mysql']
-    assert shown['host'] == 'visible-host' and shown['password'].endswith('***')
+    shown = config['rules']['X001']
+    assert shown['threshold'] == 77123 and shown['token'].endswith('***')
     text = json.dumps(config)
-    assert [value for value in ('77123', 'visible-glob/**', 'visible-layer', 'visible/auth', 'visible-ignored') if value not in text] == []
+    assert [value for value in ('visible-glob/**', 'visible-layer', 'visible/auth', 'visible-ignored') if value not in text] == []
+    assert 'visible-host' not in text, 'adapters is no setting (BACK-3514)'
 
 
 def test_an_account_mapping_keeps_who_and_hides_its_token():
