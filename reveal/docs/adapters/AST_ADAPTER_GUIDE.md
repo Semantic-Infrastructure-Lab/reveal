@@ -307,15 +307,17 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 | `calls` | string | Retired (exits 2): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
 | `callee_of` | string | Retired (exits 2): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
 | `callers` | integer | Number of inbound callers in the same file (length of `called_by`). For project-wide counts use `reveal calls '<path>' --callers NAME`. High values find high-coupling functions | `callers>5`, `callers>3&complexity>10`, `callers==0` |
-| `param_type` | string | Find functions where any parameter has a given type annotation (parses the signature string; glob supported; bare type name matches generics too) | `param_type=dict`, `param_type=Dict*`, `param_type=Optional*` |
-| `return_type` | string | Find functions with a given return type annotation (parses the `-> TYPE` suffix; glob supported) | `return_type=bool`, `return_type=List*` |
+| `param_type` | string | Find functions where any parameter has a given type annotation (parses the signature string; glob supported; bare type name matches generics too; written as in the source) | `param_type=dict`, `param_type=Dict*`, `param_type=Dict[str, int]` |
+| `return_type` | string | Find functions with a given return type annotation (parses the `-> TYPE` suffix; glob supported; written as in the source) | `return_type=bool`, `return_type=List*`, `return_type=Dict[str, int]` |
 | `has_annotations` | boolean | Filter by presence of type annotations — `has_annotations=false` finds fully unannotated functions | `has_annotations=false`, `has_annotations=true` |
 
 **Parameter capabilities:**
 
 - **Numeric parameters** (`lines`, `complexity`): Support all comparison operators
 - **String parameters** (`name`, `decorator`): Support wildcards, regex, negation
-- **Every field**: Supports OR logic for several values (`kind=class|function`)
+- **Every field**: Supports OR logic for several values (`kind=class|function`). A `|` or `,` inside brackets is part of the
+  value (`return_type=Dict[str, int]`), and `return_type=str | None` lists the functions that return `str | None`, `str` or
+  `None`; `return_type~=^str \| None$` lists the first only
 - **All parameters**: Combine with AND logic by repeating `--where`
 
 ---

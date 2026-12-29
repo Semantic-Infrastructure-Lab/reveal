@@ -1,5 +1,6 @@
 """Query parsing and formatting for AST adapter."""
 
+import re
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 from ...utils.filter_values import NUMBER, TEXT, check_filter_value
 from ...utils.query_parser import coerce_value, is_range, parse_where_filters
@@ -17,6 +18,10 @@ NUMERIC_FILTER_KEYS = frozenset({'lines', 'line_count', 'complexity', 'depth', '
 BOOLEAN_FILTER_KEYS = frozenset({'has_annotations', 'method', 'trait_impl', 'is_test_callback'})
 # The spelling the where field takes, where the engine's key differs (BACK-2943).
 _FIELD_SPELLINGS = {'depth': 'nesting_depth'}
+
+
+# The key of a condition with alternatives that holds the term as it was typed; the answer's echo leaves it out.
+WHOLE_TERM = 'whole'
 
 
 def validate_filter_values(query: Dict[str, Any]) -> None:
@@ -40,24 +45,49 @@ def condition_pairs(query: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]
 def echoed_query(query: Dict[str, Any]) -> Dict[str, Any]:
     """*query* with each value as the answer echoes it: a number or a bool on a field that holds one (``lines>50`` is
     50), the typed text on any other (``name=yes`` is ``yes``). The filter itself compares the typed text (BACK-3250)."""
-    return {key: _echoed_condition(condition) if key in NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS else condition
+    return {key: _echoed_condition(condition, key in NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS)
             for key, condition in query.items()}
 
 
-def _echoed_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
-    """*condition* with its value as the number or bool its text spells."""
+def _echoed_condition(condition: Dict[str, Any], read: bool) -> Dict[str, Any]:
+    """*condition* as it is echoed, its value *read* as the number or bool its text spells or left as the text."""
     op, value = condition['op'], condition['value']
     if op == ALL_OP:
-        return {'op': op, 'value': [_echoed_condition(part) for part in value]}
-    if op in ('~=', '!~') or not isinstance(value, str):
-        return condition
+        return {'op': op, 'value': [_echoed_condition(part, read) for part in value]}
+    if op in ('~=', '!~') or not isinstance(value, str) or not read:
+        return {'op': op, 'value': value}
     # 0 and 1 are numbers here, not the bools coerce_value makes of them (BACK-2273)
     return {'op': op, 'value': int(value) if value in ('0', '1') else coerce_value(value)}
 
 
-def _split_alternatives(value: Any) -> List[str]:
-    separator = '|' if '|' in str(value) else ','
-    return [t.strip() for t in str(value).split(separator)]
+# A bracket or a separator. ``<`` opens only before what a type can start with (not in ``operator<`` or ``<<``), and the
+# ``>`` of ``->`` and ``=>`` closes nothing.
+_BRACKET_OR_SEPARATOR = re.compile(r"""[(\[{|,)\]}]|<(?=[\w\s'"&*(\[?:])|(?<![-=])>""")
+
+
+def _separators(value: str) -> List[Tuple[int, str]]:
+    """Where *value* has a ``|`` or ``,`` outside brackets: the ones in ``Dict[str, int]`` are part of the type (BACK-3515).
+    A value whose brackets are not closed is no such type, and each of its separators counts."""
+    outside, every, depth = [], [], 0
+    for found in _BRACKET_OR_SEPARATOR.finditer(value):
+        mark = found.group()
+        if mark in '|,':
+            every.append((found.start(), mark))
+            if not depth:
+                outside.append(every[-1])
+        elif mark in '([{<':
+            depth += 1
+        elif depth:
+            depth -= 1
+    return every if depth else outside
+
+
+def _split_alternatives(value: str) -> List[str]:
+    """The alternatives of ``class|function`` or ``main,init`` (at the bars where it has both), or *value* alone."""
+    separators = _separators(value)
+    separator = '|' if any(mark == '|' for _, mark in separators) else ','
+    cuts = [at for at, mark in separators if mark == separator]
+    return [value[start:end].strip() for start, end in zip([0, *(at + 1 for at in cuts)], [*cuts, len(value)])]
 
 
 def _condition(op: str, value: Any) -> Dict[str, Any]:
@@ -66,13 +96,13 @@ def _condition(op: str, value: Any) -> Dict[str, Any]:
         # ``complexity==5``: the shared parser reads '=' and leaves '=5' as the value, which
         # matched nothing; '==' is equality, as it reads (BACK-2531).
         value = value[1:]
-    has_alternatives = '|' in str(value) or ',' in str(value)
-    if op == '=' and has_alternatives:
-        # OR logic for any field: type=class|function, name=main|init
-        return {'op': 'in', 'value': _split_alternatives(value)}
+    alternatives = _split_alternatives(str(value)) if op in ('=', '*') else []
+    if len(alternatives) > 1:
+        # OR logic for any field: type=class|function, name=*run*|*process*. The whole term is one more alternative, since
+        # a type may be written with a bar: return_type=str | None (BACK-3515).
+        return {'op': 'in' if op == '=' else 'glob', 'value': alternatives, WHOLE_TERM: value}
     if op == '*':
-        # Wildcard becomes glob; name=*run*|*process* matches any pattern
-        return {'op': 'glob', 'value': _split_alternatives(value) if has_alternatives else value}
+        return {'op': 'glob', 'value': value}
     if op == '=':
         # The unified parser leaves "lines=10..100" as op '=' with value '10..100'
         if isinstance(value, str) and is_range(value):

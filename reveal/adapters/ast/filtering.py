@@ -5,7 +5,8 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
 from ...utils.query_eval import NEGATIONS, compare_values, matches_wildcard, presence_matches
-from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition_pairs, positive_condition
+from .queries import (ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, WHOLE_TERM, condition_pairs,
+                      positive_condition)
 
 
 
@@ -285,13 +286,14 @@ def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, Dict[str, Any]]]:
 def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
     """Whether *value* meets *condition*, by the one operator table of ``--where`` (``compare_values``). ``in`` and
     ``glob`` may hold a list, the alternatives of ``kind=class|function`` and ``name=*run*|*process*``, which only ast
-    has: one of them must match."""
+    has: one of them must match, or the whole term, which is a type as it is written in ``return_type=str | None``."""
     op, target = condition['op'], condition['value']
     if op in ('in', 'glob'):
         op = '='
     # names in code are case-sensitive
     return any(compare_values(value, op, wanted, case_sensitive=True)
-               for wanted in (target if isinstance(target, list) else [target]))
+               for wanted in (*(target if isinstance(target, list) else [target]),
+                              *([condition[WHOLE_TERM]] if WHOLE_TERM in condition else [])))
 
 
 def _has_annotations(signature: str) -> bool:

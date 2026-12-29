@@ -220,13 +220,13 @@ _SCHEMA_QUERY_PARAMS = {
         'type': 'string',
         'description': 'Find functions where any parameter has a given type annotation. Parses the signature string; glob patterns supported. Bare type name matches generics too (Dict* matches Dict[str, Any]).',
         'operators': ['==', '!=', 'glob', '~=', '!~'],
-        'examples': ['param_type=dict', 'param_type=Dict*', 'param_type=Optional*']
+        'examples': ['param_type=dict', 'param_type=Dict*', 'param_type=Dict[str, int]']
     },
     'return_type': {
         'type': 'string',
         'description': 'Find functions with a given return type annotation. Parses the -> TYPE suffix of the signature. Glob patterns supported.',
         'operators': ['==', '!=', 'glob', '~=', '!~'],
-        'examples': ['return_type=bool', 'return_type=None', 'return_type=List*', 'return_type=Dict*']
+        'examples': ['return_type=bool', 'return_type=None', 'return_type=List*', 'return_type=Dict[str, int]']
     },
     'nesting_depth': {
         'type': 'integer',
