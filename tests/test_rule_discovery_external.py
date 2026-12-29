@@ -22,6 +22,7 @@ import pytest
 
 from reveal.rules import RuleRegistry
 from reveal.rules.base import Severity, RulePrefix
+from reveal.rules.describe import rule_row
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
@@ -158,7 +159,7 @@ def test_unknown_severity_degrades_instead_of_crashing(clean_registry, tmp_path)
     rule = clean_registry.get_rule("Q004")
     assert rule.severity is Severity.MEDIUM
     # The whole listing must still render.
-    assert clean_registry._rule_to_dict(rule)["severity"] == "medium"
+    assert rule_row(rule)["severity"] == "medium"
 
 
 def test_known_string_category_is_normalized(clean_registry, tmp_path):
@@ -184,7 +185,7 @@ def test_unknown_string_category_is_left_alone(clean_registry, tmp_path):
 
     rule = clean_registry.get_rule("Z999")
     assert rule.category == "Z"
-    assert clean_registry._rule_to_dict(rule)["category"] == "Z"
+    assert rule_row(rule)["category"] == "Z"
 
 
 # --------------------------------------------------------------------------- #

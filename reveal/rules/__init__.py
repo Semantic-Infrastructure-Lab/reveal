@@ -727,41 +727,6 @@ class RuleRegistry:
 
         return False
 
-    @staticmethod
-    def _rule_to_dict(rule_class: Type[BaseRule]) -> Dict[str, Any]:
-        """
-        Convert a rule class to a metadata dictionary.
-
-        Args:
-            rule_class: Rule class to convert
-
-        Returns:
-            Dictionary with rule metadata
-        """
-        category = rule_class.category
-        if not category:
-            category_value = 'unknown'
-        elif isinstance(category, str):
-            # Rules scaffolded with a prefix outside the known RulePrefix set
-            # (see cli/scaffold/rule.py:_get_category_value) store a plain
-            # string here instead of a RulePrefix member.
-            category_value = category
-        else:
-            category_value = category.value
-        from .coverage import derive_verified_languages
-        return {
-            'code': rule_class.code,
-            'message': rule_class.message,
-            'category': category_value,
-            'severity': rule_class.severity.value,
-            'file_patterns': rule_class.file_patterns,
-            'uri_patterns': rule_class.uri_patterns,
-            'version': rule_class.version,
-            'enabled': rule_class.enabled,
-            'internal': rule_class.internal,
-            'verified_languages': derive_verified_languages(rule_class),
-        }
-
     @classmethod
     def list_rules(
         cls,
@@ -803,7 +768,8 @@ class RuleRegistry:
             rules = [r for r in rules if not r.internal]
 
         sorted_rules = sorted(rules, key=lambda r: r.code)
-        return [cls._rule_to_dict(rule_class) for rule_class in sorted_rules]
+        from .describe import rule_row
+        return [rule_row(rule_class) for rule_class in sorted_rules]
 
     _ALLOWED_RULE_CONFIG_KEYS = frozenset({
         'enabled', 'severity', 'threshold', 'message', 'description',

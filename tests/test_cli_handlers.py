@@ -218,7 +218,7 @@ class TestHandleListSchemas(unittest.TestCase):
 class TestRuleMetadataIntegrity(unittest.TestCase):
     """Tests for rule metadata serialization.
 
-    These tests ensure _rule_to_dict() handles all edge cases:
+    These tests ensure rule_row() handles all edge cases:
     - None values
     - Empty lists
     - String patterns
