@@ -3164,9 +3164,10 @@ def probe_help_one_spelling(noun):
     parser, specs = create_declared_parser(noun), _adapter(noun).PARAM_SPECS
     usage, text = parser.format_usage(), parser.format_help()
     cases = []
+    removed = {flag for spec in specs if spec.cli and spec.removed for flag in spec.cli.flags}  # refused on every answer (BACK-3503)
     for action in parser._actions:
         longs = [option for option in action.option_strings if option.startswith('--')]
-        legacy = [option for option in longs if _retired_stage(_noted_key(noun, option, specs))]
+        legacy = [option for option in longs if option in removed or _retired_stage(_noted_key(noun, option, specs))]
         # An argument all of whose long flags retire takes its short spellings along (-v is --verbose).
         spelled = action.option_strings if longs and legacy == longs else legacy
         for option in spelled:
@@ -3176,7 +3177,8 @@ def probe_help_one_spelling(noun):
             cases.append(Case(f'{option} still parses', parser._option_string_actions.get(option) is action,
                               f'{option} is no longer an option of `reveal {noun}`'))
     for spec in specs:  # the positive control: what the rule keeps
-        own = [flag for flag in (spec.cli.flags if spec.cli else ()) if not _retired_stage(_noted_key(noun, flag, specs))]
+        own = [flag for flag in (spec.cli.flags if spec.cli else ())
+               if flag not in removed and not _retired_stage(_noted_key(noun, flag, specs))]
         if own:
             cases.append(Case(f'{own[0]} listed', _listed_in(text, own[0]), f'`reveal {noun} -h` hides {own[0]}'))
     return cases
