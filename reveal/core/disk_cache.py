@@ -41,11 +41,11 @@ import logging
 import os
 import pickle
 import shutil
-import tempfile
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..utils.atomic_write import replacing
 from ..utils.env_settings import env_on, env_text
 from ..version import __version__
 
@@ -196,19 +196,8 @@ def put(namespace: str, key: str, value: Any, max_entries: Optional[int] = None)
         if new_build:
             _prune_builds(ns_dir.parent)
         target = _entry_path(namespace, key)
-        # Atomic write: temp file in the same dir + os.replace.
-        fd, tmp_name = tempfile.mkstemp(dir=str(ns_dir), suffix=".tmp")
-        try:
-            with os.fdopen(fd, "wb") as fh:
-                pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
-            os.replace(tmp_name, str(target))
-        except Exception:  # boundary-ok: broad-except -- cleans up the temp file on any failure mid-write and re-raises; nothing is swallowed
-            # Clean up the temp file on any failure mid-write.
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
-            raise
+        with replacing(target) as fh:
+            pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
         cap = max_entries if max_entries is not None else _MAX_ENTRIES_PER_NAMESPACE
         if _prune_due(ns_dir, cap):
             _record_count(ns_dir, _prune(ns_dir, cap))
