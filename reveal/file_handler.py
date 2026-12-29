@@ -658,13 +658,16 @@ def _handle_file(path: str, element: Optional[str], show_meta: bool, output_form
 
     if show_meta:
         _refuse_meta_beside(request)
+        config.require_hints(output_format)
         show_metadata(analyzer, output_format, config=config)
         return
 
     if args and _dispatch_special_flags(analyzer, path, output_format, args, config):
         return
 
-    if request is not None and not element:
+    if request is None:  # an element view prints no hints
+        config.require_hints(output_format)
+    elif not element:
         element = _whole_file_element(analyzer, request)
 
     if element:

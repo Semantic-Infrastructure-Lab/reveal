@@ -658,6 +658,8 @@ def run_pattern_detection(
         written: a required output failure, exit 3 (BACK-1939), disclosed on stderr here.
     """
     from .rules import CoverageTally, RuleRegistry
+    if config is not None:
+        config.require_hints(output_format)
 
     # Parse select/ignore options
     select = args.select.split(',') if args.select else None

@@ -1212,6 +1212,7 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
     cli_overrides = _build_cli_overrides(args)
     from reveal.config import RevealConfig
     config = RevealConfig.get(start_path=directory, cli_overrides=cli_overrides if cli_overrides else None)
+    config.require_hints(getattr(args, 'format', 'text'))
 
     # Collect files to check
     respect_gitignore = getattr(args, 'respect_gitignore', True) is not False

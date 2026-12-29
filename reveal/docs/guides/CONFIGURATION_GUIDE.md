@@ -257,7 +257,9 @@ display:
 ```
 
 **Note:** Breadcrumbs are hidden when output is piped, unless a config sets `display.breadcrumbs`
-explicitly (an explicit `true` keeps them on in pipes).
+explicitly (an explicit `true` keeps them on in pipes). A value that is not `true` or `false`, here or in
+`REVEAL_BREADCRUMBS`, exits 2 before anything is printed, on the text answers that end in hints (a file read,
+an element read, `check`).
 
 ### Update Check
 

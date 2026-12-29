@@ -31,7 +31,6 @@ from dataclasses import dataclass, replace
 import functools
 import hashlib
 from contextvars import ContextVar
-from .utils.path_utils import failure_of
 
 from .utils.path_utils import TestLayout, resolve_project_root, failure_of, to_posix
 from .errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError, TestLayoutConfigError
@@ -1046,24 +1045,7 @@ class RevealConfig:
 
     @classmethod
     def _load_from_env(cls) -> Dict[str, Any]:
-        """Load configuration from environment variables (the ones in ``_ENV_LAYER``).
-
-        Supported environment variables:
-        - REVEAL_RULES_DISABLE: Comma-separated list of rules to disable
-        - REVEAL_RULES_SELECT: Comma-separated list of rules/categories to select
-        - REVEAL_IGNORE: Comma-separated glob patterns to ignore
-        - REVEAL_C901_THRESHOLD: Complexity threshold for C901 rule
-        - REVEAL_E501_MAX_LENGTH: Max line length for E501 rule
-        - REVEAL_BREADCRUMBS: Enable/disable breadcrumbs (1/true/yes/on, 0/false/no/off)
-
-        Examples:
-            export REVEAL_RULES_DISABLE="E501,D001"
-            export REVEAL_RULES_SELECT="B,S"
-            export REVEAL_IGNORE="*.min.js,vendor/**"
-            export REVEAL_C901_THRESHOLD=20
-            export REVEAL_E501_MAX_LENGTH=120
-            export REVEAL_BREADCRUMBS=0
-        """
+        """The config the environment gives: the set variables of ``_ENV_LAYER``, each at its row's ``config_key``."""
         config: Dict[str, Any] = {}
         for row in _ENV_LAYER:
             raw = env_text(row.name)
@@ -1228,6 +1210,11 @@ class RevealConfig:
             'rules_user': Path.home() / '.reveal' / 'rules',
             'rules_project': Path.cwd() / '.reveal' / 'rules',
         }
+
+    def require_hints(self, output_format: str) -> None:
+        """Judge the hint setting before an answer that ends in hints (a text one) prints anything (BACK-3265)."""
+        if output_format == 'text':
+            self.require('display')
 
     def is_breadcrumbs_enabled(self) -> bool:
         """Check if breadcrumbs are enabled.
