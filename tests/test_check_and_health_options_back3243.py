@@ -16,7 +16,7 @@ import subprocess
 
 import pytest
 
-from conftest import _run_reveal_in
+from conftest import _run_reveal_in, refused_without_answer
 from option_cells import options, samples, takes_value, verdict
 
 from reveal.cli.invocation import COMMANDS
@@ -144,6 +144,21 @@ def test_an_empty_range_says_nothing_about_the_options(tree):
     """Every CI log of an empty diff said the gate it was given has no effect (O1, N14)."""
     run = _run_reveal_in(tree, 'check', 'sub', '--changed', 'HEAD~1..HEAD', '--fail-on', 'high', '--limit', '5', '--severity', 'low', '--group', 'off')
     assert (run.returncode, run.stderr) == (0, '') and 'No supported files among' in run.stdout
+
+
+GATES = sorted(next(action.choices for spelling, action in options(COMMANDS['check'].load()[0]) if spelling == '--fail-on'))
+REFUSALS = {'an option it does not read': ['a.py', '--exclude', 'x'], 'no such path': ['nope.py'], 'no such profile': ['.', '--profile', 'nope'],
+            'no such range': ['.', '--changed', 'nope'], 'the cost table': ['.', '--profile-rules']}
+
+
+@pytest.mark.parametrize('form', ['text', 'json'])
+@pytest.mark.parametrize('gate', GATES)
+@pytest.mark.parametrize('why', sorted(REFUSALS))
+def test_a_refused_check_exits_2_whatever_gate_it_was_given(tree, why, gate, form):
+    """``--fail-on low``, ``medium`` and ``high`` ended every refusal in a traceback, exit 1: findings, to a CI job."""
+    run = _run_reveal_in(tree, 'check', *REFUSALS[why], '--fail-on', gate, '--format', form)
+    assert (run.returncode, 'Traceback' in run.stderr) == (2, False), run.stderr[-300:]
+    assert run.stderr.startswith('Error (reveal check): ') and refused_without_answer(run, form)
 
 
 @pytest.mark.parametrize('command,words', [('check', ['a.py', '--severity', 'high']), ('health', ['ok.conf', '--summary'])], ids=str)
