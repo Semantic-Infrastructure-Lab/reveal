@@ -7,11 +7,13 @@ child exit codes do not establish this: a child exiting 2 may carry a real domai
 may have crashed.
 """
 import json
+import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
+from conftest import _run_reveal_in
 from reveal.cli.commands import health
 from reveal.cli.commands.health import HEALTH_VERDICTS, HealthResult, _uri_health_result
 
@@ -151,6 +153,20 @@ def test_overall_code_comes_from_verdicts(results, fail_on, expected):
 def test_one_target_raising_is_failed_and_does_not_end_the_others():
     code = _run([_finding(1), RuntimeError('x')])
     assert code == 3
+
+
+@pytest.mark.cli
+def test_a_row_holds_only_what_a_health_check_establishes(tmp_path):
+    """``scan_budget`` was null in every row once health scanned no files; a key that never says anything is not frozen
+    at 1.0 (BACK-3523). Every route a target takes builds the same row."""
+    (tmp_path / 'ok.conf').write_text('server { listen 80; server_name x.com; }\n', encoding='utf-8')
+    db = tmp_path / 'app.db'
+    sqlite3.connect(db).close()
+    run = _run_reveal_in(tmp_path, 'health', 'ok.conf', 'gone.conf', 'sqlite://app.db', '--format', 'json')
+    rows = json.loads(run.stdout)['results']
+    assert [row['target'] for row in rows] == ['ok.conf', 'gone.conf', 'sqlite://app.db']
+    for row in rows:
+        assert set(row) == {'target', 'exit_code', 'summary', 'outcome', 'verdict', 'severity'}, row
 
 
 def test_json_overall_exit_is_the_process_code_and_rows_carry_verdicts():
