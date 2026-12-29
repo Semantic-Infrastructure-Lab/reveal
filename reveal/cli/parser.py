@@ -15,7 +15,7 @@ from .argparsing import RevealArgumentParser
 from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                            rule_patterns, rule_selection, severity_level)
 from ..utils.env_settings import env_text
-from ..utils.query_binding import ScalarOnceAction, is_legacy_flag_action
+from ..utils.query_binding import is_legacy_flag_action
 from ..utils.query_parser import line_range
 from .routing.declared import (JsonUsageParser, invalid_path_read, invalid_uri_request, path_read_flag_message,
                                uri_flag_message)
@@ -273,18 +273,8 @@ def _build_global_options_parser(*, main_modes: bool = True) -> argparse.Argumen
     Call this function once per consumer (argparse parents= consumes the instance).
     """
     p = RevealArgumentParser(add_help=False)
-    scalar_settings(p)
     _add_global_options(p, main_modes=main_modes)
     return p
-
-
-def scalar_settings(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
-    """Every plain value option of *parser* is a setting: typed twice with different values it is an invalid
-    request naming both, not last-wins (COMMAND_MODEL "Conflicting values", BACK-2654). Repeatable options
-    declare ``append`` and switches ``store_true``, so they are unaffected."""
-    parser.register('action', None, ScalarOnceAction)  # an add_argument with no action names None
-    parser.register('action', 'store', ScalarOnceAction)
-    return parser
 
 
 def _add_positional_arguments(parser: argparse.ArgumentParser, version: str) -> None:
@@ -484,7 +474,7 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
                         help="Text search over file content: each matching line, grouped by enclosing structural element (heading, function, class). Accepts Python re syntax (e.g. 'foo|bar' for alternation, not the BRE '\\|'). Use --ignore-case / -i for case-insensitive search. The text view shows the first 100 hits; --all shows every hit, --max-items N sets the cap. On a directory, --ext limits the file types searched.")
     parser.add_argument('--ignore-case', '-i', dest='ignore_case', action='store_true',
                         help='Case-insensitive match for --grep')
-    parser.add_argument('--sort', type=str, metavar='FIELD', action=ScalarOnceAction,
+    parser.add_argument('--sort', type=str, metavar='FIELD',
                         help='Sort results by field (e.g., modified, size, name, complexity); --sort=-FIELD or --desc '
                              'sorts descending. On a file it lists the elements sorted, as reveal ast FILE --sort does; '
                              '--files sorts a directory\'s files; a noun reads it where help://schemas/<noun> lists it, '
@@ -500,15 +490,15 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
                              '500-per-category outline cap)')
     # Navigation, not Quality checks: that group collapses in --help, which hid the one
     # cap flag shared by URI adapters and --check.
-    parser.add_argument('--limit', type=int, metavar='N', default=None, action=ScalarOnceAction,
+    parser.add_argument('--limit', type=int, metavar='N', default=None,
                         help='Cap the selected answer at N rows where supported (help://schemas/<noun>; 0 is '
                              'uncapped); an answer that does not read it exits 2 naming the answers that do. With '
                              'reveal check --stdin, caps text output at the '
                              'first N files with issues and prints a "+N more files" footer (default 50, '
                              '0 disables; ignored with --format json).')
-    parser.add_argument('--since', type=str, metavar='DATE', action=ScalarOnceAction,
+    parser.add_argument('--since', type=str, metavar='DATE',
                         help='Filter results since date (YYYY-MM-DD, e.g., reveal claude:// --since 2026-02-27)')
-    parser.add_argument('--until', type=str, metavar='DATE', action=ScalarOnceAction,
+    parser.add_argument('--until', type=str, metavar='DATE',
                         help='Filter results until date (YYYY-MM-DD, e.g., reveal claude:// --until 2026-06-18)')
 
 
@@ -794,7 +784,6 @@ def create_argument_parser(
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=build_help_epilog(full=full_help),
     )
-    scalar_settings(parser)
 
     # Positionals and --version go on the parser directly (not in any group)
     _add_positional_arguments(parser, version)
@@ -875,21 +864,15 @@ def create_argument_parser(
 
 
 def check_navigation_args(args) -> None:
-    """Check and parse the navigation arguments (--head, --tail, --range, --limit) and the element views' variable
-    names, raising instead of printing: the one check every reader of the path read runs (the CLI prints it,
-    ``validate_navigation_args``; the Python API raises it, BACK-2325). ``--range`` is stored parsed, as (start, end).
+    """Check and parse the navigation arguments (--head, --tail, --range, --limit), raising instead of printing: the one
+    check every reader of the path read runs (the CLI prints it, ``validate_navigation_args``; the Python API raises it,
+    BACK-2325). ``--range`` is stored parsed, as (start, end).
 
     Raises:
-        NavRequestValidationError: an element view names an empty variable.
         RequestValidationError: two of --head/--tail/--range, a negative count or a malformed range; the message is
             the CLI's text without its ``Error: `` prefix, a malformed range's expected format on its second line.
     """
-    from ..errors import NavRequestValidationError, RequestValidationError
-
-    # Given and empty is not absent: `--varflow ''` used to drop the view and print the element's source.
-    for option in ('varflow', 'keys', 'narrow'):
-        if getattr(args, option, None) == '':
-            raise NavRequestValidationError(f"--{option} takes a variable name; got an empty value.")
+    from ..errors import RequestValidationError
 
     # Check mutual exclusivity
     nav_args = [args.head, args.tail, args.range]
@@ -920,8 +903,7 @@ def check_navigation_args(args) -> None:
 
 
 def validate_navigation_args(args, parser: Optional[argparse.ArgumentParser] = None):
-    """Validate and parse navigation arguments (--head, --tail, --range) and the element views' variable names
-    (``check_navigation_args``), printing the CLI's error.
+    """Validate and parse navigation arguments (--head, --tail, --range; ``check_navigation_args``), printing the CLI's error.
 
     An invalid value is an invalid request: exit 2 (D6), as every other invalid invocation (BACK-2627 E5, E9).
     *parser*: the parser that read *args*; a request that asks for JSON is answered as its usage errors are
@@ -932,13 +914,10 @@ def validate_navigation_args(args, parser: Optional[argparse.ArgumentParser] = N
 
     Raises:
         SystemExit: If validation fails
-        NavRequestValidationError: If an element view names an empty variable
     """
-    from ..errors import NavRequestValidationError, RequestValidationError
+    from ..errors import RequestValidationError
     try:
         check_navigation_args(args)
-    except NavRequestValidationError:
-        raise  # the element view's refusal, answered by its owner
     except RequestValidationError as e:
         answer_in_json = getattr(parser, 'answer_in_json', None)  # the main parser's (JsonUsageParser)
         if answer_in_json is not None:

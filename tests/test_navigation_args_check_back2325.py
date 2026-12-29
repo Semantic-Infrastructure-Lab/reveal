@@ -1,10 +1,10 @@
 """The path read's navigation check, raised (BACK-2325, D21): ``check_navigation_args`` is the one check of --head,
---tail, --range, --limit and the element views' variable names; ``validate_navigation_args`` (the CLI, ``main._prepare``)
+--tail, --range and --limit; ``validate_navigation_args`` (the CLI, ``main._prepare``)
 prints its error and exits 2, and the Python API raises it as a ``RequestValidationError``.
 
 Shared owner: ``cli/parser.py``. Effect on every route and transport: none; the CLI's text and exit are byte-identical
-(each case below pins the exact stderr the CLI printed at d080af4f), and an element view's empty variable still raises
-``NavRequestValidationError`` to its owner.
+(each case below pins the exact stderr the CLI printed at d080af4f). An empty variable of an element view is refused by
+the parser, as every blank value is (BACK-3246, ``tests/test_option_values_back3241.py``).
 """
 import argparse
 
@@ -56,14 +56,6 @@ def test_the_cli_prints_the_same_text_and_exits_2(capsys, given, stderr):
     assert capsys.readouterr() == ('', stderr)
 
 
-@pytest.mark.parametrize('option', ['varflow', 'keys', 'narrow'])
-@pytest.mark.parametrize('check', [check_navigation_args, validate_navigation_args])
-def test_an_empty_view_variable_raises_to_its_owner_on_both(capsys, option, check):
-    with pytest.raises(NavRequestValidationError, match=f'--{option} takes a variable name'):
-        check(_args(**{option: ''}))
-    assert capsys.readouterr() == ('', '')
-
-
 @pytest.mark.parametrize('check', [check_navigation_args, validate_navigation_args])
 def test_a_valid_request_passes_and_the_range_is_stored_parsed(capsys, check):
     # Negative control: a valid request is unchanged by either reader, except the range parsed once.
@@ -96,9 +88,7 @@ def test_the_parser_answers_first_then_the_text_prints(capsys, given, stderr):
     assert capsys.readouterr() == ('', stderr)
 
 
-def test_a_valid_request_or_an_empty_view_variable_never_asks_the_parser(capsys):
+def test_a_valid_request_never_asks_the_parser(capsys):
     parser = _Parser()
     validate_navigation_args(_args(head=2), parser)
-    with pytest.raises(NavRequestValidationError):
-        validate_navigation_args(_args(varflow=''), parser)
     assert parser.answered == [] and capsys.readouterr() == ('', '')

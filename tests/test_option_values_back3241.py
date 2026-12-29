@@ -20,11 +20,13 @@ from reveal.cli.parser import create_argument_parser
 
 pytestmark = [pytest.mark.cli, pytest.mark.expects_refusal]  # a retired option's row may answer first
 
-# (command, option, what is given) -> the ruling it waits for (b06-options O1, section 5). '*' is every command.
+# (command, option, what is given) -> the ruling it waits for (Rn: b06-options O1, section 5). '*' is every command.
 WAITING = {
     ('check', '--select', 'twice'): 'R1', ('check', '--ignore', 'twice'): 'R1', ('health', '--select', 'twice'): 'R1',
     ('main', '--grep', 'space'): 'R5', ('main', '--name', 'space'): 'R5',
     ('*', '--fields', 'empty'): 'R6', ('*', '--fields', 'space'): 'R6',
+    # Not in that list: 0.136 published "an empty --ignore still ignores nothing" (BACK-2886).
+    ('*', '--ignore', 'empty'): 'BACK-2886', ('*', '--ignore', 'space'): 'BACK-2886',
 }
 # What each command is given to read, one request per kind of file the main parser's options are for.
 TARGETS = {'main': [['a.py'], ['r.md'], ['n.conf'], ['.']], 'check': [['check', '.']], 'health': [['health', 'n.conf']]}

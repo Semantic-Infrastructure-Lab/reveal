@@ -190,7 +190,7 @@ descending `--sort` with `--limit N`); use `--sort=-FIELD --limit N` for "top N 
 ## A Setting Given Twice
 
 A setting takes one value. The same value twice is one request; two different values are an invalid request (exit 2)
-naming both, on every noun and for every setting (`--limit`, `--sort`, `--format`, ...):
+naming both, on every noun, `check` and `health`, for every setting (`--limit`, `--sort`, `--format`, `--profile`, ...):
 
 ```bash
 # Different values: exit 2, nothing is guessed
@@ -203,6 +203,9 @@ reveal ast src --where 'complexity>10' --sort=-lines
 
 The retired query key and its flag are one setting too: `reveal 'ast://src?sort=name' --sort complexity` exits 2 the same
 way. Filters such as `--where` and `--match` are not settings: they repeat and combine.
+
+A blank value is no value: `reveal check . --changed "$RANGE"` with RANGE unset exits 2 (`--changed needs a value: --changed RANGE`)
+instead of checking the whole tree, and so do the other options that take text (an empty `--ignore` ignores nothing).
 
 ---
 

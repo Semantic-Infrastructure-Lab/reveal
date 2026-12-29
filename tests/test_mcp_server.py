@@ -194,7 +194,7 @@ class TestRevealNavTool(unittest.TestCase):
         # The CLI's refusal of an empty --varflow (reveal_nav runs its command line, BACK-2627 X13).
         result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'varflow')
         self.assertIn('[reveal error', result)
-        self.assertIn('--varflow takes a variable name', result)
+        self.assertIn('--varflow needs a value', result)
 
     def test_varflow_with_value(self):
         result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'varflow', 'results')
@@ -220,7 +220,7 @@ class TestRevealNavTool(unittest.TestCase):
         # The CLI's refusal of an empty --narrow (reveal_nav runs its command line, BACK-2627 X13).
         result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'narrow')
         self.assertIn('[reveal error', result)
-        self.assertIn('--narrow takes a variable name', result)
+        self.assertIn('--narrow needs a value', result)
 
     def test_narrow_with_value(self):
         result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'narrow', 'results')

@@ -15,6 +15,7 @@ import argparse
 import textwrap
 from pathlib import Path
 from argparse import Namespace
+from ..argparsing import KEEPS_LAST
 from ..routing.declared import CommandUsageParser, hide_retired_flags
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                             rule_patterns, rule_selection, severity_level)
@@ -75,12 +76,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
              'report, and one exit code for the whole list. Takes no PATH.',
     )
     parser.add_argument(
-        '--select', type=rule_selection, metavar='RULES',
+        '--select', type=rule_selection, metavar='RULES', action=KEEPS_LAST,
         help='Select specific rules or categories (e.g., "B,S,T" or "B001,S701"). '
              f'Categories: {category_legend()}',
     )
     parser.add_argument(
-        '--ignore', type=rule_patterns, metavar='RULES',
+        '--ignore', type=rule_patterns, metavar='RULES', action=KEEPS_LAST,
         help='Ignore specific rules or categories (e.g., "E501" or "C")',
     )
     parser.add_argument(

@@ -247,6 +247,11 @@ class _DeclaredParser(JsonUsageParser):
     noun: str = ''
     uri_query: Optional[str] = None  # the URI's query when this parser reads a URI request's flags (BACK-2673)
 
+    def judges_blank(self, action: argparse.Action) -> bool:
+        """Not a declared control nor the walk control, which the binder refuses naming the term or pattern it needs."""
+        from ...utils.query_binding import flag_spellings
+        return super().judges_blank(action) and action.dest not in {'exclude', *(d for spec in self.declarations for d in flag_spellings(spec))}
+
     def error(self, message: str):
         self.stop_tolerant_reread(message)
         flags = [token for token in message.partition(':')[2].split() if token.startswith('-')]
@@ -587,8 +592,7 @@ def create_declared_parser(name: str, *, uri_request: bool = False) -> '_Declare
     """The noun's subcommand parser, generated from its declarations. *uri_request*: the parser that reads a URI request
     of the noun (``declared_uri_request``), whose resource is the URI's path in one positional even where the
     subcommand spells it in several words (``ResourceSpec.parts``: ``reveal diff LEFT RIGHT``)."""
-    from ..parser import (_add_global_options, _add_universal_filter_flags, _add_base_path_option,
-                          add_declared_presentation_options, scalar_settings)
+    from ..parser import _add_global_options, _add_universal_filter_flags, _add_base_path_option, add_declared_presentation_options
     from ..global_flags import add_exclude_argument, add_gitignore_arguments
     from ...utils.query_binding import add_declared_arguments
     adapter = declared_adapter_class(name)
@@ -602,7 +606,6 @@ def create_declared_parser(name: str, *, uri_request: bool = False) -> '_Declare
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.declarations = tuple(adapter.PARAM_SPECS)
     parser.noun = name
-    scalar_settings(parser)
     shared = parser.add_argument_group('Shared options')
     _add_global_options(shared, main_modes=False, compact=True)
     _describe_fail_on(parser, tuple(getattr(adapter, 'FINDINGS_POLICIES', ('none',))))
