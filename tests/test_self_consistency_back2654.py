@@ -33,9 +33,12 @@ shared-control keys on the open-field nouns (``param:NOUN.NAME``: ``markdown://d
 (``invocation.generated_retirements``).
 """
 import asyncio
+import io
 import json
 import re
 import shlex
+import socket
+from pathlib import Path
 
 import pytest
 
@@ -352,6 +355,8 @@ def _target(noun, path):
     if noun == 'env':  # the listing, or one variable: PATH, which every host sets (never HOME or USER, V042)
         return 'PATH' if path else ''
     if noun == 'help':  # the topic as printed; a placeholder (help://[topic], help://<adapter>) is the index
+        for name, topic in (('LANG', 'python'), ('CODE', 'B001'), ('PATH', 'proj/app.py')):  # a page of its own each
+            path = re.sub(rf'(?<=/){name}$', topic, path)
         return '' if re.search(r'[<\[A-Z]', path) else path
     if noun == 'reveal':  # a section as printed; a placeholder (reveal://FILE, reveal://[path]) is the overview
         return path if path.split('/')[0] in ('config', 'analyzers', 'rules', 'adapters') else ''  # noqa: win-path (a URI)
@@ -711,9 +716,9 @@ def test_mcp_descriptions_follow_the_rules(harness):
 
 
 # A sentence that names an old spelling to say it is old (the retired-names ratchet's REPLACED_BY_CONTEXT, plus
-# "legacy", the word the schemas use for a declared legacy entry).
+# "legacy", the word the schemas use for a declared legacy entry; ``note:`` opens a retirement note, "Note:" a hint).
 _RETIREMENT_CONTEXT = re.compile(r'retired|retiring|deprecated|\b(?:was|were) removed\b|replaced|replaces|renamed|legacy|no longer|\(was\b|\bwas:|'
-                                 r'formerly|instead of|\bnote:', re.IGNORECASE)
+                                 r'formerly|instead of|(?-i:\bnote:)', re.IGNORECASE)
 
 
 def _retired_spellings(noun):
@@ -769,7 +774,8 @@ def test_no_hint_or_help_page_names_a_retired_flag_of_its_noun(long_session):
     shrink to nothing when the rows move to the error stage."""
     pages = [argv for argv in _help_surfaces() if argv[-1] != '--help' and not argv[0].startswith('help://schemas/')
              and argv[-1] != 'json' and argv != ('help://flags',)]  # help://flags lists every flag the parser accepts
-    failures = _retired_flag_lines(long_session, _answer_surfaces() + pages)
+    failures = _retired_flag_lines(long_session, _answer_surfaces() + pages + [
+        ('proj/README.md', '--frontmatter')])  # its note teaches reveal markdown
     assert not failures, '\n'.join(failures)
 
 
@@ -1026,3 +1032,298 @@ def test_a_refusal_teaches_a_command_that_answers(harness, at_the_cut):
     failures += problems
     assert answered >= 8, f'the refusals taught {answered} commands that answer: the inventory went vacuous'
     assert not failures, '\n'.join(failures)
+
+
+# --- commands about no declared noun: a path read, check and health, an operations URI, a bare NOUN:// (BACK-3194) --------
+
+# What the patterns above leave: ``reveal FILE --flags``, ``reveal check ...``, ``reveal ssl://...``, and ``reveal ast://``
+# with nothing after it. Each runs as printed, its placeholders and paths mapped onto the fixture, and is at fault when it
+# exits 2 with no answer. The word after ``reveal`` tells a command from a sentence that says "reveal finds ...".
+_PATH_WORD = rf"""(?:'?(?:{'|'.join(list_supported_schemes())})://|<[\w-]+>|(?:PATH|FILE|DIR|TARGET)\b|@\w|[\w./<>-]*[\w>]/|[\w./<>*-]*\.[a-z]\w*\b|\.(?=[\s)]|$))"""
+OTHER_COMMAND = re.compile(rf"(?<![\w/.-])reveal\s+(?=-{{1,2}}[a-z]|{_PATH_WORD}|(?:check|health)\s+(?:-|proj\b|{_PATH_WORD}))[^\n`|#\\]*")
+_BARE_NOUN = re.compile(rf"reveal\s+'?(?:{_SCHEMES})://'?(?=$|\s(?!\s*--))")
+_KINDS = {'.md': 'proj/README.md', '.json': 'proj/data.json', '.xlsx': 'proj/sheets.xlsx', '.conf': 'proj/site.conf',
+          '.jsonl': 'proj/log.jsonl', '.html': 'proj/page.html', '.txt': 'proj/hosts.txt', '.ipynb': 'proj/nb.ipynb'}
+# What a printed value that names something of the example's own project stands for, by the option it goes with.
+_PATH_VALUES = {'--name': 'main', '--grep': 'main', '--section': 'Proj', '--changed': 'v1..HEAD', '--domain': 'example.com',
+                '--language': 'python', '--varflow': 'helper', '--validate-schema': 'session', '--select': 'B', '--ignore': 'B',
+                '--severity': 'low'}
+_PLACEHOLDERS = {'--view': 'boundary', '--format': 'json', '--ext': 'py', '--type': 'function', '--sort': 'name'}  # else a number
+# Where a printed command stops being one: a pipe or a second command, "PATH: what it does", "a.xlsx is the ...".
+_COMMAND_END = re.compile(r'\s(?:&&|\||>)\s|;|:\s|\s(?:is|to|does)\s|\son\sthat\s')
+_TEMPLATE = re.compile(r'\[|\{|\$|\.\.\.(?!HEAD)|\*\*|\bFLAGS?\b')  # it stands for several commands
+
+
+def _value_flags():
+    """The spellings of the path options, check's and health's that take a value."""
+    from reveal.cli.parser import create_argument_parser
+    parsers = [create_argument_parser('0', full_help=True), *(COMMANDS[name].load()[0] for name in ('check', 'health'))]
+    return {flag for parser in parsers for action in parser._actions if action.nargs != 0 for flag in action.option_strings}
+
+
+def _fixture_path(word):
+    """(a printed path as the fixture's file of its kind or its directory, whether it was mapped). A hint of an answer about
+    the fixture names a path that is there, and is run as printed."""
+    if word not in ('.', './') and Path(re.sub(r':\d+(?:-\d+)?$', '', word)).exists():
+        return word, False
+    if word.startswith('@'):
+        return '@proj/hosts.txt', True
+    kind = re.search(r'\.[a-z]\w*$', word)
+    if kind:
+        return _KINDS.get(kind.group(0), 'proj/app.py'), True
+    return ('proj/app.py' if re.search(r'(?:<[\w-]*(?:file|path)[\w-]*>|PATH|FILE)$', word) else 'proj'), True
+
+
+def _fixture_element(word, path, mapped):
+    """The element a printed one stands for in *path*, or None when it is a placeholder for one the fixture does not hold."""
+    if not mapped and not _PLACEHOLDER.match(word) or path.endswith('.jsonl') and word.isdigit():
+        return word
+    if path.endswith(('.md', '.jsonl')):
+        return 'Proj' if path.endswith('.md') else '1'
+    if path != 'proj/app.py':
+        return None
+    return ':4' if word.startswith((':', '@')) else 'main'
+
+
+def _other_argv(printed, root, value_flags):
+    """A printed command of this kind as argv on the fixture at *root* (the working directory), or None for a template."""
+    text = re.sub(r'(?<=\s)\.(?=\s|$)', './', printed)  # the path, not a sentence's full stop
+    text = _PROSE_END.split(_COMMAND_END.split(text, maxsplit=1)[0], maxsplit=1)[0].rstrip(':,)')
+    text = re.sub(r'(?<=\S)\.+$', '', text)  # the sentence's full stop, not the path '.'
+    try:
+        words = shlex.split(text)[1:]
+    except ValueError:
+        return None  # a quote that the sentence around it closes
+    if _TEMPLATE.search(text) or not words:
+        return None
+    argv = [words.pop(0)] if words[0] in ('check', 'health') else []
+    option, path, mapped = None, None, True
+    for word in words:
+        if option in value_flags:
+            word, option = _PATH_VALUES.get(option, _PLACEHOLDERS.get(option, '2') if _PLACEHOLDER.match(word) else word), None
+        elif word.startswith('-'):
+            option, eq, value = word.partition('=')
+            word, option = (f'{option}={_PATH_VALUES.get(option, value)}', None) if eq else (word, option)
+        elif '://' in word:
+            path = word = re.sub(r'/etc/nginx(?:/conf\.d)?', (root / 'proj').as_posix(), word)
+        elif path is None:
+            word, mapped = _fixture_path(word)
+            path = word
+        else:
+            word = _fixture_element(word, path, mapped)
+            if word is None:
+                return None
+        argv.append(word)
+    return argv
+
+
+def _others_in(text):
+    """Each command of this kind in *text*, as printed; one that names a declared noun is the patterns' above."""
+    found = []
+    for line in text.split('\n'):
+        spans = [match.span() for match in COMMAND.finditer(line)]
+        for match in OTHER_COMMAND.finditer(line):
+            inside = any(start < match.start() < end for start, end in spans)  # reveal imports reveal --unused
+            declared = re.match(rf"reveal\s+'?(?:{_SCHEMES})://", match.group(0))
+            if not inside and (not declared or _BARE_NOUN.match(match.group(0))):
+                found.append(match.group(0).strip())
+    return found
+
+
+def _printed(out, err):
+    """The answer's text, and only the strings of a JSON answer, whose raw text escapes the quotes of a command."""
+    texts = _texts(out, err)
+    return texts if len(texts) == 2 else texts[1:]
+
+
+def _taught(value):
+    """The strings of a help page's data, without what it shows as the wrong way (``anti_patterns``' ``bad``)."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ('uri', 'see_also'):  # a request, with or without its ``reveal``
+                yield from (re.sub(r'^(?=[a-z]+://)', 'reveal ', text) for text in _strings(item))
+            elif key != 'bad':
+                yield from _taught(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _taught(item)
+    elif isinstance(value, str):
+        yield value
+
+
+def _adapter_help():
+    """[(surface, text)] of each registered scheme's own help: ``get_help()``, which reads ``help_data`` and holds
+    ``see_also``. ``help://NOUN`` may open the guide of that name instead, so the page does not prove it."""
+    return [(f'get_help() of {scheme}', text) for scheme in list_supported_schemes() if f'scheme:{scheme}' not in RETIREMENTS
+            for text in _taught(get_adapter_class(scheme).get_help() or {})]
+
+
+def _reader_texts():
+    """[(surface, text)] of what the reader tables tell a caller to run instead, for each option and each kind of target."""
+    from reveal.cli.routing import command_reads, path_reads
+    targets = [(path_reads.PathTarget(view='file', suffix='.py'), 'proj/app.py'), (path_reads.PathTarget(view='tree', is_dir=True), 'proj'),
+               (path_reads.PathTarget(view='grep'), 'proj/app.py')]
+    tables = {'a path read': path_reads.PATH_READERS, **command_reads.COMMAND_READERS}
+    return [(f'the refusal of {dest} by {name}', reader.instead(target, word))
+            for name, table in tables.items() for dest, reader in table.items() for target, word in targets]
+
+
+def _path_surfaces():
+    """Requests about each kind of file and a directory whose answers print next steps, a miss and a wrong option included."""
+    files = ['proj/app.py', 'proj/claims.py', *_KINDS.values()]
+    views = [(), ('--outline',), ('--meta',), ('--grep', 'e'), ('no_such_element',), ('--typed',), ('--frontmatter',), ('--links',), ('--check',)]
+    return [(path, *view) for path in files for view in views] + [('proj', *view) for view in views] + [
+        ('proj', '--files'), ('proj', '--ext', 'zzz'), ('proj', '--depth', '1'), ('proj/app.py', 'main'), ('proj/app.py:4',),
+        ('proj/app.py', 'main', '--view', 'effects'), ('proj/app.py', '--name', 'main'), ('proj', '--type', 'function'),
+        ('proj/no_such_file.py',), ('nosuch://x',), ('check', 'proj'), ('check', 'proj/app.py'), ('check', 'proj/claims.py'),
+        ('check', 'proj/app.py', '--exclude', 'x'), ('check',), ('health',), ('health', 'proj'), ('health', 'proj/site.conf')]
+
+
+@pytest.fixture
+def path_harness(harness, monkeypatch):
+    """The recipe fixture with a file of each kind a printed path stands for. No host answers, so an operations command is
+    judged by what refuses it before it connects; and a hint shown once ever is shown each time."""
+    proj = harness.root / 'proj'
+    for name, text in {'site.conf': 'server {\n  listen 443 ssl;\n  server_name example.com;\n}\n', 'hosts.txt': 'ssl://example.com\n',
+                       'log.jsonl': '{"type": "user", "n": 1}\n' * 160, 'page.html': '<html><head><title>t</title></head><body>'
+                       '<nav><a href="/a">a</a></nav><main>x</main></body></html>\n',
+                       'nb.ipynb': '{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}\n'}.items():
+        (proj / name).write_text(text, encoding='utf-8')
+
+    def refused(*args, **kwargs):
+        raise ConnectionRefusedError('no network in this test')
+    for name in ('getaddrinfo', 'create_connection', 'gethostbyname'):
+        monkeypatch.setattr(socket, name, refused)
+    for name in ('connect', 'sendto'):
+        monkeypatch.setattr(socket.socket, name, refused)
+    from reveal.utils import breadcrumbs
+    monkeypatch.setattr(breadcrumbs, '_show_hint_once', lambda hint, lines: [breadcrumbs._emit(line) for line in lines] or True)
+    monkeypatch.setattr(breadcrumbs, '_show_breadcrumb_hint_once', lambda: None)
+    monkeypatch.chdir(harness.root)
+    return harness
+
+
+def _refused_others(harness, monkeypatch, printed):
+    """(the problems of the commands in *printed*, [(surface, text)], how many ran): one exits 2 and prints no answer."""
+    sources = {}
+    for surface, text in printed:
+        for command in _others_in(text):
+            sources.setdefault(command, []).append(surface)
+    problems, ran, value_flags = [], 0, _value_flags()
+    for command, surfaces in sorted(sources.items()):
+        argv = _other_argv(command, harness.root, value_flags)
+        if argv is None:
+            continue
+        monkeypatch.setattr('sys.stdin', io.StringIO('ssl://example.com\n' if argv[0] == 'health' else 'proj/app.py\n'))
+        code, out, err, _ = harness.run_subcommand(*argv, cache='--stdin' not in argv)
+        ran += 1
+        if any('://' in word and ' -' in word for word in argv):
+            problems.append(f'{surfaces[0]} prints {command!r}: it quotes the flags into the URI')
+        elif code == 2 and not out.strip():
+            problems.append(f'{surfaces[0]} prints {command!r} (ran {" ".join(argv)}): {err.strip().splitlines()[-1][:200]}')
+    return problems, ran
+
+
+@pytest.mark.expects_refusal
+def test_commands_about_no_noun_run_as_a_help_page_prints_them(path_harness, monkeypatch):
+    """Every scheme's own help data and every help page: ``reveal FILE --check`` and ``reveal ast://`` were still taught."""
+    pages = [(' '.join(argv), text) for argv in _help_surfaces() for text in _printed(*path_harness.run_subcommand(*argv)[1:3])]
+    problems, ran = _refused_others(path_harness, monkeypatch, _adapter_help() + pages)
+    assert ran >= 100, f'the inventory went vacuous: {ran} commands ran'
+    assert not problems, '\n'.join(problems)
+
+
+@pytest.mark.expects_refusal
+def test_commands_about_no_noun_run_as_an_answer_prints_them(path_harness, monkeypatch):
+    """Next steps, notes and refusals of path reads, check and health, of each noun's answers, and of the reader tables."""
+    answers = [(' '.join(argv), text) for argv in [*_path_surfaces(), *_answer_surfaces()]
+               for text in _printed(*path_harness.run_subcommand(*argv, *(('--breadcrumbs', 'on') if '--breadcrumbs' not in argv else ()))[1:3])]
+    problems, ran = _refused_others(path_harness, monkeypatch, answers + _reader_texts())
+    assert ran >= 30, f'the inventory went vacuous: {ran} commands ran'
+    assert not problems, '\n'.join(problems)
+
+
+
+# --- what each RETIREMENTS row says to use instead ---------------------------------------------------------------------
+
+# The rows that name no reveal command and open with no flag: what each says is a sentence, not a request.
+_PROSE_ROWS = {
+    'mcp:reveal_trace': 'an MCP call (tests/test_mcp_docstring_examples.py runs those the tools show)',
+    'flag:check.--config': 'a command after an environment variable', 'subcommand:scaffold': 'reveal dev writes files',
+    'param:claude.filter': "a resource and its flag, without their 'reveal claude'", 'scheme:python': 'python commands',
+}
+_ROW_FLAGS = re.compile(r"^(?:a descending )?(--[a-z].*?)(?=[,;(:]|\s(?:for|on|with|in|or|selects)\s|$)")
+_ROW_NUMBERS = ((r'\bEND-START\+1\b', '2'), (r'\b(?:START-1|TOTAL-N)\b', '1'), (r'\bOP N\b', '> 2'), (r'(?<=[=<>])N\b', '2'),
+                (r'\b(?:FUNC|NAME)\b', 'main'), (r'\bREF\b', 'v1'), (r'\bRANGE\b', 'A1:B2'), (r'(?<= )N\b', '2'), (r'\bjson=PATH\b', 'json=row.json'), (r' > PATH\b', ''))
+
+
+def _row_flags(key, row):
+    """The flags a row's replacement opens with, their placeholders made values, as argv; [] when it opens with none."""
+    opening = _ROW_FLAGS.match(row.replacement)
+    if not opening:
+        return []
+    text = opening.group(1)
+    for pattern, value in _ROW_NUMBERS:
+        text = re.sub(pattern, value, text)
+    words, noun = shlex.split(text), _row_noun(key)
+    if text == '--sort':  # "a descending --sort with --limit N": by a field of the noun's own examples
+        fields = re.findall(r'--sort[= ]-?([\w-]+)', ' '.join(_spec(noun, 'sort').examples)) if _spec(noun, 'sort') else []
+        words = [f'--sort=-{(fields or ["name"])[0]}', '--limit', '2']
+    if noun in NOUNS and noun != 'reveal':
+        words = _command_flags(noun, words)
+    return [_PLACEHOLDER.sub('main', word) for word in words]
+
+
+def _row_noun(key):
+    noun, dot, _ = key.partition(':')[2].partition('.')
+    return noun if dot and key.startswith(('flag:', 'param:', 'value:')) else ''
+
+
+# Answers of a noun that its default and its selections do not reach: a resource of its own, or a list to act on.
+_MORE_ANSWERS = {
+    'claude': [f'claude://{resource}' for resource in (*_CLAUDE_RESOURCES, 'session/infernal-earth-0118/messages', 'session/infernal-earth-0118/workflow')],
+    'codex': ['codex://019e5cc5', 'codex://019e5cc5/exchanges', 'codex sessions/ --match a'], 'reveal': ['reveal://'],
+    'help': ['help://search', 'help://search --match grep'], 'git': ['git://proj/app.py@v1 --detail raw'],
+    'xlsx': ['xlsx proj/sheets.xlsx --sheet Sales'],
+}
+
+
+def _row_requests(key):
+    """The requests whose flag a row replaces: its noun's own answers, or a path read's and check's."""
+    noun = _row_noun(key)
+    if not noun:
+        return [['proj/app.py'], ['proj/app.py', 'main'], ['proj'], ['check', 'proj'], ['calls', 'proj', '--callees', 'main']]
+    return [argv for name, _, _, argv in _answer_requests() if name == noun] + [shlex.split(more) for more in _MORE_ANSWERS.get(noun, ())]
+
+
+def test_what_a_retired_spelling_is_replaced_by_answers(path_harness, monkeypatch):
+    """Every row of the table: each command its replacement names runs, and the flags it opens with are taken by an
+    answer that had the old spelling. ``--output typed=PATH`` named ``--typed --output json=PATH``, which exits 2."""
+    commands, problems, unread = {}, [], set()
+    for key, row in RETIREMENTS.items():
+        text = row.replacement
+        named, others = _found_in(text), _others_in(text)
+        for command in named:
+            commands.setdefault(command.rstrip('.:;,)'), []).append((f'row {key}', text))
+        flags = _row_flags(key, row)
+        if not (named or others or flags):
+            unread.add(key)
+        if flags and not any(path_harness.run_subcommand(*argv, *flags)[0] in (0, 1, 3) for argv in _row_requests(key)):
+            problems.append(f'row {key} says to use {text!r}: every answer refuses {" ".join(flags)}: '
+                            + path_harness.run_subcommand(*_row_requests(key)[0], *flags)[2].strip()[-160:])
+    judged, answered = _judge(path_harness, commands)
+    refused, ran = _refused_others(path_harness, monkeypatch, [(f'row {key}', row.replacement) for key, row in RETIREMENTS.items()])
+    assert answered >= 25 and ran >= 5, f'the inventory went vacuous: {answered} and {ran} commands ran'
+    assert unread == set(_PROSE_ROWS)
+    assert not problems + judged + refused, '\n'.join(problems + judged + refused)
+
+
+def test_a_recipe_describes_no_retired_spelling_of_its_noun():
+    """``help://examples/data`` described ``reveal json config.json --view flatten`` as "also: ?schema ... ?gron"."""
+    named = []
+    for recipe in (recipe for group in _EXAMPLE_RECIPES.values() for recipe in group['recipes']):
+        noun = _owner(recipe['query'], recipe['query'])
+        named += [f'{recipe["query"]}: {spelling}' for pattern, spelling in sorted(_retired_spellings(noun).items() if noun else ())
+                  if re.search(pattern, recipe['description'] + ' ' + recipe['goal'])
+                  or re.search(rf'(?<!\w){re.escape(spelling)}\b', recipe['description'])]
+    assert named == []
