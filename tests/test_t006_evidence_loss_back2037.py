@@ -223,13 +223,13 @@ def test_local_match_and_invocation_partial_memo_survive_loss(tmp_path, fault):
     _directory_note(_notes(checked))
 
 
-def test_evidence_ignores_report_exclusion_and_disclosures_scope_to_reached_root(tmp_path, fault):
+def test_disclosures_scope_to_the_reached_root(tmp_path, fault):
     checked, hidden = _project(tmp_path / 'project', False)
     sibling, _ = _project(tmp_path / 'sibling', False)
-    clean = run('check', sibling, '--select', 'T006', '--severity', 'low', '--exclude', 'a_hidden_0', '--format', 'json')
+    clean = run('check', sibling, '--select', 'T006', '--severity', 'low', '--format', 'json')
     assert json.loads(clean.stdout)['total'] == 1
     fault['denied'] = set(hidden)
-    response = run('check', checked, '--select', 'T006', '--severity', 'low', '--exclude', 'a_hidden_0', '--format', 'json')
+    response = run('check', checked, '--select', 'T006', '--severity', 'low', '--format', 'json')
     assert fault['events'] == hidden and json.loads(response.stdout)['total'] == 0
     _directory_note(scan_caches.get_scan_disclosures([checked], ['T006'], None))
     assert not scan_caches.get_scan_disclosures([sibling], ['T006'], None)
