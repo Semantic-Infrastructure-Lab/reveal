@@ -553,11 +553,6 @@ OPEN = [noun for noun in NOUNS for spec in get_adapter_class(noun).PARAM_SPECS
         if spec.role == 'filter-expression' and spec.open_fields]  # its fields come from the data (COMMAND_MODEL)
 
 
-def _terms(template, noun, field):
-    """The term, beside one every row meets where it is a bare field: json reads a lone word as the name of a mode."""
-    return (template.format(field), *([f"{NOUNS[noun]['text']}~=."] if template == '{}' else []))
-
-
 def test_every_operator_is_among_the_terms():
     table = {*query_eval.ORDERED_OPS, *query_eval._COMPARISONS, *query_eval.NEGATIONS, '?', '!'} - {'=='}  # read as =
     assert {parse_where_filters([term.format('f')])[0].op for term in EVERY_TERM} == table
@@ -567,7 +562,7 @@ def test_every_operator_is_among_the_terms():
 @pytest.mark.parametrize('noun', NOUNS)
 def test_a_field_the_noun_does_not_have_is_named(warned, noun, template):
     """``nmae!=alice`` listed every row, exit 0, and said nothing; so did ``!~``, ``!nmae`` and ``nmae=null``."""
-    messages = warned(noun, *_terms(template, noun, 'nmae'))
+    messages = warned(noun, template.format('nmae'))
     if noun not in OPEN:
         assert messages == 2  # its fields are declared, and this is not one
     else:
@@ -589,7 +584,7 @@ def test_a_metrics_path_no_file_has_is_named(warned, template):
 def test_a_field_the_noun_has_is_not_named(warned, noun, template):
     for kind in ('text', 'number', 'missing', 'null'):
         if NOUNS[noun][kind]:
-            assert warned(noun, *_terms(template, noun, NOUNS[noun][kind])) in ([], 2), kind  # 2: a word against a number
+            assert warned(noun, template.format(NOUNS[noun][kind])) in ([], 2), kind  # 2: a word against a number
 
 
 @pytest.mark.parametrize('noun', OPEN)
@@ -637,23 +632,35 @@ def test_a_document_the_text_search_left_out_still_shows_its_fields(tmp_path):
 
 # --- a bare field is present and not empty, !F is the rest (ruling M3, W1 finding 4) --------------------------------
 
-def _present(answer, noun, field):
-    return answer(noun, *_terms('{}', noun, field))
-
-
 @pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
                                          if fields[kind]])
 def test_a_bare_field_and_its_negation_split_the_rows(answer, noun, field):
-    """ast answered no row to either, and metrics refused a count (``'' is not a number``) and answered no file to ``file``."""
-    held = _present(answer, noun, field)
-    assert held and answer(noun, f'!{field}') == but(*held)
+    """ast answered no row to either, and metrics refused a count (``'' is not a number``) and answered no file to ``file``.
+    json refused a request whose only terms are bare fields, as the name of a view (``Unknown query: v``, BACK-3514)."""
+    held = answer(noun, field)
+    assert held not in ([], 2)
+    assert answer(noun, f'!{field}') == but(*held)
+
+
+def test_bare_fields_alone_are_conditions_on_a_value_that_is_no_list_too(tmp_path):
+    """json: two bare fields are two conditions, and on an object they are unread and say so, as ``v=1`` is (BACK-3514)."""
+    (tmp_path / 'rows.json').write_text('[{"v": 1, "w": 2}, {"v": 3}, {"w": 4}]', encoding='utf-8')
+    (tmp_path / 'object.json').write_text('{"v": 1}', encoding='utf-8')
+
+    def ask(name, *terms):
+        result = run('json', (tmp_path / name).as_posix(), *[word for term in terms for word in ('--where', term)], '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        document = json.loads(result.stdout)
+        return document['value'], [warning['type'] for warning in document['meta'].get('warnings', [])]
+    assert ask('rows.json', 'v', 'w') == ([{'v': 1, 'w': 2}], [])
+    assert ask('object.json', 'v') == ask('object.json', 'v=1') == ({'v': 1}, ['control_unread_by_data'])
 
 
 @pytest.mark.parametrize('noun', with_field('list'))
 def test_an_empty_list_mapping_or_text_is_not_present(answer, noun):
     for field, empty in (('tags', 'yes'), ('nest', 'yes'), ('path', 'no'), ('note', 'alice')):
         assert answer(noun, f'!{field}') == [empty], field
-        assert _present(answer, noun, field) == but(empty), field
+        assert answer(noun, field) == but(empty), field
     assert answer(noun, '!n') == answer(noun, '!flag') == []  # a number and a bool are present, false included
     assert answer(noun, '!opt') == but(*OPT)
 
