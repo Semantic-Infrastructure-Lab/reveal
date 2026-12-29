@@ -15,7 +15,6 @@ nothing for them to shape; the flag ledger says so (BACK-2744).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Union
 
@@ -276,7 +275,6 @@ PATH_READERS: Dict[str, Reader] = {
 _UNDECLARED = Reader(_nowhere, lambda t, word: 'reveal help://flags lists every option')
 
 
-@lru_cache(maxsize=1)
 def _owned_elsewhere() -> Dict[str, Reader]:
     """The rows other declarations own: the flags an operations adapter guards, and the element views' controls."""
     from ...adapters.registry import get_adapter_class, list_supported_schemes

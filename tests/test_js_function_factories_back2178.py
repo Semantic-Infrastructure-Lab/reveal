@@ -49,7 +49,8 @@ def project(tmp_path):
 
 
 def run(*argv):
-    out = _run_reveal_direct(*argv, '--respect-gitignore', 'off', '--format', 'json')
+    walk = ['--respect-gitignore', 'off'] if argv[0] == 'calls' else []  # a file read walks nothing (BACK-3191)
+    out = _run_reveal_direct(*argv, *walk, '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 

@@ -108,11 +108,9 @@ def _allowed(answer, dest, verdict):
     return verdict != 'same' or dest in SATISFIED or dest in NOTED or (answer, dest) in CELLS or ('*', dest) in CELLS
 
 
-@pytest.mark.parametrize('form', ['text', 'json'])
-@pytest.mark.parametrize('answer', sorted(ANSWERS))
+@pytest.mark.parametrize('answer,form', [(answer, form) for answer in sorted(ANSWERS) for form in ('text', 'json')
+                                         if form == 'text' or answer not in MODES])
 def test_an_option_is_read_or_refused(tree, answer, form):
-    if form == 'json' and answer in MODES:
-        pytest.skip('a mode prints text only')
     base = ANSWERS[answer] + (['--format', 'json'] if form == 'json' else [])
     before = _run_reveal_in(tree, *base)
     verdicts = {' '.join(words): (dest, _judged(tree, base, before, words)) for dest, words in _cells(base)}
