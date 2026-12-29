@@ -217,6 +217,29 @@ def test_the_ast_echo_holds_the_value_the_field_has(tmp_path):
     assert echo('name=yes', 'name') == 'yes'
 
 
+def _echoed(document):
+    """Each value of a where term that the answer repeats: ``query.F.value`` and ``filters[].value``."""
+    entries = [part for entry in (document.get('query') or {}).values() for part in (entry if isinstance(entry, list) else [entry])]
+    return [entry['value'] for entry in entries + (document.get('filters') or [])]
+
+
+@pytest.mark.parametrize('noun', NOUNS)
+def test_an_echoed_term_holds_the_typed_text(tmp_path, noun):
+    """markdown echoed ``answer=yes`` as true and ``n=1`` as true, which is not what it compared (BACK-3510). ast reads a
+    declared count or bool as such (the test above); json, git and metrics repeat no term."""
+    argv, _ = NOUNS[noun]['build'](tmp_path)
+    field, open_fields = NOUNS[noun]['text'], noun in ('json', 'markdown')
+    for value in ('yes', 'true', '1', '0', '2.50', '1..5', 'a*', 'null'):
+        for term in (f'{field}={value}', f'{field}!={value}', *([f'n={value}'] if open_fields else [])):
+            result = run(*argv, '--where', term, '--format', 'json')
+            assert result.returncode == 0, result.stderr
+            held = _echoed(json.loads(result.stdout))
+            assert held == [value] * {'markdown': 2, 'ast': 1}.get(noun, 0), term
+    if noun == 'markdown':
+        result = run(*argv, '--where', 'n>1', '--where', 'n<=3', '--where', '!opt', '--format', 'json')
+        assert _echoed(json.loads(result.stdout)) == ['1', '3', '', '1', '3', '']
+
+
 # --- integers compare exactly (BACK-3507) -------------------------------------------------------------------------
 
 @pytest.mark.parametrize('noun', with_field('big'))
