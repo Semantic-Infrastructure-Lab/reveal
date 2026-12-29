@@ -351,6 +351,64 @@ def test_a_misspelled_disable_is_refused_under_a_profile_that_now_reads_it(proje
     assert _run('check', target, '--profile', 'mine').returncode == 1
 
 
+# --- an unusable setting of a rule the config turns off ----------------------------------------------------------
+
+UNUSABLE = {'severity': {'severity': 'bogus'}, 'threshold': {'threshold': '15'}, 'old name': {'MAX_DEPTH': 6}}
+CHECKS = {'every rule': (None, ()), 'rules.select': (['C'], ()), 'profile': (None, ('--profile', 'mine'))}
+
+
+@pytest.mark.parametrize('target', ['a.py', '.'])
+@pytest.mark.parametrize('check', sorted(CHECKS))
+@pytest.mark.parametrize('block', sorted(UNUSABLE))
+def test_it_does_not_fail_an_answer_that_does_not_run_the_rule(project, block, check, target):
+    code = 'C905' if block == 'old name' else 'C901'
+    selected, flags = CHECKS[check]
+    others = {'profiles': {'mine': {'select': ['C']}}}
+
+    def run(rules, *more):
+        path = _configure(project, {**rules, **({'select': selected} if selected else {})}, **others)
+        return path, _run('check', target, '--severity', 'low', *flags, *more)
+
+    off = {'disable': {code: UNUSABLE[block], 'disable': [code]}, 'enabled': {code: {**UNUSABLE[block], 'enabled': False}}}
+    for rules in off.values():
+        _path, answer = run(rules)
+        assert answer.returncode in (0, 1) and 'rules.' not in answer.stderr, (answer.returncode, answer.stderr[-400:])
+        path, answer = run(rules, '--select', code)
+        _refused(answer, path, f'rules.{code}.{next(iter(UNUSABLE[block]))}')  # typed: the rule runs
+        listed = json.loads(_run('reveal://config', '--format', 'json').stdout)['sources']['invalid_values']
+        assert any(f'rules.{code}.' in entry['message'] for entry in listed)
+    path, answer = run({code: UNUSABLE[block]})
+    _refused(answer, path, f'rules.{code}.{next(iter(UNUSABLE[block]))}')
+
+
+@pytest.mark.parametrize('flags', [(), ('--profile', 'mine')], ids=['every rule', 'profile'])
+def test_what_does_not_turn_a_rule_off_still_fails(project, flags):
+    """An ``enabled`` that is no true or false, a rule set to false, and an override that turns it off for other files."""
+    profile = {'profiles': {'mine': {'select': ['C', 'D']}}}
+    _write(project, 'b.py', BARE_EXCEPT)
+    for rules, key in (({'D002': {'enabled': 0}}, 'rules.D002.enabled'), ({'C901': False}, 'rules.C901'),
+                       ({'C901': False, 'disable': ['C901']}, 'rules.C901')):  # no settings: the file is malformed
+        path = _configure(project, rules, **profile)
+        _refused(_run('check', 'a.py', *flags), path, key)
+    path = _configure(project, {'C901': {'threshold': 'x'}}, **profile,
+                      overrides=[{'files': 'b.py', 'rules': {'disable': ['C901']}}])
+    for target in ('a.py', '.'):
+        _refused(_run('check', target, *flags), path, 'rules.C901.threshold')
+
+
+@pytest.mark.parametrize('flags', [(), ('--profile', 'mine')], ids=['every rule', 'profile'])
+def test_an_override_that_turns_it_off_for_this_file_is_enough(project, flags):
+    _configure(project, {'C901': {'threshold': 'x'}}, profiles={'mine': {'select': ['C', 'B']}},
+               overrides=[{'files': 'a.py', 'rules': {'disable': ['C901']}}])
+    assert set(_check('a.py', *flags)[1]) == {'B001'}
+
+
+def test_a_name_a_disabled_rule_does_not_have_still_warns(project):
+    _configure(project, {'C901': {'treshold': 5}, 'disable': ['C901']})
+    (entry,) = _check('a.py')[0]['meta']['warnings']
+    assert (entry['code'], entry['rule'], entry['key']) == ('config_key_unknown', 'C901', 'treshold')
+
+
 # --- names --------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('where', ['rules', 'override'])
