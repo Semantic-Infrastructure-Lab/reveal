@@ -161,15 +161,21 @@ def _stdout_sink(args: Any, invocation: Any, stdout_sinks: list) -> None:
         args.format = fmt
 
 
-def _file_sink(args: Any, invocation: Any, file_sinks: list) -> None:
+def _answered_per_line(args: Any, invocation: Any) -> Optional[str]:
+    """The list, as typed, whose lines are each a request with an answer of its own, or None. ``reveal @FILE`` is never
+    the check of a list, whatever its lines are given (BACK-3244)."""
+    if invocation.command is None and str(getattr(args, 'path', None) or '').startswith('@'):
+        return '@FILE'
     checking = getattr(args, 'check', False) or invocation.command == 'check'  # reveal check --stdin (BACK-3042)
-    # `reveal @FILE` is a list too, and never the check of one: its lines are requests of their own (BACK-3244).
-    at_file = invocation.command is None and str(getattr(args, 'path', None) or '').startswith('@')
-    listed = '@FILE' if at_file else '--stdin' if getattr(args, 'stdin', False) and not checking else None
+    return '--stdin' if getattr(args, 'stdin', False) and not checking else None
+
+
+def _file_sink(args: Any, invocation: Any, file_sinks: list) -> None:
+    listed = _answered_per_line(args, invocation)
     if (file_sinks or getattr(args, 'also_json', None)) and listed:
         _sink_error(f'a file sink with {listed} needs a check: a list of inputs answers once per input and one '
                     'file holds one result; use reveal check --stdin, or run once per input')
-    if getattr(args, 'stdin', False) and checking:
+    if getattr(args, 'stdin', False) and not listed:
         require_check_sink_formats(file_sinks, 'check --stdin')
     if file_sinks and getattr(args, 'also_json', None):
         _sink_error('--also-json and --output FORMAT=PATH both name the artifact; use --output FORMAT=PATH only')
