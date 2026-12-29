@@ -512,8 +512,8 @@ A setting the answer reads that cannot be used is not a warning: it fails the re
 (COMMAND_MODEL "Configuration failures"). `REVEAL_CONFIG` naming a file that does not
 exist is an invalid request on every noun (exit 2); a config file that exists but cannot be read
 or parsed (unreadable, not UTF-8, not YAML/TOML, not a mapping) fails every answer that reads
-configuration (exit 3); a value of a read key that fails the schema (`ignore`, `rules`, `overrides`,
-`architecture`, `test_layout`, `health`, `profiles`, `display`), or a non-integer `REVEAL_C901_THRESHOLD`/`REVEAL_E501_MAX_LENGTH`, is an
+configuration (exit 3); a value of a read key that fails the schema (`root`, whatever is read; `ignore`, `rules`, `overrides`,
+`architecture`, `test_layout`, `health`, `profiles`, `display`), or a `REVEAL_C901_THRESHOLD`/`REVEAL_E501_MAX_LENGTH` that is no integer or is negative, is an
 invalid request naming the file or variable and the key (exit 2). So is a selection (`rules.select`,
 `rules.disable`, an override's, the named profile's, `REVEAL_RULES_*`) that names no existing rule, on an answer
 that runs the configured rules (`check`, `metrics`), and a `rules.<CODE>` setting the rule cannot use, on one that runs
@@ -529,7 +529,7 @@ A configuration problem that leaves the answer's settings known is a `meta.warni
 | `code` | When | Extra fields |
 |---|---|---|
 | `config_load_failed` | a standalone reader's file or settings could not be used: metrics' `.reveal/stats-quality.yaml` (the default quality scoring is used), a rule's settings, which used their defaults | `path` (when one file is meant), `reason`; `rule` for a rule's settings |
-| `config_schema_invalid` | a key nothing reads, at any level of the file: misspelled, not a setting (`extends`, `cache`, ...), or `network` outside the user's own config file (it is ignored); or a wrong type for `root` or `network` (ignored and its default used) | `path`, `key` (dotted: `rules.disabel`, `overrides.0.ruls`) |
+| `config_schema_invalid` | a key nothing reads, at any level of the file: misspelled, not a setting (`extends`, `cache`, ...), or `network` outside the user's own config file (it is ignored); or a wrong type in `network` (ignored and its default used) | `path`, `key` (dotted: `rules.disabel`, `overrides.0.ruls`) |
 | `config_schema_invalid` | also, on an answer that runs the configured rules: settings for a rule that does not exist, or a selection naming one while some of the project's own rules were not loaded | `path` (the file or variable), `key` (empty for a variable) |
 | `config_key_unknown` | a `rules.<CODE>` setting the rule does not have (it is ignored) | `rule`, `key` |
 | `config_env_invalid` | a `REVEAL_*` limit, cache or log variable whose value cannot be used (its default is used) | `path` (the variable's name) |

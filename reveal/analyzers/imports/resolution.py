@@ -35,10 +35,10 @@ from ...reveal_types import PathFailure
 
 
 # Where a scan root came from, in the climb's precedence order: a validated ``?root=``, then
-# the tiers of ``resolve_project_root`` (``.reveal.yaml root: true``, the nearest package
+# the tiers of ``resolve_project_root`` (a config file's ``root: true``, the nearest package
 # marker, the nearest VCS root), then the inferred fallback when nothing matched before the
 # ceiling (BACK-525 layer 3). ``path``: the caller asked for the requested path itself.
-ROOT_SOURCES = ('root_param', 'reveal_yaml', 'package_marker', 'vcs', 'inferred', 'path')
+ROOT_SOURCES = ('root_param', 'declared', 'package_marker', 'vcs', 'inferred', 'path')
 
 # Which cascade stage found an edge (ImportGraph.edge_via): the import resolved to the file
 # directly, or through the PHP constant index (BACK-565), the namespace fan-out (BACK-554), the
@@ -149,7 +149,7 @@ def _validated_root(target: Path, raw: Any) -> Tuple[Optional[Path], Optional[st
 def _marker_tier(target: Path, root: Path) -> str:
     """Which tier of ``resolve_project_root`` produced ``root`` (each probe is one cached climb)."""
     if resolve_project_root(target, use_package_markers=False, use_vcs=False) == root:
-        return 'reveal_yaml'
+        return 'declared'
     if resolve_project_root(target, honor_reveal_root=False, use_vcs=False) == root:
         return 'package_marker'
     return 'vcs'

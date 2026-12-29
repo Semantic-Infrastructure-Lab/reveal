@@ -57,7 +57,7 @@ _FAILING_CODES = frozenset({'config_file_missing', 'config_load_failed'})
 # that reads it. Any other key's reader has no such check yet, so its invalid value stays a warning with the
 # default used (BACK-2663) rather than vanishing; it joins here when its reader calls require (BACK-2677).
 _REQUIRED_KEYS = frozenset({
-    'ignore', 'rules', 'overrides', 'test_layout', 'architecture', 'health', 'profiles', 'display',
+    'root', 'ignore', 'rules', 'overrides', 'test_layout', 'architecture', 'health', 'profiles', 'display',
 })
 # Read from the user's own config file and no other (utils/updates.py): unread anywhere else.
 _USER_FILE_KEYS = ('network',)
@@ -543,7 +543,7 @@ class RevealConfig:
             raise ConfigLoadError(f"config {to_posix(path)} could not be loaded ({why}){more}, so the settings in it "
                                   "are unknown; fix the file, or set REVEAL_NO_CONFIG=1 to run without config")
         for source, key, entry in self.invalid_values:
-            if key in keys:
+            if key in keys or key == 'root':  # the root is where every other setting is found and matched from
                 raise ConfigValidationError(f"{entry['message']}; fix or remove that value"
                                             if entry['message'].startswith('config ') else
                                             f"{entry['message']}; fix or unset {source}")
@@ -663,7 +663,7 @@ class RevealConfig:
 
         selected_custom = env_text(CUSTOM_CONFIG_ENV) if not no_config else None
 
-        project_root = cls._find_project_root(start_path)
+        project_root = cls._find_project_root(start_path, no_config)
         # Make cli_overrides hashable by converting to JSON string
         cli_key = json.dumps(cli_overrides or {}, sort_keys=True)
         env_key, custom_identity, user_identity = cls._cache_inputs()
@@ -741,7 +741,7 @@ class RevealConfig:
         return tuple(config_env_vars().items()), custom_identity, user_identity
 
     @classmethod
-    def _find_project_root(cls, start_path: Path) -> Path:
+    def _find_project_root(cls, start_path: Path, no_config: bool = False) -> Path:
         """Find project root (where a ``root: true`` config lives, or the git root).
 
         BACK-612: uses the shared, ceiling-bounded resolver — tier 0
@@ -758,7 +758,7 @@ class RevealConfig:
         """
         root = resolve_project_root(
             start_path,
-            honor_reveal_root=True,
+            honor_reveal_root=not no_config,  # a file that is not read declares nothing
             use_package_markers=False,
             use_vcs=True,
         )

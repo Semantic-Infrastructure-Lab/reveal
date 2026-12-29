@@ -57,8 +57,9 @@ _ROWS: Tuple[EnvVar, ...] = (
     EnvVar('REVEAL_RULES_DISABLE', 'list', (), UNCHECKED, config_key=('rules', 'disable')),
     EnvVar('REVEAL_RULES_SELECT', 'list', (), UNCHECKED, config_key=('rules', 'select')),
     EnvVar('REVEAL_IGNORE', 'list', (), UNCHECKED, config_key=('ignore',)),
-    EnvVar('REVEAL_C901_THRESHOLD', 'integer', None, FAILS, config_key=('rules', 'C901', 'threshold')),  # the rule's own
-    EnvVar('REVEAL_E501_MAX_LENGTH', 'integer', None, FAILS, config_key=('rules', 'E501', 'max_length')),  # the rule's own
+    EnvVar('REVEAL_C901_THRESHOLD', 'integer', None, FAILS, minimum=0, config_key=('rules', 'C901', 'threshold')),  # the rule's own
+    EnvVar('REVEAL_E501_MAX_LENGTH', 'integer', None, FAILS, minimum=0,
+           config_key=('rules', 'E501', 'max_length')),  # the rule's own
     # Default: on at a terminal, off when piped.
     EnvVar('REVEAL_BREADCRUMBS', 'switch', None, FAILS, config_key=('display', 'breadcrumbs')),
     # The default of --format.

@@ -108,7 +108,9 @@ syntax). `REVEAL_CONFIG` may point at a YAML or JSON file (JSON is valid YAML).
 for configs, and it makes the file's folder the project root. `overrides` and `ignore` patterns are matched
 from there, and the commands that resolve at a project root (`imports`, `check`'s cross-file rules) use it ahead of
 a package marker or the git root. In the file `REVEAL_CONFIG` names it does the second for targets below that
-file's folder; for any other target it has no effect.
+file's folder; for any other target it has no effect. It counts only in a file that is read: with `REVEAL_CONFIG` or
+`REVEAL_NO_CONFIG` set, a project's own `root: true` does nothing, as the rest of that file. A value that is not
+`true` or `false` exits 2 on any answer that reads the config.
 
 ### YAML (Recommended)
 ```yaml
@@ -323,7 +325,7 @@ Every on/off variable takes the same words, in any case: `1`, `true`, `yes`, `on
 
 #### `REVEAL_NO_CONFIG`
 Skip all config files. The other `REVEAL_*` variables still apply, so what is left is the defaults and the
-environment:
+environment. The project root is then the git root (without one, the folder being checked):
 
 ```bash
 export REVEAL_NO_CONFIG=1

@@ -273,6 +273,7 @@ def test_no_config_keeps_the_variable(project, monkeypatch, name):
     ['.', '--files'], ['src/gen.py'],
 ], ids=' '.join)
 def test_an_ignore_pattern_means_the_same_without_config_files(project, monkeypatch, pattern, argv):
+    (project / '.git').mkdir()  # the root in both modes: a `root: true` that is not read declares none (BACK-3510)
     (project / '.reveal.yaml').write_text('root: true\n', encoding='utf-8')
     monkeypatch.setenv('REVEAL_IGNORE', pattern)
     with_files = _run(*argv)

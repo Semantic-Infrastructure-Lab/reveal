@@ -29,7 +29,7 @@ from ..defaults import (
 )
 from ..reveal_types import FailureRecord, PathFailure, WarningEntry
 from .causes import failure_cause
-from .config_root import PROJECT_CONFIG_FILES, config_file_is_root, selected_config_root
+from .config_root import PROJECT_CONFIG_FILES, config_file_is_root, project_config_read, selected_config_root
 from .posix import to_posix  # noqa: F401 -- the one path serializer, kept importable from here
 from .request_cache import register_request_cache
 from ..registry import _is_cpp_header_content, display_name_for_extension, file_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
@@ -1845,8 +1845,8 @@ def resolve_project_root(
 
     * **-1** ``root_override`` — a validated, per-invocation pin (depends://'s
       ``?root=``); callers with no such lever pass ``None``.
-    * **0** ``root: true`` in a directory's ``.reveal.yaml`` or ``pyproject.toml`` ``[tool.reveal]``, or in the
-      file ``REVEAL_CONFIG`` names, whose folder it then is (``honor_reveal_root``).
+    * **0** ``root: true`` in a directory's ``.reveal.yaml`` or ``pyproject.toml`` ``[tool.reveal]``, when those are
+      read, or in the file ``REVEAL_CONFIG`` names, whose folder it then is (``honor_reveal_root``).
     * **1** nearest package/build marker (``use_package_markers``) — for a JS/TS
       match specifically, climbs further to an ancestor explicitly declaring
       lerna/pnpm/npm workspace membership if one exists (BACK-698), since that
@@ -1870,12 +1870,13 @@ def resolve_project_root(
     # gets its root back relative to the cwd ('..'), as imports:// prints it.
     anchor = start if start.is_absolute() else Path(os.path.abspath(start))
     selected_root = selected_config_root() if honor_reveal_root else None
-    key = (anchor, honor_reveal_root, use_package_markers, use_vcs, selected_root)
+    project_roots = honor_reveal_root and project_config_read()
+    key = (anchor, project_roots, use_package_markers, use_vcs, selected_root)
     try:
         root = _marker_root_cache[key]
     except KeyError:
         root = _marker_root_cache[key] = _marker_root(
-            anchor, honor_reveal_root, use_package_markers, use_vcs, selected_root)
+            anchor, project_roots, use_package_markers, use_vcs, selected_root)
     if root is not None and not start.is_absolute():
         root = Path(os.path.relpath(root))
     if root is None and python_init_chain:
@@ -1883,22 +1884,22 @@ def resolve_project_root(
     return root
 
 
-# start directory + tier flags + REVEAL_CONFIG's own root -> marker-based root (or None). Every file in a
+# start directory + whether its config files are read + tier flags + REVEAL_CONFIG's own root -> marker-based root (or None). Every file in a
 # directory resolves to the same root, so a scan over N files in one directory
 # climbed N times (BACK-1878). Cleared per request in a long-lived server
 # (register_request_cache below); a one-shot CLI run is its own request.
 _marker_root_cache: Dict[Tuple[Path, bool, bool, bool, Optional[Path]], Optional[Path]] = {}
 
 
-def _marker_root(start: Path, honor_reveal_root: bool, use_package_markers: bool,
+def _marker_root(start: Path, project_roots: bool, use_package_markers: bool,
                  use_vcs: bool, selected_root: Optional[Path] = None) -> Optional[Path]:
     """Tiers 0-2 of :func:`resolve_project_root` (the marker climbs), from directory *start*."""
     climb = _SharedClimb(start)
-    if honor_reveal_root:
-        reveal_root = climb.first(lambda directory: _has_reveal_root_marker(directory) or (
-            selected_root is not None and _probe(directory) and os.path.samefile(directory, selected_root)))
-        if reveal_root is not None:
-            return reveal_root
+    declared = climb.first(_has_reveal_root_marker) if project_roots else None
+    if selected_root is not None:  # then no project's config file is read
+        declared = climb.first(lambda directory: _probe(directory) and os.path.samefile(directory, selected_root))
+    if declared is not None:
+        return declared
     vcs_root = climb.first(_has_vcs_marker)
     if use_package_markers:
         package_root = climb.first(_has_package_marker)

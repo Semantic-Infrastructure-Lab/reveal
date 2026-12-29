@@ -442,6 +442,9 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 - A rule of your own must declare the settings a config may set: `settings = {'threshold': RuleSetting('integer', 10)}`
   (from `reveal.rules.base`). `get_threshold('threshold', 10)` alone no longer reads the config; the config's key gives
   a warning.
+- `root` set to anything but `true` or `false` gave a warning; it exits 2. A project's `root: true` no longer counts
+  when `REVEAL_CONFIG` or `REVEAL_NO_CONFIG` keeps that file from being read.
+- `imports --format json`: `edge_rule.root_source` is `declared`, not `reveal_yaml`, for a root a config file declares.
 - `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
   misspelled key now give a warning.
 
@@ -452,7 +455,7 @@ has the full list.
 
 - `REVEAL_NO_CONFIG=true` (or `yes`, `on`) was ignored; it skips the config files, as `1` does.
 - `REVEAL_NO_CONFIG=1` also dropped the other `REVEAL_*` settings; it keeps them. A `REVEAL_C901_THRESHOLD` that is no
-  number exits 2 beside it, as it does without it.
+  number, or is negative, exits 2 beside it, as it does without it.
 - `REVEAL_BREADCRUMBS=off` turned the hints on; it turns them off.
 - `REVEAL_NO_UPDATE_CHECK=0` (or `false`, `no`, `off`) stopped the update check; the check runs. Use `1` to stop it.
 - `REVEAL_PERF_LOG` and `REVEAL_MCP_ACCESS_LOG` took only `1`; they take `true`, `yes` and `on` too.

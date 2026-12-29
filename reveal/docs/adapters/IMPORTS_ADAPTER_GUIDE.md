@@ -798,7 +798,8 @@ members, Swift modules, Ruby Zeitwerk naming). Rows are the requested path's fil
 anywhere under the root, so `reveal imports pkg --sort=-fan-in` counts `tests/` and `scripts/` importers of
 `pkg/core.py`. `--scope path` reads only the path's files and counts only edges between
 them, while module paths still resolve from the project root (what `overview://`, `pack` and
-the overview comparison use). `edge_rule` adds `root` (relative to the path), `root_source`, `scope_param`,
+the overview comparison use). `edge_rule` adds `root` (relative to the path), `root_source` (`root_param` for `--root`,
+`declared` for a config file's `root: true`, `package_marker`, `vcs`, `inferred`, or `path`), `scope_param`,
 `tests_param`, `via` (counted edges by stage) and `ungated_languages`/`ungated_edges` (languages no recall
 oracle measures). Swift module and Zeitwerk convention edges count as importers but never close a cycle.
 A package wildcard (`import a.b.*`, Scala `import a.b._`) names a package, not a file, and is never an edge;

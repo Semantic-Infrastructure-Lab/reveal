@@ -22,7 +22,7 @@ def config_file_is_root(config_file: Path) -> bool:
     (``path_utils``) and ``config.py`` both call it without an import cycle (BACK-612). This is the single
     definition of what ``root: true`` means across reveal: the config loader's walk
     stops where it says so. Only the boolean counts; another value is a schema
-    failure the loader reports as ignored.
+    failure, which fails the answer that reads the config.
 
     Memoized on (path, mtime, size): project-root resolution runs once per
     checked file for every project-scoped rule, and re-parsing the same YAML
@@ -60,6 +60,12 @@ def _read_settings(name: str, file: BinaryIO) -> Any:
         return yaml.safe_load(file.read().decode('utf-8'))
     except yaml.YAMLError as exc:
         raise ValueError('not YAML') from exc
+
+
+def project_config_read() -> bool:
+    """Whether the config files in a project's folders are read: not when ``REVEAL_CONFIG`` names the one file to read,
+    nor under ``REVEAL_NO_CONFIG``. A ``root: true`` in a file that is not read declares nothing (BACK-3510)."""
+    return env_text('REVEAL_CONFIG') is None and not env_on('REVEAL_NO_CONFIG')
 
 
 def selected_config_root() -> Optional[Path]:
