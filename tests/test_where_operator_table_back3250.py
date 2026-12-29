@@ -459,7 +459,7 @@ def _terms(template, noun, field):
 
 
 def test_every_operator_is_among_the_terms():
-    table = {*query_eval.ORDERED_OPS, *query_eval._COMPARISONS, *query_eval._NEGATIONS, '?', '!'} - {'=='}  # read as =
+    table = {*query_eval.ORDERED_OPS, *query_eval._COMPARISONS, *query_eval.NEGATIONS, '?', '!'} - {'=='}  # read as =
     assert {parse_where_filters([term.format('f')])[0].op for term in EVERY_TERM} == table
 
 

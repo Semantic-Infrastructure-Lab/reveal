@@ -153,8 +153,8 @@ def commit_filter(
         if touches is not None and not touches(repo, commit, subpath):
             return None
         commit_dict: Dict[str, Any] = format_commit_func(commit)
-        # Match the full source message; the returned record remains a short subject preview.
-        filter_record = {**commit_dict, 'message': commit.message.rstrip('\n')}
+        # Match the full id and the full source message; the returned record remains a short subject preview.
+        filter_record = {**commit_dict, 'hash': str(commit.id), 'message': commit.message.rstrip('\n')}
         if not matches_all_filters_func(filter_record):
             return None
         if content_pattern and not _commit_diff_contains(repo, commit, subpath, content_pattern):
@@ -338,10 +338,13 @@ def commit_time_text(timestamp: int) -> str:
     return datetime.fromtimestamp(timestamp).astimezone().strftime('%Y-%m-%d %H:%M:%S %z')
 
 
+SHOWN_HASH = 7  # the characters of an id a commit record shows
+
+
 def format_commit(commit: 'pygit2.Commit', detailed: bool = False) -> Dict[str, Any]:
     """Format commit information."""
     basic_info = {
-        'hash': str(commit.id)[:7],
+        'hash': str(commit.id)[:SHOWN_HASH],
         'author': commit.author.name,
         'email': commit.author.email,
         'date': commit_time_text(commit.commit_time),

@@ -4,7 +4,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
-from ...utils.query_eval import compare_values, matches_wildcard, presence_matches
+from ...utils.query_eval import NEGATIONS, compare_values, matches_wildcard, presence_matches
 from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition_pairs, positive_condition
 
 
@@ -139,7 +139,7 @@ def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:
     """Whether *element* meets every filter condition; a repeated key has several, and each must hold. ``!=`` and ``!~``
     hold for exactly the elements that ``=`` and ``~=`` leave out, whatever the key reads (BACK-3225)."""
     for key, condition in condition_pairs(query):
-        negated = condition['op'] in ('!=', '!~')
+        negated = condition['op'] in NEGATIONS
         if _meets(element, key, positive_condition(condition)) == negated:
             return False
     return True

@@ -843,7 +843,7 @@ class GitAdapter(ResourceAdapter):
                 'author': "--where field: author name (case-insensitive; ~= is a regex), e.g. --where 'author~=John'",
                 'email': '--where field: author email (case-insensitive; ~= is a regex)',
                 'message': '--where field: commit message (~= is a regex)',
-                'hash': '--where field: short hash (the 7-character hash, compared whole; a prefix is hash~=^PREFIX)',
+                'hash': '--where field: a commit id or the first 4 or more characters of it (hash=a1b2c3d4e)',
                 'date': "--where field: commit date — supports =, !=, >, <, >=, <= and a range =a..b with an ISO date or timestamp (e.g. --where 'date>2026-01-01'). A year, month or day bound is the whole period: date=2026-01-31 is any commit that day, date>2026-01 excludes January, date>=P and date<=P include it. A timestamp may use a space or T, and a zone (Z, +02:00) is converted to local time. --since/--until D are date>=D/date<=D, D being today (the local date), a period or a time; any other value exits 2. A where term on a field commits do not have (authr=x) exits 2 naming the fields.",
                 'timestamp': "--where field: commit time in epoch seconds (e.g. --where 'timestamp>1767225600')",
                 'content~': "Pickaxe search (--where 'content~=TEXT'): only commits where the diff added or removed the given string. Works on file history (--view history) and repo-wide (reveal git://. --where 'content~=X'). Independent of commit message wording.",

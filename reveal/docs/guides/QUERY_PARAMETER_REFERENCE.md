@@ -171,7 +171,7 @@ reveal imports src --circular --detail full   # Cycle paths
     reveal git app.py --view history --where 'message=Initial commit'
     ```
 
-- **`--where hash...`** - Filter commits by short hash: `=` compares the whole 7-character hash; a prefix is `hash~=^PREFIX`
+- **`--where hash...`** - Filter commits by id: `=` takes the full id or its first 4 or more characters (fewer exits 2)
   - **Example**:
     ```bash
     reveal git app.py --view history --where hash=a1b2c3d

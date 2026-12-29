@@ -3,7 +3,7 @@ from typing import Any
 
 from ...utils.query_binding import boolean_value, detail_level, legacy_switch, switch_value, verbose_legacy
 from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ParamValueError, nonempty_scalar, nonnegative_display_limit, legacy_check, legacy_slices
-from ...utils.filter_values import DATE, NUMBER, TEXT, check_filters
+from ...utils.filter_values import COMMIT_ID, DATE, NUMBER, TEXT, check_filters
 from ...utils.time_window import time_window_param
 
 
@@ -71,7 +71,8 @@ COMMIT_FILTER_FIELDS = {
     'date': ('string', 'Commit date: =, !=, >, <, >=, <= and a range =a..b with an ISO date or timestamp. A year, '
                        'month or day bound (2026, 2026-01, 2026-01-31) is the whole period; a zone (Z, +02:00) is '
                        'converted to the local time commit dates are written in'),
-    'hash': ('string', 'Commit short hash (7 characters, compared whole; ~=^PREFIX matches a prefix)'),
+    'hash': ('string', 'Commit id: = takes a prefix of the full id, 4 characters or more (~= searches the 7 characters '
+                       'the answer shows)'),
     'message': ('string', 'Commit message (~= is a regex)'),
     'timestamp': ('integer', 'Commit time in epoch seconds (>, <, >=, <=, =, !=)'),
     'content': ('string', 'Changed-line pickaxe: commits whose diff added or removed a line containing the literal '
@@ -79,7 +80,7 @@ COMMIT_FILTER_FIELDS = {
 }
 
 
-_FIELD_KINDS = {'date': DATE, 'timestamp': NUMBER}  # what a where value on the field must be; the others are text
+_FIELD_KINDS = {'date': DATE, 'hash': COMMIT_ID, 'timestamp': NUMBER}  # what a where value on the field must be; the others are text
 
 
 def string(name, description, *, examples=(), legacy=(), choices=(), role=None, answers=()):

@@ -25,12 +25,13 @@ def _is_number(value: Any) -> bool:
     return True
 
 
-# What a noun declares a field to hold: a kind whose every value has that form ('number', 'date'), 'text', or 'any' where
-# only the data tells (json, front matter).
-NUMBER, DATE, TEXT, ANY = 'number', 'date', 'text', 'any'
+# What a noun declares a field to hold: a kind whose every value has that form ('number', 'date'), 'text', 'commit id', or
+# 'any' where only the data tells (json, front matter).
+NUMBER, DATE, TEXT, COMMIT_ID, ANY = 'number', 'date', 'text', 'commit id', 'any'
+MIN_COMMIT_PREFIX = 4  # git's own minimum for an abbreviated id
 # kind -> (whether a value can be compared, what an ordering takes)
 _COMPARABLE: Dict[str, Tuple[Callable[[Any], bool], str]] = {
-    NUMBER: (_is_number, 'numbers'), TEXT: (_is_number, 'numbers'), DATE: (is_time_bound, 'dates'),
+    NUMBER: (_is_number, 'numbers'), TEXT: (_is_number, 'numbers'), COMMIT_ID: (_is_number, 'numbers'), DATE: (is_time_bound, 'dates'),
     ANY: (lambda value: _is_number(value) or is_time_bound(value), 'numbers and dates')}
 
 
@@ -46,7 +47,12 @@ def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic
     kind on a number or date field, or an ordering of any field by what has no order. ``~=``, ``!~`` and a wildcard read
     the field's text, so they take any value, and a presence term has none."""
     typed = kind in (NUMBER, DATE)
-    if op in _TEXT_OPS | _PRESENCE_OPS or op in _EQUALITY_OPS and '*' in str(value) or not (typed or op in _ORDERING_OPS):
+    if op in _TEXT_OPS | _PRESENCE_OPS or op in _EQUALITY_OPS and '*' in str(value):
+        return
+    if kind == COMMIT_ID and op in _EQUALITY_OPS and not is_range(str(value)) and len(str(value)) < MIN_COMMIT_PREFIX:
+        raise ValueError(f"filter on {field!r}: {field} takes a commit id or the first {MIN_COMMIT_PREFIX} or more characters "
+                         f"of one, and {str(value)!r} is shorter. See: reveal help://{help_topic}")
+    if not (typed or op in _ORDERING_OPS):
         return
     comparable, ordered = _COMPARABLE[kind]
     bad = [str(part) for part in _values(op, value) if not comparable(part)]

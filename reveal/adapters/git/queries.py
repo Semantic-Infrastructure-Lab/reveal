@@ -3,8 +3,9 @@
 import re
 from typing import Any, Dict
 
+from .commits import SHOWN_HASH
 from ...utils import query_eval
-from ...utils.query_eval import compare_values
+from ...utils.query_eval import NEGATIONS, compare_values
 from ...utils.query_parser import is_range
 from ...utils.time_window import T_SEPARATED, ZONED, local_time, meets_period, period_order, resolve_today
 
@@ -43,7 +44,19 @@ def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
     return meets_period(operator, target, lambda bound: period_order(clock, _date_bound(bound)))
 
 
+def compare_commit_id(commit_id: str, operator: str, target: str) -> bool:
+    """A commit's full id against a where term: ``=`` takes any prefix of it (ruling S5, BACK-3255), a wildcard or a range the
+    whole id. ``~=`` searches the characters the answer shows."""
+    if operator in NEGATIONS:
+        return not compare_commit_id(commit_id, NEGATIONS[operator], target)
+    if operator == '~=':
+        return compare_values(commit_id[:SHOWN_HASH], operator, target)
+    if operator in ('=', '==') and '*' not in target and not is_range(target):
+        return commit_id.startswith(target.lower())
+    return compare_values(commit_id, operator, target)
+
+
 def matches_all_filters(commit_dict: Dict[str, Any], query_filters: list) -> bool:
-    """Whether a commit record (``format_commit``) matches every filter, by the shared record loop; ``date`` compares by
-    its own rule."""
-    return query_eval.matches_all_filters(commit_dict, query_filters, comparers={'date': compare_commit_date})
+    """Whether a commit record (``format_commit``) matches every filter, by the shared record loop; ``date`` and
+    ``hash`` compare by rules of their own."""
+    return query_eval.matches_all_filters(commit_dict, query_filters, comparers={'date': compare_commit_date, 'hash': compare_commit_id})

@@ -119,7 +119,7 @@ def _is_ordered(field_value: Any, operator: str, target: str) -> bool:
 _COMPARISONS: Dict[str, Callable[[Any, str, bool], bool]] = {
     '=': _is_equal, '==': _is_equal, '..': _in_range, '*': _matches_wildcard, '~=': _matches_regex}
 # An operator that is the negation of another, for every value, a missing one included (BACK-3251).
-_NEGATIONS = {'!=': '=', '!~': '~='}
+NEGATIONS = {'!=': '=', '!~': '~='}
 
 
 def compare_values(field_value: Any, operator: str, target_value: Any, *, case_sensitive: bool = False) -> bool:
@@ -134,8 +134,8 @@ def compare_values(field_value: Any, operator: str, target_value: Any, *, case_s
         target_value: The text the user typed after the operator; the field's value decides how it is read
         case_sensitive: Whether the noun compares text with its case (ast; the others fold it)
     """
-    if operator in _NEGATIONS:
-        return not compare_values(field_value, _NEGATIONS[operator], target_value, case_sensitive=case_sensitive)
+    if operator in NEGATIONS:
+        return not compare_values(field_value, NEGATIONS[operator], target_value, case_sensitive=case_sensitive)
     if isinstance(field_value, list):
         return any(compare_values(item, operator, target_value, case_sensitive=case_sensitive) for item in field_value)
     target = str(target_value)
