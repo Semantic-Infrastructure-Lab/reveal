@@ -15,8 +15,8 @@ from functools import partial
 
 import pytest
 
-from reveal.cli import file_checker
 from reveal.rules.maintainability import M102 as m102_module
+from text_report import json_rows
 
 
 def _project(tmp_path):
@@ -73,7 +73,7 @@ class TestCheckPoolPreloadsM102:
     def test_pool_builds_the_import_scan_once(self, tmp_path, monkeypatch, count_m102_builds):
         files = _project(tmp_path)
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "3")
-        result = file_checker._check_files_json(files, tmp_path, None, None)
+        result = json_rows(files, tmp_path)
 
         assert _m102_findings(result), "fixture must produce M102 findings"
         builds = count_m102_builds()
@@ -83,10 +83,10 @@ class TestCheckPoolPreloadsM102:
     def test_pool_and_serial_findings_identical(self, tmp_path, monkeypatch):
         files = _project(tmp_path)
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "1")
-        serial = file_checker._check_files_json(files, tmp_path, None, None)
+        serial = json_rows(files, tmp_path)
         m102_module._import_cache.clear()
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "3")
-        parallel = file_checker._check_files_json(files, tmp_path, None, None)
+        parallel = json_rows(files, tmp_path)
 
         flagged = [message for _file, message in _m102_findings(serial)]
         # pkg.used is imported, so it is the one module not flagged.
@@ -100,14 +100,14 @@ class TestCheckPoolPreloadsM102:
         """Negative control: --select without M102 builds no M102 scan anywhere."""
         files = _project(tmp_path)
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "3")
-        file_checker._check_files_json(files, tmp_path, ["C901"], None)
+        json_rows(files, tmp_path, ["C901"])
         assert count_m102_builds() == []
 
     def test_serial_path_builds_once(self, tmp_path, monkeypatch, count_m102_builds):
         """Negative control: the serial path was already one build per process."""
         files = _project(tmp_path)
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "1")
-        file_checker._check_files_json(files, tmp_path, None, None)
+        json_rows(files, tmp_path)
         assert count_m102_builds() == [str(os.getpid())]
 
 

@@ -16,7 +16,7 @@ import pytest
 from reveal.cli import file_checker
 from reveal.rules.scan_caches import get_scan_disclosures
 from reveal.utils.parallel import pool_worker_count
-from text_report import text_report
+from text_report import json_rows, text_report
 
 
 def _tree(tmp_path, n=6):
@@ -45,7 +45,7 @@ class _PoolSpy:
 
 
 def _run_json(files, root):
-    return file_checker._check_files_json(files, root, None, None)
+    return json_rows(files, root)
 
 
 def _run_text(files, root, capsys):

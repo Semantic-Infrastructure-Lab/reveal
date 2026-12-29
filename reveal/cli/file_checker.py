@@ -595,9 +595,8 @@ def _build_file_entry(
 ) -> dict:
     """Build one `files[]` entry for check's JSON report.
 
-    Extracted from _check_files_json (BACK-1248) so the text render path can
-    produce the byte-identical per-file shape for --also-json instead of the
-    artifact drifting from what --format json emits.
+    Every report builds its entry here, so a JSON file written beside a text report has the shape
+    ``--format json`` prints (BACK-1248).
     """
     entry = {
         "file": rel_path,
@@ -736,46 +735,6 @@ def _json_file_entries(
         if checked.reportable and caps.admit(len(checked.detections), incomplete=checked.incomplete)
     ]
     return entries, caps
-
-
-def _check_files_json(
-    files: List[Path], directory: Path, select: Optional[List[str]], ignore: Optional[List[str]],
-    severity: Optional[str] = None,
-    no_snippets: bool = False,
-    max_snippet_chars: Optional[int] = None,
-    max_items: Optional[int] = None,
-) -> tuple:
-    """Check files and collect JSON results.
-
-    Args:
-        files: List of files to check
-        directory: Base directory
-        select: Rule codes to select
-        ignore: Rule codes to ignore
-        severity: Minimum severity level to report (low/medium/high/critical)
-        no_snippets: Omit each detection's `context` (code excerpt) field
-            (BACK-1182).
-        max_snippet_chars: Truncate each detection's `context` to N chars
-            instead of omitting it (BACK-1181). Ignored when no_snippets.
-        max_items: Cap the total number of rendered detections across the
-            whole scan (BACK-1181) -- a running budget, not per-file. Files
-            still report their true `issues` count and contribute fully to
-            total_issues/exit-code computation; only the emitted `detections` arrays
-            are truncated once the budget is exhausted.
-
-    Returns:
-        Tuple of (total_issues, files_with_issues, file_results, files_errored,
-        items_truncated). files_errored counts files whose analyzer/parse
-        pipeline raised (BACK-1083) — distinct from files simply skipped (no
-        analyzer for the file type), which are not counted as an error.
-        items_truncated is True when max_items cut off some detections.
-    """
-    checked_files = _check_json(files, directory, select, ignore, severity)
-    tally = _tally(checked_files)
-    file_results, caps = _json_file_entries(
-        checked_files, max_items, no_snippets=no_snippets, max_snippet_chars=max_snippet_chars,
-    )
-    return tally.total_issues, tally.files_with_issues, file_results, tally.files_errored, caps.truncated
 
 
 def _check_json(files: List[Path], directory: Path, select, ignore,

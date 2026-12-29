@@ -1355,7 +1355,7 @@ class TestApplySeverityFilter:
 
 
 class TestCheckFilesTextSeverity:
-    """Tests that the text report and _check_files_json honour the severity= parameter."""
+    """The rows every report is built from honour the severity= parameter."""
 
     def _make_detection(self, sev: str) -> Mock:
         d = Mock()
@@ -1381,20 +1381,6 @@ class TestCheckFilesTextSeverity:
 
         assert tally.total_issues == 1
         assert tally.files_with_issues == 1
-
-    def test_check_files_json_filters_by_severity(self, tmp_path):
-        """_check_files_json with severity='high' should count only high/critical issues."""
-        from reveal.cli.file_checker import _check_files_json
-        dummy = tmp_path / 'a.py'
-        dummy.write_text('x = 1')
-        low = self._make_detection('low')
-        high = self._make_detection('high')
-
-        with patch('reveal.cli.file_checker.check_and_collect_file', return_value=(2, [low, high], {"status": "ok"})):
-            total, files_with, _, _errored, _truncated = _check_files_json([dummy], tmp_path, None, None, severity='high')
-
-        assert total == 1
-        assert files_with == 1
 
 
 class TestCheckFilesTextLimit:
