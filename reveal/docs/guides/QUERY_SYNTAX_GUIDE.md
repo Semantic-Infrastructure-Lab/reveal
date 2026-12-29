@@ -269,12 +269,11 @@ and `created>2026-02` starts in March. See [Dates](#dates).
 
 **Priority and sorting**:
 ```bash
-reveal markdown docs/ --where 'priority>=5' --limit 10
+reveal markdown docs/ --where 'priority>=5' --sort=-priority --limit 10   # Highest first
 ```
 
-markdown filters on any frontmatter key but sorts only on the fields it puts in each result
-(`path`, `relative_path`, `modified`, `mtime`, `status`, `has_frontmatter`); `--sort=-priority`
-leaves the results unsorted with a warning.
+markdown filters and sorts on any frontmatter key, shown in the results or not, and sorts on the fields of a result
+too (`path`, `modified`, `mtime`, ...). A field that no listed file has leaves them unsorted with a warning.
 
 **Body text search** (markdown-specific):
 ```bash

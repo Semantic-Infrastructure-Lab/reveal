@@ -572,13 +572,11 @@ and exclusion warnings say which files the scan could not analyze.
   "meta": {
     "warnings": [],
     "issue_count": { "rule": "file-local rules only", "field": "local_check_issues", "rule_count": 36, "rule_set_id": "..." }
-  },
-  "displayed_results": 42,
-  "total_matches": 42
+  }
 }
 ```
 
-`file` paths are relative to the path you passed (`./src`), so the row for `./src/app.py` is `app.py`. `displayed_results` and `total_matches` appear whenever a limit or offset applies; the truncation warning then carries `"exact": true` when the total is known.
+`file` paths are relative to the path you passed (`./src`), so the row for `./src/app.py` is `app.py`. `displayed_results` and `total_matches` appear when a limit or offset cut the list; the truncation warning then carries `"exact": true` when the total is known.
 
 ### 2. metrics_file (Single File Analysis)
 

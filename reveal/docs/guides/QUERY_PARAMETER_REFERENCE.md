@@ -258,7 +258,7 @@ reveal git . --view history --where 'author~=john' --where 'message~=fix'
 
 **Options**:
 
-Same as **json** - markdown filters by frontmatter fields with the same `--where` expressions. Frontmatter dates compare by period (`created=2026-02` is any day in February), and `--sort` works only on result fields (`path`, `modified`, `status`, ...), not on arbitrary frontmatter keys.
+Same as **json** - markdown filters by frontmatter fields with the same `--where` expressions. Frontmatter dates compare by period (`created=2026-02` is any day in February), and `--sort` takes any frontmatter key or result field (`path`, `modified`, ...).
 
 **Examples**:
 ```bash
