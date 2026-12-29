@@ -477,7 +477,8 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 **Null and missing fields** (every noun):
 - `!=` and `!~` are the exact negation of `=` and `~=`, so they also list the rows whose field is null or absent:
   `status!=archived` lists a document that has no `status`, or no front matter at all
-- `F=null` lists the rows whose `F` is null or absent; `F!=null` lists the others
+- `F=null` lists the rows whose `F` is null or absent, a number field included; `F!=null` lists the others. A commit's
+  `date` is never absent, and `date=null` exits 2
 - On ast this reaches elements that lack the field: `complexity!=1` also lists imports and classes, which have no
   complexity; add `--kind function` for functions only
 

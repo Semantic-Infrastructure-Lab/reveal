@@ -348,7 +348,8 @@ Used with string fields (`name`, `kind`, `decorator`, `param_type`, `return_type
 | `!~` | Exactly the elements `~=` leaves out | `return_type!~^Optional` |
 
 `return_type!=bool` therefore also lists functions with no annotation, and classes and imports. `return_type=null`
-lists the elements without one, `return_type!=null` those with one, and the same holds for `decorator` and `param_type`.
+lists the elements without one, `return_type!=null` those with one, and the same holds for `decorator`, `param_type`
+and the numbers: `complexity=null` lists classes and imports, which have no complexity.
 
 A `name` term with a wildcard and no `--kind` leaves import rows out, so `name=al*` and `name!=al*` together miss an import
 whose text matches; add `--kind import` to search imports.

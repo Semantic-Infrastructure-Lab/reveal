@@ -35,11 +35,15 @@ _COMPARABLE: Dict[str, Tuple[Callable[[Any], bool], str]] = {
     ANY: (lambda value: _is_number(value) or is_time_bound(value), 'numbers and dates')}
 
 
-def _values(op: Any, value: Any) -> List[Any]:
-    """The values of one condition that are compared: a range's two ends, each alternative, or the value."""
+def _values(op: Any, value: Any, kind: str) -> List[Any]:
+    """The values of one condition that are compared: a range's two ends, each alternative, or the value. ``F=null`` and
+    ``F!=null`` compare none on a number field: they ask which rows have the field (BACK-3514)."""
     if op == '..' or op in _EQUALITY_OPS and is_range(str(value)):
         return [end.strip() for end in str(value).split('..', 1) if end.strip()]
-    return list(value or ()) if op == 'in' else [value]
+    values = list(value or ()) if op == 'in' else [value]
+    if kind == NUMBER and op not in _ORDERING_OPS:
+        return [part for part in values if str(part).lower() != 'null']
+    return values
 
 
 def _check_commit_prefix(field: str, value: str, help_topic: str) -> None:
@@ -51,7 +55,7 @@ def _check_commit_prefix(field: str, value: str, help_topic: str) -> None:
 def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic: str) -> None:
     """Raise ValueError (the adapter reports it as exit 2) when ``field op value`` can never match: a value of another
     kind on a number or date field, or an ordering of any field by what has no order. ``~=``, ``!~`` and a wildcard read
-    the field's text, so they take any value, and a presence term has none."""
+    the field's text, so they take any value, and a presence term has none. ``null`` is a value of every number field."""
     typed = kind in (NUMBER, DATE)
     if op in _TEXT_OPS | _PRESENCE_OPS or op in _EQUALITY_OPS and '*' in str(value):
         return
@@ -60,7 +64,7 @@ def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic
     if not (typed or op in _ORDERING_OPS):
         return
     comparable, ordered = _COMPARABLE[kind]
-    bad = [str(part) for part in _values(op, value) if not comparable(part)]
+    bad = [str(part) for part in _values(op, value, kind) if not comparable(part)]
     if not bad:
         return
     what = f'{field} is a {kind}' if typed else f"'{op}' compares {ordered}"
