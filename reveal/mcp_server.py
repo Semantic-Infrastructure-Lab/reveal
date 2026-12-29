@@ -442,14 +442,14 @@ def reveal_structure(path: str, depth: int = 3, ext: str = '', exclude: str = ''
 
     Args:
         path: File or directory path to inspect (absolute or relative to cwd)
-        depth: Directory-tree recursion depth (default 3; directories only)
+        depth: Directory-tree recursion depth (default 3; a file ignores it)
         ext: Comma-separated extensions to filter to, e.g. 'md' or 'py,md'
-            (directories only, matches the CLI's `--ext`; doc-triage pattern:
+            (a directory's; an error with a file, as the CLI's `--ext` is; doc-triage pattern:
             reveal_structure(dir, files=True, ext='md'))
         exclude: Comma-separated glob patterns to exclude, e.g. '*.log,tmp/'
-            (directories only)
+            (a directory's; an error with a file)
         files: Flat mtime-sorted file list instead of a tree — matches the
-            CLI's `--files` (directories only)
+            CLI's `--files` (a directory's; an error with a file)
     """
     # `path` is a filesystem path, never a URI or a command word: the existence check keeps a missing name from being
     # read as either, and `--` below keeps a path named like a subcommand (`check/`) a path.
@@ -459,18 +459,21 @@ def reveal_structure(path: str, depth: int = 3, ext: str = '', exclude: str = ''
 
 
 def _structure_command(path: str, depth: int, ext: str, exclude: str, files: bool) -> list[str]:
-    """The CLI command line reveal_structure answers: ``reveal PATH`` in text, plus the directory controls on a
-    directory (a file view reads none of them; the tool ignores them there, as it always did). The file route then
+    """The CLI command line reveal_structure answers: ``reveal PATH`` in text with the options given. The file route then
     gives the answer and the outcome: a file that failed to parse is a tool error naming the cause, a directory under
-    a missing ``REVEAL_CONFIG`` the invalid request (BACK-2762)."""
+    a missing ``REVEAL_CONFIG`` the invalid request (BACK-2762), and ``ext``, ``exclude`` or ``files`` with a file the
+    refusal the command gives (R12 of BACK-3191). ``depth`` alone is left out for a file: its default cannot be told
+    from a given 3."""
     options = ['--format', 'text']
-    if Path(path).is_dir():
-        options += ['--files'] if files else ['--depth', str(depth)]
-        if ext:
-            options += ['--ext', ext]
-        for pattern in (e.strip() for e in exclude.split(',')):
-            if pattern:
-                options += ['--exclude', pattern]
+    if files:
+        options += ['--files']
+    elif Path(path).is_dir():
+        options += ['--depth', str(depth)]
+    if ext:
+        options += ['--ext', ext]
+    for pattern in (e.strip() for e in exclude.split(',')):
+        if pattern:
+            options += ['--exclude', pattern]
     return [*options, '--', path]
 
 

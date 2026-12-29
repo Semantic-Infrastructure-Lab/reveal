@@ -89,8 +89,9 @@ A negative *verdict* from the tool itself (e.g. `reveal_health` returning FAIL, 
 
 Get the semantic structure of a file or directory — the first step of progressive
 disclosure. Returns function signatures, imports, and class definitions for files;
-file trees for directories. `depth`/`ext`/`exclude`/`files` scope the directory
-case only, mirroring the CLI's `--depth`/`--ext`/`--exclude`/`--files`.
+file trees for directories. `depth`/`ext`/`exclude`/`files` scope a directory,
+mirroring the CLI's `--depth`/`--ext`/`--exclude`/`--files`. With a file, `ext`, `exclude` and
+`files` are errors, as on the command line, and `depth` is ignored.
 
 ```
 reveal_structure("src/auth.py")                    → all functions with signatures
