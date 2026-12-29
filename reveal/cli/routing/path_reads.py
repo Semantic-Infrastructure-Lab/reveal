@@ -77,12 +77,14 @@ def target_of(path: Path, view: str, element: Optional[str] = None, args=None, r
 @dataclass(frozen=True)
 class Reader:
     """Who reads a flag: ``where`` says whether this target does (given the flags too); ``readers`` names what does,
-    for the refusal, or says what to do instead given the target and its path as a shell word."""
+    for the refusal, or says what to do instead: after ``nothing: ``, or given the target and its path as a shell word."""
     where: Callable[[PathTarget, Any], bool]
     readers: Union[str, Callable[[PathTarget, str], str]]
 
     def instead(self, target: PathTarget, word: str) -> str:
-        return f'it reads {self.readers}' if isinstance(self.readers, str) else self.readers(target, word)
+        if not isinstance(self.readers, str):
+            return self.readers(target, word)
+        return self.readers.removeprefix('nothing: ') if self.readers.startswith('nothing: ') else f'it reads {self.readers}'
 
 
 def _view(*views: str) -> Callable[[PathTarget, Any], bool]:
@@ -254,7 +256,7 @@ PATH_READERS: Dict[str, Reader] = {
     'severity': Reader(_nowhere, f'{_CHECK} --severity LEVEL'),
     'group': Reader(_nowhere, f'{_CHECK} --group off'),
     'recursive': Reader(_nowhere, 'reveal check DIR --recursive'),
-    'config': Reader(_nowhere, 'nothing: reveal check never read it'),
+    'config': Reader(_nowhere, f'nothing: name the config file in a variable, REVEAL_CONFIG=FILE {_CHECK}'),
     'hotspots': Reader(_nowhere, 'nothing: the ranking is reveal metrics PATH --view hotspots'),
     'summary': Reader(_nowhere, 'reveal health TARGET --summary and a list (reveal --stdin --format json --summary)'),
     'advanced': Reader(_nowhere, 'a URI health check (reveal ssl://HOST --check --advanced; '
