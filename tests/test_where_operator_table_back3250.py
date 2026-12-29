@@ -751,6 +751,52 @@ def test_ast_reads_the_same_values_under_a_negated_operator(answer, term, names)
     assert answer('ast', term) == names
 
 
+# --- a kind that no element has is named under every operator (BACK-3516) -------------------------------------------
+
+@pytest.fixture
+def named_kinds(tmp_path):
+    """``named_kinds(*argv)``: the ``unknown_type_value`` messages of ast's answer over three functions and two classes."""
+    argv, _ = _ast(tmp_path)
+
+    def ask(*more):
+        result = run(*argv, *more, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        warnings = json.loads(result.stdout)['meta']['warnings']
+        return [warning['message'] for warning in warnings if warning['type'] == 'unknown_type_value']
+    return ask
+
+
+@pytest.mark.parametrize('term', ['=functoin', '==functoin', '!=functoin', '~=functoin', '!~functoin', '=functoin*', '!=functoin*',
+                                  '=function|functoin', '!=function|functoin', '=functoin,class', '=functoin..functoio',
+                                  '!=functoin..functoio'])
+def test_a_kind_no_element_has_is_named_under_every_operator(named_kinds, term):
+    """``kind!=functoin`` listed every element and said nothing; the warning was asked on an empty answer only."""
+    message, = named_kinds('--where', f'kind{term}')
+    assert "'functoin" in message and "'function'" not in message and "'class'" not in message
+    assert 'classes, functions, methods' in message  # the kinds that are there
+
+
+def test_a_misspelled_kind_is_named_beside_any_other_condition(named_kinds):
+    for more in (('--kind', 'functoin'), ('--kind', 'function|functoin'), ('--where', 'kind!=class', '--where', 'kind!=functoin'),
+                 ('--where', 'kind!=functoin', '--where', 'name=alice'), ('--where', 'kind!=functoin', '--where', 'name=zzz')):
+        message, = named_kinds(*more)
+        assert "'functoin'" in message, more
+
+
+@pytest.mark.parametrize('term', ['=function', '!=function', '!=class|method', '~=^func', '!~^func', '=func*', '!=func*', '!=null',
+                                  '=null', '!=FUNCTION', '=a..g', 'kind', '!kind',
+                                  '!=struct', '!=import', '!=trait|class', '!~^struct', '!=interf*'])  # ast's own, not in this file
+def test_a_kind_ast_has_is_not_named(named_kinds, term):
+    assert named_kinds('--where', term if 'kind' in term else f'kind{term}') == []
+
+
+def test_an_empty_scan_names_no_kind(tmp_path):
+    (tmp_path / 'empty').mkdir()
+    result = run('ast', (tmp_path / 'empty').as_posix(), '--where', 'kind!=functoin', '--format', 'json')
+    assert result.returncode == 0
+    assert 'unknown_type_value' not in [warning['type'] for warning in json.loads(result.stdout)['meta']['warnings']]
+
+
 @pytest.mark.parametrize('noun', [noun for noun in NOUNS if noun != 'ast'])
 def test_alternatives_are_read_on_ast_alone(answer, noun):
     field, suffix = NOUNS[noun]['text'], NOUNS[noun].get('suffix', '')
