@@ -988,12 +988,12 @@ def run_declared_controls(name: str, path: str, args, controls: Dict[str, Any], 
         _run_declared(name, args, path, controls, 'typed', answer_consumer=answer_consumer, spelled=spelled)
 
 
-def run_declared_uri(uri: str, element: str | None, args, consumed=(), *, answer_consumer=None) -> None:
+def run_declared_uri(uri: str, element: str | None, args, *, answer_consumer=None) -> None:
     with _labelled(f"{uri.partition('://')[0]}://"):
-        _run_declared_uri(uri, element, args, consumed, answer_consumer=answer_consumer)
+        _run_declared_uri(uri, element, args, answer_consumer=answer_consumer)
 
 
-def _run_declared_uri(uri: str, element: str | None, args, consumed, *, answer_consumer) -> None:
+def _run_declared_uri(uri: str, element: str | None, args, *, answer_consumer) -> None:
     name, _, resource = uri.partition('://')
     path, _, query = resource.partition('?')
     if element:
@@ -1004,7 +1004,7 @@ def _run_declared_uri(uri: str, element: str | None, args, consumed, *, answer_c
             return
         path = legacy
     try:
-        _run_declared(name, args, path, query, 'uri', consumed, answer_consumer=answer_consumer)
+        _run_declared(name, args, path, query, 'uri', answer_consumer=answer_consumer)
     except RetiredSpellingError as exc:
         answer_retired_spelling(exc, args, _declared_refusal(declared_adapter_class(name), name, args, path, query),
                                 answer_consumer)
@@ -1302,7 +1302,7 @@ def _raw_uri_resource(raw_path: str, query_resource: str, uri_query: Optional[st
     return f'{raw_path}?{q}' if q else raw_path
 
 
-def _run_declared(name: str, args, path: str, source: Any, transport: str, consumed=(), *,
+def _run_declared(name: str, args, path: str, source: Any, transport: str, *,
                   answer_consumer=None, spelled: Optional[Dict[str, str]] = None,
                   uri_query: Optional[str] = None, api_overrides: Optional[Dict[str, Any]] = None) -> None:
     """*uri_query*: on the typed transport, the query of the URI the flags followed; the two prepared sources join
@@ -1320,7 +1320,6 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
     if ledger_of(args) is None:
         ledger = FlagLedger(args)
         args = ledger.track(args)
-    mark(args, *consumed)
     _delegate_typed_parameters(name, adapter, args, source, transport, spelled)
     query_resource = _flagged_query(adapter, name, path, source, transport, args, consume, spelled, uri_query)
     if query_resource is None:

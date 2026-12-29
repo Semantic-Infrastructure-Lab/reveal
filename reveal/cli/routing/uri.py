@@ -12,7 +12,7 @@ from argparse import Namespace
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Any, Callable, Dict, Iterable, Iterator, List, NoReturn, Optional, Sequence, Tuple, cast
+from typing import Any, Callable, Dict, Iterator, List, NoReturn, Optional, Sequence, Tuple, cast
 
 from ...errors import (ConfigLoadError, ConfigValidationError, ElementNotFoundError, MissingResourceError,
                        NotApplicableError, RequestValidationError, TestLayoutValidationError, UnreadControlError)
@@ -389,16 +389,13 @@ def _note_retired_uri_flags(scheme: str) -> None:
 
 
 
-def handle_uri(uri: str, element: Optional[str], args: 'Namespace',
-               consumed: Iterable[str] = (), *, answer_consumer=None) -> None:
+def handle_uri(uri: str, element: Optional[str], args: 'Namespace', *, answer_consumer=None) -> None:
     """Answer a URI query (env://, ast://, ...) and print it.
 
     Args:
         uri: Full URI (e.g., env://, env://PATH)
         element: Optional element to extract
         args: Parsed command line arguments
-        consumed: Flags the caller applied itself (``--stdin``), so the flag ledger does not
-            report them as having no effect on the adapter
 
     A spelling at the error stage (the scheme, a key or value, or one an owner says as it binds) is answered as every
     refusal of the route (``answer_retired_spelling``, BACK-2627): in JSON with the route's invalid-request document;
@@ -421,12 +418,12 @@ def handle_uri(uri: str, element: Optional[str], args: 'Namespace',
     # A --stdin line is the same request as the direct command (COMMAND_MODEL 'Transports'): routing
     # it around the declared path lost its execution facts, so incomplete answers exited 0 (BACK-2325).
     if declared is not None and not legacy_check:
-        run_declared_uri(uri, element, args, consumed, answer_consumer=answer_consumer)
+        run_declared_uri(uri, element, args, answer_consumer=answer_consumer)
         return
     try:
         with ExitStack() as dispatch:
             try:
-                adapter_class, scheme, resource, args = dispatch.enter_context(_dispatch(uri, element, args, consumed))
+                adapter_class, scheme, resource, args = dispatch.enter_context(_dispatch(uri, element, args))
             except (OSError, ValueError) as exc:
                 answer = _preparation_answer(uri, element, args, exc)
                 if answer is None:
@@ -545,8 +542,8 @@ def _refuse_unread_options(adapter_class: Any, scheme: str, args: 'Namespace') -
 
 
 @contextmanager
-def _dispatch(uri: str, element: Optional[str], args: 'Namespace',
-              consumed: Iterable[str]) -> Iterator[Tuple[type, str, str, 'Namespace']]:
+def _dispatch(uri: str, element: Optional[str],
+              args: 'Namespace') -> Iterator[Tuple[type, str, str, 'Namespace']]:
     """Everything around one adapter dispatch: parse the URI, start its flag ledger, inject
     flags into the query, look up the adapter, and hold the walk scope while the body runs.
     Yields (adapter class, scheme, final resource, tracked args); the ledger reports when
@@ -562,7 +559,6 @@ def _dispatch(uri: str, element: Optional[str], args: 'Namespace',
     if ledger_of(args) is None and isinstance(args, Namespace):
         ledger = FlagLedger(args)
         args = ledger.track(args)
-        mark(args, *consumed)
 
     # Expand a leading ~/... in the resource path before dispatch. A single-quoted
     # 'scheme://~/dir?query' never reaches shell tilde expansion (the ? forces
