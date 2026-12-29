@@ -6,6 +6,7 @@ special modes that exit early without processing files.
 This package is split into focused submodules:
 - introspection.py  -- informational flags (--rules, --adapters, --agent-help, etc.)
 - batch.py          -- stdin processing (--stdin; one batch document with --format json)
+- check_list.py     -- reveal check --stdin
 - decorators.py     -- decorator statistics (--decorator-stats)
 """
 
@@ -29,9 +30,10 @@ from .introspection import (
 
 from .batch import (
     handle_stdin_mode,
-    check_stdin_paths,
     _passes_ext_filter,
 )
+
+from .check_list import check_stdin_paths
 
 from .decorators import (
     handle_decorator_stats,
