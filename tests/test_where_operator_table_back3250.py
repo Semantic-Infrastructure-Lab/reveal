@@ -723,7 +723,7 @@ LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', str(NOONS['alice']), 'x', 'ab
 AST_FIELDS = ('decorator', 'param_type', 'return_type', 'kind', 'nesting_depth')  # read by ast, not held under the name
 AST_VALUES = ('alice|Royal', 'alice,x', 'al*|Royal', 'null|S*', '1|2', '2|3*', 'cache', '*cache*', '@cache', 'cache|route',
               'cache,app.route', 'route("/x")', 'int', 'int|str', 'in*', 'List', 'List[int]', 'List*|bool', 'function',
-              'method', 'class|function', 'class,method', 'func*')  # a|b and a,b are alternatives on ast alone (ruling S7)
+              'method', 'class|function', 'class,method', 'func*', 'Dict[str, int]', 'List[int]|bool', 'int | None', 'List[int, *')  # a|b and a,b are alternatives on ast alone (ruling S7)
 
 
 @pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
@@ -749,6 +749,74 @@ def test_a_negated_operator_answers_exactly_the_other_rows(answer, noun, field):
 def test_ast_reads_the_same_values_under_a_negated_operator(answer, term, names):
     """``!=`` kept every element where ``=`` read alternatives, and answered none on a type field (BACK-3225)."""
     assert answer('ast', term) == names
+
+
+# --- a type is found as it is written, its commas and bars included (BACK-3515) ------------------------------------
+
+RETURNS = {'pair': 'Dict[str, int]', 'nested': 'Callable[[int, str], Dict[str, int]]', 'inner': 'Tuple[int | str, bytes]',
+           'maybe': 'str | None', 'tight': 'int|bytes', 'both': 'Dict[str, int] | None', 'text': 'str', 'number': 'int',
+           'flag': 'bool', 'none': 'None'}
+WHOLE = ('pair', 'nested', 'inner', 'text', 'number', 'flag', 'none')  # no comma or bar outside the brackets
+
+
+@pytest.fixture
+def typed(tmp_path):
+    """``typed(term)``: the functions of a file, one for each type of ``RETURNS``, that meet the term."""
+    (tmp_path / 'mod.py').write_text(''.join(f'def {name}() -> {returned}:\n    pass\n\n\n' for name, returned in RETURNS.items()),
+                                     encoding='utf-8')
+
+    def ask(term):
+        result = run('ast', (tmp_path / 'mod.py').as_posix(), '--where', term, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return {row['name'] for row in json.loads(result.stdout)['results']}
+    return ask
+
+
+@pytest.mark.parametrize('name', RETURNS)
+def test_a_return_type_is_found_as_it_is_written(typed, name):
+    """``Dict[str, int]`` was read as ``Dict[str`` or ``int]``: ``=`` listed nothing, and ``!=`` every element."""
+    held = typed(f'return_type={RETURNS[name]}')
+    assert name in held
+    assert typed(f'return_type=={RETURNS[name]}') == held and typed(f'return_type!={RETURNS[name]}') == set(RETURNS) - held
+    if name in WHOLE:
+        assert held == {name}
+
+
+@pytest.mark.parametrize('value, held', [
+    ('str|bool', {'text', 'flag'}), ('str,bool', {'text', 'flag'}), ('Dict[str, int]|bool', {'pair', 'flag'}),
+    ('Dict[str, int], bool', {'pair', 'flag'}), ('Tuple[int | str, bytes],None', {'inner', 'none'}),
+    ('str | None', {'maybe', 'text', 'none'}), ('Dict[str, int] | None', {'both', 'pair', 'none'}),  # the type, or either side
+    ('Dict[str, *]', {'pair'}), ('Tuple[*|*]', {'inner'}), ('Dict', {'pair', 'both'})])
+def test_a_separator_outside_the_brackets_still_gives_alternatives(typed, value, held):
+    assert typed(f'return_type={value}') == held
+    assert typed(f'return_type!={value}') == set(RETURNS) - held
+
+
+def test_a_parameter_type_and_a_decorator_are_found_as_they_are_written(tmp_path):
+    (tmp_path / 'mod.py').write_text('@route("/x", methods=("GET", "PUT"))\n@flags(1 | 2)\ndef f(x: Dict[str, int]):\n    pass\n\n\n'
+                                     'def g(x: int):\n    pass\n', encoding='utf-8')
+    (tmp_path / 'lib.swift').write_text('func r() -> Dictionary<String, Int> { }\nfunc s() -> String { }\n', encoding='utf-8')
+
+    def listed(file, term):
+        result = run('ast', (tmp_path / file).as_posix(), '--where', term, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        document = json.loads(result.stdout)
+        return [row['name'] for row in document['results']], next(iter(document['query'].values()))
+    for field, value in (('param_type', 'Dict[str, int]'), ('decorator', 'route("/x", methods=("GET", "PUT"))'), ('decorator', 'flags(1 | 2)')):
+        assert listed('mod.py', f'{field}={value}') == (['f'], {'op': '==', 'value': value})  # one value, echoed as typed
+        assert listed('mod.py', f'{field}!={value}')[0] == ['g']
+    assert listed('lib.swift', 'return_type=Dictionary<String, Int>')[0] == ['r']
+    assert listed('lib.swift', 'return_type=Dictionary<String, Int>|String')[0] == ['r', 's']
+
+
+@pytest.mark.parametrize('value, alternatives', [
+    ('alice|Royal', ['alice', 'Royal']), ('str | None', ['str', 'None']), ('operator<|operator>', ['operator<', 'operator>']),
+    ('operator<<|operator>>', ['operator<<', 'operator>>']), ('a[|b', ['a[', 'b']), ('a)|b', ['a)', 'b']),
+    ('f() -> int|g', ['f() -> int', 'g'])])
+def test_the_echo_holds_the_alternatives(tmp_path, value, alternatives):
+    argv, _ = _ast(tmp_path)
+    result = run(*argv, '--where', f'name={value}', '--format', 'json')
+    assert json.loads(result.stdout)['query'] == {'name': {'op': 'in', 'value': alternatives}}
 
 
 # --- a kind that no element has is named under every operator (BACK-3516) -------------------------------------------
