@@ -13,7 +13,7 @@ reason why an unchanged answer is right. "Has no effect" is allowed for the thre
 import pytest
 
 from conftest import _run_reveal_in
-from option_cells import options, samples, takes_value
+from option_cells import options, samples, takes_value, verdict
 
 from reveal.cli.parser import create_argument_parser
 from reveal.cli.routing import path_reads
@@ -83,15 +83,9 @@ def tree(tmp_path_factory):
 
 
 def _judged(tree, base, before, words):
-    """How the option did: 'refused', 'noted', 'read' or 'same'."""
     sink = tree / 'sink.json'
     sink.unlink(missing_ok=True)
-    after = _run_reveal_in(tree, *base, *words)
-    if after.returncode == 2:
-        return 'refused'
-    if 'has no effect' in after.stdout + after.stderr or 'not supported for URI' in after.stderr:
-        return 'noted'
-    return 'read' if (after.returncode, after.stdout) != (before.returncode, before.stdout) or sink.exists() else 'same'
+    return verdict(before, _run_reveal_in(tree, *base, *words), sink)
 
 
 def _cells(given):

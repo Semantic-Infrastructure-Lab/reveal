@@ -45,6 +45,17 @@ def samples(action):
     return ('1', '2') if takes_number(action) else ('x', 'y')
 
 
+def verdict(before, after, sink, normal=lambda text: text):
+    """What an option did to an answer (two runs, without and with it): 'refused', 'noted', 'read' or 'same'. *sink*: the
+    file it may have written; *normal*: what of the text counts."""
+    if after.returncode == 2:
+        return 'refused'
+    if 'has no effect' in after.stdout + after.stderr or 'not supported for URI' in after.stderr:
+        return 'noted'
+    changed = (after.returncode, normal(after.stdout)) != (before.returncode, normal(before.stdout))
+    return 'read' if changed or sink.exists() else 'same'
+
+
 def words(spelling, action):
     """The option as typed once, with a valid value when it takes one."""
     return [spelling, samples(action)[0]] if takes_value(action) else [spelling]
