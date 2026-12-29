@@ -21,7 +21,7 @@ class JsonRenderer:
         from ...rendering import render_json_result
         render_json_result(result, format)
         # unknown_filter_field; the ?sort=/?limit= notes (unknown_sort_field, sort_failed,
-        # truncated) are printed once by the output seam, and a failed result's error by
+        # sort_mixed, truncated) are printed once by the output seam, and a failed result's error by
         # the router (BACK-2297).
         if format == 'text' and outcome_of(result) != 'failed':
             render_meta_warnings(result)

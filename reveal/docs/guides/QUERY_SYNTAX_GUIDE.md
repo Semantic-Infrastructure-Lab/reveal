@@ -193,8 +193,9 @@ Control how results are sorted and paginated:
 the people with no age at the end. A missing value is not sorted as a zero.
 
 On `json` and `markdown` a field may hold numbers in some rows and text in others. The numbers sort
-first and the text after them, in both directions, and a `sort_failed` warning says that the field
-mixes kinds. Text that is a number (`"9"`) counts as one beside numbers.
+first and the text after them, in both directions, and a `sort_mixed` warning says that the field
+mixes kinds. Text that is a number (`"9"`) counts as one beside numbers. A field that holds only
+objects has no order: the rows stay as they are, and the warning is `sort_failed`.
 
 ### Examples
 

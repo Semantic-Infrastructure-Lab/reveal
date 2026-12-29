@@ -236,7 +236,8 @@ def _kind_and_key(value: Any, beside_numbers: bool) -> Tuple[str, Any]:
 
 def sort_rows(items: List[Any], value: Callable[[Any], Any], field: str,
               descending: bool = False) -> Tuple[List[Any], Optional[Dict[str, Any]]]:
-    """``items`` in the one order of ``--sort FIELD``, and the ``sort_failed`` warning when that is not one order.
+    """``items`` in the one order of ``--sort FIELD``, and a warning when that is not one order: ``sort_mixed`` for rows
+    sorted kind by kind, ``sort_failed`` for rows left in source order (BACK-3517).
 
     Values of one kind compare as they are. Where they do not compare, numbers come first and text after them, each in
     the direction asked for, then the values that have no order (a mapping), then nulls, in either direction; the
@@ -263,9 +264,9 @@ def sort_rows(items: List[Any], value: Callable[[Any], Any], field: str,
 
 
 def mixed_sort_warning(field: str, kinds: List[str]) -> Dict[str, Any]:
-    """The ``sort_failed`` warning for a field that holds several *kinds* of value: sorted, but one kind after another."""
-    return {'type': 'sort_failed', 'message': f"'{field}' holds {' and '.join(kinds)}, which do not compare: "
-                                              f"sorted as {', then '.join(kinds)}"}
+    """The ``sort_mixed`` warning for a field that holds several *kinds* of value: sorted, but one kind after another."""
+    return {'type': 'sort_mixed', 'message': f"'{field}' holds {' and '.join(kinds)}, which do not compare: "
+                                             f"sorted as {', then '.join(kinds)}"}
 
 
 def _apply_sorting(items: List[Dict[str, Any]], field: str, descending: bool) -> List[Dict[str, Any]]:

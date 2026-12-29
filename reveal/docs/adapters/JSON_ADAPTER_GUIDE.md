@@ -633,7 +633,7 @@ reveal json://config.json/database --format=json
 
 **Output types:**
 
-- `json_value` - Value at path (`value`, `value_type`); an array that `--limit` or `--offset` cut adds `displayed_results` and `total_matches` (a filter alone adds neither: count `value`). Warnings (`unknown_filter_field`, `unknown_sort_field`, `sort_failed`, `truncated`) are entries of `meta.warnings` (earlier versions put the first three in a top-level `warnings` list)
+- `json_value` - Value at path (`value`, `value_type`); an array that `--limit` or `--offset` cut adds `displayed_results` and `total_matches` (a filter alone adds neither: count `value`). Warnings (`unknown_filter_field`, `unknown_sort_field`, `sort_failed`, `sort_mixed`, `truncated`) are entries of `meta.warnings` (earlier versions put the first three in a top-level `warnings` list)
 - `json_schema` - Schema inference result (`--view schema`; `schema`)
 - `json_flatten` - Flattened output (`--view flatten`; `lines`, `line_count`)
 - `json_keys` - Key listing (`--view keys`; `keys` and `count` for an object, `indices` and `count` for an array)
@@ -814,9 +814,9 @@ reveal json://data.json/orders --sort customer.name
 **Note**: Sorting works on arrays of objects. An object whose field is `null` or missing sorts
 last, ascending or descending, and such objects keep their source order. A field that mixes kinds
 sorts its numbers first and its text after them, in both directions (`"9"` beside numbers counts as a
-number), and one `sort_failed` entry in `meta.warnings` names the kinds; the text view prints it after
+number), and one `sort_mixed` entry in `meta.warnings` names the kinds; the text view prints it after
 the value. Objects and lists have no order beside other kinds: they come after the text, and a field
-that holds only objects leaves the array in source order with the same entry ("Not sorted by ...").
+that holds only objects leaves the array in source order, with a `sort_failed` entry instead ("Not sorted by ...").
 
 ### Limit Results
 

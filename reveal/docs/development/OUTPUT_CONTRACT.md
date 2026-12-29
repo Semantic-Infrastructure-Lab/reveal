@@ -670,10 +670,15 @@ apply after this legacy outcome handling:
   render: `⚠ Truncated <field>: showing N of M — <how to see more>` on stdout for text, on
   stderr for grep. When `field` is an internal key path, pass `label=` to name the list in
   reader terms; the entry keeps `field` and gains `label`, and text prints one note per label
-  (the smallest sample) when several fields hold one list. A `--sort` that did not apply, or not as one order, is recorded and printed the same way: a
-  `meta.warnings` entry `unknown_sort_field` (no result has the field) or `sort_failed`
-  (json, markdown and metrics values that do not compare: the message says whether the rows were sorted kind by
-  kind or left in source order), `RESULT_CONTROL_WARNINGS` in `utils/results.py`.
+  (the smallest sample) when several fields hold one list. A `--sort` that did not apply, or not as one order,
+  is recorded and printed the same way, as a `meta.warnings` entry (`RESULT_CONTROL_WARNINGS` in `utils/results.py`):
+
+  | `type` | Meaning | Order of the rows |
+  |---|---|---|
+  | `unknown_sort_field` | no result has the field | source order |
+  | `sort_failed` | the field holds only values with no order, such as objects (json, markdown, metrics) | source order |
+  | `sort_mixed` | the field holds values of several kinds (json, markdown) | sorted: numbers, then text, then values with no order, then nulls |
+
   Renderers leave these warnings alone. An adapter that shows a
   composed child's list as its own passes `compose(..., cut_as=(field, hint))`.
 - **A cap the adapter applies itself is a cut too.** Count the whole list, then keep the top

@@ -694,8 +694,9 @@ def truncations_of(result: Any) -> List[Dict[str, Any]]:
 
 # What ?sort=/?limit= did to the answer that the answer itself can't show. The output
 # seam prints these once after the render; renderers leave them alone (warning_render).
-# 'sort_failed': the values don't all compare, so the rows are sorted kind by kind, or not at all (BACK-3445).
-RESULT_CONTROL_WARNINGS = frozenset({'truncated', 'unknown_sort_field', 'sort_failed'})
+# 'sort_mixed': the values don't all compare, so the rows are sorted kind by kind; 'sort_failed': none has an order, so
+# the rows are not sorted (BACK-3445, BACK-3517).
+RESULT_CONTROL_WARNINGS = frozenset({'truncated', 'unknown_sort_field', 'sort_failed', 'sort_mixed'})
 
 
 def result_control_notes_of(result: Any) -> List[Dict[str, Any]]:
