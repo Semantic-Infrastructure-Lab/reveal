@@ -112,11 +112,7 @@ def test_every_other_setting_is_kept(user_config, writer, before):
     if before is not None:
         user_config.write_text(before, encoding='utf-8')
     run = _run_reveal_direct(*argv)
-    if before is not None and 'ignore: 5' in before and writer == 'update check':
-        assert run.returncode == 2  # offline reads the ignore patterns first; nothing is written
-        written = {}
-    else:
-        assert run.returncode == 0, run.stderr
+    assert run.returncode == 0, run.stderr
     assert yaml.safe_load(user_config.read_text(encoding='utf-8')) == {**(yaml.safe_load(before or '') or {}), **written}
 
 
