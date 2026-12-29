@@ -132,6 +132,25 @@ def test_every_option_has_a_row_or_was_removed():
     assert {spelling for spelling in undeclared if retired_flag_key(spelling) is None} == set()
 
 
+@pytest.mark.parametrize('words', [['a.py'], ['.'], ['a.py', '--grep', 'f']], ids=' '.join)
+def test_config_names_the_variable_that_replaced_it(tree, words):
+    """It said that check never read ``--config``: check took REVEAL_CONFIG=FILE in its place, and that command runs."""
+    from reveal.cli.invocation import RETIREMENTS
+    run = _run_reveal_in(tree, *words, '--config', 'x.yaml')
+    assert run.returncode == 2 and not run.stdout
+    assert RETIREMENTS['flag:check.--config'].replacement + ' PATH' in run.stderr, run.stderr
+
+
+def test_no_refusal_says_that_an_option_reads_nothing_and_goes_on():
+    """"it reads nothing: the ranking is ..." is no sentence: an option that nothing reads says only what to do instead."""
+    from reveal.cli.routing.command_reads import COMMAND_READERS
+    target = path_reads.PathTarget(view='file', suffix='.py')
+    said = {(name, dest): reader.instead(target, 'a.py') for name, table in {'path': path_reads.PATH_READERS, **COMMAND_READERS}.items()
+            for dest, reader in table.items()}
+    assert {row: text for row, text in said.items() if 'nothing:' in text} == {}
+    assert said['path', 'exclude'] == 'it reads a directory listing'
+
+
 @pytest.mark.parametrize('words,named', [
     (['.', '--type', 'class', '--files'], ['--files', '--type']), (['.', '--grep', 'f', '--type', 'class'], ['--grep', '--type']),
     (['a.py', '--grep', 'f', '--sort', 'name'], ['--grep', '--sort']), (['a.py', '--meta', '--name', 'f'], ['--meta', '--name']),
