@@ -450,6 +450,7 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 - `imports --format json`: `edge_rule.root_source` is `declared`, not `reveal_yaml`, for a root a config file declares.
 - `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
   misspelled key now give a warning.
+- `help://rules/CODE --format json`: `rule.thresholds` is `rule.settings`, every setting of the rule with its default.
 - `reveal://config --format json`: `active_config.adapters` is gone, since `adapters` is no setting.
 
 ## Options that did nothing

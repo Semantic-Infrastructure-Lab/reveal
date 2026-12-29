@@ -1081,7 +1081,7 @@ def render_rule(rule: Dict[str, Any]) -> None:
         print(f"Verified on: {', '.join(rule['verified_languages'])} (BACK-432 correctness matrix)")
     print(f"Version: {rule['version']}")
     print(f"Enabled: {'Yes' if rule['enabled'] else 'No'}")
-    _render_rule_thresholds(rule)
+    _render_rule_settings(rule)
 
     print("\nDescription:")
     print(f"  {rule['description']}")
@@ -1092,17 +1092,17 @@ def render_rule(rule: Dict[str, Any]) -> None:
             print(f"  {line}")
 
 
-def _render_rule_thresholds(rule: Dict[str, Any]) -> None:
-    thresholds = rule['thresholds']
-    if not thresholds:
+def _render_rule_settings(rule: Dict[str, Any]) -> None:
+    settings = rule['settings']
+    if not settings:
         return
     print("\nSettings:")
-    for key, default in thresholds.items():
+    for key, default in settings.items():
         print(f"  {key}: {json.dumps(default)} (default)")
     print("\nConfigure in .reveal.yaml:")
     print("  rules:")
     print(f"    {rule['code']}:")
-    for key, default in thresholds.items():
+    for key, default in settings.items():
         print(f"      {key}: {json.dumps(default)}  # change to suit your project")
 
 

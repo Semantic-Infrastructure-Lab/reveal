@@ -18,7 +18,7 @@ def describe_rule(rule_code: str) -> Optional[Dict[str, Any]]:
         'uri_patterns': list(rule.uri_patterns or []),
         'verified_languages': list(row['verified_languages'] or []),
         'enabled': bool(rule.enabled),
-        'thresholds': {name: setting.default for name, setting in settings_of(rule).items()},
+        'settings': {name: setting.default for name, setting in settings_of(rule).items()},
         'description': rule.__doc__ or 'No description available.',
         'compliant_example': getattr(rule, 'compliant_example', '') or '',
     }
