@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct
-from reveal.rules import RuleRegistry, parse_rule_patterns
+from reveal.rules import RuleRegistry, parse_rule_selection
 
 FILE = str(Path(__file__).resolve().parents[1] / 'reveal' / 'config.py')
 
 
-class TestParseRulePatterns:
+class TestParseRuleSelection:
     @pytest.mark.parametrize('value, expected', [
         ('B', ['B']),                     # category prefix
         ('B0', ['B0']),                   # partial prefix
@@ -23,11 +23,11 @@ class TestParseRulePatterns:
         (' B , S701 ,, ', ['B', 'S701']),  # spaces and empty items dropped
     ])
     def test_known_patterns_pass(self, value, expected):
-        assert parse_rule_patterns(value) == expected
+        assert parse_rule_selection(value) == expected
 
     def test_unknown_patterns_are_named(self):
         with pytest.raises(ValueError, match=r'unknown rule code or prefix: ZZZ999, Q1 \('):
-            parse_rule_patterns('B,ZZZ999,S701,Q1')
+            parse_rule_selection('B,ZZZ999,S701,Q1')
 
     def test_disabled_rules_count_as_known(self):
         RuleRegistry.discover()
@@ -70,4 +70,4 @@ class TestMcpRevealCheck:
         values = [v for pair in examples for v in pair if v]
         assert 'B006,S701' in values, 'positive control: the select example is found'
         for value in values:
-            parse_rule_patterns(value)
+            parse_rule_selection(value)

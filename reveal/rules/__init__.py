@@ -975,17 +975,7 @@ def known_patterns(words: Sequence[str], names_one: bool = False) -> List[str]:
     return patterns
 
 
-def parse_rule_patterns(value: str) -> List[str]:
-    """Split a --select/--ignore value and reject any pattern no rule matches (BACK-1605).
-
-    The one validation behind every --select/--ignore: the CLI forms through
-    ``cli.global_flags.rule_patterns`` and MCP's reveal_check directly.
-    """
-    return known_patterns(value.split(','))
-
-
 def parse_rule_selection(value: str) -> List[str]:
-    """``parse_rule_patterns`` for a --select value, which must name a rule: an empty
-    selection ran every rule (BACK-2886). An empty --ignore ignores nothing and stays valid.
-    """
+    """The rules a typed --select or --ignore names, or ``ValueError`` for a pattern no rule matches (BACK-1605) and for a
+    value that names none: an empty selection ran every rule (BACK-2886, BACK-3514)."""
     return known_patterns(value.split(','), names_one=True)
