@@ -45,7 +45,8 @@ never "not found".
 it raises wherever `reveal check FILE` exits `2` or `3`: `RequestValidationError` for a rule reveal does not have, a
 `select` that names none or a file no analyzer reads, and `AnalysisFailedError` for a file that was not checked in full
 (it did not parse, a rule crashed, a project-wide scan lost a file). The error's `result` is the CLI's document, with the
-findings there were. An empty list means checked and clean.
+findings there were. An empty list means checked and clean. A neighbouring file that does not parse counts, because D005
+compares files: `ignore=['D005']`, or a `select` without it, avoids that.
 
 A file outline's `type` names its file format, and it carries every structure field.
 Navigation keeps its selection in `meta` and its results in `findings`.

@@ -621,7 +621,8 @@ def check(
             analyzer reads the file, with the CLI's message.
         AnalysisFailedError: The file could not be checked in full, where the CLI exits 3: it did not parse, a rule
             crashed, or a project-wide scan a rule needs was cut or lost a file. Its ``result`` is the CLI's document,
-            the findings there were included.
+            the findings there were included. D005 compares the file with its neighbours, so a neighbour that does not
+            parse raises too: ``ignore=["D005"]``, or a *select* without it, leaves the neighbours out.
 
     Example::
 

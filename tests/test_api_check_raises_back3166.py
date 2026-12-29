@@ -132,6 +132,7 @@ def test_a_project_scan_that_lost_a_file_is_not_the_whole_answer(tmp_path, monke
         api.check('high.py')
     assert 'B001' in {row['rule_code'] for row in failed.value.result['detections']}
     assert [finding.rule_code for finding in api.check('high.py', select=['B'])] == ['B001']
+    assert 'B001' in {finding.rule_code for finding in api.check('high.py', ignore=['D005'])}  # as the docstring says
 
 
 def test_a_check_of_one_file_leaves_the_projects_cycles_to_a_selection(tmp_path, monkeypatch):
