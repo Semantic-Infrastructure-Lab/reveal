@@ -793,10 +793,8 @@ def hide_retired_flags(parser: argparse.ArgumentParser, name: str, specs) -> Non
 
     def retired(flag: str) -> bool:
         spec = controls.get(flag)
-        if spec is not None and spec.removed:  # refused whatever it is given, by its own text (BACK-3503)
-            return True
         row = RETIREMENTS.get(flag_retirement_key(name, spec, flag) if spec is not None else f'flag:{flag}')
-        return row is not None and row.stage != 'phase7'
+        return (spec is not None and spec.removed) or (row is not None and row.stage != 'phase7')  # removed: BACK-3503
 
     for action in parser._actions:
         flags = [option for option in action.option_strings if option.startswith('--')]

@@ -771,18 +771,14 @@ RETIREMENTS: Dict[str, Retirement] = {
 
 
 def current_schemes(*, core_only: bool = False, requests: bool = False) -> list:
-    """Registered schemes to teach a reader: every one the RETIREMENTS table does not retire.
-
-    Retired schemes stay registered (a request to one exits 2 naming its replacement), so registry
-    consumers that check adapters keep the full list; hints and listings use this one (BACK-2532).
-    *requests*: only the schemes a ``NOUN://`` request is taken for, as a list of URIs to type needs: a noun that is a
-    command alone (``reveal ast``) has a help topic and a schema under its name, and its URI exits 2 (BACK-3194).
-    """
+    """Registered schemes to teach a reader: every one the RETIREMENTS table does not retire (those stay registered, and a
+    request to one exits 2 naming its replacement; BACK-2532). *requests*: only those whose ``NOUN://`` answers, for a
+    list of URIs to type: a command-only noun's exits 2 (BACK-3194)."""
     from ..adapters.registry import OPS_SCHEMES, get_adapter_class, is_internal_scheme, list_supported_schemes
     return [scheme for scheme in list_supported_schemes()
             if f'scheme:{scheme}' not in RETIREMENTS
             and (not core_only or (scheme not in OPS_SCHEMES and not is_internal_scheme(scheme)))
-            and not (requests and REQUEST_STAGE == 'error' and get_adapter_class(scheme).ANALYSIS_ONLY)]
+            and not (requests and REQUEST_STAGE == 'error' and getattr(get_adapter_class(scheme), 'ANALYSIS_ONLY', False))]
 
 
 class RetiredSpellingError(Exception):
