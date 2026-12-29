@@ -69,7 +69,8 @@ def collection_fault(monkeypatch):
 
 
 def check(root, *flags):
-    return run('check', str(root), '--select', 'E501', '--severity', 'low', *flags)
+    severity = () if '--severity' in flags else ('--severity', 'low')  # a setting is given once (BACK-3241)
+    return run('check', str(root), '--select', 'E501', *severity, *flags)
 
 
 def disclosure(data, root):

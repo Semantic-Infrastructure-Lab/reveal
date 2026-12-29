@@ -55,7 +55,8 @@ def test_invalid_selector_rejects_before_resource_acquisition(tmp_path, value):
     result = _run_reveal_direct(tmp_path / 'missing.py', 'work', '--view', 'flow', '--kind', value, '--format', 'json')
     assert result.returncode == 2
     assert invalid_request_document(result) is not None  # the refusal's document, no answer (BACK-2756)
-    assert f'kind must be one of if, loop, try (repeat --kind to combine), got {value!r}' in result.stderr
+    said = f'kind must be one of if, loop, try (repeat --kind to combine), got {value!r}' if value.strip() else '--kind needs a value'
+    assert said in result.stderr
     assert 'not found' not in result.stderr
 
 
