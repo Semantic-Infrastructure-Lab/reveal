@@ -34,6 +34,7 @@ import functools
 import hashlib
 from contextvars import ContextVar
 
+from .utils.nested import deep_merge, is_set
 from .utils.path_utils import TestLayout, resolve_project_root, failure_of, search_parents_within_ceiling, to_posix
 from .errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError, TestLayoutConfigError
 
@@ -141,15 +142,6 @@ def _env_layer_value(row: EnvVar, raw: str) -> Any:
         _note_invalid_value(row.name, key, entry)
         _config_note(entry, logging.WARNING, "Invalid %s value: %s", row.name, raw)
     return value
-
-
-def _is_set(config: Any, key: Tuple[str, ...]) -> bool:
-    """Whether *config* sets the nested *key*."""
-    for part in key:
-        if not isinstance(config, dict) or part not in config:
-            return False
-        config = config[part]
-    return True
 
 
 def config_env_vars() -> Dict[str, str]:
@@ -1079,7 +1071,7 @@ class RevealConfig:
         which adds to the typed one."""
         config: Dict[str, Any] = {}
         for row in _ENV_LAYER:
-            if row.kind != 'list' and _is_set(typed or {}, row.config_key):
+            if row.kind != 'list' and is_set(typed or {}, row.config_key):
                 continue
             raw = env_text(row.name)
             value = None if raw is None else _env_layer_value(row, raw)
@@ -1277,43 +1269,6 @@ class RevealConfig:
             return False
 
         return True
-
-
-def deep_merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
-    """Deeply merge two configuration dictionaries.
-
-    Merge rules:
-    - Scalars (str, int, bool): override replaces base
-    - Lists: override extends base (concatenate)
-    - Dicts: recursive deep merge
-
-    Args:
-        base: Base configuration (lower precedence)
-        override: Override configuration (higher precedence)
-
-    Returns:
-        Merged configuration dict
-    """
-    result = base.copy()
-
-    for key, value in override.items():
-        if key not in result:
-            # New key from override
-            result[key] = value
-
-        elif isinstance(value, dict) and isinstance(result[key], dict):
-            # Both dicts: recursive merge
-            result[key] = deep_merge(result[key], value)
-
-        elif isinstance(value, list) and isinstance(result[key], list):
-            # Both lists: extend (concatenate)
-            result[key] = result[key] + value
-
-        else:
-            # Scalar or type mismatch: override wins
-            result[key] = value
-
-    return result
 
 
 # Global singleton instance
