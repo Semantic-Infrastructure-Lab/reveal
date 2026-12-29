@@ -8,13 +8,12 @@ from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 from pathlib import Path
 from typing import Dict, List, Any, Optional, cast
 
-from .queries import condition_pairs
 from .analysis import (
     analysis_skipped_warning, collect_structures, parse_recovered_warning,
     traversal_failed_warning,
     StructureList, try_add_file_structure,
 )
-from .filtering import (apply_filters, kinds, matches_decorator, NAMED_FILTER_KEYS, normalize_type_condition,
+from .filtering import (apply_filters, compare_value, KIND_CATEGORIES, kind_terms, kinds, matches_decorator, NAMED_FILTER_KEYS,
                         outline_plan)
 from .help import get_help as _get_help, get_schema as _get_schema
 from .renderer import AstRenderer
@@ -186,18 +185,6 @@ def _unknown_filter_key_warning(structures: List[Dict[str, Any]], query: Dict[st
 _DECORATORS_NOT_EXTRACTED = frozenset({'gdscript'})
 
 
-def _requested_types(query: Dict[str, Any]) -> List[str]:
-    """The categories a query's ``type=`` / ``type=a|b`` conditions name, normalized."""
-    wanted: List[str] = []
-    for key, condition in condition_pairs(query):
-        normalized = normalize_type_condition(condition) if key == 'type' else {}
-        if normalized.get('op') == '==':
-            wanted.append(str(normalized['value']))
-        elif normalized.get('op') == 'in':
-            wanted.extend(str(v) for v in normalized['value'])
-    return list(dict.fromkeys(wanted))
-
-
 def _types_present(structures: List[Dict[str, Any]]) -> set:
     """Every category ``type=`` can match in the scan, ``methods`` included."""
     present: set = set()
@@ -210,20 +197,25 @@ def _types_present(structures: List[Dict[str, Any]]) -> set:
 
 def _unknown_type_value_warning(structures: List[Dict[str, Any]], filtered: List[Dict[str, Any]],
                                 query: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """A zero-result ``type=`` naming no category any scanned element has: likely a misspelling
-    (``type=functoin``), not a genuine zero. Types differ by language, so this names the ones
-    present rather than rejecting the value (BACK-2531)."""
-    if filtered or 'type' not in query:
+    """A ``kind`` value that no scanned element has and ast does not name: likely a misspelling, which ``=`` answers with
+    nothing and ``!=`` with everything (BACK-3516). A kind ast names (``struct`` in a Python file) is no misspelling and is
+    told only where it explains an empty answer. Kinds differ by language, so this names the ones present rather than
+    rejecting the value (BACK-2531)."""
+    if 'type' not in query:
         return None
     present = _types_present(structures)
-    missing = [w for w in _requested_types(query) if w not in present]
+    missing = []
+    for negated, condition in kind_terms(query):
+        explains_zero = not filtered and not negated
+        if not compare_value(sorted(present if explains_zero else present | set(KIND_CATEGORIES.values())), condition):
+            missing.append(str(condition['value']))
     if not missing or not present:
         return None
     return {
         'type': 'unknown_type_value',
         'message': (
-            f"No scanned element has type {', '.join(repr(m) for m in missing)} "
-            f"(types here: {', '.join(sorted(present))}); a misspelled type reads as a genuine zero. "
+            f"No scanned element has type {', '.join(repr(m) for m in dict.fromkeys(missing))} "
+            f"(types here: {', '.join(sorted(present))}); a misspelled type matches nothing, and under != or !~ everything. "
             "See: reveal help://ast"
         ),
     }

@@ -431,6 +431,9 @@ the data, so the answer carries an `unknown_filter_field` warning instead (exit 
 `!zzz` and `zzz=null` list every row, and the warning is what tells a misspelled field from a missing one. It is given when
 nothing that was scanned has the field; a key that holds null is a field.
 
+On ast a misspelled `kind` is named the same way (`unknown_type_value`, exit 0, every operator): `kind=functoin` lists nothing
+and `kind!=functoin` lists everything. The kinds differ by language, so the warning lists the ones the scan found.
+
 **File history**:
 ```bash
 reveal git app.py --view history --where author=John --sort=-date --limit 10

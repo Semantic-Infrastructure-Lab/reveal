@@ -1,7 +1,7 @@
 """Filter matching logic for AST adapter."""
 
 import re
-from typing import Any, Callable, Dict, List, Optional, Tuple, cast
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
 from ...utils.query_eval import NEGATIONS, compare_values, matches_wildcard, presence_matches
@@ -229,6 +229,22 @@ def _decorator_glob_matches(dec: str, attributes: List[str], pattern: str, raw: 
     return False
 
 
+# What a kind is called in a query -> the category elements hold. These are the kinds ast itself names; an analyzer may
+# emit more (``enums``, ``sections``), so a kind outside the table is known only by the elements that have it.
+KIND_CATEGORIES = {
+    'function': 'functions',
+    'class': 'classes',
+    'method': 'methods',
+    'struct': 'structs',
+    'import': 'imports',
+    'interface': 'interfaces',
+    'trait': 'interfaces',  # Rust traits are stored as interfaces (BACK-1088)
+    'module': 'modules',  # Rust mod (BACK-1636)
+    'namespace': 'namespaces',  # PHP, C#, TypeScript
+    'test': 'tests',
+}
+
+
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
     """Normalize type condition to handle singular/plural forms.
 
@@ -238,32 +254,32 @@ def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
     Returns:
         Normalized condition (singular -> plural)
     """
-    # Map singular forms to plural (matching category values)
-    singular_to_plural = {
-        'function': 'functions',
-        'class': 'classes',
-        'method': 'methods',
-        'struct': 'structs',
-        'import': 'imports',
-        'interface': 'interfaces',
-        'trait': 'interfaces',  # Rust traits are stored as interfaces (BACK-1088)
-        'module': 'modules',  # Rust mod (BACK-1636)
-        'namespace': 'namespaces',  # PHP, C#, TypeScript
-        'test': 'tests',
-    }
-
     # Handle 'in' operator (OR logic) - normalize each type
     if condition.get('op') == 'in' and isinstance(condition.get('value'), list):
-        normalized = [singular_to_plural.get(t.lower(), t.lower()) for t in condition['value']]
+        normalized = [KIND_CATEGORIES.get(t.lower(), t.lower()) for t in condition['value']]
         return {'op': 'in', 'value': normalized}
 
     # Handle single type (type=X)
     if condition.get('op') == '==' and isinstance(condition.get('value'), str):
         value = condition['value'].lower()
-        if value in singular_to_plural:
-            return {'op': '==', 'value': singular_to_plural[value]}
+        if value in KIND_CATEGORIES:
+            return {'op': '==', 'value': KIND_CATEGORIES[value]}
 
     return condition
+
+
+def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, Dict[str, Any]]]:
+    """``(negated, condition)`` for each value *query* compares ``kind`` with, one per alternative and as it is compared:
+    ``kind!=class|functoin`` gives ``classes`` and ``functoin``, both negated. A presence term and ``null`` name no kind."""
+    for key, condition in condition_pairs(query):
+        positive = positive_condition(condition)
+        op, value = positive['op'], positive['value']
+        if key != 'type' or op in ('?', '!'):
+            continue
+        for part in value if isinstance(value, list) else [value]:
+            if str(part).lower() != 'null':
+                one = {'op': '==', 'value': part.lower()} if op == 'in' else {'op': op, 'value': part}  # as a list is read
+                yield condition['op'] in NEGATIONS, normalize_type_condition(one)
 
 
 def compare_value(value: Any, condition: Dict[str, Any]) -> bool:

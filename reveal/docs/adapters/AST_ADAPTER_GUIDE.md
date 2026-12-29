@@ -351,6 +351,9 @@ Used with string fields (`name`, `kind`, `decorator`, `param_type`, `return_type
 lists the elements without one, `return_type!=null` those with one, and the same holds for `decorator`, `param_type`
 and the numbers: `complexity=null` lists classes and imports, which have no complexity.
 
+A `kind` value that no scanned element has and ast does not name (`kind!=functoin`) is answered with an `unknown_type_value`
+warning that lists the kinds found, exit 0.
+
 A `name` term with a wildcard and no `--kind` leaves import rows out, so `name=al*` and `name!=al*` together miss an import
 whose text matches; add `--kind import` to search imports.
 
