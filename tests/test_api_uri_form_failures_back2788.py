@@ -4,8 +4,8 @@ The CLI answers a declared noun's URI through its declared route, which exits on
 an invalid request, 3 for a failed analysis. The noun form of ``api.query`` maps those facts to exceptions
 (``typed._failure``: ``RequestValidationError`` with the CLI's message; the cause, or ``AnalysisFailedError`` carrying
 the document). The URI form returned the failed document instead: ``json://F?view=value&where=a~~~`` returned
-``error: Unknown query: a~~~`` where ``reveal`` exits 2, and ``ast://bad.xml`` returned an ``analysis_failed`` answer
-where it exits 3. The URI form now maps the same facts through the same mapping.
+``error: Unknown query: a~~~`` where ``reveal`` exited 2 (that term is a condition since BACK-3514), and
+``ast://bad.xml`` returned an ``analysis_failed`` answer where it exits 3. The URI form now maps the same facts through the same mapping.
 """
 import json
 
@@ -37,8 +37,8 @@ def _cli(*request):
 
 
 def test_sibling_the_noun_form_raises_it(fx):
-    with pytest.raises(RequestValidationError, match='^Unknown query: a~~~$'):
-        api.query('json', 'd.json', view='value', where='a~~~')
+    with pytest.raises(RequestValidationError, match='^Key not found: absent$'):
+        api.query('json', 'd.json/absent', view='value')
 
 
 def _assert_raises_with_the_document(cli, call):

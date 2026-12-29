@@ -558,6 +558,7 @@ reveal json://data.json/products --where 'details.weight>10'
 | `!=` | Not equal to, a null or missing field included (on a list: no item is equal) | `status!=inactive` |
 | `~=` | Regex match | `name~=^John` |
 | `..` | Range (inclusive; either end may be left open) | `price=10..50`, `price=10..` |
+| `FIELD` alone | The field is present and not empty (null, `""`, `[]` and `{}` are empty); `!FIELD` is the rest | `email`, `!email` |
 
 ### Logic Operators
 

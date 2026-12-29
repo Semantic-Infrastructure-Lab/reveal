@@ -149,8 +149,7 @@ All 5 nouns support these operators in `--where` through the unified `compare_va
 ast (code is case-sensitive; start the pattern with `(?i)` there to ignore case). The negated regex is `!~`; `!~=` is
 no operator and exits 2 naming it.
 
-`FIELD` and `!FIELD` split the rows between them on every noun. One exception: a json request whose only
-terms are bare fields (`--where v`) exits 2, read as the name of a view; `--where 'v!=null'` asks nearly the same.
+`FIELD` and `!FIELD` split the rows between them on every noun.
 
 ### Type Coercion
 

@@ -121,8 +121,8 @@ def test_control_a_failed_answer_still_raises(fx):
         api.query('ast', 'nope')
     with pytest.raises(PathNotFoundError, match='^Path not found: nope.json$'):
         api.query('json://nope.json')
-    with pytest.raises(RequestValidationError, match='^Unknown query: a~~~$'):
-        api.query('json://d.json', view='value', where='a~~~')
+    with pytest.raises(RequestValidationError, match='^Key not found: absent$'):
+        api.query('json://d.json/absent', view='value')
 
 
 def test_control_a_test_root_that_does_not_exist_still_raises(fx):

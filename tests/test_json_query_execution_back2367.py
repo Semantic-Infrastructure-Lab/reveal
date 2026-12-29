@@ -45,7 +45,7 @@ def test_invalid_request_is_two_with_canonical_identity(source, suffix):
 
 
 @pytest.mark.parametrize('selector,flags', [
-    ('', ['--where', 'unknown']), ('', ['--limit', '-1']), ('', ['--offset', 'bad']), ('/items', ['--where', 'n~=[']),
+    ('', ['--where', 'n>x']), ('', ['--limit', '-1']), ('', ['--offset', 'bad']), ('/items', ['--where', 'n~=[']),
 ])
 def test_invalid_flag_request_is_two_with_canonical_identity(source, selector, flags):
     answer = _assert_invalid_request(run(uri(source, selector), *flags, '--format', 'json'))
@@ -62,8 +62,8 @@ def test_python_api_raises_canonical_errors_and_typed_validation(source):
                                ('/items[-:]', {})):
         with pytest.raises(RequestValidationError):
             api.query(uri(source, selector), **keywords)
-    with pytest.raises(RequestValidationError, match='Unknown query: unknown'):
-        api.query(uri(source), where='unknown')
+    answer = api.query(uri(source, '/items'), where='unknown')  # a bare field is a condition (BACK-3514)
+    assert answer['value'] == [] and answer['meta']['warnings'][0]['type'] == 'unknown_filter_field'
 
 
 def _assert_source_failure_precedes(source, request, flags=(), keywords=None):

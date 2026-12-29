@@ -33,10 +33,6 @@ from .introspection import (
 )
 
 
-_LEGACY_QUERY_MODES = frozenset({'schema', 'flatten', 'gron', 'type', 'keys', 'length'})
-
-
-
 def _request_rejection(result) -> bool:
     """Only an authored rejection, never repaired/malformed output, is usage."""
     codes = {entry.get('code') for entry in result.get('meta', {}).get('errors', [])}
@@ -150,8 +146,6 @@ class JsonAdapter(ResourceAdapter):
             # dropped, so the whole array never reads as the filtered answer (BACK-1614).
             self._filter_terms = list(WHERE.read(params))
             self.query_filters = parse_where_filters(self._filter_terms, record=False)
-        self._filter_query = '&'.join(self._filter_terms)
-        self.query_string = self._filter_query or ('view=' + self.view if self.view != 'value' else '')
 
     def get_structure(self) -> Dict[str, Any]:
         """Get JSON data with optional query processing.
@@ -173,11 +167,6 @@ class JsonAdapter(ResourceAdapter):
         # Handle legacy query modes
         if self._is_legacy_query():
             return self._handle_query(value)
-
-        # Validate query syntax
-        validation_error = self._validate_query_syntax()
-        if validation_error:
-            return validation_error
 
         # Process array values with filters/sorting
         value, metadata = self._process_value(value)
@@ -277,29 +266,6 @@ class JsonAdapter(ResourceAdapter):
             True if legacy query mode
         """
         return self.view != 'value'
-
-    def _validate_query_syntax(self) -> Optional[Dict[str, Any]]:
-        """Validate query syntax, return error dict if invalid.
-
-        Returns:
-            Error dict if invalid, None if valid
-        """
-        if not self.query_string:
-            return None
-
-        has_only_existence_checks = (
-            self.query_filters and
-            all(qf.op == '?' for qf in self.query_filters)
-        )
-        has_no_result_control = not self.result_control.any_set()
-
-        if has_only_existence_checks or (not self.query_filters and has_no_result_control):
-            return self._build_error_result(
-                f"Unknown query: {self.query_string}",
-                valid_queries=sorted(_LEGACY_QUERY_MODES) + ['field=value', 'field>value', 'sort=field', 'limit=N'],
-            )
-
-        return None
 
     def _handle_query(self, value: Any) -> Dict[str, Any]:
         """Handle query parameters like ?schema, ?gron, ?type.

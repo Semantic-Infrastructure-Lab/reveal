@@ -175,13 +175,12 @@ class TestJsonAdapter(unittest.TestCase):
         self.assertEqual(result['type'], 'json_length')
         self.assertEqual(result['length'], 3)
 
-    def test_query_invalid(self):
-        """Should return error for invalid query."""
-        adapter = JsonAdapter(str(self.simple_json), 'invalid')
-        result = adapter.get_structure()
+    def test_query_bare_word_is_a_condition(self):
+        """A lone word is a field that is present, not the name of a view (BACK-3514)."""
+        result = JsonAdapter(f'{self.nested_json}/users', 'invalid').get_structure()
 
-        self.assertEqual(result['type'], 'json_value')
-        self.assertIn('valid_queries', result)
+        self.assertEqual(result['value'], [])
+        self.assertEqual([warning['type'] for warning in result['meta']['warnings']], ['unknown_filter_field'])
 
     def test_path_not_found(self):
         """Should return error for non-existent path."""
