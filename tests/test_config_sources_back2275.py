@@ -387,3 +387,13 @@ def test_a_bad_integer_does_what_its_row_says(isolated, monkeypatch, name):
         used = 'its default' if row.default is None else 'default 7'  # a reader's own default is not named (BACK-3505)
         assert [entry['message'] for entry in invocation_warnings()] == [
             f"{name}='abc' is not an integer; using {used}"]
+
+
+@pytest.mark.parametrize('kind', ['path', 'word', 'roots', 'number'])
+def test_a_row_the_loader_cannot_read_cannot_be_declared(kind):
+    """The env layer sent every kind it did not know to the integer parser, so a path in it was "not an integer"."""
+    from reveal.utils.env_settings import UNCHECKED, EnvVar
+    with pytest.raises(ValueError, match=kind):
+        EnvVar('REVEAL_X', kind, None, UNCHECKED, config_key=('display', 'x'))
+    if kind != 'number':
+        assert EnvVar('REVEAL_X', kind, None, UNCHECKED).kind == kind  # outside the layer it is a kind

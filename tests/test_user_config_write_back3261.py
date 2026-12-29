@@ -7,6 +7,7 @@ a failed write exited 0; and ``reveal_run(['--disable-breadcrumbs'])`` did all o
 """
 
 import os
+import subprocess
 import sys
 
 import pytest
@@ -100,6 +101,40 @@ def test_a_read_only_config_exits_3(user_config, writer):
     user_config.chmod(0o444)
     _assert_failed(_run_reveal_direct(*WRITERS[writer][0]), 3, user_config)
     assert user_config.read_text(encoding='utf-8') == 'ignore: [gen/]\n'
+
+
+_FULL_DISK = """
+import resource, sys
+from reveal.main import main
+resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096))  # a longer file fails part way, as on a full disk
+sys.argv = ['reveal'] + sys.argv[1:]
+main()
+"""
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='no RLIMIT_FSIZE')
+@pytest.mark.parametrize('writer', WRITERS)
+def test_a_write_that_fails_part_way_leaves_the_file(user_config, writer):
+    before = 'ignore:\n' + ''.join(f'- generated/{number:04}\n' for number in range(1000))
+    user_config.write_text(before, encoding='utf-8')
+    run = subprocess.run([sys.executable, '-B', '-c', _FULL_DISK, *WRITERS[writer][0]], capture_output=True, text=True,
+                         encoding='utf-8', timeout=120)
+    assert user_config.read_text(encoding='utf-8') == before
+    _assert_failed(run, 3, user_config)
+    assert [entry.name for entry in user_config.parent.iterdir()] == ['config.yaml']
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='symlinks and file modes')
+@pytest.mark.parametrize('writer', WRITERS)
+def test_a_linked_config_stays_a_link_with_its_mode(user_config, tmp_path, writer):
+    """Control: people keep this file in a dotfiles repository."""
+    kept = tmp_path / 'dotfiles.yaml'
+    kept.write_text('ignore: [gen/]\n', encoding='utf-8')
+    kept.chmod(0o600)
+    user_config.symlink_to(kept)
+    assert _run_reveal_direct(*WRITERS[writer][0]).returncode == 0
+    assert user_config.is_symlink() and kept.stat().st_mode & 0o777 == 0o600
+    assert yaml.safe_load(kept.read_text(encoding='utf-8')) == {'ignore': ['gen/'], **WRITERS[writer][1]}
 
 
 @pytest.mark.parametrize('writer', WRITERS)
