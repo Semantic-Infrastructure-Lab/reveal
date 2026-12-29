@@ -50,7 +50,7 @@ _SCHEMA_NOTES = [
     '--view schema infers types from actual data values — useful for exploring unknown JSON',
     '--view flatten outputs flat "json.key = value" lines — pipe to grep for search',
     'Filtering (=, >, <, !=, ~=, ..) applies to arrays of objects only',
-    'Field names in filters support dot notation for nested access (e.g., user.name)',
+    'Field names in filters support dot notation for nested access (e.g., user.name); a key that holds a dot is read first',
     'Filters and result control (where, sort, limit, offset) belong to the value view: any other view exits 2 '
     'naming them; on a value that is not a list the answer says they had no effect (control_unread_by_data)',
     '--detail belongs to the flatten view; any other view exits 2 naming it',

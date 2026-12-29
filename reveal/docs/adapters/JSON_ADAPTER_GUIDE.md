@@ -531,7 +531,8 @@ reveal json://data.json/users --where 'age>18' --where 'age<65' --where status=a
 
 ### Nested Field Filtering
 
-Use dot notation for nested fields:
+Use dot notation for nested fields. A key that itself holds a dot is written the same way: `a.b` is
+the key `"a.b"` where the object has one, and otherwise `b` inside `a`.
 
 ```bash
 # Filter by nested field
@@ -810,9 +811,11 @@ reveal json://data.json/orders --sort customer.name
 ```
 
 **Note**: Sorting works on arrays of objects. An object whose field is `null` or missing sorts
-last, ascending or descending, and such objects keep their source order. Values that do not
-compare with each other (a number and a string) leave the array in source order with a
-`sort_failed` entry in `meta.warnings`; the text view prints it after the value.
+last, ascending or descending, and such objects keep their source order. A field that mixes kinds
+sorts its numbers first and its text after them, in both directions (`"9"` beside numbers counts as a
+number), and one `sort_failed` entry in `meta.warnings` names the kinds; the text view prints it after
+the value. Objects and lists have no order beside other kinds: they come after the text, and a field
+that holds only objects leaves the array in source order with the same entry ("Not sorted by ...").
 
 ### Limit Results
 

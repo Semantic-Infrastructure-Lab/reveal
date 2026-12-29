@@ -57,8 +57,8 @@ def test_ascending_sort_still_puts_nulls_last(people):
 def test_values_that_do_not_compare_still_disclose(tmp_path):
     path = tmp_path / 'mixed.json'
     path.write_text(json.dumps([{'a': 1}, {'a': None}, {'a': 'x'}, {'a': 3}]), encoding='utf-8')
-    for query in ('sort=a', 'sort=-a'):
+    for query, order in (('sort=a', [1, 3, 'x', None]), ('sort=-a', [3, 1, 'x', None])):  # by kind, BACK-3445
         result = JsonAdapter(str(path), query).get_structure()
-        assert [v['a'] for v in result['value']] == [1, None, 'x', 3]  # source order
+        assert [v['a'] for v in result['value']] == order
         [warning] = result['meta']['warnings']
         assert warning['type'] == 'sort_failed'

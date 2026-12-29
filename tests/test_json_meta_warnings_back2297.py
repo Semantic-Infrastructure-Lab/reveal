@@ -18,7 +18,7 @@ from reveal.adapters.json.adapter import JsonAdapter
 from reveal.adapters.json.renderer import JsonRenderer
 from reveal.utils.results import RESULT_CONTROL_WARNINGS, result_control_notes_of
 
-_SORT_FAILED = "Not sorted by 'a'"
+_SORT_FAILED = "'a' holds numbers and text, which do not compare"
 _UNKNOWN_SORT = "sort field 'nosuch' is not a field of any result"
 _UNKNOWN_FILTER = "Filter field(s) 'zzz' never appear on any scanned item"
 
@@ -35,7 +35,7 @@ def data(tmp_path):
 _CASES = [
     ('mixed.json', 'sort=a', {
         'type': 'sort_failed',
-        'message': "Not sorted by 'a': '<' not supported between instances of 'str' and 'int'",
+        'message': "'a' holds numbers and text, which do not compare: sorted as numbers, then text",  # BACK-3445
     }),
     ('arr.json', 'sort=-nosuch', {
         'type': 'unknown_sort_field',
@@ -83,7 +83,7 @@ def test_text_output_says_it_once(data, name, query, message):
 
 
 def test_sort_failed_is_a_result_control_note():
-    """``?sort=`` did not apply: the answer cannot show that, so the seam prints it."""
+    """``?sort=`` did not apply as one order: the answer cannot show that, so the seam prints it."""
     assert 'sort_failed' in RESULT_CONTROL_WARNINGS
     result = {'meta': {'warnings': [{'type': 'sort_failed', 'message': 'm'}]}}
     assert result_control_notes_of(result) == [{'type': 'sort_failed', 'message': 'm'}]

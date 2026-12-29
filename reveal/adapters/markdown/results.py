@@ -2,10 +2,10 @@
 
 import datetime
 from pathlib import Path
-from typing import Dict, Any, Optional, List, TypedDict
+from typing import Dict, Any, Optional, List, Tuple, TypedDict
 from reveal.reveal_types import CONTRACT_VERSION
 
-from ...utils.query_control import sort_nulls_last
+from ...utils.query_control import sort_rows
 from ...utils.results import ResultBuilder, note_truncation
 from ...utils.path_utils import to_posix
 
@@ -128,10 +128,10 @@ def sortable_fields(items: List[Dict[str, Any]], front_matter_keys: set) -> set:
             if isinstance(value, (int, float, str)) and not key.startswith('_')} | set(front_matter_keys)
 
 
-def apply_sorting(results: List[Dict[str, Any]], sort_field: str, sort_descending: bool,
-                  front_matter: Optional[Dict[int, Optional[Dict[str, Any]]]] = None) -> List[Dict[str, Any]]:
-    """Apply sorting to results. Null and missing values go last in either direction, in
-    their source order, as on json:// and ast:// (BACK-2298).
+def apply_sorting(results: List[Dict[str, Any]], sort_field: Optional[str], sort_descending: bool,
+                  front_matter: Optional[Dict[int, Optional[Dict[str, Any]]]] = None,
+                  ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Apply sorting to results, in the one order of ``--sort`` (``query_control.sort_rows``).
 
     Args:
         results: List of result items
@@ -140,25 +140,13 @@ def apply_sorting(results: List[Dict[str, Any]], sort_field: str, sort_descendin
         front_matter: Each row's document front matter by ``id(row)``, for a field the row does not show
 
     Returns:
-        Sorted list of results
+        Sorted list of results, and the warning when the field's values do not all compare
     """
     if not sort_field:
-        return results
-
-    def value(item: Dict[str, Any]) -> Any:
-        return sort_value(item, sort_field, (front_matter or {}).get(id(item)))
-
-    try:
-        return sort_nulls_last(results, value, sort_descending)
-    except TypeError:
-        # Values of different types (a YAML number next to a string, a date next to text)
-        # cannot be compared. Order them as text, as utils/query_control._apply_sorting does;
-        # returning the input order would read as sorted (BACK-1059).
-        def text(item: Dict[str, Any]) -> Optional[str]:
-            found = value(item)
-            return None if found is None else str(found)
-
-        return sort_nulls_last(results, text, sort_descending)
+        return results, None
+    field = sort_field
+    return sort_rows(results, lambda item: sort_value(item, field, (front_matter or {}).get(id(item))), field,
+                     sort_descending)
 
 
 def apply_pagination(results: List[Dict[str, Any]], offset: int, limit: Optional[int]) -> List[Dict[str, Any]]:

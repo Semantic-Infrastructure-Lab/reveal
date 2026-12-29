@@ -3,7 +3,7 @@
 from typing import Any, List, Dict, Optional
 
 from ...utils.query import ResultControl, unknown_sort_field_warning
-from ...utils.query_control import sort_failed_warning, sort_nulls_last
+from ...utils.query_control import sort_rows
 from ...utils.query_eval import matches_all_filters, value_at
 
 
@@ -36,16 +36,11 @@ def apply_result_control(
     if unknown:
         metadata['warnings'] = [unknown]
     elif result_control.sort_field:
-        try:
-            field = result_control.sort_field
-            # Null and missing values go last in either direction, in source order. They
-            # were keyed (0, '') when descending and compared with (0, 30) (BACK-2276).
-            controlled = sort_nulls_last(controlled, lambda item: get_field_value_func(item, field),
-                                         result_control.sort_descending)
-        except TypeError as e:
-            # Values of types that don't compare (a number and a string): the array
-            # stays in source order, and the result says it is not sorted (BACK-1614).
-            metadata['warnings'] = [sort_failed_warning(result_control.sort_field, e)]
+        field = result_control.sort_field
+        controlled, mixed = sort_rows(controlled, lambda item: get_field_value_func(item, field), field,
+                                      result_control.sort_descending)
+        if mixed:
+            metadata['warnings'] = [mixed]
 
     # Offset
     if result_control.offset is not None and result_control.offset > 0:

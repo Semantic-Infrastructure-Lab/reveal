@@ -170,12 +170,20 @@ ABSENT = object()  # what ``value_at`` answers for a record without the field, w
 
 
 def value_at(record: Any, path: str, default: Any = None) -> Any:
-    """The value at a dotted *path* of nested mappings (``user.name``), or *default* where a part is missing."""
-    for part in path.split('.'):
-        if not isinstance(record, dict) or part not in record:
-            return default
-        record = record[part]
-    return record
+    """The value at a dotted *path* of nested mappings (``user.name``), or *default* where a part is missing. A key may
+    hold a dot itself, and the longest key is read first: ``a.b`` is the key ``a.b`` before it is ``b`` in ``a``
+    (BACK-3445)."""
+    if not isinstance(record, dict):
+        return default
+    if path in record:
+        return record[path]
+    end = path.rfind('.')
+    while end >= 0:
+        found = value_at(record.get(path[:end]), path[end + 1:], ABSENT)
+        if found is not ABSENT:
+            return found
+        end = path.rfind('.', 0, end)
+    return default
 
 
 def _item_field(item: Mapping[str, Any], field: str) -> Any:

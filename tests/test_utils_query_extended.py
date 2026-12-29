@@ -20,11 +20,11 @@ from reveal.utils.query import (
     parse_result_control,
     apply_result_control,
     apply_budget_limits,
-    _safe_numeric,
     _apply_sorting,
     _truncate_string_values,
     _truncate_dict_strings,
 )
+from reveal.utils.query_eval import read_number
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
@@ -132,23 +132,23 @@ class TestResultControlInvalidInput:
 class TestSortingMixedTypes:
     """Test sorting with mixed types and fallback behavior."""
 
-    def test_safe_numeric_with_none(self):
-        """_safe_numeric should return None for None input."""
-        assert _safe_numeric(None) is None
+    def test_read_number_with_none(self):
+        """read_number should return None for None input."""
+        assert read_number(None) is None
 
-    def test_safe_numeric_with_numbers(self):
-        """_safe_numeric should return numbers unchanged."""
-        assert _safe_numeric(42) == 42
-        assert _safe_numeric(3.14) == 3.14
+    def test_read_number_with_numbers(self):
+        """read_number should return numbers unchanged."""
+        assert read_number(42) == 42
+        assert read_number(3.14) == 3.14
 
-    def test_safe_numeric_with_string_number(self):
-        """_safe_numeric should convert numeric strings."""
-        assert _safe_numeric('42') == 42.0
-        assert _safe_numeric('3.14') == 3.14
+    def test_read_number_with_string_number(self):
+        """read_number should convert numeric strings."""
+        assert read_number('42') == 42.0
+        assert read_number('3.14') == 3.14
 
-    def test_safe_numeric_with_non_numeric_string(self):
-        """_safe_numeric should return None for non-numeric strings."""
-        assert _safe_numeric('not a number') is None
+    def test_read_number_with_non_numeric_string(self):
+        """read_number should return None for non-numeric strings."""
+        assert read_number('not a number') is None
 
     def test_sorting_with_mixed_types(self):
         """Sorting should handle mixed numeric and string types."""
@@ -159,8 +159,7 @@ class TestSortingMixedTypes:
             {'value': 5},
         ]
         result = _apply_sorting(items, 'value', False)
-        # Should sort without raising TypeError
-        assert len(result) == 4
+        assert [item['value'] for item in result] == [5, 10, 'another', 'text']
 
     def test_sorting_with_none_values(self):
         """Sorting should handle None values (sorted to end)."""
@@ -172,16 +171,15 @@ class TestSortingMixedTypes:
         result = _apply_sorting(items, 'value', False)
         assert result[-1]['value'] is None  # None sorted to end
 
-    def test_sorting_type_error_fallback(self):
-        """Sorting should fall back to string comparison on TypeError."""
+    def test_sorting_puts_a_value_with_no_order_last(self):
+        """Numbers, then text, then what has no order (BACK-3445)."""
         items = [
             {'value': {'nested': 'dict'}},
             {'value': 'string'},
             {'value': 42},
         ]
-        # Should not raise exception
         result = _apply_sorting(items, 'value', False)
-        assert len(result) == 3
+        assert [item['value'] for item in result] == [42, 'string', {'nested': 'dict'}]
 
 
 class TestBudgetLimits:

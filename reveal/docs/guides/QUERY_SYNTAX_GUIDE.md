@@ -191,6 +191,10 @@ Control how results are sorted and paginated:
 `metrics` and `git`, in their source order, so `--sort=-age` lists the largest ages first and
 the people with no age at the end. A missing value is not sorted as a zero.
 
+On `json` and `markdown` a field may hold numbers in some rows and text in others. The numbers sort
+first and the text after them, in both directions, and a `sort_failed` warning says that the field
+mixes kinds. Text that is a number (`"9"`) counts as one beside numbers.
+
 ### Examples
 
 ```bash

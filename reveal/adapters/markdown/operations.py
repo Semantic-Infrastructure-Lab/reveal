@@ -154,7 +154,8 @@ def get_structure(
     if body_contains and not sort_field:
         sort_field = 'relevance_score'
         sort_descending = True
-    sorted_results = results.apply_sorting(matched_results, sort_field, sort_descending, collected.front_matter)
+    sorted_results, mixed_kinds = results.apply_sorting(matched_results, sort_field, sort_descending,
+                                                        collected.front_matter)
     controlled_results = results.apply_pagination(
         sorted_results,
         result_control.offset,
@@ -180,6 +181,7 @@ def get_structure(
     # Add truncation warning if needed
     displayed = len(controlled_results)
     results.add_truncation_warning(response, displayed, total_matches)
+    note_warning(response, mixed_kinds)
     note_warning(response, unknown_sort_field_warning(
         result_control.sort_field, matched_results,
         lambda item, name: results.sort_value(item, name, collected.front_matter.get(id(item))),

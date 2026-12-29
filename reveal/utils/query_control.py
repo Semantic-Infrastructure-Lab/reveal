@@ -1,8 +1,10 @@
 """Result control: sorting, pagination, budget limits — ResultControl dataclass."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, Tuple
 
+from .query_eval import read_number
 from .query_parser import QueryParams, peek_query_items, query_key_recorder
 
 @dataclass(frozen=True)
@@ -204,8 +206,7 @@ def sort_nulls_last(items: List[Any], value: Callable[[Any], Any], descending: b
     last in either direction, and such items keep their source order.
 
     The one ``?sort=`` null rule (json:// and ast:// BACK-2276, markdown:// and metrics://
-    BACK-2298). Values that do not compare with each other raise TypeError: the caller decides
-    whether that is a ``sort_failed`` warning or an ordering as text.
+    BACK-2298). Values that do not compare with each other raise TypeError: ``sort_rows`` orders them by kind.
     """
     keyed = [(value(item), item) for item in items]
     valued = [pair for pair in keyed if pair[0] is not None]
@@ -214,49 +215,62 @@ def sort_nulls_last(items: List[Any], value: Callable[[Any], Any], descending: b
 
 
 def sort_failed_warning(field: str, error: TypeError) -> Dict[str, Any]:
-    """The ``sort_failed`` warning for a ``?sort=`` whose values do not compare (the
+    """The ``sort_failed`` warning for a ``?sort=`` whose values have no order (the
     TypeError ``sort_nulls_last`` raises): the list keeps its source order and must not read
     as sorted (json:// BACK-1614, metrics:// BACK-2308). It is one of the
     RESULT_CONTROL_WARNINGS, which the output seam prints once after the render."""
     return {'type': 'sort_failed', 'message': f"Not sorted by '{field}': {error}"}
 
 
-def _safe_numeric(v):
-    """Convert value to numeric, returning None for non-numeric values."""
-    if v is None:
-        return None
-    if isinstance(v, (int, float)):
-        return v
+_NO_ORDER = 'values that have no order'
+
+
+def _kind_and_key(value: Any, beside_numbers: bool) -> Tuple[str, Any]:
+    """The kind *value* sorts with, and what it is compared by. Text that is a number is one beside numbers, as ``--where p>9``
+    reads it, and a date is its ISO text, so a quoted date and an unquoted one share an order."""
+    if isinstance(value, (str, date)):
+        number = read_number(value) if beside_numbers else None
+        return ('text', str(value)) if number is None or number != number else ('numbers', number)  # nan has no place
+    return ('numbers', value) if isinstance(value, (int, float)) else (_NO_ORDER, None)
+
+
+def sort_rows(items: List[Any], value: Callable[[Any], Any], field: str,
+              descending: bool = False) -> Tuple[List[Any], Optional[Dict[str, Any]]]:
+    """``items`` in the one order of ``--sort FIELD``, and the ``sort_failed`` warning when that is not one order.
+
+    Values of one kind compare as they are. Where they do not compare, numbers come first and text after them, each in
+    the direction asked for, then the values that have no order (a mapping), then nulls, in either direction; the
+    warning names the kinds (BACK-3445). When nothing has an order the list keeps its source order.
+    """
     try:
-        return float(v)
-    except (ValueError, TypeError):
-        return None
+        return sort_nulls_last(items, value, descending), None
+    except TypeError as failure:
+        error = failure
+    keyed = [(value(item), item) for item in items]
+    beside_numbers = any(isinstance(found, (int, float)) for found, _ in keyed)
+    groups: Dict[str, List[Tuple[Any, Any]]] = {'numbers': [], 'text': [], _NO_ORDER: []}
+    for found, item in keyed:
+        if found is not None:
+            kind, key = _kind_and_key(found, beside_numbers)
+            groups[kind].append((key, item))
+    kinds = [kind for kind, pairs in groups.items() if pairs]
+    if kinds == [_NO_ORDER]:
+        return list(items), sort_failed_warning(field, error)
+    for kind in ('numbers', 'text'):
+        groups[kind].sort(key=lambda pair: pair[0], reverse=descending)
+    rows = [item for pairs in groups.values() for _, item in pairs] + [item for found, item in keyed if found is None]
+    return rows, mixed_sort_warning(field, kinds) if len(kinds) > 1 else None
 
 
-def _detect_value_types(items: List[Dict[str, Any]], field: str) -> tuple:
-    """Detect if field values are numeric, string, or mixed."""
-    values = [item.get(field) for item in items]
-    has_numbers = any(isinstance(v, (int, float)) and v is not None for v in values)
-    has_strings = any(isinstance(v, str) for v in values)
-    return has_numbers, has_strings
+def mixed_sort_warning(field: str, kinds: List[str]) -> Dict[str, Any]:
+    """The ``sort_failed`` warning for a field that holds several *kinds* of value: sorted, but one kind after another."""
+    return {'type': 'sort_failed', 'message': f"'{field}' holds {' and '.join(kinds)}, which do not compare: "
+                                              f"sorted as {', then '.join(kinds)}"}
 
 
 def _apply_sorting(items: List[Dict[str, Any]], field: str, descending: bool) -> List[Dict[str, Any]]:
-    """Sort items by ``field``, nulls last (``sort_nulls_last``). Numbers beside text compare as
-    numbers, text that is not a number counting as null; values that still do not compare
-    (a dict and a number) order as text."""
-    has_numbers, has_strings = _detect_value_types(items, field)
-    if has_numbers and has_strings:
-        def value(item: Dict[str, Any]) -> Any:
-            return _safe_numeric(item.get(field))
-    else:
-        def value(item: Dict[str, Any]) -> Any:
-            return item.get(field)
-
-    try:
-        return sort_nulls_last(items, value, descending)
-    except TypeError:
-        return sort_nulls_last(items, lambda item: None if value(item) is None else str(value(item)), descending)
+    """Sort items by ``field`` with ``sort_rows``, for the nouns whose sort fields each hold one kind of value."""
+    return sort_rows(items, lambda item: item.get(field), field, descending)[0]
 
 
 def _apply_offset_and_limit(items: List[Dict[str, Any]], offset: int, limit: Optional[int]) -> List[Dict[str, Any]]:

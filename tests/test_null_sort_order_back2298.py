@@ -83,16 +83,16 @@ def _mixed(tmp_path, values):
     return tmp_path
 
 
-def test_markdown_values_of_mixed_types_still_order_as_text(tmp_path, monkeypatch):
-    # YAML reads 10 and 9 as numbers beside the text 'abc': they order as text, '10' < '9'.
+def test_markdown_values_of_mixed_types_order_as_numbers_then_text(tmp_path, monkeypatch):
+    # YAML reads 10 and 9 as numbers beside the text 'abc'; as text, '10' came before '9' (BACK-3445).
     assert _markdown_order(_mixed(tmp_path, (('p', '10'), ('q', 'abc'), ('r', '9'))),
-                           monkeypatch, 'sort=status') == ['p', 'r', 'q']
+                           monkeypatch, 'sort=status') == ['r', 'p', 'q']
 
 
-def test_markdown_mixed_types_with_a_null_order_as_text_with_the_null_last(tmp_path, monkeypatch):
-    # The text fallback ranked a null as the text '0', before every value.
+def test_markdown_mixed_types_with_a_null_put_the_null_last(tmp_path, monkeypatch):
+    # A text fallback ranked a null as the text '0', before every value.
     assert _markdown_order(_mixed(tmp_path, (('p', '10'), ('q', 'abc'), ('r', '9'), ('s', ''))),
-                           monkeypatch, 'sort=status') == ['p', 'r', 'q', 's']
+                           monkeypatch, 'sort=status') == ['r', 'p', 'q', 's']
 
 
 def test_metrics_sort_without_nulls_is_unchanged(tmp_path):

@@ -1101,6 +1101,8 @@ reveal markdown docs/ --where type=guide --match nginx --limit 10
 - `--sort FIELD` reads a row field or the document's front matter and puts a file whose field is `null` or missing
   last, ascending or descending (`--sort=-status` lists the files with no status at the end, in path order); a list
   field sorts by its first element
+- A field that holds numbers in some files and text in others sorts the numbers first and the text after them, in both
+  directions, and a `sort_failed` warning says so; a quoted number counts as a number there
 
 A search exits `0` when complete (no matches included), `2` for an invalid path or option,
 and `3` when a file or directory could not be read or a requested output failed; the matches
