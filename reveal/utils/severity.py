@@ -7,7 +7,7 @@ network adapters retain their existing health verdicts.
 
 from typing import Any, Dict, List, Optional
 
-from .results import AnalysisCompleteness, ExecutionFacts, FailureCause, execution_exit_code, findings_gate
+from .results import AnalysisCompleteness, ExecutionFacts, FailureCause, execution_exit_code
 
 SEVERITY_ORDER = ['low', 'medium', 'high', 'critical']
 
@@ -94,6 +94,12 @@ def filter_detections_by_severity(detections: list, severity: Optional[str]) -> 
         return detections
     minimum = SEVERITY_ORDER.index(level)
     return [d for d in detections if SEVERITY_ORDER.index(d.severity.value.lower()) >= minimum]
+
+
+def findings_gate(fail_on: Any) -> Any:
+    """*fail_on* as ``execution_exit_code`` knows it: a severity picked which findings ``check`` counts, and those counted
+    fail. Any other word stays what it is, so one that is no gate is still an error there."""
+    return 'findings' if fail_on in SEVERITY_ORDER else fail_on
 
 
 def check_exit_code(

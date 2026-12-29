@@ -15,7 +15,7 @@ from ..argparsing import RevealArgumentParser
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
 from ...config import require_selected_config
 from ...errors import ConfigLoadError, ConfigValidationError
-from ...utils.severity import CHECK_GATES
+from ...utils.severity import CHECK_GATES, findings_gate
 from ...utils.path_utils import to_posix
 from ...adapters.factory import predicted_result_type, scope_path_of
 from ...registry import get_markdown_extensions
@@ -1578,8 +1578,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     their output and failures still pass through this same boundary.
     """
     from ...utils.json_utils import attach_provenance, write_also_json, write_requested_artifact
-    from ...utils.results import (FailureCause, execution_exit_code, failure_execution_facts, findings_gate,
-                                 merge_execution_facts, note_completeness)
+    from ...utils.results import (FailureCause, execution_exit_code, failure_execution_facts, merge_execution_facts, note_completeness)
     from .uri import announce_outcome
     if default_fail_on is None:
         default_fail_on = declared_adapter_class(scheme).DEFAULT_FAIL_ON
