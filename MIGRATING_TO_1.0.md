@@ -428,6 +428,15 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `xlsx://RESOURCE?names=V` | `reveal xlsx://RESOURCE --names V` | error |
 | `xlsx://RESOURCE?connections=V` | `reveal xlsx://RESOURCE --connections V` | error |
 
+## Configuration files
+
+- `rules.select` and `rules.disable`, there, in an override, in a profile or in `REVEAL_RULES_SELECT` and
+  `REVEAL_RULES_DISABLE`, take any prefix `--select` takes (`B00`). A code no rule has (`b001`, a typo) was ignored in
+  silence, exit 0; `reveal check` and `reveal metrics` exit 2 naming the file or variable.
+- A profile's prefix no longer turns on `D002` or `L002`, which are off by default: name the full code.
+- `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
+  misspelled key now give a warning.
+
 ## Environment variables
 
 These keep their names; some values mean something else at 1.0. `reveal help://configuration`, "On/Off Variables",
