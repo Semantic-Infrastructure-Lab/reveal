@@ -82,11 +82,14 @@ def test_a_named_element_with_the_flag_is_refused_naming_what_reads_it(files, ki
 
 @pytest.mark.parametrize('kind,flag', CASES, ids=_ids(CASES))
 def test_the_stdin_hint_is_truthful(files, kind, flag):
-    """The refusal names `ls PATHS | reveal --stdin FLAG`; run that form: it covers both paths."""
+    """The refusal names `ls PATHS | reveal --stdin FLAG`; run that form: it covers both paths, each answered as it is
+    alone (BACK-3244: --log-path without --diagnose is refused there too)."""
     refused = _reveal(files, f'a.{kind}', f'b.{kind}', *flag)
     assert f'reveal --stdin {flag[0]}' in refused.stderr
     proc = _reveal(files, '--stdin', *flag, stdin=f'a.{kind}\nb.{kind}\n')
-    assert proc.returncode in (0, 1), proc.stdout + proc.stderr  # 1: a --check-family verdict
+    alone = max(_reveal(files, f'{name}.{kind}', *flag).returncode for name in 'ab')
+    assert proc.returncode == alone, proc.stdout + proc.stderr
+    assert alone in (0, 1) or flag[0] == '--log-path', proc.stderr  # 1: a --check-family verdict
     assert 'usage:' not in proc.stderr and 'not found' not in proc.stderr
     assert f'a.{kind}' in proc.stdout + proc.stderr and f'b.{kind}' in proc.stdout + proc.stderr
 

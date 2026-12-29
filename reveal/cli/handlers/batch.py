@@ -12,7 +12,9 @@ from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn,
 from ...base import FileAnalyzer
 from ...utils.path_utils import failure_of
 
-from ..invocation import Invocation, current_invocation, is_command_word
+from ..defaults import _parser_defaults
+from ..invocation import Invocation, current_invocation, invocation_scope, is_command_word, record_spelling, typed_spellings
+from ..request_exit import request_exit
 from ...utils.invocation_log import json_answer_running, record_warning
 from ...utils.request_cache import host_request
 from ...utils.request_masking import note_request, request_masking
@@ -22,10 +24,11 @@ if TYPE_CHECKING:
     from argparse import Namespace
     from ...checks import CheckSinkCollection
 
-# Flags this driver applies itself, so each line's flag ledger (BACK-1514) does not report them as having no
-# effect: --stdin for every line, and what shapes the one JSON document (--summary, --only-failures).
-_STDIN_FLAGS = ('stdin',)
-_DOCUMENT_FLAGS = ('--summary', '--only-failures')
+# What the list applies itself, so no path line has it: --stdin for every line, --ext (which lines are answered), and what
+# shapes the one JSON document.
+_LIST_OPTIONS = ('stdin', 'ext')
+_DOCUMENT_OPTIONS = ('summary', 'only_failures')
+_DOCUMENT_FLAGS = tuple('--' + dest.replace('_', '-') for dest in _DOCUMENT_OPTIONS)
 
 
 def _command_line_of(target: str) -> Optional[List[str]]:
@@ -45,6 +48,12 @@ def _command_line_of(target: str) -> Optional[List[str]]:
     return None
 
 
+def _request_words(target: str) -> Optional[List[str]]:
+    """The words of a line that is a request of its own, a command line or a URI; None for a path line."""
+    words = _command_line_of(target)
+    return [target] if words is None and '://' in target else words
+
+
 def _batch_flags(args: 'Namespace') -> List[str]:
     """The batch's own command line minus what makes it a batch (``--stdin``, an ``@FILE`` list): the options
     every command line joins, as ``reveal LINE BATCH-FLAGS``."""
@@ -60,28 +69,29 @@ def _process_stdin_command(words: List[str], target: str, args: 'Namespace',
     """One command line, answered as the direct request ``reveal LINE BATCH-FLAGS`` (BACK-2707): the CLI's own
     parse and dispatch, so the line's flags meet the batch's under "Conflicting values"; returns its exit code."""
     if '--stdin' in words:
-        print(f"Error: {target}: a batch line cannot read --stdin itself", file=sys.stderr)
-        return 2
-    code = run_line(Invocation.parse(['reveal', *words, *_batch_flags(args)])) or 0
+        return _refused_line(target)
+    return _said_failed(target, run_line(Invocation.parse(['reveal', *words, *_batch_flags(args)])) or 0, args)
+
+
+def _said_failed(target: str, code: int, args: 'Namespace') -> int:
+    """*code*, a line's exit, said on stderr when it is a failure: the list goes on past it."""
     if code and not getattr(args, 'check', False):
         print(f"Warning: {target} failed (exit {code}); continuing", file=sys.stderr)
     return code
 
 
-def _process_stdin_request(target: str, args: 'Namespace', run_line: Optional[Callable[[Invocation], Optional[int]]],
+def _process_stdin_request(target: str, args: 'Namespace', run_line: Callable[[Invocation], Optional[int]],
                            is_check_mode: bool) -> Optional[int]:
     """Answer a line that is a command line or a URI and return its exit code; None for a path line. A command
     line answers as its direct request (BACK-2707)."""
-    words = _command_line_of(target) if run_line is not None else None
-    if run_line is not None and words is not None and (len(words) > 1 or not is_check_mode):
-        return _process_stdin_command(words, target, args, run_line)
-    if '://' in target:
-        if is_check_mode:  # reveal check --stdin checks files; a list of URIs is health's
-            print(f"Error: {target}: reveal check --stdin checks file paths; health-check a list of URIs with "
-                  f"reveal health --stdin", file=sys.stderr)
-            return 2
-        return _process_stdin_uri(target, args)
-    return None
+    words = _request_words(target)
+    if words is None or (is_check_mode and len(words) == 1 and '://' not in target):
+        return None
+    if is_check_mode and len(words) == 1:  # reveal check --stdin checks files; a list of URIs is health's
+        print(f"Error: {target}: reveal check --stdin checks file paths; health-check a list of URIs with "
+              f"reveal health --stdin", file=sys.stderr)
+        return 2
+    return _process_stdin_command(words, target, args, run_line)
 
 
 def _passes_ext_filter(target: str, ext_filter: Optional[str]) -> bool:
@@ -92,27 +102,28 @@ def _passes_ext_filter(target: str, ext_filter: Optional[str]) -> bool:
     return Path(target).suffix.lower().lstrip('.') in allowed
 
 
-def _process_stdin_uri(target: str, args: 'Namespace') -> int:
-    """Process a URI from stdin one at a time; return its exit code.
+def _line_args(target: str, args: 'Namespace', *also_lists: str) -> 'Namespace':
+    """The run's parsed options as ``reveal TARGET OPTIONS`` parses them: one parse serves the whole list. What the list
+    applies itself is at its default (*also_lists*: what shapes a JSON list's document)."""
+    from argparse import Namespace
+    defaults = _parser_defaults()
+    return Namespace(**{**vars(args), **{dest: defaults[dest] for dest in (*_LIST_OPTIONS, *also_lists)},
+                        'path': target, 'element': None})
 
-    The URI goes through the normal path, which prints the answer or the error. A failure no longer reads as a
-    skip that exits 0 (BACK-1556): the run ends with the worst code.
-    """
-    from ..routing import handle_uri
-    from ..invocation import RetiredSpellingError
-    try:
-        handle_uri(target, None, args, consumed=_STDIN_FLAGS)
-    except SystemExit as e:
-        code = e.code if isinstance(e.code, int) else 1
-        if code:
-            print(f"Warning: {target} failed (exit {code}); continuing", file=sys.stderr)
-        return code
-    except RetiredSpellingError as e:
-        # An error-stage spelling refuses this line as it refuses the request alone (exit 2, its replacement named),
-        # and the run goes on: it used to end the whole --stdin run unanswered (BACK-2810).
-        print(f'error: {e.entry.text}', file=sys.stderr)  # boundary-ok: print -- the invalid-invocation error line
-        return 2
-    return 0
+
+def _answer_path_line(target: str, args: 'Namespace', flags: List[str]) -> int:
+    """One path line answered by the route its direct request takes, with *args* (``_line_args``): the same refusals, the
+    same options applied, one note per option it does not use (BACK-3244). Returns its exit code. *flags*: the options
+    as typed, for what names the request."""
+    from ..routing.file import handle_file_or_directory
+    typed = typed_spellings()
+
+    def run() -> None:
+        with invocation_scope(Invocation((target, *flags))):
+            for dest, option in typed.items():
+                record_spelling(dest, option)
+            handle_file_or_directory(target, args)
+    return request_exit(run) or 0
 
 
 def _over_limit(path: Path) -> bool:
@@ -131,77 +142,78 @@ def _note_skipped(message: str, lost: bool = False) -> None:
         record_warning({'type': kind, 'code': kind, 'message': message})
 
 
-def _process_stdin_file(
-    target: str, args: 'Namespace', handle_file_func, is_check_mode: bool = False,
-    collect: Optional['CheckSinkCollection'] = None,
-) -> Tuple[int, bool, bool]:
-    """Process a file path from stdin.
+def _passed_over(target: str) -> bool:
+    """Whether a path line is left out with a warning: it is gone (a deleted path of ``git diff --name-only``, BACK-1426)
+    or a directory."""
+    path = Path(target)
+    if not path.exists():
+        _note_skipped(f"{target} not found, skipping")
+        return True
+    if path.is_dir():
+        _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
+        return True
+    return False
+
+
+def _unanswered(target: str, args: 'Namespace') -> Optional[bool]:
+    """None when a path line of a text list is a file to answer; else it was left out with a warning, and True says the
+    answer lacks it.
+
+    An unreadable file is skipped, but unlike a missing one it is required input the answer lacks: the run is
+    incomplete (exit 3) without ending the whole list (BACK-1424, BACK-2527).
+    """
+    if _passed_over(target):
+        return False
+    path = Path(target)
+    if not path.is_file():
+        _note_skipped(f"{target} is not a regular file, skipping")
+        return False
+    if not os.access(path, os.R_OK):
+        _note_skipped(f"{target} is not readable, skipping", lost=True)
+        return True
+    from reveal.file_handler import analyzer_class_for
+    if analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
+        # An added image in `git diff --name-only` must not end the list (BACK-3240); `check DIR` passes it over too.
+        _note_skipped(f"{target} is not a file reveal reads, skipping")
+        return False
+    if _over_limit(path):
+        _note_skipped(f"{target} is over the {FileAnalyzer.MAX_INPUT_SIZE:,}-byte limit, skipping", lost=True)
+        return True
+    return None
+
+
+def _check_stdin_file(target: str, args: 'Namespace',
+                      collect: Optional['CheckSinkCollection'] = None) -> Tuple[int, bool, bool]:
+    """Run the quality rules on one file of ``reveal check --stdin``.
 
     Args:
-        target: File path to process
+        target: File path to check
         args: Parsed arguments
-        handle_file_func: Function to handle individual files
-        is_check_mode: When True, run quality check and return violation count
         collect: The run's canonical results and rendered streams, written once per destination
             (BACK-2095) instead of once per file here.
 
     Returns:
-        (violation count, degraded, artifact_failed). violations and artifact_failed are 0/False
-        outside check mode; degraded is also True there for an unreadable file, which leaves the
+        (violation count, degraded, artifact_failed). degraded is also True for an unreadable file, which leaves the
         batch's answer incomplete (exit 3, BACK-2527).
         degraded mirrors run_pattern_detection()'s BACK-1099 signal: the file
         didn't parse cleanly or a rule raised, so `violations` on its own
         isn't a trustworthy signal for this file. artifact_failed is run_pattern_detection()'s
         BACK-1939 signal: a requested --also-json artifact could not be written (exit 3).
     """
+    lost = _unanswered(target, args)
+    if lost is not None:
+        return 0, lost, False
+    from reveal.file_handler import _get_analyzer_or_exit, _build_file_cli_overrides
+    from reveal.checks import run_pattern_detection
+    from reveal.config import RevealConfig
     path = Path(target)
-
-    # Skip if path doesn't exist (graceful degradation)
-    if not path.exists():
-        _note_skipped(f"{target} not found, skipping")
-        return 0, False, False
-
-    # Skip directories (only process files)
-    if path.is_dir():
-        _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
-        return 0, False, False
-
-    # Process the file
-    if not path.is_file():
-        _note_skipped(f"{target} is not a regular file, skipping")
-        return 0, False, False
-
-    # An unreadable file is skipped, but unlike a missing one (a deleted path from
-    # `git diff --name-only`, BACK-1426) it is required input the answer lacks: the run
-    # is degraded (exit 3) without ending the whole batch (BACK-1424, BACK-2527).
-    if not os.access(path, os.R_OK):
-        _note_skipped(f"{target} is not readable, skipping", lost=True)
-        return 0, True, False
-
-    from reveal.file_handler import analyzer_class_for
-    if analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
-        # An added image in `git diff --name-only` must not end the list (BACK-3240); `check DIR` passes it over too.
-        _note_skipped(f"{target} is not a file reveal reads, skipping")
-        return 0, False, False
-    if _over_limit(path):
-        _note_skipped(f"{target} is over the {FileAnalyzer.MAX_INPUT_SIZE:,}-byte limit, skipping", lost=True)
-        return 0, True, False
-
-    if is_check_mode:
-        from reveal.file_handler import _get_analyzer_or_exit, _build_file_cli_overrides
-        from reveal.checks import run_pattern_detection
-        from reveal.config import RevealConfig
-        allow_fallback = getattr(args, 'fallback', None) is not False
-        analyzer = _get_analyzer_or_exit(str(path), allow_fallback)
-        cli_overrides = _build_file_cli_overrides(args)
-        config = RevealConfig.get(start_path=path.parent, cli_overrides=cli_overrides or None)
-        violations, degraded, artifact_failed = run_pattern_detection(
-            analyzer, str(path), getattr(args, 'format', 'text'), args, config=config, collect=collect
-        )
-        return violations, degraded, artifact_failed
-
-    handle_file_func(str(path), None, args.meta, args.format, args)
-    return 0, False, False
+    allow_fallback = getattr(args, 'fallback', None) is not False
+    analyzer = _get_analyzer_or_exit(str(path), allow_fallback)
+    cli_overrides = _build_file_cli_overrides(args)
+    config = RevealConfig.get(start_path=path.parent, cli_overrides=cli_overrides or None)
+    return run_pattern_detection(
+        analyzer, str(path), getattr(args, 'format', 'text'), args, config=config, collect=collect
+    )
 
 
 def _stdin_check_exit(args: 'Namespace', violations: int, degraded: bool, artifact_failed: bool,
@@ -221,16 +233,6 @@ def _stdin_check_exit(args: 'Namespace', violations: int, degraded: bool, artifa
         output_failed=artifact_failed, fail_on=getattr(args, 'fail_on', None) or 'findings',
     )
     return 0 if exit_zero and not artifact_failed else max(file_exit, uri_exit)
-
-
-def _stdin_answer_exit(degraded: bool, uri_exit: int) -> int:
-    """The exit code of ``--stdin`` without ``--check``: the most severe outcome of its requests
-    (COMMAND_MODEL 'Transports'), 3 > 2 > 1 > 0 as ``--stdin --check`` already combines them.
-
-    An unreadable file left the batch answer incomplete: 3 (D6, BACK-2527). A URI keeps its own
-    code (an incomplete answer is 3, not 1; BACK-2325). A missing file is not counted (BACK-1426).
-    """
-    return max(3 if degraded else 0, uri_exit)
 
 
 def _finish_stdin_check(args: 'Namespace', results: Optional['CheckSinkCollection'], answered_lines: bool,
@@ -291,22 +293,22 @@ def _stdin_check_inputs(is_check_mode: bool, has_file_sinks: bool) -> Iterable[s
     return inputs
 
 
-def check_stdin_paths(args: 'Namespace', handle_file_func, run_line: Callable[[Invocation], Optional[int]]) -> None:
+def check_stdin_paths(args: 'Namespace', run_line: Callable[[Invocation], Optional[int]]) -> None:
     """``reveal check --stdin``: the quality rules over the file paths piped in, one report and one exit code for the list
     (BACK-3042; it was ``reveal --stdin --check``). The list is the request, so a PATH, ``--changed`` or ``--profile-rules``
     beside it is refused. The batch is the main parser's: the flags the check parser read are handed over with its
     defaults for the rest."""
     from argparse import Namespace
-    from ..defaults import _parser_defaults
     from ..routing.declared import refuse_request
     for dest, spelling in (('path', 'a PATH'), ('changed', '--changed'), ('profile_rules', '--profile-rules')):
         if getattr(args, dest, None):
             refuse_request('check', getattr(args, 'path', None) or '.',
                            f'--stdin checks the paths piped in, so {spelling} would be ignored: give one of them', args)
-    handle_stdin_mode(Namespace(**{**_parser_defaults(), **vars(args), 'check': True}), handle_file_func, run_line)
+    handle_stdin_mode(Namespace(**{**_parser_defaults(), **vars(args), 'check': True}), run_line, checking=True)
 
 
-def handle_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Callable[[Invocation], Optional[int]]] = None):
+def handle_stdin_mode(args: 'Namespace', run_line: Callable[[Invocation], Optional[int]], *,
+                      checking: bool = False) -> None:
     """Run a --stdin batch as one host request (BACK-2474).
 
     A batch is a long-lived entry point: one request lets the request-owned caches (the calls
@@ -314,37 +316,35 @@ def handle_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Ca
     sealed on exit, instead of read without revalidation or rebuilt per line.
     """
     with host_request(), request_masking((), late=True):
-        _run_stdin_mode(args, handle_file_func, run_line)
+        _run_stdin_mode(args, run_line, checking)
 
 
-def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Callable[[Invocation], Optional[int]]] = None):
+def _run_stdin_mode(args: 'Namespace', run_line: Callable[[Invocation], Optional[int]], is_check_mode: bool) -> None:
     """Handle --stdin mode to process files/URIs from stdin.
 
     Args:
         args: Parsed arguments
-        handle_file_func: Function to handle individual files
         run_line: Runs one command line as ``reveal`` does and returns its exit code (``main.run_contained``)
+        is_check_mode: ``reveal check --stdin``. ``reveal @FILE --check`` is not: each line answers as ``reveal LINE
+            --check``, which a URI may take and a path refuses
 
     Supports file paths, URIs (scheme://resource) and command lines (BACK-2707): a line that is not an
-    existing path and starts with a command or a URI answers as ``reveal LINE BATCH-FLAGS``.
-    URIs are routed to the appropriate adapter handler.
+    existing path and starts with a command or a URI answers as ``reveal LINE BATCH-FLAGS``, and a file path as
+    ``reveal PATH BATCH-FLAGS`` (BACK-3244). The exit is the most severe of the lines' (COMMAND_MODEL 'Transports'),
+    3 > 2 > 1 > 0; a file the answer lacks is 3 (D6, BACK-2527), a missing one is not counted (BACK-1426).
 
     With ``--format json`` the whole list is one ``batch`` document: every line answered as its direct request, each
     entry with the exit code that request has alone (BACK-3054). ``reveal check --stdin`` checks file paths only: a URI
     line is an error, exit 2. A list of URIs to health-check is ``reveal health --stdin`` (BACK-3049).
     """
     from ..routing.file import reject_stdin_element_flag
-    reject_stdin_element_flag(args)  # --section names one element of one file (BACK-1765)
-    if args.element:
-        print("Error: Cannot use element extraction with --stdin", file=sys.stderr)
-        sys.exit(1)
+    reject_stdin_element_flag(args)  # --section, or `@list NAME`, names one element of one file (BACK-1765)
 
     if getattr(args, 'validate_schema', None) and not getattr(args, 'check', False):
         _handle_schema_batch(args)
         return
 
-    is_check_mode = getattr(args, 'check', False)
-    if args.format == 'json' and not is_check_mode and run_line is not None:
+    if args.format == 'json' and not is_check_mode:
         _stdin_document(args, run_line)  # exits
     total_file_violations = 0
     # BACK-1099: at least one --check'd file didn't parse cleanly / a rule
@@ -353,7 +353,7 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     # reveal/cli/file_checker.py.
     any_file_degraded = False
     any_artifact_failed = False  # BACK-1939: a requested artifact write failed (exit 3, even under --exit-zero)
-    uri_exit = 0  # the worst exit of a URI answered one at a time (BACK-1556)
+    worst_exit = 0  # of the lines answered as their direct requests (BACK-1556, BACK-3244)
     check_results = _check_sink_collection(args, is_check_mode)
     inputs = _stdin_check_inputs(is_check_mode, _has_file_sinks(args))
 
@@ -371,23 +371,30 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
 
         line_exit = _process_stdin_request(target, args, run_line, is_check_mode)
         if line_exit is not None:
-            uri_exit = max(uri_exit, line_exit)
             answered_lines = True  # a URI or command line answered with its own document
+        elif not _passes_ext_filter(target, getattr(args, 'ext', None)):
+            continue
+        elif is_check_mode:
+            violations, degraded, artifact_failed = _check_stdin_file(target, args, check_results)
+            total_file_violations += violations
+            any_file_degraded = any_file_degraded or degraded
+            any_artifact_failed = any_artifact_failed or artifact_failed
         else:
-            # Apply --ext filter for file paths
-            if _passes_ext_filter(target, getattr(args, 'ext', None)):
-                violations, degraded, artifact_failed = _process_stdin_file(
-                    target, args, handle_file_func, is_check_mode=is_check_mode, collect=check_results
-                )
-                total_file_violations += violations
-                any_file_degraded = any_file_degraded or degraded
-                any_artifact_failed = any_artifact_failed or artifact_failed
+            line_exit = _answer_stdin_file(target, args)
+        worst_exit = max(worst_exit, line_exit or 0)
 
     if is_check_mode:
         _finish_stdin_check(args, check_results, answered_lines, total_file_violations, any_file_degraded,
-                            any_artifact_failed, uri_exit)
+                            any_artifact_failed, worst_exit)
+    sys.exit(worst_exit)
 
-    sys.exit(_stdin_answer_exit(any_file_degraded, uri_exit))
+
+def _answer_stdin_file(target: str, args: 'Namespace') -> int:
+    """A path line of the text list: its answer or its refusal, in its place, and its exit code."""
+    lost = _unanswered(target, args)
+    if lost is not None:
+        return 3 if lost else 0
+    return _said_failed(target, _answer_path_line(target, _line_args(target, args), _batch_flags(args)), args)
 
 
 def _refuse_patch_input(first_line: str) -> None:
@@ -403,14 +410,19 @@ def _stdin_line_entry(target: str, args: 'Namespace',
                       run_line: Callable[[Invocation], Optional[int]]) -> Optional[dict]:
     """The document's entry for one line: a command line or a URI is answered as its direct request, a path line
     after the ``--ext`` filter; None for a line left out."""
-    words = _command_line_of(target)
+    words = _request_words(target)
     if words is not None:
-        return _stdin_entry(target, words, args, run_line)
-    if '://' in target:
-        return _stdin_entry(target, [target], args, run_line)
+        if '--stdin' in words:
+            return _stdin_entry(target, lambda: _refused_line(target))
+        return _stdin_entry(target, lambda: run_line(Invocation.parse(['reveal', *words, *_line_flags(args)])))
     if _passes_ext_filter(target, getattr(args, 'ext', None)):
-        return _stdin_path_entry(target, args, run_line)
+        return _stdin_path_entry(target, args)
     return None
+
+
+def _refused_line(target: str) -> int:
+    print(f"Error: {target}: a batch line cannot read --stdin itself", file=sys.stderr)
+    return 2
 
 
 def _line_flags(args: 'Namespace') -> List[str]:
@@ -418,20 +430,16 @@ def _line_flags(args: 'Namespace') -> List[str]:
     return [word for word in _batch_flags(args) if word not in _DOCUMENT_FLAGS]
 
 
-def _stdin_entry(target: str, words: List[str], args: 'Namespace',
-                 run_line: Callable[[Invocation], Optional[int]]) -> dict:
-    """One request of the list answered as the direct request ``reveal LINE FLAGS``, captured: its exit code and its
-    JSON answer. The error line a failed request prints still reaches stderr, as it does alone."""
+def _stdin_entry(target: str, run: Callable[[], Optional[int]]) -> dict:
+    """One request of the list answered by *run* as the direct request ``reveal LINE FLAGS``, captured: its exit code and
+    its JSON answer. The error line a failed request prints still reaches stderr, as it does alone."""
     import io
     import json
     from contextlib import redirect_stderr, redirect_stdout
     out, err = io.StringIO(), io.StringIO()
-    if '--stdin' in words:
-        code, diagnostic = 2, f"{target}: a line of the list cannot read --stdin itself"
-    else:
-        with redirect_stdout(out), redirect_stderr(err):
-            code = run_line(Invocation.parse(['reveal', *words, *_line_flags(args)])) or 0
-        diagnostic = err.getvalue().strip()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = run() or 0
+    diagnostic = err.getvalue().strip()
     if err.getvalue():
         sys.stderr.write(err.getvalue())
     try:
@@ -446,21 +454,16 @@ def _stdin_entry(target: str, words: List[str], args: 'Namespace',
     return entry
 
 
-def _stdin_path_entry(target: str, args: 'Namespace', run_line: Callable[[Invocation], Optional[int]]) -> Optional[dict]:
-    """A path line, as the document answers it: ``reveal PATH``. A missing path or a directory is skipped with a
-    warning, as it is one at a time (a path ``git diff --name-only`` lists may be deleted, BACK-1426); an unreadable
-    file is required input the answer lacks (exit 3, BACK-2527)."""
-    path = Path(target)
-    if not path.exists():
-        _note_skipped(f"{target} not found, skipping")
+def _stdin_path_entry(target: str, args: 'Namespace') -> Optional[dict]:
+    """A path line, as the document answers it: ``reveal PATH``. A missing path or a directory is left out with a
+    warning, as in the text list; an unreadable file is required input the answer lacks (exit 3, BACK-2527)."""
+    if _passed_over(target):
         return None
-    if path.is_dir():
-        _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
-        return None
-    if not os.access(path, os.R_OK):
+    if not os.access(target, os.R_OK):
         _note_skipped(f"{target} is not readable, skipping", lost=True)
         return {'request': target, 'exit_code': 3, 'outcome': 'failed', 'data': None, 'error': f'{target} is not readable'}
-    return _stdin_entry(target, [target], args, run_line)
+    line_args = _line_args(target, args, *_DOCUMENT_OPTIONS)
+    return _stdin_entry(target, lambda: _answer_path_line(target, line_args, _line_flags(args)))
 
 
 def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional[int]]) -> NoReturn:

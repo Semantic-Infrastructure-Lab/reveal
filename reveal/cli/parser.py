@@ -382,8 +382,9 @@ def _add_discovery_options(group) -> None:
 def _add_input_output_options(parser: argparse.ArgumentParser) -> None:
     """Add input/output and formatting options."""
     parser.add_argument('--stdin', action='store_true',
-                        help='Read paths, URIs or command lines from stdin, one per line; a command line '
-                             '(calls src --callers main) answers as reveal LINE plus these options; '
+                        help='Read paths, URIs or command lines from stdin, one per line; each (a.py, '
+                             'calls src --callers main) answers as reveal LINE plus these options; --ext '
+                             'keeps the paths with these extensions; '
                              'quality-check a list of files with reveal check --stdin, health-check a list of '
                              'URIs with reveal health --stdin; with --format json the list is one batch document')
     parser.add_argument('--meta', action='store_true', help='Show metadata only')

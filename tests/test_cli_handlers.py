@@ -28,7 +28,6 @@ from reveal.cli.handlers import (
     handle_agent_help,
     handle_schema,
     _get_schema,
-    _process_stdin_file,
 )
 from reveal.rules import RuleRegistry
 
@@ -638,62 +637,6 @@ class TestGetSchemaV1(unittest.TestCase):
         schema = _get_schema()
 
         self.assertIn('snake_case', schema)
-
-
-class TestStdinProcessing(unittest.TestCase):
-    """Tests for stdin processing functions."""
-
-    @patch('sys.stderr', new_callable=StringIO)
-    @patch('pathlib.Path.exists', return_value=False)
-    def test_process_stdin_file_not_found(self, mock_exists, mock_stderr):
-        """Test _process_stdin_file handles non-existent files."""
-        args = MagicMock()
-        handle_file_func = MagicMock()
-
-        _process_stdin_file('nonexistent.py', args, handle_file_func)
-
-        # Should print warning and not call handler
-        error = mock_stderr.getvalue()
-        self.assertIn('not found', error)
-        self.assertIn('nonexistent.py', error)
-        handle_file_func.assert_not_called()
-
-    @patch('sys.stderr', new_callable=StringIO)
-    @patch('pathlib.Path.is_dir', return_value=True)
-    @patch('pathlib.Path.exists', return_value=True)
-    def test_process_stdin_file_is_directory(self, mock_exists, mock_is_dir, mock_stderr):
-        """Test _process_stdin_file skips directories."""
-        args = MagicMock()
-        handle_file_func = MagicMock()
-
-        _process_stdin_file('somedir', args, handle_file_func)
-
-        # Should print warning and not call handler
-        error = mock_stderr.getvalue()
-        self.assertIn('directory', error)
-        self.assertIn('somedir', error)
-        handle_file_func.assert_not_called()
-
-    @patch('os.access', return_value=True)  # the faked file is readable (BACK-1424 skip)
-    @patch('pathlib.Path.is_file', return_value=True)
-    @patch('pathlib.Path.is_dir', return_value=False)
-    @patch('pathlib.Path.exists', return_value=True)
-    def test_process_stdin_file_success(self, mock_exists, mock_is_dir, mock_is_file, mock_access):
-        """Test _process_stdin_file processes valid file."""
-        args = MagicMock()
-        args.meta = True
-        args.format = 'json'
-        handle_file_func = MagicMock()
-
-        _process_stdin_file('test.py', args, handle_file_func)
-
-        # Should call handler with correct args
-        handle_file_func.assert_called_once()
-        call_args = handle_file_func.call_args
-        self.assertEqual(call_args[0][0], 'test.py')
-        self.assertIsNone(call_args[0][1])  # element
-        self.assertTrue(call_args[0][2])    # meta
-        self.assertEqual(call_args[0][3], 'json')  # format
 
 
 if __name__ == '__main__':

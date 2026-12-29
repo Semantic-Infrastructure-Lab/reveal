@@ -24,7 +24,7 @@
   "reveal/cli/commands/check.py": 1,
   "reveal/cli/defaults.py": 1,
   "reveal/cli/global_flags.py": 1,
-  "reveal/cli/handlers/batch.py": 2,
+  "reveal/cli/handlers/batch.py": 1,
   "reveal/cli/handlers/introspection.py": 1,
   "reveal/cli/invocation.py": 2,
   "reveal/cli/parser.py": 1,

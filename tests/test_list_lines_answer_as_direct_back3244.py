@@ -125,3 +125,12 @@ def test_a_list_goes_on_past_a_line_it_refuses(files):
 def test_an_element_beside_a_list_is_an_invalid_request(files):
     run = _run_reveal_in(files, '@list.txt', 'f')
     assert (run.returncode, run.stdout) == (2, '') and "'f'" in run.stderr
+
+
+@pytest.mark.parametrize('format_words', [[], ['--format', 'json']], ids=['text', 'json'])
+def test_a_missing_path_and_a_directory_are_passed_over(files, format_words):
+    """Not the direct request's exit 2: ``git diff --name-only`` lists deleted files (BACK-1426)."""
+    run = _run_reveal_in(files, '--stdin', *format_words, stdin='gone.py\n.\nr.md\n')
+    assert run.returncode == 0 and 'r.md' in run.stdout
+    said = run.stderr + run.stdout
+    assert 'gone.py not found, skipping' in said and '. is a directory, skipping' in said

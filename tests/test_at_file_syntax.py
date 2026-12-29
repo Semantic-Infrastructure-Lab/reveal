@@ -188,48 +188,29 @@ class TestAtFileWithFlags(unittest.TestCase):
         """Run reveal in-process (no subprocess overhead)."""
         return _run_reveal_direct(*args)
 
-    def test_at_file_check_exits_1_with_violations(self):
-        """@file --check must exit 1 when any listed file has violations."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
-            f.write('def add(a, b):\n    try:\n        return a + b\n    except:\n        return None\n')
-            dirty_file = f.name
-
+    def _list_of(self, line):
         with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write(f'{dirty_file}\n')
-            list_file = f.name
+            f.write(f'{line}\n')
+        self.addCleanup(os.unlink, f.name)
+        return f'@{f.name}'
 
-        try:
-            result = self.run_reveal(f'@{list_file}', '--check')
-            self.assertEqual(
-                result.returncode, 1,
-                f"Expected exit 1 (violations found), got {result.returncode}:\n"
-                f"stdout: {result.stdout}\nstderr: {result.stderr}"
-            )
-            self.assertNotIn('Traceback', result.stderr)
-        finally:
-            os.unlink(dirty_file)
-            os.unlink(list_file)
-
-    def test_at_file_check_exits_0_no_violations(self):
-        """@file --check must exit 0 when no listed file has violations."""
+    @pytest.mark.expects_refusal
+    def test_at_file_check_answers_each_line_as_its_direct_request(self):
+        """@file --check is ``reveal LINE --check`` (BACK-3244): a path refuses the removed flag, naming ``reveal check``."""
         with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
             f.write('def add(a, b):\n    return a + b\n')
-            clean_file = f.name
+        self.addCleanup(os.unlink, f.name)
+        listed, alone = self.run_reveal(self._list_of(f.name), '--check'), self.run_reveal(f.name, '--check')
+        self.assertEqual((listed.returncode, listed.stdout), (2, ''))
+        self.assertEqual(listed.stderr, alone.stderr)
+        self.assertIn('reveal check', listed.stderr)
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write(f'{clean_file}\n')
-            list_file = f.name
-
-        try:
-            result = self.run_reveal(f'@{list_file}', '--check')
-            self.assertEqual(
-                result.returncode, 0,
-                f"Expected exit 0 (no violations), got {result.returncode}:\n"
-                f"stdout: {result.stdout}\nstderr: {result.stderr}"
-            )
-        finally:
-            os.unlink(clean_file)
-            os.unlink(list_file)
+    def test_at_file_check_checks_a_uri(self):
+        """The guides' ``reveal @domains.txt --check``: it exited 2 on every URI, naming ``reveal check --stdin``."""
+        listed = self.run_reveal(self._list_of('ssl://localhost:1'), '--check')
+        alone = self.run_reveal('ssl://localhost:1', '--check')
+        self.assertIn('SSL Health Check: localhost:1', listed.stdout)
+        self.assertEqual((listed.returncode, listed.stdout), (alone.returncode, alone.stdout))
 
     def test_at_file_with_json_format(self):
         """@file should work with --format=json."""

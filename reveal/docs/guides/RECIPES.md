@@ -1265,7 +1265,15 @@ fd -e md | reveal --stdin --validate-schema hugo
 
 # Get structure of all files
 fd -e py | reveal --stdin --format=json > structure.json
+
+# Search the changed files (--ext keeps the lines with these extensions)
+git diff --name-only | reveal --stdin --ext py,ts --grep 'TODO'
 ```
+
+Each path of the list answers as `reveal PATH OPTIONS` does, in text and in JSON: `--grep`, `--name`, `--sort` and `--type` apply to
+each file, and an option a file does not read exits 2 for that file, with its reason, while the others answer. So a mixed list
+piped to `reveal --stdin --links` prints the links of the Markdown files and exits 2 for the Python ones; keep one kind with
+`--ext md`. The command exits with the most severe line.
 
 ### URI batch processing
 

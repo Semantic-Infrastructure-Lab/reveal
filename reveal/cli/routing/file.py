@@ -524,17 +524,19 @@ def reject_stdin_check(args: 'Namespace') -> None:
 
 
 def reject_stdin_element_flag(args: 'Namespace') -> None:
-    """Exit 2 when ``--stdin`` is given an ELEMENT_FLAGS flag such as ``--section``.
+    """Exit 2 when a list (``--stdin``, ``@FILE``) is given an element: an ELEMENT_FLAGS flag such as ``--section``, or
+    ``reveal @list NAME``.
 
-    The flag names one element of one file; the stdin route answers many paths and never applied
-    it (`printf 'a.md\\n' | reveal --stdin --section X` printed the outline, BACK-1765).
+    It names one element of one file; a list answers many paths and never applied it (`printf 'a.md\\n' | reveal
+    --stdin --section X` printed the outline, BACK-1765).
     """
-    for dest, spelling in ELEMENT_FLAGS.items():
+    for dest, spelling in {**ELEMENT_FLAGS, 'element': ''}.items():
         value = getattr(args, dest, None)
         if value:
-            print(f"Error: {spelling} {shlex.quote(str(value))} names one element of one file; --stdin reads "
+            named = f'{spelling} {shlex.quote(str(value))}'.lstrip()
+            print(f"Error: {named if spelling else repr(value)} names one element of one file; --stdin reads "
                   f"many paths, so it would be ignored.\nRun it once per path: "
-                  f"for f in PATHS; do reveal \"$f\" {spelling} {shlex.quote(str(value))}; done", file=sys.stderr)
+                  f"for f in PATHS; do reveal \"$f\" {named}; done", file=sys.stderr)
             sys.exit(2)
 
 

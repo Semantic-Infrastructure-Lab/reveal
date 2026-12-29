@@ -90,6 +90,10 @@ reveal 'cpanel://USER/ssl?dns-verified'               # Ops adapter: exclude NXD
 # A --stdin line answers as `reveal LINE` would, flags included
 printf '%s\n' "ast src --where 'complexity>10'" "metrics src --view hotspots" | reveal --stdin
 
+# A path line answers as `reveal PATH` would with the options beside --stdin; one that does not read them exits 2 in its
+# place in the list and the others answer (here a .py file; the run exits 2, the most severe)
+git diff --name-only | reveal --stdin --links
+
 # Ops adapters keep their per-URI query options
 echo -e "ssl://a.com?expiring-within=30\nssl://b.com" | reveal health --stdin
 ```

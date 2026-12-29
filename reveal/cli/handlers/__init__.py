@@ -31,8 +31,6 @@ from .batch import (
     handle_stdin_mode,
     check_stdin_paths,
     _passes_ext_filter,
-    _process_stdin_uri,
-    _process_stdin_file,
 )
 
 from .decorators import (
@@ -74,8 +72,6 @@ __all__ = [
     'handle_stdin_mode',
     'check_stdin_paths',
     '_passes_ext_filter',
-    '_process_stdin_uri',
-    '_process_stdin_file',
     # Decorators
     'handle_decorator_stats',
     '_collect_decorator_counts',

@@ -123,7 +123,6 @@ from .cli import (
     reject_ignored_path,
     reject_stdin_for_path_mode,
     reject_stdin_check,
-    handle_file,
 )
 from .utils.path_utils import failure_of
 from .utils.request_masking import request_masking
@@ -433,7 +432,7 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
             check_for_updates()
         if name == 'check' and getattr(sub_args, 'stdin', False):  # the batch quality check (BACK-3042)
             run_answering_command_refusals(
-                sub_parser, sub_args, lambda: check_stdin_paths(sub_args, handle_file, run_contained))
+                sub_parser, sub_args, lambda: check_stdin_paths(sub_args, run_contained))
             return
         run_answering_command_refusals(
             sub_parser, sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args))
@@ -524,7 +523,7 @@ _SPECIAL_MODES: List[Tuple[str, Callable[[Any], Any]]] = [
     ('list_schemas', lambda a: handle_list_schemas()),
     ('discover', lambda a: handle_discover(getattr(a, 'all', False))),
     ('decorator_stats', lambda a: handle_decorator_stats(a.path, a)),
-    ('stdin', lambda a: handle_stdin_mode(a, handle_file, run_contained)),  # its routes keep their own ledgers
+    ('stdin', lambda a: handle_stdin_mode(a, run_contained)),  # its routes keep their own ledgers
     ('disable_breadcrumbs', lambda a: disable_breadcrumbs_permanently()),
 ]
 # Always-JSON modes: --format json asks for what they print anyway, so it is honoured.
@@ -616,7 +615,7 @@ def _handle_at_file(file_path: str, args):
     old_stdin = sys.stdin
     sys.stdin = io.StringIO('\n'.join(lines))
     try:
-        handle_stdin_mode(args, handle_file, run_contained)
+        handle_stdin_mode(args, run_contained)
     finally:
         sys.stdin = old_stdin
 
