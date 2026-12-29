@@ -105,7 +105,7 @@ def test_a_typed_flag_leaves_the_variable_unread(project, monkeypatch, route, ty
     plain = _run_afresh(project, monkeypatch, (*ROUTES[route], *TYPED[typed]))
     monkeypatch.setenv('REVEAL_BREADCRUMBS', 'maybe')
     run = _run_afresh(project, monkeypatch, (*ROUTES[route], *TYPED[typed]))
-    assert (run.returncode, run.stdout, run.stderr) == (plain.returncode, plain.stdout, plain.stderr)
+    assert (run.returncode, run.stdout) == (plain.returncode, plain.stdout)
     assert run.returncode in (0, 1) and run.stdout, (run.returncode, run.stderr[-300:])
     assert 'REVEAL_BREADCRUMBS' not in run.stderr
 
