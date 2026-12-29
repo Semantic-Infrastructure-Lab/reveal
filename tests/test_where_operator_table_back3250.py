@@ -756,7 +756,6 @@ def test_ast_reads_the_same_values_under_a_negated_operator(answer, term, names)
 RETURNS = {'pair': 'Dict[str, int]', 'nested': 'Callable[[int, str], Dict[str, int]]', 'inner': 'Tuple[int | str, bytes]',
            'maybe': 'str | None', 'tight': 'int|bytes', 'both': 'Dict[str, int] | None', 'text': 'str', 'number': 'int',
            'flag': 'bool', 'none': 'None'}
-WHOLE = ('pair', 'nested', 'inner', 'text', 'number', 'flag', 'none')  # no comma or bar outside the brackets
 
 
 @pytest.fixture
@@ -778,18 +777,49 @@ def test_a_return_type_is_found_as_it_is_written(typed, name):
     held = typed(f'return_type={RETURNS[name]}')
     assert name in held
     assert typed(f'return_type=={RETURNS[name]}') == held and typed(f'return_type!={RETURNS[name]}') == set(RETURNS) - held
-    if name in WHOLE:
-        assert held == {name}
+    assert held == ({'tight', 'number'} if name == 'tight' else {name})  # only int|bytes, no spaces, is two alternatives too
 
 
 @pytest.mark.parametrize('value, held', [
     ('str|bool', {'text', 'flag'}), ('str,bool', {'text', 'flag'}), ('Dict[str, int]|bool', {'pair', 'flag'}),
     ('Dict[str, int], bool', {'pair', 'flag'}), ('Tuple[int | str, bytes],None', {'inner', 'none'}),
-    ('str | None', {'maybe', 'text', 'none'}), ('Dict[str, int] | None', {'both', 'pair', 'none'}),  # the type, or either side
-    ('Dict[str, *]', {'pair'}), ('Tuple[*|*]', {'inner'}), ('Dict', {'pair', 'both'})])
+    ('Dict[str, *]', {'pair'}), ('Tuple[*|*]', {'inner'}), ('Dict', {'pair', 'both'}),
+    ('str| None', {'text', 'none'}), ('str |None', {'text', 'none'}),  # a space on one side only
+    ('str | None|int', {'maybe', 'number'}), ('int|str | None', {'maybe', 'number'}), ('str | None, int', {'maybe', 'number'}),
+    ('Dict[str, int]|Dict[str, int] | None', {'pair', 'both'})])
 def test_a_separator_outside_the_brackets_still_gives_alternatives(typed, value, held):
     assert typed(f'return_type={value}') == held
     assert typed(f'return_type!={value}') == set(RETURNS) - held
+
+
+@pytest.mark.parametrize('value, held', [
+    ('str | None', {'maybe'}), ('Dict[str, int] | None', {'both'}), ('str | *', {'maybe'}), ('* | None', {'maybe', 'both'}),
+    ('None | str', set()), ('bool | str', set())])  # as it is written, and in that order
+def test_a_bar_with_a_space_on_each_side_is_part_of_the_type(typed, value, held):
+    """``return_type=str | None`` listed every ``-> str`` and ``-> None`` too (ruled 2026-12-28, BACK-3519)."""
+    assert typed(f'return_type={value}') == held
+    assert typed(f'return_type!={value}') == set(RETURNS) - held
+
+
+@pytest.mark.parametrize('field, spaced, tight', [
+    ('return_type', [], ['alice']), ('param_type', [], ['alice']),  # alice(x: int) -> List[int]
+    ('name', ['Royal', 'alice'], ['Royal', 'alice']), ('kind', sorted(NAMES), sorted(NAMES)), ('decorator', ['Royal', 'alice'], ['Royal', 'alice']),
+    ('owner', sorted(OPT), sorted(OPT)), ('lines', sorted(NAMES), sorted(NAMES))])
+def test_only_a_type_field_keeps_a_spaced_bar(answer, field, spaced, tight):
+    one, other = {'return_type': ('List', 'bool'), 'param_type': ('int', 'str'), 'name': ('alice', 'Royal'), 'kind': ('function', 'class'),
+                  'decorator': ('cache', 'route'), 'owner': ('x', 'y'), 'lines': ('2', '3')}[field]
+    assert answer('ast', f'{field}={one} | {other}') == spaced and answer('ast', f'{field}!={one} | {other}') == but(*spaced)
+    assert answer('ast', f'{field}={one}|{other}') == tight and answer('ast', f'{field}!={one}|{other}') == but(*tight)
+
+
+def test_the_answer_repeats_a_union_as_one_type(tmp_path):
+    argv, _ = _ast(tmp_path)
+    for field in ('return_type', 'param_type'):
+        for value, held in (('str | None', {'op': '==', 'value': 'str | None'}), ('str | *', {'op': 'glob', 'value': 'str | *'}),
+                            ('str | None|int', {'op': 'in', 'value': ['str | None', 'int']}), ('int|str', {'op': 'in', 'value': ['int', 'str']})):
+            result = run(*argv, '--where', f'{field}={value}', '--format', 'json')
+            assert json.loads(result.stdout)['query'] == {field: held}
+    assert f'Filter: {field}==str | None\n' in run(*argv, '--where', f'{field}=str | None').stdout
 
 
 def test_a_parameter_type_and_a_decorator_are_found_as_they_are_written(tmp_path):
