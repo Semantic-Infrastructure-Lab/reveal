@@ -195,7 +195,7 @@ _SCHEMA_QUERY_PARAMS = {
         'description': ('Element kind (also --kind; type is its noted legacy word). function matches every function, methods included; '
                         'method only members of a class, struct, impl, trait or interface (not a mod/namespace or nested function); '
                         'also struct, import, interface (trait), module, namespace, test'),
-        'operators': ['==', '!=', '|'],
+        'operators': ['==', '!=', '|', '~=', '!~'],
         'examples': ['kind=function', 'kind=method', 'kind=class|function'],
         'valid_values': ['function', 'class', 'method', 'struct', 'import', 'interface',
                          'trait', 'module', 'namespace', 'test']
@@ -203,7 +203,7 @@ _SCHEMA_QUERY_PARAMS = {
     'name': {
         'type': 'string',
         'description': 'Element name; * is any run of characters and the pattern is the whole name',
-        'operators': ['==', '~='],
+        'operators': ['==', '!=', '|', '~=', '!~'],
         'examples': ['name=main', 'name=test_*', 'name=*helper*']
     },
     'decorator': {
@@ -213,19 +213,19 @@ _SCHEMA_QUERY_PARAMS = {
                         'attribute of a group like [HttpGet, Authorize] matches on its own; a qualified '
                         'name matches by its trailing segments (Obsolete or System.Obsolete); '
                         'a comma list is OR; wildcard support (* matches source text too)'),
-        'operators': ['==', '!=', '~='],
+        'operators': ['==', '!=', '|', '~=', '!~'],
         'examples': ['decorator=property', 'decorator=*cache*', 'decorator=HttpGet', 'decorator=derive']
     },
     'param_type': {
         'type': 'string',
         'description': 'Find functions where any parameter has a given type annotation. Parses the signature string; glob patterns supported. Bare type name matches generics too (Dict* matches Dict[str, Any]).',
-        'operators': ['==', 'glob', '~='],
+        'operators': ['==', '!=', 'glob', '~=', '!~'],
         'examples': ['param_type=dict', 'param_type=Dict*', 'param_type=Optional*']
     },
     'return_type': {
         'type': 'string',
         'description': 'Find functions with a given return type annotation. Parses the -> TYPE suffix of the signature. Glob patterns supported.',
-        'operators': ['==', 'glob', '~='],
+        'operators': ['==', '!=', 'glob', '~=', '!~'],
         'examples': ['return_type=bool', 'return_type=None', 'return_type=List*', 'return_type=Dict*']
     },
     'nesting_depth': {
@@ -522,7 +522,7 @@ def get_help() -> Dict[str, Any]:
             '>=': 'Greater than or equal',
             '<=': 'Less than or equal',
             '==': 'Equal to',
-            '!=': 'Not equal to',
+            '!=': 'Not equal to: exactly the elements == leaves out, those without the field included',
             '~=': 'Regex match',
             '..': "Range (e.g., --where lines=50..200)"
         },

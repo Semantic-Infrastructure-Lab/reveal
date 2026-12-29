@@ -14,7 +14,7 @@ from .analysis import (
     traversal_failed_warning,
     StructureList, try_add_file_structure,
 )
-from .filtering import (apply_filters, matches_decorator, NAMED_FILTER_KEYS, normalize_type_condition,
+from .filtering import (apply_filters, kinds, matches_decorator, NAMED_FILTER_KEYS, normalize_type_condition,
                         outline_plan)
 from .help import get_help as _get_help, get_schema as _get_schema
 from .renderer import AstRenderer
@@ -199,13 +199,11 @@ def _requested_types(query: Dict[str, Any]) -> List[str]:
 
 
 def _types_present(structures: List[Dict[str, Any]]) -> set:
-    """Every category ``type=`` can match in the scan, ``methods`` included (see _type_value)."""
+    """Every category ``type=`` can match in the scan, ``methods`` included."""
     present: set = set()
     for structure in structures:
         for element in structure.get('elements', []):
-            present.add(str(element.get('category', '')))
-            if element.get('category') == 'functions' and element.get('owner') and element.get('method') is not False:
-                present.add('methods')
+            present.update(kinds(element))
     present.discard('')
     return present
 

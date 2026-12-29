@@ -479,6 +479,9 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 - On ast this reaches elements that lack the field: `complexity!=1` also lists imports and classes, which have no
   complexity; add `--kind function` for functions only
 
+**Alternatives** (ast only): `kind=class|function` and `name=main,init` match any of the values, and `!=` leaves out all of
+them. On every other noun `|` and `,` are ordinary characters of the value.
+
 ---
 
 ### Numeric Comparisons (`>`, `<`, `>=`, `<=`)

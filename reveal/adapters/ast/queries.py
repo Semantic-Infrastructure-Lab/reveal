@@ -22,6 +22,7 @@ _FIELD_SPELLINGS = {'depth': 'nesting_depth'}
 def validate_filter_values(query: Dict[str, Any]) -> None:
     """Reject a filter value that can never match (``utils.filter_values``, BACK-2531)."""
     for key, condition in condition_pairs(query):
+        condition = positive_condition(condition)  # lines!=2|3 takes what lines=2|3 takes
         check_filter_value(_FIELD_SPELLINGS.get(key, key), condition['op'], condition['value'],
                            kind=NUMBER if key in NUMERIC_FILTER_KEYS else TEXT, help_topic='ast')
 
@@ -80,6 +81,15 @@ def _condition(op: str, value: Any) -> Dict[str, Any]:
         return {'op': '==', 'value': value}
     # Standard operators (>, <, >=, <=, !=, ~=, ..)
     return {'op': op, 'value': value}
+
+
+def positive_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
+    """The condition that ``!=`` or ``!~`` negates (``=`` with its alternatives, wildcard or range, or ``~=``); any other
+    condition is returned as it is."""
+    op, value = condition['op'], condition['value']
+    if op == '!~':
+        return {'op': '~=', 'value': value}
+    return _condition('*' if '*' in str(value) else '=', value) if op == '!=' else condition
 
 
 def parse_query(terms) -> Dict[str, Any]:

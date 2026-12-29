@@ -1,11 +1,11 @@
 """Filter matching logic for AST adapter."""
 
 import re
-from typing import Any, Callable, Dict, List, Tuple, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
 from ...utils.query_eval import compare_values, matches_wildcard, presence_matches
-from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition_pairs
+from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition_pairs, positive_condition
 
 
 
@@ -77,24 +77,39 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     return False, None
 
 
-def _param_types(element: ASTElement) -> List[str]:
+def kinds(element: ASTElement) -> List[str]:
+    """What ``kind`` compares: the element's category, and ``methods`` too for a member of a type.
+
+    No analyzer emits a ``methods`` category (a method is a ``functions`` element whose
+    ``owner`` is its class), so ``type=method`` matched nothing; ``type=function`` still
+    matches methods (BACK-2213). An owned function marked ``method: False`` (a Rust ``mod``
+    or namespace member, a function nested in a method) is not a method (BACK-2283).
+    """
+    category = str(element.get('category', ''))
+    fields = cast(Dict[str, Any], element)
+    is_method = category == 'functions' and fields.get('owner') and fields.get('method') is not False
+    return [category, 'methods'] if is_method else [category]
+
+
+def _param_types(element: ASTElement) -> Optional[List[str]]:
     """The type of each annotated parameter, read from the ``: TYPE`` parts of a signature like
-    ``(x: Dict[str, int]) -> bool``: as written, and without what stands in brackets (``Dict``)."""
+    ``(x: Dict[str, int]) -> bool``: as written, and without what stands in brackets (``Dict``). None when no parameter has one."""
     types = re.findall(r':\s*([A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])*)', element.get('signature', '').split(' -> ')[0])
-    return [name for written in types for name in (written, written.split('[')[0])]
+    return [name for written in types for name in (written, written.split('[')[0])] or None
 
 
-def _return_types(element: ASTElement) -> List[str]:
+def _return_types(element: ASTElement) -> Optional[List[str]]:
     """The return type, read from the `` -> TYPE`` part of a signature: as written, and without what stands in brackets."""
     _, arrow, returned = element.get('signature', '').partition(' -> ')
     written = returned.strip().rstrip(':').strip()
-    return [written, written.split('[')[0]] if arrow else []
+    return [written, written.split('[')[0]] if arrow else None
 
 
-# The filter keys that no element holds under their own name; ``type`` is ``_type_value``'s.
+# The filter keys that no element holds under their own name. One that reads a list meets a condition when any item does.
 _FIELD_READERS: Dict[str, Callable[[ASTElement], Any]] = {
+    'type': kinds,
     'lines': lambda element: element.get('line_count', 0),
-    'decorator': lambda element: element.get('decorators', []),
+    'decorator': lambda element: element.get('decorators') or None,
     'param_type': _param_types,
     'return_type': _return_types,
     'has_annotations': lambda element: _has_annotations(element.get('signature', '')),
@@ -103,32 +118,31 @@ _FIELD_READERS: Dict[str, Callable[[ASTElement], Any]] = {
 
 
 # The filter keys ast names itself: one of them on no scanned element (complexity, among classes) is no misspelling.
-NAMED_FILTER_KEYS = {'type', *_FIELD_READERS} | NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS
+NAMED_FILTER_KEYS = _FIELD_READERS.keys() | NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS
 
 
 def _meets(element: ASTElement, key: str, condition: Dict[str, Any]) -> bool:
-    """Whether *element* meets one condition of the filter."""
-    if key == 'type':
-        # Map 'type' to 'category'. Categories are plural (functions, classes) but
-        # users may type singular.
-        condition = normalize_type_condition(condition)
-        value: Any = _type_value(element, condition)
-    else:
-        read = _FIELD_READERS.get(key)
-        value = read(element) if read else cast(Dict[str, Any], element).get(key)  # arbitrary user-chosen key
+    """Whether *element* meets one condition of the filter that is no negation."""
+    read = _FIELD_READERS.get(key)
+    value = read(element) if read else cast(Dict[str, Any], element).get(key)  # arbitrary user-chosen key
     present = presence_matches(condition['op'], value)
     if present is not None:
         return present
-    if key == 'decorator':
+    if key == 'type':
+        condition = normalize_type_condition(condition)
+    elif key == 'decorator' and value:
         return matches_decorator(value, condition)
-    if key in ('param_type', 'return_type'):
-        return _matches_type_names(value, condition)
     return compare_value(value, condition)
 
 
 def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:
-    """Whether *element* meets every filter condition; a repeated key has several, and each must hold."""
-    return all(_meets(element, key, condition) for key, condition in condition_pairs(query))
+    """Whether *element* meets every filter condition; a repeated key has several, and each must hold. ``!=`` and ``!~``
+    hold for exactly the elements that ``=`` and ``~=`` leave out, whatever the key reads (BACK-3225)."""
+    for key, condition in condition_pairs(query):
+        negated = condition['op'] in ('!=', '!~')
+        if _meets(element, key, positive_condition(condition)) == negated:
+            return False
+    return True
 
 
 def matches_decorator(decorators: List[str], condition: Dict[str, Any]) -> bool:
@@ -149,8 +163,7 @@ def matches_decorator(decorators: List[str], condition: Dict[str, Any]) -> bool:
     - A glob (``*cache*``, ``Http*``) matches the decorator's source text, an attribute's text,
       or its qualified or bare name. Rust ``#[derive(Debug)]`` is one attribute named
       ``derive``: ``decorator=Debug`` does not match it, ``decorator=*Debug*`` does.
-    - ``!=`` keeps an element none of whose attributes match (an undecorated one too);
-      ``~=`` is a regex search of the source text and each attribute's text and name.
+    - Any other operator reads the source text and each attribute's text and name (``~=`` is a regex search of them).
 
     Args:
         decorators: Decorator source strings (e.g., ['@property', '[HttpGet, Authorize]'])
@@ -161,20 +174,15 @@ def matches_decorator(decorators: List[str], condition: Dict[str, Any]) -> bool:
     """
     op = condition['op']
     value = condition['value']
-    if op == '!=':
-        positive = 'glob' if '*' in str(value) else '=='
-        return not matches_decorator(decorators, {'op': positive, 'value': value})
-    if op == '~=':
-        return any(compare_value(text, condition) for text in _decorator_texts(decorators))
-    if not decorators or op not in ('==', 'in', 'glob'):
-        return False
+    if op not in ('==', 'in', 'glob'):
+        return compare_value(_decorator_texts(decorators), condition)
     raw = ','.join(str(v) for v in value) if isinstance(value, list) else str(value)
     terms = decorator_attributes(raw)
     return any(_decorator_matches_terms(dec, terms, op, raw) for dec in decorators)
 
 
 def _decorator_texts(decorators: List[str]) -> List[str]:
-    """Every text a ``decorator~=`` regex searches: each decorator's source, attributes and names."""
+    """Every text an operator other than ``=`` reads: each decorator's source, attributes and names."""
     texts: List[str] = []
     for dec in decorators:
         texts.append(dec)
@@ -221,24 +229,6 @@ def _decorator_glob_matches(dec: str, attributes: List[str], pattern: str, raw: 
     return False
 
 
-def _type_value(element: ASTElement, condition: Dict[str, Any]) -> str:
-    """The kind ``type=`` compares: the element's category, except that a method reads as
-    ``methods`` when the condition names methods.
-
-    No analyzer emits a ``methods`` category (a method is a ``functions`` element whose
-    ``owner`` is its class), so ``type=method`` matched nothing; ``type=function`` still
-    matches methods (BACK-2213). An owned function marked ``method: False`` (a Rust ``mod``
-    or namespace member, a function nested in a method) is not a method (BACK-2283).
-    """
-    category = str(element.get('category', ''))
-    wanted = condition.get('value')
-    names_methods = wanted == 'methods' or (isinstance(wanted, list) and 'methods' in wanted)
-    fields = cast(Dict[str, Any], element)
-    if category == 'functions' and names_methods and fields.get('owner') and fields.get('method') is not False:
-        return 'methods'
-    return category
-
-
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
     """Normalize type condition to handle singular/plural forms.
 
@@ -267,39 +257,25 @@ def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
         normalized = [singular_to_plural.get(t.lower(), t.lower()) for t in condition['value']]
         return {'op': 'in', 'value': normalized}
 
-    # Handle single type (type=X, type!=X)
-    if condition.get('op') in ('==', '!=') and isinstance(condition.get('value'), str):
+    # Handle single type (type=X)
+    if condition.get('op') == '==' and isinstance(condition.get('value'), str):
         value = condition['value'].lower()
         if value in singular_to_plural:
-            return {'op': condition['op'], 'value': singular_to_plural[value]}
+            return {'op': '==', 'value': singular_to_plural[value]}
 
     return condition
 
 
 def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
-    """Compare value against condition.
-
-    Uses unified compare_values() from query.py to eliminate duplication.
-    Adapts AST's condition dict format to the standard interface.
-
-    Args:
-        value: Actual value
-        condition: Condition dict with 'op' and 'value'
-
-    Returns:
-        True if comparison passes
-    """
+    """Whether *value* meets *condition*, by the one operator table of ``--where`` (``compare_values``). ``in`` and
+    ``glob`` may hold a list, the alternatives of ``kind=class|function`` and ``name=*run*|*process*``, which only ast
+    has: one of them must match."""
     op, target = condition['op'], condition['value']
-    if op == 'glob':  # one pattern or an OR list: name=*run*|*process*
-        patterns = target if isinstance(target, list) else [target]
-        return any(compare_values(value, '*', pattern, case_sensitive=True) for pattern in patterns)
-    if op == 'in':  # an OR list of values: kind=class|function
-        return any(compare_values(value, '=', wanted, case_sensitive=True) for wanted in target)
-    return compare_values(value, op, target, case_sensitive=True)  # names in code are case-sensitive
-
-
-def _matches_type_names(names: List[str], condition: Dict[str, Any]) -> bool:
-    return condition['op'] in ('==', 'glob', '~=') and any(compare_value(name, condition) for name in names)
+    if op in ('in', 'glob'):
+        op = '='
+    # names in code are case-sensitive
+    return any(compare_values(value, op, wanted, case_sensitive=True)
+               for wanted in (target if isinstance(target, list) else [target]))
 
 
 def _has_annotations(signature: str) -> bool:

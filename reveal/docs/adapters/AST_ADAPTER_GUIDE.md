@@ -315,7 +315,7 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 
 - **Numeric parameters** (`lines`, `complexity`): Support all comparison operators
 - **String parameters** (`name`, `decorator`): Support wildcards, regex, negation
-- **Type parameter**: Supports OR logic for multiple types
+- **Every field**: Supports OR logic for several values (`kind=class|function`)
 - **All parameters**: Combine with AND logic by repeating `--where`
 
 ---
@@ -338,13 +338,20 @@ Used with numeric parameters (`lines`, `complexity`):
 
 ### String Operators
 
-Used with string parameters (`name`, `decorator`, `type`):
+Used with string fields (`name`, `kind`, `decorator`, `param_type`, `return_type`, `owner`):
 
 | Operator | Meaning | Example |
 |----------|---------|---------|
 | `=` | Exact match, or a `*` wildcard over the whole value | `name=main`, `name=test_*` |
-| `~=` | Regex match (NEW) | `name~=^test_` |
-| `!=` | Not equal to (NEW) | `type!=function` |
+| `~=` | Regex match | `name~=^test_` |
+| `!=` | Exactly the elements `=` leaves out, for a wildcard and for alternatives too; an element without the field is listed | `kind!=class\|function`, `decorator!=property` |
+| `!~` | Exactly the elements `~=` leaves out | `return_type!~^Optional` |
+
+`return_type!=bool` therefore also lists functions with no annotation, and classes and imports. `return_type=null`
+lists the elements without one, `return_type!=null` those with one, and the same holds for `decorator` and `param_type`.
+
+A `name` term with a wildcard and no `--kind` leaves import rows out, so `name=al*` and `name!=al*` together miss an import
+whose text matches; add `--kind import` to search imports.
 
 ### Wildcards
 
@@ -363,7 +370,7 @@ Combine multiple conditions:
 | Operator | Meaning | Example |
 |----------|---------|---------|
 | repeated `--where` | AND - all conditions must match, including two on the same field | `--where 'lines>50' --where 'complexity>10'`, `--where kind=function --where 'kind!=method'` |
-| `\|` or `,` | OR - any condition matches (type only) | `type=class\|function` |
+| `\|` or `,` | OR - any of the values matches, on any field; `!=` leaves out all of them. Only ast has this | `kind=class\|function`, `name=main\|init`, `kind!=class\|import` |
 
 ---
 
@@ -1099,7 +1106,7 @@ reveal ast ./src --where 'complexity>10' --where 'lines>100'
 reveal ast . --where decorator=property --where 'lines>10'
 ```
 
-**OR logic** (only for type parameter):
+**OR logic** (any field; ast only):
 
 ```bash
 # Classes OR functions (methods are functions, so they are included)
@@ -1359,7 +1366,7 @@ sqlite3 code.db "SELECT file, symbol, complexity
 - ✅ Multiple output formats (text, JSON, grep)
 - ✅ Multi-language support via tree-sitter
 - ✅ Combined filters with AND logic
-- ✅ OR logic for type parameter
+- ✅ OR logic for the values of a field
 - ✅ Tree-sitter-based McCabe complexity for supported languages
 
 **Operators added:**
