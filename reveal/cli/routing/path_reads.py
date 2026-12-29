@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional, Union
 
 from ...registry import get_markdown_extensions
 
@@ -53,12 +53,20 @@ def target_of(path: Path, view: str, element: Optional[str], args, request=None)
                       viewed=request is not None)
 
 
+# Each view as a refusal names it.
+VIEW_NAMES = {'ast': 'a --name/--type/--sort query', 'element': 'an element read', 'meta': 'a directory summary (--meta)',
+              'grep': '--grep', 'files': 'a file list (--files)', 'tree': 'a directory listing', 'file': 'the file view'}
+
+
 @dataclass(frozen=True)
 class Reader:
     """Who reads a flag: ``where`` says whether this target does (given the flags too); ``readers`` names what does,
-    for the refusal."""
-    where: Callable[[PathTarget, object], bool]
-    readers: str
+    for the refusal, or says what to do instead given the target and its path as a shell word."""
+    where: Callable[[PathTarget, Any], bool]
+    readers: Union[str, Callable[[PathTarget, str], str]]
+
+    def instead(self, target: PathTarget, path: str) -> str:
+        return f'it reads {self.readers}' if isinstance(self.readers, str) else self.readers(target, path)
 
 
 def _view(*views: str) -> Callable[[PathTarget, object], bool]:
@@ -67,6 +75,37 @@ def _view(*views: str) -> Callable[[PathTarget, object], bool]:
 
 def _nowhere(target: PathTarget, args: object) -> bool:
     return False
+
+
+def _slices(target: PathTarget, args: object) -> bool:
+    """Whether --head/--tail/--range has lines or rows to slice: a file's, an element's, a search's hits."""
+    return target.view in ('grep', 'element') or (target.view == 'file' and not target.html)
+
+
+def _slice_instead(target: PathTarget, path: str) -> str:
+    if target.is_dir:
+        return 'slice a file with it; cap a listing with --max-entries N (or --depth N)'
+    return 'it reads the file view (not of an HTML file), an element and --grep'
+
+
+def _limit_instead(target: PathTarget, path: str) -> str:
+    if target.view == 'grep':
+        return '--max-items N caps the hits, --all shows every one'
+    if target.is_dir:
+        return f'cap it with --max-entries N (or --depth N); reveal ast {path} --limit N caps element rows'
+    return f'slice the file with --head N, --tail N or :N-M; reveal ast {path} --limit N caps element rows'
+
+
+def _history(flag: str) -> 'Reader':
+    return Reader(_view('ast'), lambda t, path: f'for history, use reveal git {path} --view history {flag} DATE')
+
+
+def _orders(target: PathTarget, args: Any) -> bool:
+    return target.view in ('files', 'ast') or bool(getattr(args, 'sort', None))
+
+
+def _order_instead(target: PathTarget, path: str) -> str:
+    return 'it orders a sort: add --sort FIELD (or --files, which lists newest first)'
 
 
 _NGINX = 'an nginx configuration file (reveal nginx.conf FLAG) or an nginx:// URI (reveal help://nginx)'
@@ -78,6 +117,14 @@ _NOTHING = 'nothing a path read answers (reveal help://nginx lists the nginx opt
 # dest -> Reader. Measured: each (flag, view) cell was probed on the code before BACK-3046, and a flag a view
 # read without noting it is declared read here; the rest is refused. Grouped by who reads it.
 PATH_READERS = {
+    'limit': Reader(_view('ast'), _limit_instead),
+    'since': _history('--since'),
+    'until': _history('--until'),
+    'head': Reader(_slices, _slice_instead),
+    'tail': Reader(_slices, _slice_instead),
+    'range': Reader(lambda t, a: not t.is_dir or t.view in ('grep', 'ast'), _slice_instead),
+    'desc': Reader(_orders, _order_instead),
+    'asc': Reader(_orders, _order_instead),
     # Directory views.
     'exclude': Reader(lambda t, a: t.is_dir, _LISTING),
     'ext': Reader(lambda t, a: t.is_dir and t.view in ('tree', 'files', 'grep', 'ast'),
@@ -90,10 +137,6 @@ PATH_READERS = {
                     'the directory tree, the file view and an element view (--view boundary --transitive --depth N)'),
     'fields': Reader(_view('ast'), 'a --name/--type query or a URI answer (reveal ast PATH --fields a,b)'),
     # The file view, a whole file at a time.
-    'head': Reader(lambda t, a: t.view in ('grep', 'element') or (t.view == 'file' and not t.html),
-                   'the file view (not of an HTML file), an element and --grep'),
-    'tail': Reader(lambda t, a: t.view in ('grep', 'element') or (t.view == 'file' and not t.html),
-                   'the file view (not of an HTML file), an element and --grep'),
     'outline': Reader(_view('file', 'element'), 'the file view and a Markdown section (reveal FILE --outline)'),
     'frontmatter': Reader(_view('file'), 'the file view (reveal FILE --frontmatter)'),
     'typed': Reader(_view('file'), 'the file view (reveal FILE --typed)'),
@@ -141,11 +184,21 @@ PATH_READERS = {
 
 
 def unread_by_path_read(target: PathTarget, args, defaults: dict) -> Optional[tuple]:
-    """The first declared flag the command line gave that this target does not read, as (dest, readers); the given
+    """The first declared flag the command line gave that this target does not read, as (dest, its Reader); the given
     flags are those whose value is not the parser's default."""
     for dest, reader in PATH_READERS.items():
         value = getattr(args, dest, None)
         if value is None or value is False or value == defaults.get(dest) or reader.where(target, args):
             continue
-        return dest, reader.readers
+        return dest, reader
     return None
+
+
+# The flags that each pick the answer, as a refusal names them (dest -> spelling); --files picks one of a directory. Two of
+# them in one request are refused (COMMAND_MODEL "One answer per request", BACK-3047).
+SELECTORS = {'meta': '--meta', 'grep': '--grep', 'files': '--files', 'name': '--name'}
+
+
+def selected_answers(is_dir: bool, args) -> list:
+    """The spellings of the answer selectors the request gave."""
+    return [spelling for dest, spelling in SELECTORS.items() if getattr(args, dest, None) and (is_dir or dest != 'files')]

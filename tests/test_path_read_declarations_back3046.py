@@ -21,6 +21,8 @@ from reveal.cli.routing.path_reads import PATH_READERS, PathTarget
 VIEW_SELECTORS = frozenset({'meta', 'files', 'grep', 'name', 'type', 'sort', 'show_ast', 'decorator_stats'})
 # Flags read by a view a path read can take only with a companion this matrix does not build.
 COMPANIONS = frozenset({'asc', 'desc'})
+# 'x' is no range, so every view refuses the value first; tests/test_file_slicing_back1548.py tries real ones.
+UNTRIED = frozenset({'range'})
 
 ARGS = {'since': '2020-01-01', 'until': '2030-01-01'}
 
@@ -90,7 +92,7 @@ def _problems(dest, tree, readers):
     problems = []
     for name in SHAPES:
         base, target = _target(name, tree)
-        if dest in VIEW_SELECTORS or (dest in COMPANIONS and target.view == 'ast'):
+        if dest in VIEW_SELECTORS | UNTRIED or (dest in COMPANIONS and target.view == 'ast'):
             continue
         run = _run_reveal_direct(*base, *argv)
         reader = readers.get(dest)

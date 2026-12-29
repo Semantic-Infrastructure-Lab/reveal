@@ -661,10 +661,6 @@ def _path_read_view(path: Path, args: 'Namespace') -> str:
     return 'file'
 
 
-_VIEW_NAMES = {'ast': 'a --name/--type/--sort query', 'element': 'an element read', 'meta': 'a directory summary (--meta)', 'grep': '--grep', 'files': 'a file list (--files)',
-               'tree': 'a directory listing', 'file': 'the file view'}
-
-
 def _listing_sort(args: 'Namespace') -> 'tuple[Optional[str], bool]':
     """A directory listing's sort field and direction. ``--sort=-FIELD`` sorts descending, as on every noun (BACK-3041);
     so does ``--desc``. ``--files`` lists newest, largest or z first unless ``--asc``, so there ``--desc`` is satisfied."""
@@ -676,69 +672,26 @@ def _listing_sort(args: 'Namespace') -> 'tuple[Optional[str], bool]':
     return (field.lstrip('-') if field else field), minus or desc
 
 
-def _unread_path_control(view: str, is_dir: bool, target: str, args: 'Namespace') -> 'Optional[tuple]':
-    """The first control *view* does not read, as (dest, spelling, remedy), or None (BACK-3041)."""
-    limit_remedy = {
-        'file': f'slice the file with --head N, --tail N or :N-M; reveal ast {target} --limit N caps element rows',
-        'grep': '--max-items N caps the hits, --all shows every one',
-    }.get(view, f'cap it with --max-entries N (or --depth N); reveal ast {target} --limit N caps element rows')
-    checks = [('limit', getattr(args, 'limit', None) is not None, limit_remedy)]
-    checks += [(dest, bool(getattr(args, dest, None)), f'for history, use reveal git {target} --view history '
-                                                         f'--{dest} DATE') for dest in ('since', 'until')]
-    slices_nothing = is_dir and view != 'grep'
-    checks += [(dest, slices_nothing and getattr(args, dest, None) is not None,
-                'slice a file with it; cap a listing with --max-entries N (or --depth N)')
-               for dest in ('head', 'tail', 'range')]
-    unordered = view != 'files' and not getattr(args, 'sort', None)
-    checks += [(dest, unordered and bool(getattr(args, dest, False)),
-                'it orders a sort: add --sort FIELD (or --files, which lists newest first)') for dest in ('desc', 'asc')]
-    return next(((dest, f'--{dest}', remedy) for dest, given, remedy in checks if given), None)
-
-
-def _refuse_undeclared_reader(path: Path, view: str, path_str: str, element: Optional[str], where: str,
-                              args: 'Namespace', request=None) -> None:
-    """A flag some other target reads (``--links`` on a Python file, ``--exclude`` on a file, ``--server-name`` on a
-    directory) exits 2 naming what reads it, per ``path_reads.PATH_READERS`` (BACK-3046)."""
-    from .path_reads import target_of, unread_by_path_read
-    unread = unread_by_path_read(target_of(path, view, element, args, request), args, _parser_defaults())
-    if unread is not None:
-        dest, readers = unread
-        _refuse(path_str, args, [f"Error: {typed_spelling(dest, '--' + dest.replace('_', '-'))} is not read by "
-                                 f"{where}: it reads {readers}"])
-
-
-def _refuse_competing_selectors(path: Path, path_str: str, args: 'Namespace') -> None:
-    """Two flags that each pick the answer (--meta and --files over a directory; --grep and --name anywhere) exit 2 naming
-    both, instead of one answering and a note naming the loser (BACK-3047). The first given is the one --grep beats."""
-    given = [spelling for dest, spelling, applies in (
-        ('meta', '--meta', True), ('grep', '--grep', True),
-        ('files', '--files', path.is_dir()), ('name', '--name', True)) if applies and getattr(args, dest, None)]
-    if len(given) > 1:
-        _refuse(path_str, args, [f"Error: {given[0]} and {given[1]} each select the answer: give one of them"])
-
-
 def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', request=None) -> None:
     """A path read refuses a control its answer never reads, exit 2 before any file is read, naming what does work
-    there, as every noun does (COMMAND_MODEL Applicability; BACK-3041). It used to print 'has no effect' and exit 0,
-    which an agent reading the exit code never saw. Covered: --limit, --since/--until, --head/--tail/--range on a
-    directory, --desc/--asc with nothing to order, and a directory sort field the listing does not know. The global
-    presentation flags (--all, --max-items, -q, --format) stay quiet, as on every noun."""
-    _refuse_competing_selectors(path, path_str, args)
+    there, as every noun does (COMMAND_MODEL Applicability; BACK-3041, BACK-3046): two selectors of the answer, a flag
+    ``path_reads.PATH_READERS`` says this answer does not read, and a directory sort field the listing does not know.
+    It used to print 'has no effect' and exit 0, which an agent reading the exit code never saw."""
+    from .path_reads import VIEW_NAMES, selected_answers, target_of, unread_by_path_read
+    selected = selected_answers(path.is_dir(), args)
+    if len(selected) > 1:
+        _refuse(path_str, args, [f"Error: {selected[0]} and {selected[1]} each select the answer: give one of them"])
     view = _path_read_view(path, args)
     element = _parse_file_line_syntax(path_str)[1] or getattr(args, 'element', None)
-    where = _VIEW_NAMES[view]
-    reader = _VIEW_NAMES['element' if element and not path.is_dir() else view]
-    if view == 'ast':  # reveal ast validates its own controls; the others a --name/--type/--sort query does not read:
-        _refuse_undeclared_reader(path, view, path_str, element, reader, args, request)
-        return
-    unread = _unread_path_control(view, path.is_dir(), shlex.quote(path_str), args)
+    target = target_of(path, view, element, args, request)
+    unread = unread_by_path_read(target, args, _parser_defaults())
     if unread is not None:
-        dest, spelling, remedy = unread
-        _refuse(path_str, args, [f'Error: {typed_spelling(dest, spelling)} is not read by {where}: {remedy}'])
-    _refuse_undeclared_reader(path, view, path_str, element, reader, args, request)
+        dest, reader = unread
+        _refuse(path_str, args, [f"Error: {typed_spelling(dest, '--' + dest.replace('_', '-'))} is not read by "
+                                 f"{VIEW_NAMES[target.view]}: {reader.instead(target, shlex.quote(path_str))}"])
     sort = getattr(args, 'sort', None)
     if view in ('tree', 'files') and sort and sort.lstrip('-') not in DIR_SORT_FIELDS:
-        _refuse(path_str, args, [f"Error: {where} sorts by {', '.join(DIR_SORT_FIELDS[:3])} (--sort=-FIELD for "
+        _refuse(path_str, args, [f"Error: {VIEW_NAMES[view]} sorts by {', '.join(DIR_SORT_FIELDS[:3])} (--sort=-FIELD for "
                                  f"descending), got {sort!r}"])
 
 

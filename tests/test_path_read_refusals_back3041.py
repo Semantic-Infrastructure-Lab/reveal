@@ -24,7 +24,7 @@ def tree(tmp_path):
 
 REFUSED = [
     (['a.py', '--limit', '2'], '--limit is not read by the file view', '--head N'),
-    (['a.py', 'f', '--limit', '2'], '--limit is not read by the file view', 'reveal ast'),
+    (['a.py', 'f', '--limit', '2'], '--limit is not read by an element read', 'reveal ast'),
     (['.', '--limit', '2'], '--limit is not read by a directory listing', '--max-entries N'),
     (['.', '--files', '--limit', '2'], '--limit is not read by a file list (--files)', '--max-entries N'),
     (['.', '--grep', 'def', '--limit', '2'], '--limit is not read by --grep', '--max-items N'),
