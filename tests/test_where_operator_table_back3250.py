@@ -765,11 +765,23 @@ def test_a_refused_hash_says_what_to_type(tmp_path):
     assert result.returncode == 2 and "'abc'" in result.stderr and '4' in result.stderr
 
 
-def test_a_hash_is_still_searched_by_a_regex_and_a_wildcard(answer, tmp_path):
+def test_a_wildcard_reads_the_full_hash(answer, tmp_path):
     answer('git', 'author=alice')
     full = _commit_ids(tmp_path)['alice']
-    assert 'alice' in answer('git', f'hash~=^{full[:3]}')
-    assert answer('git', f'hash={full[:7]}*') == ['alice']
+    assert answer('git', f'hash={full[:7]}*') == answer('git', f'hash=*{full[7:]}') == ['alice']
+
+
+@pytest.mark.parametrize('part', [slice(0, 3), slice(0, 7), slice(0, 9), slice(0, 40), slice(7, 40), slice(20, 30)])
+def test_a_regex_searches_the_full_hash(answer, tmp_path, part):
+    """``hash~=^`` with 9 characters found nothing: only the 7 the answer shows were searched (BACK-3514)."""
+    answer('git', 'author=alice')
+    ids = _commit_ids(tmp_path)
+    text = ids['alice'][part]
+    for pattern, held in ((text, [name for name, full in ids.items() if text in full]),
+                          (f'^{text}', [name for name, full in ids.items() if full.startswith(text)]),
+                          (f'{text}$', [name for name, full in ids.items() if full.endswith(text)])):
+        assert answer('git', f'hash~={pattern}') == sorted(held), pattern
+        assert answer('git', f'hash!~{pattern}') == but(*held), pattern
 
 
 # --- the same answer through the Python API and MCP ---------------------------------------------------------------
