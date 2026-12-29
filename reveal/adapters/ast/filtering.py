@@ -1,22 +1,12 @@
 """Filter matching logic for AST adapter."""
 
 import re
-from typing import Dict, List, Any, Tuple, cast
+from typing import Any, Callable, Dict, List, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
-from ...utils.query_eval import compare_values, matches_wildcard
+from ...utils.query_eval import compare_values, matches_wildcard, presence_matches
 from .queries import ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, condition_pairs
 
-# Filter keys `matches_filters` special-cases (mapped to a differently-named
-# or derived element field, not a literal dict key) — always valid filter
-# vocabulary regardless of what's present on any scanned element. Keep in
-# sync with the elif chain in matches_filters() below (BACK-1111).
-SPECIAL_FILTER_KEYS = {
-    'type', 'lines', 'decorator',
-    'param_type', 'return_type', 'has_annotations', 'callers',
-}
-# The filter keys ast names itself: one of them on no scanned element (complexity, among classes) is no misspelling.
-NAMED_FILTER_KEYS = SPECIAL_FILTER_KEYS | NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS
 
 
 def apply_filters(structures: List[Dict[str, Any]], query: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -87,61 +77,58 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     return False, None
 
 
+def _param_types(element: ASTElement) -> List[str]:
+    """The type of each annotated parameter, read from the ``: TYPE`` parts of a signature like
+    ``(x: Dict[str, int]) -> bool``: as written, and without what stands in brackets (``Dict``)."""
+    types = re.findall(r':\s*([A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])*)', element.get('signature', '').split(' -> ')[0])
+    return [name for written in types for name in (written, written.split('[')[0])]
+
+
+def _return_types(element: ASTElement) -> List[str]:
+    """The return type, read from the `` -> TYPE`` part of a signature: as written, and without what stands in brackets."""
+    _, arrow, returned = element.get('signature', '').partition(' -> ')
+    written = returned.strip().rstrip(':').strip()
+    return [written, written.split('[')[0]] if arrow else []
+
+
+# The filter keys that no element holds under their own name; ``type`` is ``_type_value``'s.
+_FIELD_READERS: Dict[str, Callable[[ASTElement], Any]] = {
+    'lines': lambda element: element.get('line_count', 0),
+    'decorator': lambda element: element.get('decorators', []),
+    'param_type': _param_types,
+    'return_type': _return_types,
+    'has_annotations': lambda element: _has_annotations(element.get('signature', '')),
+    'callers': lambda element: len(element.get('called_by', [])),  # within the file
+}
+
+
+# The filter keys ast names itself: one of them on no scanned element (complexity, among classes) is no misspelling.
+NAMED_FILTER_KEYS = {'type', *_FIELD_READERS} | NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS
+
+
+def _meets(element: ASTElement, key: str, condition: Dict[str, Any]) -> bool:
+    """Whether *element* meets one condition of the filter."""
+    if key == 'type':
+        # Map 'type' to 'category'. Categories are plural (functions, classes) but
+        # users may type singular.
+        condition = normalize_type_condition(condition)
+        value: Any = _type_value(element, condition)
+    else:
+        read = _FIELD_READERS.get(key)
+        value = read(element) if read else cast(Dict[str, Any], element).get(key)  # arbitrary user-chosen key
+    present = presence_matches(condition['op'], value)
+    if present is not None:
+        return present
+    if key == 'decorator':
+        return matches_decorator(value, condition)
+    if key in ('param_type', 'return_type'):
+        return _matches_type_names(value, condition)
+    return compare_value(value, condition)
+
+
 def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:
-    """Check if element matches all query filters.
-
-    Args:
-        element: Element dict
-        query: Query dict with filter conditions
-
-    Returns:
-        True if element matches all filters
-    """
-    value: Any
-    for key, condition in condition_pairs(query):  # a repeated key: each condition must hold
-        # Handle special key mappings
-        if key == 'type':
-            # Map 'type' to 'category'. Categories are plural (functions, classes) but
-            # users may type singular.
-            condition = normalize_type_condition(condition)
-            value = _type_value(element, condition)
-        elif key == 'lines':
-            # Map 'lines' to 'line_count'
-            value = element.get('line_count', 0)
-        elif key == 'decorator':
-            # Special handling: check if any decorator matches
-            decorators = element.get('decorators', [])
-            if not matches_decorator(decorators, condition):
-                return False
-            continue  # Already handled, skip normal comparison
-        elif key == 'param_type':
-            # param_type=dict: find functions where any param has this type annotation
-            if not _matches_param_type(element.get('signature', ''), condition):
-                return False
-            continue
-        elif key == 'return_type':
-            # return_type=bool: find functions with this return annotation
-            if not _matches_return_type(element.get('signature', ''), condition):
-                return False
-            continue
-        elif key == 'has_annotations':
-            # has_annotations=false: fully unannotated functions (no param or return hints)
-            # has_annotations=true: at least one annotation present
-            if not compare_value(_has_annotations(element.get('signature', '')), condition):
-                return False
-            continue
-        elif key == 'callers':
-            # callers>N: filter by number of inbound callers (length of called_by list)
-            if not compare_value(len(element.get('called_by', [])), condition):
-                return False
-            continue
-        else:
-            value = cast(Dict[str, Any], element).get(key)  # arbitrary user-chosen key
-
-        if not compare_value(value, condition):
-            return False
-
-    return True
+    """Whether *element* meets every filter condition; a repeated key has several, and each must hold."""
+    return all(_meets(element, key, condition) for key, condition in condition_pairs(query))
 
 
 def matches_decorator(decorators: List[str], condition: Dict[str, Any]) -> bool:
@@ -311,60 +298,8 @@ def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
     return compare_values(value, op, target, case_sensitive=True)  # names in code are case-sensitive
 
 
-def _matches_param_type(signature: str, condition: Dict[str, Any]) -> bool:
-    """Check if any parameter in the signature has the given type annotation.
-
-    Parses ': TYPE' patterns from the parameter section of a signature string
-    like '(x: dict, y: str) -> bool'. Supports exact match and glob patterns.
-
-    Examples:
-        param_type=dict   matches (x: dict, y: str)
-        param_type=Dict*  matches (x: Dict[str, Any])
-    """
-    param_str = signature.split(' -> ')[0] if ' -> ' in signature else signature
-    # Extract bare type names after ': ' (handles generics like Dict[str, Any])
-    types = re.findall(r':\s*([A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])*)', param_str)
-    target = str(condition['value'])
-    op = condition['op']
-    for t in types:
-        bare = t.split('[')[0]  # Dict[str, Any] → Dict for glob matching
-        for candidate in {t, bare}:
-            if op in ('==', '=') and candidate == target:
-                return True
-            elif op == 'glob' and matches_wildcard(candidate, target, True):
-                return True
-            elif op == '~=':
-                if re.search(target, candidate):
-                    return True
-    return False
-
-
-def _matches_return_type(signature: str, condition: Dict[str, Any]) -> bool:
-    """Check if the return annotation matches the condition.
-
-    Parses the ' -> TYPE' suffix of a signature string.
-    Supports exact match and glob patterns.
-
-    Examples:
-        return_type=bool   matches (...) -> bool
-        return_type=List*  matches (...) -> List[str]
-        return_type=None   matches (...) -> None
-    """
-    if ' -> ' not in signature:
-        return False
-    return_part = signature.split(' -> ', 1)[1].strip().rstrip(':').strip()
-    bare = return_part.split('[')[0]
-    target = str(condition['value'])
-    op = condition['op']
-    for candidate in {return_part, bare}:
-        if op in ('==', '=') and candidate == target:
-            return True
-        elif op == 'glob' and matches_wildcard(candidate, target, True):
-            return True
-        elif op == '~=':
-            if re.search(target, candidate):
-                return True
-    return False
+def _matches_type_names(names: List[str], condition: Dict[str, Any]) -> bool:
+    return condition['op'] in ('==', 'glob', '~=') and any(compare_value(name, condition) for name in names)
 
 
 def _has_annotations(signature: str) -> bool:

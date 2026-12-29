@@ -895,7 +895,7 @@ reveal git://.@main --where author=John --where 'message~=fix.*auth'
 | `>` | Greater than; a year, month or day bound means after the end of that period | `date>2025-01-01` |
 | `<` | Less than; a year, month or day bound means before its start | `date<2025-02` |
 | `>=`, `<=` | Greater/less or equal; a year, month or day bound includes all of it | `date>=2025` |
-| (key alone) | The field is present, as on `json://` and `ast://`; `!key` is absent | `author` |
+| (key alone) | The field is present and not empty; `!key` is missing or empty | `author` |
 
 ---
 

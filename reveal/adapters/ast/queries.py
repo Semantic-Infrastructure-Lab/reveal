@@ -126,6 +126,8 @@ def format_query(query: Dict[str, Any], names: Optional[Dict[str, str]] = None) 
         if op == 'in':
             # Format OR logic nicely: type=class|function
             parts.append(f"{key}=={'|'.join(val)}")
+        elif op in ('?', '!'):  # a bare field, and !field
+            parts.append(f"{'!' if op == '!' else ''}{key}")
         elif op.isalpha():
             # A word operator (glob) glued on printed 'nameglob*x*', which the
             # hint code then read as an unknown key 'nameglob' (BACK-1510).

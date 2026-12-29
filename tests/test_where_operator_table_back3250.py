@@ -573,6 +573,12 @@ def test_an_ast_element_has_a_field_or_does_not(tmp_path, field, held):
     assert listed(f'!{field}') == sorted({'C', 'a', 'b', 'm'} - set(held))
 
 
+def test_the_ast_text_shows_a_presence_term_as_it_is_typed(tmp_path):
+    argv, _ = _ast(tmp_path)
+    result = run(*argv, '--where', '!owner', '--where', 'name')
+    assert result.returncode == 0 and 'Filter: !owner AND name\n' in result.stdout
+
+
 # --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
 
 LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', str(NOONS['alice']), 'x', 'absent', '123', 'al*', '*', '1*', '1..3',

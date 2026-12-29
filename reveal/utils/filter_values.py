@@ -12,6 +12,7 @@ from .time_window import is_time_bound
 _ORDERING_OPS = frozenset({'>', '<', '>=', '<='})
 _EQUALITY_OPS = frozenset({'=', '==', '!='})
 _TEXT_OPS = frozenset({'~=', '!~', '*', 'glob'})
+_PRESENCE_OPS = frozenset({'?', '!'})  # a bare field and !field, which compare no value
 
 
 def _is_number(value: Any) -> bool:
@@ -43,9 +44,9 @@ def _values(op: Any, value: Any) -> List[Any]:
 def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic: str) -> None:
     """Raise ValueError (the adapter reports it as exit 2) when ``field op value`` can never match: a value of another
     kind on a number or date field, or an ordering of any field by what has no order. ``~=``, ``!~`` and a wildcard read
-    the field's text, so they take any value."""
+    the field's text, so they take any value, and a presence term has none."""
     typed = kind in (NUMBER, DATE)
-    if op in _TEXT_OPS or op in _EQUALITY_OPS and '*' in str(value) or not (typed or op in _ORDERING_OPS):
+    if op in _TEXT_OPS | _PRESENCE_OPS or op in _EQUALITY_OPS and '*' in str(value) or not (typed or op in _ORDERING_OPS):
         return
     comparable, ordered = _COMPARABLE[kind]
     bad = [str(part) for part in _values(op, value) if not comparable(part)]

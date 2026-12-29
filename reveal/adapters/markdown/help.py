@@ -303,7 +303,7 @@ _WHERE_OPERATORS = {
     'field=min..max': 'Range (inclusive; a number, a date or text; either end may be left open)',
     'field=*pattern*': 'Wildcard over the whole value: * is any run of characters, case-insensitive (value* starts with, *value ends with)',
     'field': 'Field is present and not empty',
-    '!field': 'Field is missing',
+    '!field': 'Field is missing or empty (null, "", [] or {})',
 }
 
 

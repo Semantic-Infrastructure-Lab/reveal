@@ -148,14 +148,15 @@ def compare_values(field_value: Any, operator: str, target_value: Any, *, case_s
 
 
 def presence_matches(op: str, field_value: Any) -> Optional[bool]:
-    """The answer for a presence filter: ``!field`` (absent or empty) or ``?field`` (present).
+    """The answer for a presence filter: ``!field`` (absent or empty) or a bare ``field`` (present), which the parser reads
+    as ``?``. Null, ``""``, ``[]`` and ``{}`` are empty; ``0`` and ``false`` are values.
 
     None when ``op`` is not a presence operator, so the caller compares values instead. One
-    definition for every adapter that resolves field values its own way (json dotted paths).
+    definition for every noun, whatever way it reads its fields.
     """
     if op not in ('!', '?'):
         return None
-    empty = field_value is None or field_value == ''
+    empty = field_value is None or field_value in ('', [], {})
     return empty if op == '!' else not empty
 
 

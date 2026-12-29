@@ -208,6 +208,5 @@ def field_value(stats: Dict[str, Any], field: str, default: Any = None) -> Any:
 
 def matches_filters(stats: Dict[str, Any], query_filters: list) -> bool:
     """Whether file stats match every filter (ANDed), by the shared record loop: where's terms, the legacy thresholds
-    already translated into them (min_lines=N is lines>=N, BACK-2621). A presence term (``file``) matches no file here."""
-    return (not any(term.op in ('?', '!') for term in query_filters)
-            and matches_all_filters(stats, query_filters, field_value))
+    already translated into them (min_lines=N is lines>=N, BACK-2621)."""
+    return matches_all_filters(stats, query_filters, field_value)

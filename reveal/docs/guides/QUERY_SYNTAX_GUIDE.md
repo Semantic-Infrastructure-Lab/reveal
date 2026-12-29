@@ -142,10 +142,15 @@ All 5 nouns support these operators in `--where` through the unified `compare_va
 | `~=` | Regex match (ignores case; case-sensitive on ast) | `message~=bug.*fix` | "Bug fix", "fixed bug fix" |
 | `!~` | Regex does not match | `email!~@company.com` | any email not at company.com |
 | `..` | Range (inclusive; either end may be left open) | `lines=50..200` | 50, 100, 200 |
+| `FIELD` alone | The field is present and not empty | `owner` | any value, `0` and `false` included |
+| `!FIELD` | The field is missing or empty | `!owner` | no such field, null, `""`, `[]`, `{}` |
 
 `~=` and `!~` ignore case on json, markdown, git and metrics, and are case-sensitive on
 ast (code is case-sensitive; start the pattern with `(?i)` there to ignore case). The negated regex is `!~`; `!~=` is
 no operator and exits 2 naming it.
+
+`FIELD` and `!FIELD` split the rows between them on every noun. One exception: a json request whose only
+terms are bare fields (`--where v`) exits 2, read as the name of a view; `--where 'v!=null'` asks nearly the same.
 
 ### Type Coercion
 
@@ -274,9 +279,10 @@ reveal markdown docs/ --match nginx --match ssl                    # Body mentio
 reveal markdown docs/ --where type=guide --match nginx --limit 5   # Combine with frontmatter + limit
 ```
 
-**Field existence** (markdown-specific):
+**Field existence**:
 ```bash
-reveal markdown docs/ --where '!published'                # No published date
+reveal markdown docs/ --where '!published'                # No published date, or an empty one
+reveal markdown docs/ --where published                   # Has one
 ```
 
 ---
@@ -343,6 +349,12 @@ reveal ast src/ --where lines=20..50   # Medium functions
 ```bash
 reveal ast src/ --where 'name=test_*'   # Test functions (wildcard)
 reveal ast src/ --where 'name~=^get_'   # Getters (regex)
+```
+
+**Presence** (`FIELD`, `!FIELD`):
+```bash
+reveal ast src/ --kind function --where '!return_type'   # No return annotation
+reveal ast src/ --where decorator                        # Decorated elements
 ```
 
 **Quality queries**:

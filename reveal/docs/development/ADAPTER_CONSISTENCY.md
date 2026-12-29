@@ -255,8 +255,8 @@ These operators work in **all 5 core adapters** (JSON, Markdown, Stats, AST, Git
 **AST only** (code structure queries):
 - `in`: List membership (`type in [function, class]`)
 
-**Markdown only** (frontmatter queries):
-- `!field`: Check if field is missing/undefined (`!topics`)
+**Every noun with field filters**:
+- `!field`: the field is missing or empty (null, `""`, `[]`, `{}`); a bare `field` is its negation
 
 ### Boolean Logic
 
@@ -290,7 +290,7 @@ All adapters support result manipulation:
 |----------|------|----------|-------|-----|-----|
 | `=`, `!=`, `>`, `<`, `>=`, `<=`, `~=`, `..`, `*` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `in` | ❌ | ❌ | ❌ | ✅ | ❌ |
-| `!field` | ❌ | ✅ | ❌ | ❌ | ❌ |
+| `!field` | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
 

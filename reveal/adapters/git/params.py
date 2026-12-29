@@ -31,9 +31,8 @@ def predicates(value):
                     if parsed.field == 'content':  # any other operator, or none: content is a text match only
                         raise ParamValueError(f"content is a changed-line text match: it takes only = or ~= "
                                               f"(content~=TEXT), not '{parsed.op}'")
-                # a misspelled field is refused by its name (COMMIT_FILTER_FIELDS), and a bare field has no value
-                check_filters((parsed for parsed in filters
-                               if parsed.field in COMMIT_FILTER_FIELDS and parsed.op not in ('?', '!')),
+                # a misspelled field is refused by its name (COMMIT_FILTER_FIELDS)
+                check_filters((parsed for parsed in filters if parsed.field in COMMIT_FILTER_FIELDS),
                               kind_of=lambda name: _FIELD_KINDS.get(name, TEXT), help_topic='git')
     except ValueError as exc:
         raise ParamValueError(str(exc)) from exc
