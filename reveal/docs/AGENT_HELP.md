@@ -465,9 +465,10 @@ reveal check src/ --select B,S         # Bugs & security only
 reveal check src/ --format json        # JSON for CI/CD gating
 
 # Named profiles
-reveal check src/ --profile maintenance   # complexity, duplication, structure
-reveal check src/ --profile security      # S001 secrets + link validity
-reveal check src/ --profile ci-strict     # all rules, strict thresholds
+reveal check docs/ --profile maintenance  # L001, F001, M101: broken links, missing front matter (low: add --severity low), large files
+reveal check src/ --profile security      # S, N: hardcoded secrets, Docker images, nginx config
+reveal check src/ --profile ci-strict     # B, C, I, M, S, T: bugs, complexity, imports, maintainability, security, types
+reveal check src/ --profile recommended   # I001, I002, I005, C901, C902, C905, D001, M501, S001, E501, U501, M101: checked beyond Python
 reveal help://profiles                          # list all profiles with rule sets
 
 # Specific file types
@@ -3697,7 +3698,7 @@ CMD ["python", "app.py"]
 **C901: High cyclomatic complexity**
 - Complexity > 10 suggests function is too complex
 - Consider breaking into smaller functions
-- Default threshold 10 (override in `.reveal.yaml`: `rules: {C901: {threshold: 15}}`); `reveal help://rules/C901` describes the rule but does not print the threshold
+- Default threshold 10 (override in `.reveal.yaml`: `rules: {C901: {threshold: 15}}`); `reveal help://rules/C901` shows the settings
 - One shared score: C901, `reveal ast --where complexity` and `reveal metrics` (its `--view hotspots` ranking included) report the same number for every language — `if`/loops/`catch`, `&&`/`||`/`??`/`?:`, and match/switch arms count (a catch-all `default`/`else`/`_` arm does not); Rust `?` and Zig `try` count as early exits
 
 **C902: Function too long**
@@ -3751,7 +3752,7 @@ def process():
 **D005: Cross-file literal cluster**
 - Hardcoded literal set (≥5 items) appearing in ≥3 distinct Python files
 - Scoped to project root (pyproject.toml / setup.cfg / etc.); ceiling: 5000 files (`REVEAL_D005_MAX_FILES`)
-- **Opt-in**: `--select D005` or `--profile maintenance`
+- Runs in every `reveal check` of a Python file; `--ignore D005` leaves it out
 
 ---
 
@@ -3892,7 +3893,7 @@ def _lazy_import_heavy():
 
 ### Frontmatter (F)
 
-*Applies to `.md` / `.markdown` files only, and only with `--validate-schema NAME` (`reveal FILE.md --validate-schema hugo`).*
+*Applies to `.md` / `.markdown` files only. `reveal check` runs F001, a low finding (shown with `--severity low`). F002 to F005 run only with `--validate-schema NAME` (`reveal FILE.md --validate-schema hugo`).*
 
 **F001: Missing front matter**
 - File has no YAML front matter block (`---` … `---`)
