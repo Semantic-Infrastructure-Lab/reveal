@@ -321,6 +321,9 @@ Expression fields for `where` (legacy inline expressions remain accepted):
   lists the functions that return exactly that, and `return_type=str|None` those that return `str` or `None`. Of a
   parameter's type only the first name and its brackets are read: `x: str | None` is held as `str`, which `param_type=str`
   finds and `param_type=str | None` does not
+- **True/false fields** (`has_annotations`, `method`, `is_abstract`, `is_test_callback`, `trait_impl`): take `true`, `yes`, `1`,
+  `false`, `no`, `0` or `null`, in any case; another value exits 2. `is_abstract`, `is_test_callback` and `trait_impl` are held only
+  where they are true, so `!is_abstract` or `is_abstract!=true` lists the rest, and `is_abstract=false` nothing
 - **All parameters**: Combine with AND logic by repeating `--where`
 
 ---

@@ -9,7 +9,7 @@ from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter, is_range
 from .time_window import compare_date
 
 # The words a bool field is compared with; on any other field they are text (BACK-3250).
-_BOOL_WORDS = {'true': True, 'yes': True, '1': True, 'false': False, 'no': False, '0': False}
+BOOL_WORDS = {'true': True, 'yes': True, '1': True, 'false': False, 'no': False, '0': False}
 
 
 def read_number(value: Any) -> Union[int, float, None]:
@@ -100,7 +100,7 @@ def _is_equal(field_value: Any, target: str, case_sensitive: bool) -> bool:
     if is_range(target):
         return _in_range(field_value, target, case_sensitive)
     if isinstance(field_value, bool):
-        return _BOOL_WORDS.get(target.lower()) is field_value
+        return BOOL_WORDS.get(target.lower()) is field_value
     if isinstance(field_value, (int, float)) and read_number(target) == field_value:
         return True
     return (_is_same_text(str(field_value), target, case_sensitive)

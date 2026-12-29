@@ -1,8 +1,9 @@
 """Query parsing and formatting for AST adapter."""
 
 import re
-from typing import Any, Dict, Iterator, List, Optional, Tuple
-from ...utils.filter_values import NUMBER, TEXT, check_filter_value
+from typing import Any, Dict, Iterator, List, Optional, Tuple, get_type_hints
+from ...reveal_types import ASTElement
+from ...utils.filter_values import BOOL, NUMBER, TEXT, check_filter_value
 from ...utils.query_parser import coerce_value, is_range, parse_where_filters
 
 
@@ -14,8 +15,8 @@ ALL_OP = 'all'
 # Filter keys whose element value is a count (``lines`` reads ``line_count``, ``callers`` counts
 # ``called_by``); a comparison of one with a non-number can never match.
 NUMERIC_FILTER_KEYS = frozenset({'lines', 'line_count', 'complexity', 'depth', 'callers', 'line'})
-# Filter keys whose element value is a bool.
-BOOLEAN_FILTER_KEYS = frozenset({'has_annotations', 'method', 'trait_impl', 'is_test_callback'})
+# Filter keys whose element value is a bool: the ones the element's type declares, and has_annotations, read from the signature.
+BOOLEAN_FILTER_KEYS = frozenset({'has_annotations', *(key for key, held in get_type_hints(ASTElement).items() if held is bool)})
 # The spelling the where field takes, where the engine's key differs (BACK-2943).
 _FIELD_SPELLINGS = {'depth': 'nesting_depth'}
 # Filter keys whose element value is a type as the source writes it, in which `` | `` is a union (ruling W1, BACK-3515).
@@ -31,7 +32,11 @@ def validate_filter_values(query: Dict[str, Any]) -> None:
     for key, condition in condition_pairs(query):
         condition = positive_condition(key, condition)  # lines!=2|3 takes what lines=2|3 takes
         check_filter_value(_FIELD_SPELLINGS.get(key, key), condition['op'], condition['value'],
-                           kind=NUMBER if key in NUMERIC_FILTER_KEYS else TEXT, help_topic='ast')
+                           kind=_kind_of(key), help_topic='ast')
+
+
+def _kind_of(key: str) -> str:
+    return NUMBER if key in NUMERIC_FILTER_KEYS else BOOL if key in BOOLEAN_FILTER_KEYS else TEXT
 
 
 def condition_pairs(query: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]]]:

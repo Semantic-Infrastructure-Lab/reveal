@@ -171,6 +171,8 @@ A value is the text you typed; the field's own value decides how it is read.
 
 **Booleans** (a field whose value is `true` or `false`):
 - `true`, `yes` and `1` match true; `false`, `no` and `0` match false, in any case
+- ast declares five true/false fields: `has_annotations`, `method`, `is_abstract`, `is_test_callback` and `trait_impl`. They take
+  these words and `null`; any other value under `=` or `!=`, a range included, exits 2 (`has_annotations!=maybe`)
 - On a text field the same words are ordinary text: `answer=yes` matches "yes", not "true"
 
 ---

@@ -237,7 +237,7 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'has_annotations': {
         'type': 'boolean',
-        'description': 'Filter by presence of type annotations. has_annotations=false finds fully unannotated functions (no param or return hints). Combine with --kind function for a codebase annotation coverage audit.',
+        'description': 'Filter by presence of type annotations. has_annotations=false finds fully unannotated functions (no param or return hints). Combine with --kind function for a codebase annotation coverage audit. Takes true, yes, 1, false, no or 0; another value exits 2.',
         'operators': ['=='],
         'examples': ['has_annotations=false', 'has_annotations=true']
     },
