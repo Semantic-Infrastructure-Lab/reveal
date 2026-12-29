@@ -1578,8 +1578,8 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     their output and failures still pass through this same boundary.
     """
     from ...utils.json_utils import attach_provenance, write_also_json, write_requested_artifact
-    from ...utils.results import (FailureCause, execution_exit_code,
-                                 failure_execution_facts, merge_execution_facts, note_completeness)
+    from ...utils.results import (FailureCause, execution_exit_code, failure_execution_facts, findings_gate,
+                                 merge_execution_facts, note_completeness)
     from .uri import announce_outcome
     if default_fail_on is None:
         default_fail_on = declared_adapter_class(scheme).DEFAULT_FAIL_ON
@@ -1595,7 +1595,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
         facts = merge_execution_facts(facts, failure_execution_facts(FailureCause.OUTPUT))
         if execution_answer is not None:
             execution_answer.exception = failure
-    code = execution_exit_code(facts, fail_on='none' if policy == 'none' else 'findings')  # check's severities gate its own count
+    code = execution_exit_code(facts, fail_on=findings_gate(policy))
     try:
         _write_declared_body(result, output_format, renderer_owns_json, json_document, render, render_kwargs)
     except (ConfigValidationError, ConfigLoadError):

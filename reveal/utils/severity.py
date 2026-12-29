@@ -7,7 +7,7 @@ network adapters retain their existing health verdicts.
 
 from typing import Any, Dict, List, Optional
 
-from .results import AnalysisCompleteness, ExecutionFacts, FailureCause, execution_exit_code
+from .results import AnalysisCompleteness, ExecutionFacts, FailureCause, execution_exit_code, findings_gate
 
 SEVERITY_ORDER = ['low', 'medium', 'high', 'critical']
 
@@ -141,5 +141,5 @@ def check_exit_code(
     facts = ExecutionFacts(AnalysisCompleteness.INCOMPLETE if incomplete else AnalysisCompleteness.COMPLETE,
                            findings=total_issues > 0,
                            failures=frozenset({FailureCause.OUTPUT}) if output_failed else frozenset())
-    return execution_exit_code(facts, fail_on='none' if fail_on == 'none' else 'findings',
+    return execution_exit_code(facts, fail_on=findings_gate(fail_on),
                                legacy_scan_override=exit_zero)

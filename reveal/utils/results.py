@@ -238,6 +238,11 @@ def requested_fail_on(args: Any) -> Literal['none', 'findings']:
     return getattr(args, 'fail_on', None) or 'findings'
 
 
+def findings_gate(fail_on: str) -> Literal['none', 'findings']:
+    """*fail_on* as facts know it: a severity (``check``'s) picked which findings to count, and those counted fail."""
+    return 'none' if fail_on == 'none' else 'findings'
+
+
 def execution_failed(facts: ExecutionFacts) -> bool:
     """Whether a host that returns answers instead of exiting (MCP, the Python API) reports a failure, not a result:
     an invalid request, a failed or unstarted analysis, or a failed output. An incomplete answer and findings are
