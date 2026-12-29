@@ -107,6 +107,15 @@ def test_ext_keeps_lines_and_is_not_a_line_option(files, format_words):
     assert (listed.returncode, listed.stdout) == (0, alone.stdout)
 
 
+@pytest.mark.parametrize('words', [['--name', 'f'], ['--check']], ids=' '.join)
+def test_a_list_file_takes_no_file_sink(files, words):
+    """One file holds one result: each line of ``@FILE`` would write over the last one's, as ``--stdin`` already refuses."""
+    listed = _run_reveal_in(files, '@list.txt', *words, '--output', 'json=sink.json')
+    assert (listed.returncode, (files / 'sink.json').exists()) == (2, False) and 'one file holds one result' in listed.stderr
+    alone = _run_reveal_in(files, 'a.py', '--name', 'f', '--output', 'json=alone.json')
+    assert (alone.returncode, (files / 'alone.json').exists()) == (0, True)
+
+
 @pytest.mark.parametrize('name', ['check', '@x', 'overview'])
 def test_a_file_named_like_a_request_is_a_path_line(tmp_path, name):
     (tmp_path / name).write_text('one\n', encoding='utf-8')
