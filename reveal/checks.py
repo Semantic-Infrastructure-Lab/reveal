@@ -5,12 +5,13 @@ This module is separate from main.py to avoid circular dependencies with cli.rou
 
 import re
 import io
+import json
 from contextlib import redirect_stdout, redirect_stderr
 from dataclasses import dataclass, field
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Optional, Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List, Tuple, cast
 
 from .base import FileAnalyzer
 from .utils import get_file_type_from_analyzer, print_breadcrumbs
@@ -649,6 +650,86 @@ def _single_file_i002_scope(
     return effective_ignore, ledger_entry, disclosure
 
 
+@dataclass
+class FileCheck:
+    """One file's rules run: what they found, and what kept the run from being complete. ``reveal check FILE``, each file
+    of a list and ``reveal.check()`` are answered from it."""
+    path: str
+    detections: List[Any]
+    counts: Dict[str, int]  # findings per severity, before any filter
+    ledger: List[dict]
+    rule_errors: List[dict]
+    source_degraded: bool
+    parse_error_at: Optional[Tuple[int, int]]
+    parse_error_reason: Optional[str]
+    disclosures: List[str]  # rules that skipped the file or lost part of a project-wide scan
+    lost: List[str]  # those that lost part of one, and the configured rule modules that did not load
+    scan_lost: bool
+    unloaded: List[Dict[str, Any]]
+    coverage: dict
+
+    @property
+    def incomplete(self) -> bool:
+        """The findings are not the whole answer: exit 3 (BACK-1099)."""
+        return self.source_degraded or bool(self.rule_errors) or self.scan_lost
+
+    def verdict(self, gated: int, policy: str, exit_zero: bool = False) -> dict:
+        return {'fail_on': policy, 'gated_issues': gated, 'exit_code': check_exit_code(
+            gated, files_degraded=int(self.incomplete), fail_on=policy, exit_zero=exit_zero)}
+
+    def result_fields(self) -> Dict[str, Any]:
+        """The keywords of ``_detections_result`` this run decides."""
+        return {'source_degraded': self.source_degraded, 'rule_errors': self.rule_errors, 'parse_error_at': self.parse_error_at,
+                'parse_error_reason': self.parse_error_reason, 'disclosures': self.disclosures, 'coverage': self.coverage,
+                'rule_load_failures': self.unloaded, 'severity_totals': self.counts}
+
+    def why_incomplete(self) -> str:
+        """Each reason, in the words the text report says it."""
+        reasons = [parse_error_description(self.parse_error_at, self.parse_error_reason)] if self.source_degraded else []
+        reasons += [f"rule {err['rule']} crashed and did not run — {err['error']}" for err in self.rule_errors]
+        return f"{self.path}: {'; '.join(reasons + self.lost) or 'a rule could not run (its reason is under coverage)'}"
+
+
+def check_source(analyzer: FileAnalyzer, path: str, select: Optional[List[str]], ignore: Optional[List[str]]) -> FileCheck:
+    """Run the rules *select* and *ignore* leave on the file *analyzer* has read."""
+    from .rules import CoverageTally, RuleRegistry
+    from .rules.scan_caches import get_scan_disclosures
+    structure = analyzer.get_structure()
+    effective_ignore, scope_ledger, scope_disclosures = _single_file_i002_scope(path, select, ignore)
+    rule_errors: List[dict] = []
+    ledger: List[dict] = []
+    detections = RuleRegistry.check_file(
+        path, structure, analyzer.content, select=select, ignore=effective_ignore, errors=rule_errors, coverage=ledger
+    )
+    ledger.extend(scope_ledger)
+    outcomes = CoverageTally()
+    outcomes.add(ledger)
+    # BACK-1083: a tree-sitter recovery parse (structure['_has_errors'], set by BACK-1084) means rules ran against
+    # fabricated or partial structure.
+    source_degraded = structure_parse_degraded(structure)
+    # BACK-1466: the same rule/language gaps a directory check discloses (W-CAP-1 T006, W-CAP-2 I001).
+    scan_disclosures = get_scan_disclosures([Path(path)], select, effective_ignore)
+    unloaded = RuleRegistry.load_failures()  # BACK-2668: a configured rule module that did not load checked nothing
+    not_loaded = _unloaded_rules_warning(unloaded)
+    lost = [*scan_disclosures, *([not_loaded['message']] if not_loaded else [])]
+    return FileCheck(
+        path, detections, severity_counts(detections), ledger, rule_errors, source_degraded,
+        parse_error_at=_analyzer_error_position(analyzer) if source_degraded else None,
+        parse_error_reason=cast(Optional[str], structure.get('error')),
+        disclosures=scan_disclosures + capability_disclosures([path], select, effective_ignore) + scope_disclosures,
+        lost=lost, scan_lost=bool(lost) or outcomes.lost(), unloaded=unloaded,
+        coverage=outcomes.report(len(rule_errors)))
+
+
+def file_check_answer(check: FileCheck) -> dict:
+    """The document ``reveal check FILE --format json`` prints for *check* with every finding listed."""
+    policy = check_fail_on(None)
+    result = _detections_result(check.path, check.detections, verdict=check.verdict(
+        check_gate_count(check.counts, len(check.detections), policy), policy), **check.result_fields())
+    document: dict = json.loads(_detections_json(check.path, result))
+    return document
+
+
 def run_pattern_detection(
     analyzer: FileAnalyzer,
     path: str,
@@ -680,83 +761,35 @@ def run_pattern_detection(
         `artifact_failed` is True when a requested artifact (``--also-json``) could not be
         written: a required output failure, exit 3 (BACK-1939), disclosed on stderr here.
     """
-    from .rules import CoverageTally, RuleRegistry
     if config is not None:
         config.require_hints(output_format)
 
-    # Parse select/ignore options
     select = args.select.split(',') if args.select else None
     ignore = args.ignore.split(',') if args.ignore else None
-    no_group = getattr(args, 'group', None) is False
-    no_snippets = getattr(args, 'snippets', None) is False
-    severity_arg = getattr(args, 'severity', None)
-
-    # Get structure and content
-    structure = analyzer.get_structure()
-    content = analyzer.content
-
-    # Run rules
-    from .rules.scan_caches import get_scan_disclosures
-    effective_ignore, scope_ledger, scope_disclosures = _single_file_i002_scope(path, select, ignore)
-
-    rule_errors: List[dict] = []
-    ledger: List[dict] = []
-    detections = RuleRegistry.check_file(
-        path, structure, content, select=select, ignore=effective_ignore, errors=rule_errors, coverage=ledger
-    )
-    ledger.extend(scope_ledger)
-    outcomes = CoverageTally()
-    outcomes.add(ledger)
+    check = check_source(analyzer, path, select, ignore)
     if collect is not None:
-        collect.add_coverage(ledger, len(rule_errors))
-    # BACK-1083: a tree-sitter recovery parse (structure['_has_errors'], set by
-    # BACK-1084) means rules ran against fabricated/partial structure — surface
-    # that instead of letting "0 detections" read as "clean file".
-    source_degraded = structure_parse_degraded(structure)
-    # BACK-1466: the same rule/language gaps recursive check discloses (W-CAP-1
-    # T006, W-CAP-2 I001) -- without them a single-file ✅ claims more than ran.
-    scan_disclosures = get_scan_disclosures([Path(path)], select, effective_ignore)
-    disclosures = scan_disclosures + capability_disclosures([path], select, effective_ignore) + scope_disclosures
+        collect.add_coverage(check.ledger, len(check.rule_errors))
 
-    counts = severity_counts(detections)
-    severity_arg = severity_arg or 'medium'
-    # Presentation filtering never changes the severity gate population.
-    detections = filter_detections_by_severity(detections, severity_arg)
-
-    # BACK-1181: --max-items caps what's RENDERED, not the true count -- the
-    # return value below (and thus check_exit_code's total_issues) must
-    # still reflect reality, or a truncated view could silently mask
-    # findings from the exit code / summary.
-    max_items = getattr(args, 'max_items', None)
-    max_snippet_chars = getattr(args, 'max_snippet_chars', None)
-
-    # BACK-2668: a configured rule module that did not load checked nothing; the answer is incomplete.
-    unloaded = RuleRegistry.load_failures()
-    scan_incomplete = bool(scan_disclosures or unloaded) or outcomes.lost()
-    degraded = source_degraded or bool(rule_errors) or scan_incomplete
+    # Presentation filtering never changes the severity gate population, and --max-items caps what is rendered, not the
+    # true count (BACK-1181): the exit code is the whole file's.
+    severity = getattr(args, 'severity', None) or 'medium'
+    detections = filter_detections_by_severity(check.detections, severity)
     policy = check_fail_on(args)
-    gated_count = check_gate_count(counts, len(detections), policy)
-    verdict = {'fail_on': policy, 'gated_issues': gated_count,
-               'exit_code': check_exit_code(
-                   gated_count, files_degraded=int(degraded), fail_on=policy,
-                   exit_zero=getattr(args, 'exit_zero', False))}
-    rendered_detections = detections[:max_items] if collect is None else collect.shows(detections, degraded)
-    if rendered_detections is None:
-        return gated_count, degraded, False
+    gated_count = check_gate_count(check.counts, len(detections), policy)
+    rendered = detections[:getattr(args, 'max_items', None)] if collect is None else collect.shows(detections, check.incomplete)
+    if rendered is None:
+        return gated_count, check.incomplete, False
     artifact_failed = _emit_check_outputs(
-        analyzer, path, output_format, args, config, detections, rendered_detections, collect,
-        no_group=no_group, source_degraded=source_degraded, rule_errors=rule_errors,
-        no_snippets=no_snippets,
-        parse_error_at=_analyzer_error_position(analyzer) if source_degraded else None,
-        parse_error_reason=structure.get('error'), max_snippet_chars=max_snippet_chars,
-        total_available=len(detections), cut_noted=collect is None, disclosures=disclosures,
-        hidden=hidden_gate_warning(counts, severity_arg, policy),
-        scan_incomplete=scan_incomplete, coverage=outcomes.report(len(rule_errors)),
-        rule_load_failures=unloaded,
-        coverage_selected=bool(select), severity_totals=counts, verdict=verdict,
+        analyzer, path, output_format, args, config, detections, rendered, collect,
+        no_group=getattr(args, 'group', None) is False, no_snippets=getattr(args, 'snippets', None) is False,
+        max_snippet_chars=getattr(args, 'max_snippet_chars', None),
+        total_available=len(detections), cut_noted=collect is None,
+        hidden=hidden_gate_warning(check.counts, severity, policy),
+        scan_incomplete=check.scan_lost, coverage_selected=bool(select),
+        verdict=check.verdict(gated_count, policy, getattr(args, 'exit_zero', False)), **check.result_fields(),
     )
 
-    return gated_count, degraded, artifact_failed
+    return gated_count, check.incomplete, artifact_failed
 
 
 def _schema_problem(schema_name: str, schema: Optional[dict]) -> str:

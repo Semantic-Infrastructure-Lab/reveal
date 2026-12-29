@@ -121,6 +121,19 @@ def test_a_file_that_cannot_be_read_still_raises_its_own_error(tmp_path, monkeyp
         api.check('.')
 
 
+def test_a_project_scan_that_lost_a_file_is_not_the_whole_answer(tmp_path, monkeypatch):
+    """D005 compares the file with its neighbours: one it cannot read leaves the check incomplete, exit 3. The findings
+    there were are in the error's document."""
+    folder = _tree(tmp_path, 'high.py')
+    (folder / 'bad.py').write_text(FILES['bad.py'], encoding='utf-8')
+    assert _document(folder, 'high.py')[0] == 3
+    monkeypatch.chdir(folder)
+    with pytest.raises(AnalysisFailedError, match='D005') as failed:
+        api.check('high.py')
+    assert 'B001' in {row['rule_code'] for row in failed.value.result['detections']}
+    assert [finding.rule_code for finding in api.check('high.py', select=['B'])] == ['B001']
+
+
 def test_a_check_of_one_file_leaves_the_projects_cycles_to_a_selection(tmp_path, monkeypatch):
     """I002 reads the whole project: ``reveal check FILE`` runs it when it is selected (BACK-2853), and so does the call."""
     folder = _tree(tmp_path, 'clean.py')

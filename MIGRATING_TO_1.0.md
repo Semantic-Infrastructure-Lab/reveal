@@ -463,6 +463,14 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
 - `health` has no `--select` and no `--respect-gitignore`: `reveal check PATH --select RULES`.
 - An empty `--ignore` exits 2, as an empty `--select` does: leave the option out.
 
+## Python API
+
+- `reveal.check(FILE)` returned `[]` for a file that does not parse, for a rule that crashed and for a rule code reveal
+  does not have. It raises `AnalysisFailedError` (its `result` holds the CLI's JSON document, findings included) where
+  `reveal check FILE` exits 3, and `RequestValidationError` (a `ValueError`) where it exits 2. `select=[]` ran every
+  rule; it is the second. An empty list now means checked and clean.
+- `reveal.check(FILE)` runs I002, which reads the whole project, only when `select` names it, as `reveal check FILE` does.
+
 ## Environment variables
 
 These keep their names; some values mean something else at 1.0. `reveal help://configuration`, "On/Off Variables",

@@ -41,6 +41,12 @@ invalid-request document). An element read
 of a file whose parse failed answers that failure on every transport, exit 3 naming it,
 never "not found".
 
+`reveal.api.check(FILE, select=, ignore=)` returns a list of findings, which cannot say that the check did not happen, so
+it raises wherever `reveal check FILE` exits `2` or `3`: `RequestValidationError` for a rule reveal does not have, a
+`select` that names none or a file no analyzer reads, and `AnalysisFailedError` for a file that was not checked in full
+(it did not parse, a rule crashed, a project-wide scan lost a file). The error's `result` is the CLI's document, with the
+findings there were. An empty list means checked and clean.
+
 A file outline's `type` names its file format, and it carries every structure field.
 Navigation keeps its selection in `meta` and its results in `findings`.
 Check JSON uses `files` and `summary` for both file and directory targets; a

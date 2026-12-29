@@ -27,13 +27,12 @@ Usage::
         print(f.rule_code, f.message)
 """
 
+import errno
 import functools
-import logging
+import os
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar, cast
-
-logger = logging.getLogger(__name__)
+from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar, Union, cast
 
 _Entry = TypeVar('_Entry', bound=Callable[..., Any])
 
@@ -593,18 +592,19 @@ def _query_undeclared_uri(
 
 def check(
     path: str,
-    select: Optional[List[str]] = None,
-    ignore: Optional[List[str]] = None,
+    select: Union[str, List[str], None] = None,
+    ignore: Union[str, List[str], None] = None,
 ) -> List:
     """Run quality checks on a file.
 
-    Equivalent to ``reveal check myfile.py`` at the CLI, but returns a list of
-    :class:`~reveal.rules.base.Detection` objects instead of printing them.
+    Equivalent to ``reveal check myfile.py --severity low`` at the CLI, but returns a list of
+    :class:`~reveal.rules.base.Detection` objects instead of printing them. A list cannot say that the check did not
+    happen, so a check the CLI exits 2 or 3 on raises: an empty list means the file was checked and is clean.
 
     Args:
         path: Path to the file to check.
-        select: Rule codes or prefixes to include (e.g. ``["C", "M101"]``).
-            When ``None`` all applicable rules run.
+        select: Rule codes or prefixes to include (e.g. ``["C", "M101"]``, or ``"C,M101"`` as ``--select`` takes it).
+            When ``None`` all applicable rules run, but I002, which reads the whole project: select it by name.
         ignore: Rule codes or prefixes to exclude (e.g. ``["E501"]``).
 
     Returns:
@@ -616,37 +616,57 @@ def check(
     seen by the second, including by project-wide rules such as I002.
 
     Raises:
-        FileNotFoundError: If *path* does not exist on disk.
+        FileNotFoundError: If *path* does not exist on disk. A file that could not be read raises its ``OSError``.
+        RequestValidationError: *select* or *ignore* names a rule reveal does not have, *select* names none, or no
+            analyzer reads the file, with the CLI's message.
+        AnalysisFailedError: The file could not be checked in full, where the CLI exits 3: it did not parse, a rule
+            crashed, or a project-wide scan a rule needs was cut or lost a file. Its ``result`` is the CLI's document,
+            the findings there were included.
 
     Example::
 
         findings = check("mymodule.py", ignore=["E501"])
         errors = [f for f in findings if f.severity.value == "high"]
     """
-    from .registry import get_analyzer
-    from .rules import RuleRegistry
+    from .checks import check_source, file_check_answer
+    from .errors import AnalysisFailedError, AnalyzerNotFoundError, CONFIG_FAILURES, RequestValidationError
+    from .file_handler import analyzer_class_for
+    from .registry import not_analyzed
+    from .utils.causes import failure_cause
     from .utils.request_cache import host_request
 
-    file_path = Path(path)
-    if not file_path.exists():
+    if not Path(path).exists():
         raise FileNotFoundError(f"File not found: {path}")
-
-    path_str = str(file_path)
-    content = file_path.read_text(encoding="utf-8", errors="replace")
+    if Path(path).is_dir():
+        raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), str(path))
+    path_str = str(path)
 
     # One host request, as query() and an MCP tool call are: project-wide rule memos
     # (I002's import graph among them) are revalidated against the tree first (BACK-2093).
     with host_request():
-        # Obtain structure if possible — rules use it for semantic analysis
-        structure_data: Optional[Dict[str, Any]] = None
-        analyzer_class = get_analyzer(path_str)
-        if analyzer_class is not None:
-            try:
-                analyzer = analyzer_class(path_str)
-                structure_data = analyzer.get_structure()
-            except Exception as e:  # boundary-ok: broad-except -- public check() skips one file's structure and says so at warning; an analyzer is arbitrary per-language code
-                logger.warning("check() get_structure failed for %s: %s", path_str, e)
+        selected, ignored = _rules_named(select), _rules_named(ignore or None)
+        analyzer_class = analyzer_class_for(path_str, True)
+        if analyzer_class is None:
+            raise RequestValidationError(AnalyzerNotFoundError(path_str, not_analyzed=not_analyzed(path_str)).message)
+        try:
+            checked = check_source(analyzer_class(path_str), path_str, selected, ignored)
+        except (OSError, RequestValidationError, *CONFIG_FAILURES):
+            raise
+        except Exception as error:  # boundary-ok: broad-except -- an analyzer is arbitrary per-language code; its failure is raised as the one a failed analysis has
+            raise AnalysisFailedError(f'{path_str}: {failure_cause(error)}') from error
+        if checked.incomplete:
+            raise AnalysisFailedError(checked.why_incomplete(), file_check_answer(checked))
+        return checked.detections
 
-        return RuleRegistry.check_file(
-            path_str, structure_data, content, select=select, ignore=ignore
-        )
+
+def _rules_named(given: Union[str, List[str], None]) -> Optional[List[str]]:
+    """A rule selection as the CLI judges ``--select``: ``RequestValidationError`` for a rule reveal does not have, or for
+    none at all. None: no selection was given."""
+    from .errors import RequestValidationError
+    from .rules import known_patterns
+    if given is None:
+        return None
+    try:
+        return known_patterns(given.split(',') if isinstance(given, str) else given, names_one=True)
+    except ValueError as error:
+        raise RequestValidationError(str(error)) from None
