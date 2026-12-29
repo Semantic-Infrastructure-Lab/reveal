@@ -433,6 +433,7 @@ def test_a_range_between_numbers_still_reads_a_number_in_a_text(listed):
     assert listed(values, '=1.0..2.0') == ['1.5', '2.0']
     assert listed(values, '=5..') == listed(values, '>=5') == [7]
     assert listed(values, '=..5') == listed(values, '<=5') == ['1.5', '2.0']
+    assert listed(values, '=..') == ['1.10.2', '1.5', 'high', 7, '2.0']  # neither end given: no limit
     assert listed(values, '=1.0..z') == ['1.10.2', '1.5', 'high', '2.0']
     assert listed(['2026-02-01', '2027', 'v2026'], '=2025..2026') == ['2026-02-01']  # years are dates first
 

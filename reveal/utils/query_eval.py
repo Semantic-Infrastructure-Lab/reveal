@@ -3,7 +3,7 @@
 import re
 from datetime import date
 from functools import lru_cache
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Union
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple, Union
 
 from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter, is_range
 from .time_window import compare_date
@@ -42,13 +42,19 @@ def _in_range(field_value: Any, target: str, case_sensitive: bool) -> bool:
     by_period = None if isinstance(field_value, (int, float)) else compare_date(field_value, '..', target)
     if by_period is not None:
         return by_period
-    number = read_number(field_value)
-    ends = (read_number(low) if low else float('-inf'), read_number(high) if high else float('inf'))
-    if ends[0] is not None and ends[1] is not None:
+    number, ends = read_number(field_value), _number_ends(low, high)
+    if ends is not None and (number is not None or low or high):  # a bare ``..`` limits nothing, text included
         return number is not None and ends[0] <= number <= ends[1]
-    if isinstance(field_value, (int, float)):
-        return False
-    text = str(field_value)
+    return not isinstance(field_value, (int, float)) and _in_text_order(str(field_value), low, high, case_sensitive)
+
+
+def _number_ends(low: str, high: str) -> Optional[Tuple[Union[int, float], Union[int, float]]]:
+    """The two ends of a range as numbers, an open one without limit, or None when an end that is given is no number."""
+    first, last = (read_number(low) if low else float('-inf'), read_number(high) if high else float('inf'))
+    return None if first is None or last is None else (first, last)
+
+
+def _in_text_order(text: str, low: str, high: str, case_sensitive: bool) -> bool:
     if not case_sensitive:
         text, low, high = text.lower(), low.lower(), high.lower()
     return low <= text and (not high or text <= high)
