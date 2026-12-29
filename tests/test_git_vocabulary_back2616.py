@@ -270,17 +270,17 @@ def test_a_different_ref_given_twice_exits_2_naming_both(repo, argv):
     assert run.returncode == 2 and 'HEAD~1' in run.stderr and 'HEAD~2' in run.stderr, (run.returncode, run.stderr)
 
 
-# B11: hash compares the whole 7-character short hash; a prefix is a regex anchor, and the schema says so.
-def test_hash_compares_the_whole_short_hash(repo):
+# B11, reversed by ruling S5 (BACK-3255): hash is a prefix of the full id, 4 characters or more, and the schema says so.
+def test_hash_is_a_prefix_of_the_full_id(repo):
     from reveal.adapters.git.params import COMMIT_FILTER_FIELDS
     head = str(pygit2.Repository(str(repo)).head.target)
     counts = []
-    for term in (f'hash={head[:7]}', f'hash={head[:4]}', f'hash~=^{head[:4]}'):
+    for term in (f'hash={head[:7]}', f'hash={head[:9]}', f'hash={head}', f'hash={head[:4]}', f'hash~=^{head[:4]}'):
         run, doc = _json(repo, 'git', '.', '--view', 'history', '--limit', '0', '--where', term)
         assert run.returncode == 0, run.stderr
         counts.append(len(_rows(doc, 'history')))
-    assert counts == [1, 0, 1], counts
-    assert '~=^PREFIX' in COMMIT_FILTER_FIELDS['hash'][1]
+    assert counts == [1, 1, 1, 1, 1], counts
+    assert 'prefix of the full id' in COMMIT_FILTER_FIELDS['hash'][1]
 
 
 # B13: a repository's timeline names the repository, not "None".

@@ -593,7 +593,7 @@ AST_VALUES = ('alice|Royal', 'alice,x', 'al*|Royal', 'null|S*', '1|2', '2|3*', '
 
 
 @pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
-                                         if fields[kind]] + [('ast', field) for field in AST_FIELDS])
+                                         if fields[kind]] + [('ast', field) for field in AST_FIELDS] + [('git', 'hash')])
 def test_a_negated_operator_answers_exactly_the_other_rows(answer, noun, field):
     for positive, negative in (('=', '!='), ('~=', '!~')):
         for value in LAW_VALUES + (AST_VALUES if noun == 'ast' else ()):
@@ -622,6 +622,47 @@ def test_alternatives_are_read_on_ast_alone(answer, noun):
     field, suffix = NOUNS[noun]['text'], NOUNS[noun].get('suffix', '')
     assert answer(noun, f'{field}=alice{suffix}|Royal{suffix}') == []
     assert answer(noun, f'{field}!=alice{suffix},Royal{suffix}') == sorted(NAMES)
+
+
+# --- git hash= is a prefix of the full id (BACK-3255, ruling S5) ----------------------------------------------------
+
+def _commit_ids(root):
+    """The full id of each commit, by its message."""
+    import pygit2
+    repo = pygit2.Repository(str(root))
+    return {commit.message: str(commit.id) for commit in repo.walk(repo.head.target)}
+
+
+def test_a_hash_is_a_prefix_of_the_full_id_of_any_length_from_four(answer, tmp_path):
+    """Only exactly 7 characters matched: not the 9 that ``git log --oneline`` prints here, nor the full id."""
+    answer('git', 'author=alice')  # builds the repository
+    ids = _commit_ids(tmp_path)
+    for length in (4, 6, 7, 8, 9, 39, 40):
+        prefix = ids['alice'][:length]
+        held = sorted(name for name, full in ids.items() if full.startswith(prefix))
+        assert 'alice' in held and answer('git', f'hash={prefix}') == held, length
+        assert answer('git', f'hash={prefix.upper()}') == held, length
+        assert answer('git', f'hash!={prefix}') == but(*held), length
+    assert answer('git', f"hash={ids['alice']}0") == [] == answer('git', f"hash={ids['alice'][1:9]}")
+
+
+@pytest.mark.parametrize('value', ['abc', 'a', ''])
+@pytest.mark.parametrize('operator', ['=', '==', '!='])
+def test_a_hash_shorter_than_four_is_refused(answer, operator, value):
+    assert answer('git', f'hash{operator}{value}') == 2
+
+
+def test_a_refused_hash_says_what_to_type(tmp_path):
+    argv, _ = _git(tmp_path)
+    result = run(*argv, '--where', 'hash=abc')
+    assert result.returncode == 2 and "'abc'" in result.stderr and '4' in result.stderr
+
+
+def test_a_hash_is_still_searched_by_a_regex_and_a_wildcard(answer, tmp_path):
+    answer('git', 'author=alice')
+    full = _commit_ids(tmp_path)['alice']
+    assert 'alice' in answer('git', f'hash~=^{full[:3]}')
+    assert answer('git', f'hash={full[:7]}*') == ['alice']
 
 
 # --- the same answer through the Python API and MCP ---------------------------------------------------------------
