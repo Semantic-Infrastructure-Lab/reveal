@@ -7,6 +7,7 @@ parser and the declared nouns refused some of these, each by its own list.
 
 Every value option of every parser is tried, from the parser's own actions, so a new option or command is covered without
 being listed. ``WAITING`` holds the cells a ruling has not settled; it must stay true, so a settled cell leaves it.
+A rule selection is not a setting: ``--select`` and ``--ignore`` given again add to it, as ``--exclude`` does (R1).
 """
 import json
 
@@ -20,12 +21,9 @@ from reveal.cli.parser import create_argument_parser
 
 pytestmark = [pytest.mark.cli, pytest.mark.expects_refusal]  # a retired option's row may answer first
 
-# (command, option, what is given) -> the ruling it waits for (Rn: b06-options O1, section 5). '*' is every command.
+# (command, option, what is given) -> why it answers. '*' is every command.
 WAITING = {
-    ('check', '--select', 'twice'): 'R1', ('check', '--ignore', 'twice'): 'R1', ('health', '--select', 'twice'): 'R1',
-    ('main', '--grep', 'space'): 'R5', ('main', '--name', 'space'): 'R5',
-    ('*', '--fields', 'empty'): 'R6', ('*', '--fields', 'space'): 'R6',
-    # Not in that list: 0.136 published "an empty --ignore still ignores nothing" (BACK-2886).
+    # 0.136 published "an empty --ignore still ignores nothing" (BACK-2886).
     ('*', '--ignore', 'empty'): 'BACK-2886', ('*', '--ignore', 'space'): 'BACK-2886',
 }
 # What each command is given to read, one request per kind of file the main parser's options are for.
@@ -74,7 +72,7 @@ def _waits(command, option, given):
 def test_a_blank_or_second_value_is_refused(tree, command, option, given, words):
     exits = {' '.join(request): _run_reveal_in(tree, *request, *words).returncode for request in TARGETS[command]}
     if _waits(command, option, given):
-        assert option == '--fields' or 0 in exits.values() or 1 in exits.values(), f'{words} is refused now: take it out of WAITING'
+        assert 0 in exits.values() or 1 in exits.values(), f'{words} is refused now: take it out of WAITING'
     else:
         assert set(exits.values()) == {2}, exits
 
@@ -111,6 +109,40 @@ def test_equal_values_are_one_and_a_repeatable_option_adds(tree, words, answer):
     assert _run_reveal_in(tree, *words).returncode == answer
 
 
+def _found(tree, *words):
+    run = _run_reveal_in(tree, 'check', 'a.py', *words, '--format', 'json')
+    assert run.returncode in (0, 1), run.stderr
+    return run.returncode, sorted(d['rule_code'] for d in json.loads(run.stdout)['detections'])
+
+
+@pytest.mark.parametrize('repeated,joined', [
+    (['--select', 'B', '--select', 'S'], ['--select', 'B,S']), (['--select', 'S', '--select', 'B'], ['--select', 'S,B']),
+    (['--ignore', 'B', '--ignore', 'S'], ['--ignore', 'B,S']), (['--ignore', 'S', '--ignore', 'B'], ['--ignore', 'S,B']),
+    (['--ignore', 'B', '--ignore', ''], ['--ignore', 'B']), (['--ignore', '', '--ignore', 'S'], ['--ignore', 'S']),
+], ids=' '.join)
+def test_a_repeated_rule_selection_combines(tree, repeated, joined):
+    """The last one won: ``--select B --select S`` ran S alone and exited 0 on a file with a B finding."""
+    assert _found(tree, *repeated) == _found(tree, *joined)
+
+
+@pytest.mark.parametrize('command', ['check', 'health'])
+def test_every_parser_with_a_rule_selection_combines_it(command):
+    parsed = _parser(command).parse_args(['--select', 'B', '--select', 'S,C'])
+    assert parsed.select == 'B,S,C'
+
+
+def test_the_fixture_has_a_finding_a_selection_can_lose(tree):
+    code, rules = _found(tree, '--select', 'B')
+    assert code == 1 and rules and _found(tree, '--select', 'S') == (0, [])
+
+
+@pytest.mark.parametrize('words', [['calls', '.', '--callers', 'f', '--fields=,'], ['ast', 'a.py', '--fields=, ,', '--format', 'json'],
+                                   ['.', '--ext=,'], ['.', '--files', '--ext= , ']], ids=' '.join)
+def test_a_list_of_nothing_is_blank(tree, words):
+    run = _run_reveal_in(tree, *words)
+    assert run.returncode == 2 and 'needs a value' in run.stdout + run.stderr
+
+
 def test_the_refusal_names_both_values_or_the_metavar(tree):
     twice = _run_reveal_in(tree, 'check', '.', '--profile', 'security', '--profile', 'maintenance')
     assert '--profile security and --profile maintenance; give it once' in twice.stderr
@@ -126,10 +158,11 @@ def test_json_answers_with_the_invalid_request_document(tree, words):
     assert 'needs a value' in document['error']
 
 
-def test_the_python_api_and_mcp_refuse_a_blank_search(tree, monkeypatch):
+@pytest.mark.parametrize('blank', ['', ' '])
+def test_the_python_api_and_mcp_refuse_a_blank_search(tree, monkeypatch, blank):
     from reveal import api, mcp_server
     from reveal.errors import RequestValidationError
     monkeypatch.chdir(tree)
     with pytest.raises(RequestValidationError, match='--grep needs a value'):
-        api.analyze('a.py', grep='')
-    assert '--grep needs a value' in str(mcp_server.reveal_grep('.', ''))  # it printed the directory tree
+        api.analyze('a.py', grep=blank)
+    assert '--grep needs a value' in str(mcp_server.reveal_grep('.', blank))  # it printed the directory tree
