@@ -570,10 +570,12 @@ class RuleRegistry:
         return [(named, problem.message) for named, problem in cls._setting_problems(config) if problem.fails]
 
     @classmethod
-    def require_usable_settings(cls, config: RevealConfig, codes: Iterable[str]) -> None:
-        """Fail the request when a setting of one of the rules *codes* cannot be used; warn of a name that is none of
-        theirs (BACK-3259)."""
+    def require_usable_settings(cls, config: RevealConfig, codes: Iterable[str], off: Iterable[str] = ()) -> None:
+        """Fail the request when a setting of one of the rules *codes* cannot be used, unless it is *off*; warn of a name
+        that is none of theirs (BACK-3259)."""
         for named, problem in cls._setting_problems(config, codes):
+            if problem.fails and named.words[0] in off:
+                continue  # nothing reads it; reveal://config lists it
             if problem.fails:
                 raise ConfigValidationError(f"{problem.message}; fix or remove that value")
             note_config_warning(
@@ -593,15 +595,18 @@ class RuleRegistry:
         ``enabled`` is true, or when ``select`` names its full code; a prefix never turns one on (L002 makes network
         requests). A *profile*'s selection stands for ``select``."""
         rules = file_config._config.get('rules', {})
-        select, disable = profile or _named(rules, 'select'), _named(rules, 'disable')
-        if not rules.get('enabled', True) or cls._matches_patterns(rule_class, disable):
+        select = profile or _named(rules, 'select')
+        if cls._turned_off(rule_class, rules):
             return False
-        enabled = _own_enabled(rules, rule_class)
-        if enabled is False:
-            return False
-        if not (enabled or rule_class.enabled):
+        if not (_own_enabled(rules, rule_class) or rule_class.enabled):
             return rule_class.code in select
         return not select or cls._matches_patterns(rule_class, select)
+
+    @classmethod
+    def _turned_off(cls, rule_class: Type[BaseRule], rules: Dict[str, Any]) -> bool:
+        """Whether a merged ``rules`` turns *rule_class* off, whatever is selected."""
+        return (not rules.get('enabled', True) or cls._matches_patterns(rule_class, _named(rules, 'disable'))
+                or _own_enabled(rules, rule_class) is False)
 
     @classmethod
     def _candidate_rules(cls, select: Optional[List[str]], ignore: Optional[List[str]],
@@ -614,10 +619,12 @@ class RuleRegistry:
         candidates = cls._apply_ignore_filter(cls._rules, ignore or [])
         if select:
             candidates = cls._apply_select_filter(candidates, select)
-        cls.require_usable_settings(file_config.settings, {r.code for r in candidates})
+        codes = {r.code for r in candidates}
         if typed(select):
+            cls.require_usable_settings(file_config.settings, codes)
             return candidates
         rules = file_config._config.get('rules', {})
+        cls.require_usable_settings(file_config.settings, codes, off={r.code for r in candidates if cls._turned_off(r, rules)})
         named = select or _named(rules, 'select')
         return [r for r in candidates if r.enabled or r.code in named or _own_enabled(rules, r)]
 
