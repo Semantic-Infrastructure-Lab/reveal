@@ -4,7 +4,6 @@ disable_breadcrumbs_permanently() and disable_update_check_permanently() share o
 file they cannot read or write is in test_user_config_write_back3261.py.
 """
 
-from pathlib import Path
 from unittest.mock import patch
 
 import yaml
@@ -57,7 +56,7 @@ class TestDisableUpdateCheckPermanently:
     def test_write_failure_raises(self, tmp_path):
         patcher, config_path = _patch_user_config_path(tmp_path)
         with patcher:
-            with patch.object(Path, 'write_text', side_effect=OSError('disk full')):
+            with patch('os.replace', side_effect=OSError('disk full')):
                 with pytest.raises(ConfigLoadError, match='could not be written'):
                     disable_update_check_permanently()
 

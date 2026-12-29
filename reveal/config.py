@@ -15,12 +15,14 @@ YAML is the primary format. TOML support via pyproject.toml [tool.reveal] sectio
 """
 
 from .utils.request_cache import register_request_cache, in_host_request
+from .utils.atomic_write import replacing
 from .utils.config_root import config_file_is_root
 from .utils.env_settings import (ENV_VARS, EnvVar, config_warning, env_on, env_text, parse_env_int,
                                  parse_env_switch)
 from .utils.did_you_mean import did_you_mean
 from .utils.invocation_log import record_warning
 from pathlib import Path
+import errno
 import os
 import sys
 import logging
@@ -122,11 +124,17 @@ _ENV_LAYER: Tuple[EnvVar, ...] = tuple(row for row in ENV_VARS.values() if row.c
 CONFIG_ENV_VARS: Tuple[str, ...] = (NO_CONFIG_ENV, CUSTOM_CONFIG_ENV) + tuple(row.name for row in _ENV_LAYER)
 
 
+def _parse_env_list(row: EnvVar, raw: str) -> Tuple[List[str], str]:
+    return [part.strip() for part in raw.split(',')], ''
+
+
+_ENV_PARSERS: Dict[str, Callable[[EnvVar, str], Tuple[Any, str]]] = {
+    'list': _parse_env_list, 'switch': parse_env_switch, 'integer': parse_env_int}
+
+
 def _env_layer_value(row: EnvVar, raw: str) -> Any:
     """The config value the env-layer variable *row* gives for *raw*; None, with the problem noted, when it is no value."""
-    if row.kind == 'list':
-        return [part.strip() for part in raw.split(',')]
-    value, why = (parse_env_switch if row.kind == 'switch' else parse_env_int)(row, raw)
+    value, why = _ENV_PARSERS[row.kind](row, raw)
     if why:  # an answer that reads the key fails (BACK-2677)
         key = row.config_key[0]
         entry = config_warning('config_env_invalid', f"{row.name}={raw!r} {why}", row.name, key=key)
@@ -1401,7 +1409,7 @@ def _set_in_user_config(section: str, key: str, value: Any) -> Path:
 
     Every other setting is written back as it was read, one the schema refuses included; comments are not kept. A file
     that cannot be read is left alone (``ConfigLoadError``, exit 3), and so is one whose *section* is no mapping
-    (``ConfigValidationError``, exit 2). A write that fails is a ``ConfigLoadError`` too.
+    (``ConfigValidationError``, exit 2). A write that fails is a ``ConfigLoadError`` too, and leaves the file as it was.
     """
     path = RevealConfig._get_user_config_path()
     config = _read_user_config()
@@ -1415,7 +1423,11 @@ def _set_in_user_config(section: str, key: str, value: Any) -> Path:
     text = yaml.dump(config, default_flow_style=False)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8')
+        target = path.resolve()  # a link stays one
+        if target.exists() and not os.access(target, os.W_OK):  # replacing a file does not ask for its own mode
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+        with replacing(target, keep_mode=True) as file:
+            file.write(text.encode('utf-8'))
     except OSError as e:
         raise ConfigLoadError(f"config {to_posix(path)} could not be written ({failure_of(e).cause})") from e
     return path

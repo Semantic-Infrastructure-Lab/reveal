@@ -470,7 +470,8 @@ reveal --disable-breadcrumbs
 ```
 
 The command changes that one setting in `~/.config/reveal/config.yaml` and keeps the others, though not the
-file's comments. A file it cannot read is left as it is and exits 3; a write that fails exits 3 too.
+file's comments. A file it cannot read is left as it is and exits 3; a write that fails exits 3 too and
+leaves the file as it was.
 
 **Note:** Breadcrumbs are automatically hidden when output is piped (TTY detection). Setting the variable to
 `on` prints them there too.

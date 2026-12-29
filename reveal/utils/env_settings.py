@@ -29,6 +29,11 @@ ON_WORDS = ('1', 'true', 'yes', 'on')
 OFF_WORDS = ('0', 'false', 'no', 'off')
 
 
+# The kinds the config loader reads into a setting (config._ENV_PARSERS), and those only a reader of its own does.
+CONFIG_KINDS = ('switch', 'integer', 'list')
+KINDS = CONFIG_KINDS + ('word', 'path', 'roots')
+
+
 @dataclass(frozen=True)
 class EnvVar:
     """One variable. *default* None means the reader works it out (its docstring or the row's comment says how).
@@ -39,7 +44,7 @@ class EnvVar:
     *config_key* is where a set value lands in the merged config.
     """
     name: str
-    kind: str  # 'switch', 'integer', 'list', 'word', 'path', 'roots'
+    kind: str  # one of KINDS; of CONFIG_KINDS in a row with a config_key
     default: Any
     bad_value: str
     blank: Optional[bool] = None
@@ -47,6 +52,11 @@ class EnvVar:
     minimum: Optional[int] = None
     floor: Optional[int] = None
     config_key: Tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.kind not in (CONFIG_KINDS if self.config_key else KINDS):
+            raise ValueError(f"{self.name}: no reader for a variable of kind {self.kind!r}"
+                             f"{' with a config_key' if self.config_key else ''}")
 
 
 _ROWS: Tuple[EnvVar, ...] = (
