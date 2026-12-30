@@ -42,6 +42,8 @@ def _claims():
     for path in _shipped_files():
         is_code = path.suffix == '.py'
         for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if 'tokens' not in line.lower():
+                continue  # no claim: the patterns below take a second on every line of reveal, in every worker
             stripped = line.strip()
             if _HISTORY.match(stripped) and (is_code or stripped.startswith('- **v')):
                 continue

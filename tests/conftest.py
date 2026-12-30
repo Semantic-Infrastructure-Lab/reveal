@@ -5,6 +5,7 @@ and adapter registry management to prevent test pollution and reduce duplication
 """
 
 import dataclasses
+import gc
 import os
 import pytest
 import sys
@@ -465,6 +466,20 @@ def flag_probe_corpus(tmp_path_factory) -> Path:
 #     # _adapter_registry.clear()
 #     # _adapter_registry.update(original_state)
 #     pass
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_collection():
+    """Collect with the garbage collector off, then leave what was collected out of its later passes.
+
+    Every xdist worker collects the whole suite, millions of objects that live as long as the worker: each full pass over
+    them freed nothing, and together they cost 5 of the 39 CPU seconds a worker spends collecting."""
+    gc.disable()
+    try:
+        return (yield)
+    finally:
+        gc.freeze()
+        gc.enable()
 
 
 # Test markers (also defined in pyproject.toml)
