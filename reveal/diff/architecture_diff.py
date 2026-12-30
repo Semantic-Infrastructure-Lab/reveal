@@ -65,7 +65,7 @@ from ..utils.results import LOST_EVIDENCE as _MISSING_EVIDENCE, PARSE_RECOVERED
 from ..utils.entry_points import active_entry_points
 from ..errors import AnalysisFailedError
 from ..utils.git_range import shallow_hint
-from ..utils.path_utils import TestLayout, to_posix
+from ..utils.path_utils import TestLayout, failure_of, to_posix
 
 logger = logging.getLogger(__name__)
 
@@ -200,13 +200,33 @@ def _subtree_oid(tree, subpath: str) -> Optional[str]:
         return None
 
 
+# What Win32 does not take as a plain name: what git refuses to check out there (is_valid_win32_path, core.protectNTFS), and the
+# device names Microsoft lists beyond git's.
+# Refused: a separator, a drive or stream, a wildcard or control character; a last dot or space, which Win32 drops ('.. ' may be the
+# parent, 'a.' is 'a'); a device, whatever its extension ('nul.txt' stores nothing, 'com1' is a port).
+_NOT_A_WINDOWS_NAME = re.compile(
+    r'[\\/:<>"|?*\x00-\x1f]|[. ]\Z|\A(?:con|conin\$|conout\$|prn|aux|nul|(?:com|lpt)[0-9\u00b9\u00b2\u00b3]) *(?:\.|\Z)', re.IGNORECASE)
+
+
 def _exportable(entry) -> str:
     """The name of a tree entry, as one step below its folder. git writes no ``..`` or ``a/b`` as a name and refuses to
     check one out, but a tree can be made to hold one, and a file written there lands outside the export (BACK-3313)."""
     name: str = entry.name
-    if name in ('', '.', '..') or '/' in name or (os.name == 'nt' and re.search(r'[\\:]', name)):
+    if name in ('', '.', '..') or '/' in name or (os.name == 'nt' and _NOT_A_WINDOWS_NAME.search(name)):
         raise AnalysisFailedError(f'the tree at that ref holds an entry named {name!r}, which is not a file name git can check out')
     return name
+
+
+def _export(folder: Path, relpath: str, blob) -> Path:
+    """Write ``blob`` at ``relpath`` below ``folder``. A path the filesystem refuses (a name too long, a file where a
+    folder must go) is lost evidence: the failure names the entry, never the temporary folder (BACK-3313)."""
+    dest = folder / relpath
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(blob.data)
+    except OSError as error:
+        raise AnalysisFailedError(f'could not write {relpath!r} from the tree at that ref: {failure_of(error).cause}') from error
+    return dest
 
 
 def _iter_tree_blobs(repo, tree, base_prefix: str = '') -> Iterator[Tuple[str, Any]]:
@@ -276,14 +296,10 @@ def materialize_ref(repo, ref: str, subpath: str, cache: Optional[StructureCache
         tmp_base = Path(tmp).resolve()
         scope_root = tmp_base.joinpath(*parts)
         for relpath, blob in _ancestor_blobs(repo, tree, subpath):
-            dest = tmp_base / relpath
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(blob.data)
+            _export(tmp_base, relpath, blob)
         seen_oids: Set[str] = set()
         for relpath, blob in _iter_tree_blobs(repo, scoped_tree):
-            dest = scope_root / relpath
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(blob.data)
+            dest = _export(tmp_base, '/'.join([*parts, relpath]), blob)
             oid = str(blob.id)
             if cache is not None and oid not in seen_oids and get_analyzer(relpath, allow_fallback=False):
                 seen_oids.add(oid)
