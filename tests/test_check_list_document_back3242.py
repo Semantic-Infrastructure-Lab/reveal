@@ -5,6 +5,7 @@ of only such lines printed nothing, and ``--exit-zero`` made the refusal 0, wher
 2. A listed file that does not parse gave ``exit_code: 3`` without the warnings ``reveal check DIR`` has.
 """
 import json
+import os
 
 import pytest
 
@@ -91,7 +92,7 @@ def test_a_password_in_a_refused_line_is_not_printed(tree):
 
 def _losses(document):
     """What the document says was lost; a warning's paths by name, since a list names them as it was given them."""
-    return sorted((warning['type'], warning.get('count'), sorted(path.rsplit('/', 1)[-1] for path in warning.get('files', ())))
+    return sorted((warning['type'], warning.get('count'), sorted(os.path.basename(path) for path in warning.get('files', ())))
                   for warning in document['meta']['warnings'])
 
 

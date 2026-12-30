@@ -242,7 +242,7 @@ def test_what_a_directory_check_excludes_is_still_evidence(tmp_path):
     checked, (hidden,) = _project(tmp_path / 'project', False)
     def found(*words):
         report = json.loads(run('check', checked.parent, '--select', 'T006', '--severity', 'low', *words, '--format', 'json').stdout)
-        return report['summary']['files_checked'], [(row['file'].rsplit('/', 1)[-1], len(row['detections'])) for row in report['files'] if row['detections']]
+        return report['summary']['files_checked'], [(os.path.basename(row['file']), len(row['detections'])) for row in report['files'] if row['detections']]
     assert found() == (3, [('consumer.py', 1)])
     assert found('--exclude', 'a_hidden_0') == (2, [('consumer.py', 1)])
     (hidden / 'types_.py').unlink()
