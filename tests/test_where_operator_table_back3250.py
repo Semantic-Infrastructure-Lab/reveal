@@ -439,6 +439,28 @@ def test_a_commit_field_refuses_a_value_of_another_kind(answer, term):
     assert answer('git', term) == 2
 
 
+@pytest.mark.parametrize('bound', ['nan', 'NaN', '-nan'])
+@pytest.mark.parametrize('noun', NOUNS)
+def test_nan_is_no_number(answer, noun, bound):
+    """No number is above, below or equal to nan, so ``complexity>nan`` answered nothing and ``complexity!=nan`` everything,
+    exit 0, where ``complexity>abc`` exits 2: Python's float() reads the word (BACK-3252). A name may be Nan."""
+    fields = NOUNS[noun]
+    for field in (fields['number'], fields['text']):
+        for operator in ('>', '<', '>=', '<='):
+            assert answer(noun, field + operator + bound) == 2, field + operator
+            assert answer(noun, field + operator + '0') != 2, field + operator
+    typed = noun not in ('json', 'markdown')  # there only the data tells what a field holds, and it may be this text
+    for term in ('={}', '!={}', '={}..5', '=5..{}'):
+        assert (answer(noun, fields['number'] + term.format(bound)) == 2) == typed, term
+        assert answer(noun, fields['number'] + term.format('5')) != 2, term
+    assert answer(noun, f"{fields['text']}={bound}") == []
+
+
+def test_the_text_nan_is_text_in_the_data(listed):
+    assert listed(['nan', 'Nan', 5, None], '=nan') == ['nan', 'Nan']
+    assert listed(['nan', 'zed', 'abc', 5], '=nan..') == ['nan', 'zed']  # an end that is text: text order
+
+
 def test_two_conditions_in_one_term_name_the_repeated_flag(tmp_path):
     argv, _ = _json(tmp_path)
     result = run(*argv, '--where', 'n>=2&flag=true')
