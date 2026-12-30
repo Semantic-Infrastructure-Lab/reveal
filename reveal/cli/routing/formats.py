@@ -148,7 +148,7 @@ def _parse_sinks(specs: Sequence[str]) -> Tuple[list, list]:
         fmt, sep, target = spec.partition('=')
         if fmt not in _SINK_FORMATS:
             _sink_error(f"unknown format {fmt!r} in {spec!r}; use one of {', '.join(_SINK_FORMATS)}")
-        if sep and not target:
+        if sep and not target.strip():
             _sink_error(f'{spec!r} names no PATH; write FORMAT=PATH, or FORMAT alone for stdout')
         (file_sinks if sep else stdout_sinks).append((fmt, target))
     return stdout_sinks, file_sinks

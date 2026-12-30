@@ -21,7 +21,7 @@ from ..utils.query import parse_query_params
 from ..utils.query_binding import bound_constructor_params, switch_value
 from ..utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, legacy_check, param_schema,
-    peek_query_items, whole_number, param_cli_flags)
+    peek_query_items, required_value, whole_number, param_cli_flags)
 from ..utils.path_utils import failure_records, to_posix
 from ..errors import RequestValidationError
 from ..utils.results import (
@@ -580,7 +580,7 @@ _PARAM_SPECS: Tuple[ParamSpec, ...] = (
               cli=_mode_flag('powerpivot')),
     ParamSpec('powerquery', 'string', 'Extract Power Query M code: list (bare), show (all M code) or one '
               'query by name (case-insensitive; a name that matches nothing exits 2)', None,
-              _mode_value('list'), ('--powerquery list', '--powerquery show', '--powerquery SalesData'), role='operation',
+              required_value('powerquery', '--powerquery MODE', _mode_value('list')), ('--powerquery list', '--powerquery show', '--powerquery SalesData'), role='operation',
               cli=_mode_flag('powerquery')),
     ParamSpec('names', 'string', 'List named ranges defined in the workbook: list (bare)', None,
               _mode_value('list'), ('--names list', '--names'), choices=('list',), role='operation',

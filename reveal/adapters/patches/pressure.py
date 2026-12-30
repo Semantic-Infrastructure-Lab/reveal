@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ...errors import NotApplicableError
 from ...utils.path_utils import TestLayout, is_test_dir
 from ...utils.query_binding import boolean_value
-from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, peek_query_items
+from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, peek_query_items, required_value
 from ...utils.results import (FailureCause, failure_execution_facts, lost_evidence,
                               loss_completeness, result_execution_facts)
 
@@ -114,7 +114,7 @@ def _resolve_test_paths(src_path: Path, tests: Optional[List[str]],
 # two minimums are the patches view's own limit and where terms.
 PRESSURE_SPECS = (
     ParamSpec('test-paths', 'array', 'Test paths, trusted as the suite (omitted: default project test/support policy and '
-              'candidate suite roots)', None, _test_roots, ('--test-paths tests',), uri_codec='comma-percent',
+              'candidate suite roots)', None, required_value('test-paths', '--test-paths PATH', _test_roots), ('--test-paths tests',), uri_codec='comma-percent',
               role='analysis',
               aliases=('test_paths',), legacy=(LegacySpelling('tests', flag='--tests'),),
               cli=CliBinding(('--test-paths',), dest='test_paths', nargs='+', metavar='PATH')),

@@ -4,7 +4,7 @@ from typing import Any, Callable, cast
 
 from ...utils.query_binding import (bound_constructor_params, legacy_presence_value as presence, runtime_controls,
                                     string_value as text)
-from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ParamValueError, where_param, nonnegative_display_limit, nonempty_scalar, legacy_check, legacy_slices, whole_number
+from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ParamValueError, where_param, nonnegative_display_limit, nonempty_scalar, legacy_check, legacy_slices, required_value, whole_number
 from ...utils.time_window import time_window_param
 from ...utils.match_terms import TermValue, empty_term_message
 from .schema import _SCHEMA_QUERY_PARAMS
@@ -89,21 +89,19 @@ ANSWERS = {
 PAGE_ANSWERS = (*(kind for kind in PAGE_SPECS if kind != 'claude_messages'), *_MESSAGES)
 
 
+# The schema controls that are neither a presence flag nor plain text. search and contains are standalone words of a match:
+# an empty one is an empty term (BACK-2736).
+_CONVERTERS: dict[str, Callable[[Any], Any]] = {
+    'patches': patches, 'tail': int, 'snippet': snippet,
+    **{name: TermValue(name, '--match TEXT') for name in ('search', 'contains')},
+    **{name: required_value(name, f'--{name} NAME', text) for name in ('tools', 'project', 'key')}}
+
+
 def _spec(name, schema):
     if name in ('since', 'until'):  # Claude's time bounds (COMMAND_MODEL "Time window", BACK-2728)
         return time_window_param(name, schema['description'], examples=tuple(schema.get('examples', ())),
                                  answers=ANSWERS[name])
-    convert: Callable[[Any], Any] = text
-    if name in PRESENCE_FLAGS:
-        convert = presence
-    elif name == 'patches':
-        convert = patches
-    elif name == 'tail':
-        convert = int
-    elif name == 'snippet':
-        convert = snippet
-    elif name in ('search', 'contains'):  # standalone words of a match: an empty one is an empty term (BACK-2736)
-        convert = TermValue(name, '--match TEXT')
+    convert = presence if name in PRESENCE_FLAGS else _CONVERTERS.get(name, text)
     kind = 'integer' if name == 'tail' else schema['type']
     retired = {'summary', 'search', 'contains', 'tail', 'full', 'raw'}
     cli = None if name in retired else CliBinding(('--' + name,), action='store_true' if kind == 'flag' else None)

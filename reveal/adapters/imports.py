@@ -181,11 +181,7 @@ def _max_files_value(value: Any) -> int:
 
 def _importers_value(value: Any) -> Any:
     """A bare ``?importers`` (True) asks for every module under the path; a value names one file."""
-    if value is True:
-        return True
-    if not isinstance(value, str) or not value:
-        raise TypeError(value)
-    return value
+    return True if value is True else _text_value(value)
 
 
 # BACK-1054 (slice S2 of folding depends://, deps:// and calls?modules into imports://): where an
@@ -237,7 +233,7 @@ _IMPORTERS = ParamSpec(
     'Who imports what: bare (or on a directory) lists every module under the path with its sorted '
     'importers; =FILE (relative to the path) or a file path lists that file\'s importers with the import '
     'line, scope and the cascade stage (via) of each edge',
-    None, _importers_value, names='file',
+    None, required_value('importers', '--importers FILE', _importers_value), names='file',
     examples=('reveal imports src --importers', 'reveal imports src --importers utils.py', 'reveal imports src/utils.py --importers'),
     role='operation', cli=CliBinding(('--importers',), nargs='?', const=True, metavar='FILE'),
 )

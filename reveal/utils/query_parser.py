@@ -302,11 +302,14 @@ class ParamValueError(ValueError):
 
 
 def required_value(name: str, example: str, convert: Callable[[Any], Any] = str) -> Callable[[Any], Any]:
-    """*convert*, refusing a blank value: ``--against "$REF"`` with REF unset answered as if the control were not
-    given (BACK-2882)."""
+    """*convert*, refusing a blank value or a blank item: ``--against "$REF"`` with REF unset answered as if the control
+    were not given (BACK-2882), and what a path of spaces names depends on the platform: Windows drops them and reads
+    the current folder (BACK-3241). A control that takes a name, a path or a pattern refuses a blank here or in
+    ``nonempty_scalar``."""
     def required(value: Any) -> Any:
         converted = convert(value)  # a list control's items, or a scalar's text
-        if not converted or not str(converted).strip():
+        items = converted if isinstance(converted, (list, tuple)) else [converted]
+        if not converted or not all(str(item).strip() for item in items):
             raise ParamValueError(f'{name} needs a value: {example}')
         return converted
     return required

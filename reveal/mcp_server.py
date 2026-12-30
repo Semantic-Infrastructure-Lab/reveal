@@ -477,9 +477,9 @@ def _structure_command(path: str, depth: int, ext: str, exclude: str, files: boo
         options += ['--depth', str(depth)]
     if ext:
         options += ['--ext', ext]
-    for pattern in (e.strip() for e in exclude.split(',')):
-        if pattern:
-            options += ['--exclude', pattern]
+    patterns = [e.strip() for e in exclude.split(',') if e.strip()]
+    for pattern in patterns or [''] * bool(exclude):  # a list of nothing is a blank value, which the command refuses
+        options += ['--exclude', pattern]
     return [*options, '--', path]
 
 

@@ -4,7 +4,7 @@ from dataclasses import replace
 from ...utils.query_binding import (bound_constructor_params, boolean_value, legacy_switch, runtime_controls,
                                     string_value)
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, legacy_check,
-                                   legacy_slices, nonnegative_display_limit, where_param, whole_number)
+                                   legacy_slices, nonnegative_display_limit, required_value, where_param, whole_number)
 from ...utils.time_window import time_window_param
 from ...utils.match_terms import TermValue, empty_term_message
 
@@ -98,7 +98,8 @@ SINCE, UNTIL = (  # Codex's time bounds (COMMAND_MODEL "Time window", BACK-2728)
          ("reveal codex sessions/ --where 'session~=demo' --since 2025-01-01",)),
         ('until', 'Upper-bound date on session updated_at, the whole day included; filtered/search views only',
          ("reveal codex sessions/ --where 'session~=demo' --until 2099-01-01",))))
-KEY = ParamSpec('key', 'string', 'Dot-path config key lookup, applied after secret masking', None, string_value,
+KEY = ParamSpec('key', 'string', 'Dot-path config key lookup, applied after secret masking', None,
+                required_value('key', '--key NAME', string_value),
                 ('reveal codex config --key model',), answers=('codex_config',), cli=CliBinding(('--key',)))
 VIEW = ParamSpec('view', 'string', 'A session answer: ' + ', '.join(SESSION_VIEWS) + '; a path view (/tools) is '
                  'the same selection', None, string_value, choices=tuple(SESSION_VIEWS),

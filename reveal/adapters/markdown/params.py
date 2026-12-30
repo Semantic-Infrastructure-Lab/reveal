@@ -50,7 +50,8 @@ VIEW = ParamSpec('view', 'string', 'Answer view: list, links, aggregate or lint'
                                         flag_value=True),
                          LegacySpelling('lint', codec=_selector('lint', 'lint'), flag='--lint', flag_value=True)))
 # aggregate=F is --view aggregate --field F: a legacy word of field that sets the view (ruling Q2-A).
-FIELD = ParamSpec('field', 'string', 'Frontmatter field counted by the aggregate view', None, str,
+FIELD = ParamSpec('field', 'string', 'Frontmatter field counted by the aggregate view', None,
+                  required_value('field', '--field FIELD', str),
                   ('--view aggregate --field status',),
                   legacy=(LegacySpelling('aggregate', codec=lambda raw: raw or None, flag='--aggregate',
                                          sets=(('view', 'aggregate'),)),),  # an empty value states nothing
