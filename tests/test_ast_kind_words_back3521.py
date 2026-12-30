@@ -12,7 +12,8 @@ import pytest
 from conftest import _run_reveal_direct as run
 from reveal.adapters.ast.analysis import analyze_file_outcome
 from reveal.adapters.ast.filtering import KIND_CATEGORIES, kinds
-from reveal.registry import get_analyzer, get_analyzer_mapping
+from reveal.base import FileAnalyzer
+from reveal.registry import _ANALYZER_REGISTRY, get_analyzer, get_analyzer_mapping
 
 C = 'enum E { A };\nunion U { int i; };\nstruct S { int i; };\n#include <stdio.h>\nint f(void) { return 1; }\n'
 TS = "import a from 'a';\nenum E { A }\ninterface I { x: number }\ntype T = string;\nnamespace N { export const x = 1; }\nclass K { m() {} }\nfunction f() {}\n"
@@ -147,6 +148,21 @@ def test_the_case_of_the_word_does_not_matter(samples):
     for word in ('struct', 'Struct', 'STRUCT', 'Structs', 'STRUCTS'):
         assert ask(samples, '--kind', word) == (held, []), word
         assert not {row['category'] for row in ask(samples, '--where', f'kind!={word}')[0]} & {'structs'}, word
+
+
+def test_a_category_with_a_capital_letter_is_found_as_it_is_typed(tmp_path, monkeypatch):
+    """No analyzer of reveal has one; a plugin's may, and ``--kind dataClasses`` listed its rows until the word was lowered."""
+    class WidgetAnalyzer(FileAnalyzer):
+        def get_structure(self, **_):
+            return {'dataClasses': [{'name': 'A', 'line': 1, 'line_end': 1}], 'widgets': [{'name': 'B', 'line': 1, 'line_end': 1}]}
+
+    monkeypatch.setitem(_ANALYZER_REGISTRY, '.wid', WidgetAnalyzer)
+    path = tmp_path / 'a.wid'
+    path.write_text('x\n', encoding='utf-8')
+    for word, names in (('Widget', ['B']), ('widgets', ['B']), ('dataClasses', ['A']), ('dataClass', ['A']), ('dataClass|widget', ['A', 'B'])):
+        rows, unknown = ask(path, '--kind', word)
+        assert ([row['name'] for row in rows], unknown) == (names, []), word
+        assert ask(path, '--where', f'kind!={word}')[0] == others(ask(path)[0], rows), word
 
 
 def test_every_declared_category_has_a_sample(samples):
