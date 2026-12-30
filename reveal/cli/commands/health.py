@@ -11,6 +11,7 @@ from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_ex
                               requested_fail_on)
 from ..routing.ledger import complete, mark
 from ..routing.subcommand import emit_subcommand_result
+from ...errors import ConfigValidationError
 from ...utils.env_settings import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
 from ...utils.nginx_conf import directives, is_balanced, strip_comments
@@ -157,6 +158,8 @@ def _run_health(args: Namespace) -> None:
     for target in targets:
         try:
             result = _check_target(target, args)
+        except ConfigValidationError:
+            raise  # no target's failure: a setting the N rules cannot use is an invalid request, as for check (BACK-3259)
         except Exception as exc:  # boundary-ok: broad-except -- one target's failure becomes a failed HealthResult (exit 2, 'error: ...') in the summary; it must not end the other targets
             # Visible via the 'summary' field appended to results below.
             result = HealthResult(2, f"error: {exc}", "failed")
