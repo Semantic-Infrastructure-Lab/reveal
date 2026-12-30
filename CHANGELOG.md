@@ -86,11 +86,11 @@ The surface that 1.0 freezes: one spelling for each request, names and exit code
 
 ### Fixed
 
-- **`imports` finds more of your code:** grouped Rust `use`, Rust's `mod` tree, `#[path]` and `pub use`, npm/yarn/pnpm workspace packages (48% of Documenso's edges), inherited `baseUrl`, and imports hidden by comments or quoting (BACK-2577, BACK-2560, BACK-3109).
+- **`imports` finds more of your code:** grouped Rust `use`, Rust's `mod` tree, `#[path]` and `pub use`, npm/yarn/pnpm workspace packages (48% of Documenso's edges), Java imports of nested members, inherited `baseUrl`, and imports hidden by comments or quoting (BACK-2577, BACK-2560, BACK-2511).
 - **`check` stops flagging correct code,** including handlers that pass an exception on, Alembic migrations and identical methods in separate anonymous classes (BACK-3108, BACK-1698, BACK-2495).
 - **`calls` names callers correctly** around decorators, chained and accessor calls, C# and C++ members, and C++ member-function-pointer arguments (BACK-3145, BACK-1844, BACK-3532).
 - **Reading elements works on every route:** constructors, members inside classes and records, `:N` in element views, very deeply nested code, and names the parser recovered around an error (BACK-2933, BACK-3147, BACK-2536).
-- **Real-repository answers:** package imports in `overview` and `pack`, Helm chart templates skipped rather than reported as broken YAML, TypeScript type forms that failed to parse, whole route and variable names in `surface`, `mysql://` table lists past 50 (BACK-3098, BACK-2902, BACK-3085).
+- **Real-repository answers:** package imports in `overview` and `pack`, Helm chart templates skipped rather than reported as broken YAML, TypeScript type forms that failed to parse, whole route and variable names in `surface`, `mysql://` table lists past 50, every row of an `.ods` sheet, and nginx vhost files whose certificate or headers sit outside `server` (BACK-3098, BACK-2902, BACK-2315).
 - **`--exclude` is honored and disclosed:** `imports` hides excluded files in every view, and "no importers" or "no callers" says when unread files could change it (BACK-2704, BACK-2949).
 - **Errors, hints and help name commands that run,** error text no longer carries absolute paths, and `reveal --help` is shorter and points agents to `--agent-help` (BACK-3194, BACK-2920, BACK-3030).
 - **`sqlite` opens exactly the file you name, read-only;** `#` or `%` in a name could open or create another (BACK-2953).

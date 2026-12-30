@@ -255,3 +255,14 @@ BACK-3514 covered by a grouped entry
 BACK-3516 covered by a grouped entry
 BACK-3517 covered by a grouped entry
 BACK-3525 covered by a grouped entry
+BACK-1235 Rust import resolution and gate rows; covered by the "`imports` finds more of your code" entry
+BACK-1641 .ods rows; covered by the "Real-repository answers" entry
+BACK-1684 grep says how many files it searched; help wording
+BACK-2158 shallow-clone hint wording
+BACK-2517 covered by the "`imports` finds more of your code" entry
+BACK-2784 Dart constructor span; covered by the "Reading elements works on every route" entry
+BACK-3045 I001 help wording
+BACK-3050 covered by the "An option an answer does not read exits 2" entry
+BACK-3058 git://FILE@REF line window; covered by the removed-spellings entry
+BACK-3109 covered by the "`imports` finds more of your code" entry
+BACK-3085 covered by the "Real-repository answers" entry
