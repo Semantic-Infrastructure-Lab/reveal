@@ -194,7 +194,7 @@ _SCHEMA_QUERY_PARAMS = {
         'type': 'string',
         'description': ('Element kind (also --kind; type is its noted legacy word). function matches every function, methods included; '
                         'method only members of a class, struct, impl, trait or interface (not a mod/namespace or nested function); '
-                        'also struct, import, interface (trait), module, namespace, test, and any other category an analyzer reports, '
+                        'also struct, import, interface, trait, module, namespace, test, and any other category an analyzer reports, '
                         'by its singular or its plural (enum or enums, union, type)'),
         'operators': ['==', '!=', '|', '~=', '!~'],
         'examples': ['kind=function', 'kind=method', 'kind=class|function'],

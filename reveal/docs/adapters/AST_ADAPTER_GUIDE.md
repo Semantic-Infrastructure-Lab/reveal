@@ -216,7 +216,8 @@ reveal ast ./src --where 'kind!=function'
 - `function` - Every function, methods included (a method is reported with `category: "functions"`)
 - `method` - Functions whose nearest enclosing definition is a type: a class, struct, impl, trait, interface or object, and a Go receiver method. A function in a Rust `mod` or a namespace, and a function nested in a method's body, still carry an `owner` (the container `--outline` nests them under) but are marked `method: false` and are not methods
 - `class` - Class definitions
-- `struct`, `interface` (`trait` is an alias, so PHP's own traits are `--kind traits`), `module`, `namespace` - Where the language has them
+- `struct`, `interface`, `module`, `namespace` - Where the language has them
+- `trait` - What the language calls a trait: PHP's, and Rust's and Scala's, which are `interface` too (their rows have `category: "interfaces"`)
 - `import` - Import statements
 - `test` - Test blocks (languages whose analyzer reports them)
 - Any other category an analyzer reports (`enum`, `union`, `type`, `property`, `variable`, `section`, ...) - By its singular or its

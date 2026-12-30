@@ -1,8 +1,10 @@
 """Filter matching logic for AST adapter."""
 
 import re
+from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
+from ...registry import file_extension, get_analyzer_for_extension
 from ...reveal_types import ASTElement
 from ...utils.formatting import pluralize
 from ...utils.query_eval import NEGATIONS, compare_values, matches_wildcard, presence_matches
@@ -73,8 +75,16 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     return False, None
 
 
+def _calls_it_trait(path: str) -> bool:
+    """Whether the language of the file at *path* has no interface but a trait, which its analyzer lists among ``interfaces``
+    (Rust, Scala): the node that analyzer reads one from says so."""
+    declared = getattr(get_analyzer_for_extension(file_extension(Path(path))), 'DECLARATION_CATEGORIES', {})
+    return any(node.startswith('trait') for node in declared.get('interfaces', ()))
+
+
 def kinds(element: ASTElement) -> List[str]:
-    """What ``kind`` compares: the element's category, and ``methods`` too for a member of a type.
+    """What ``kind`` compares: the element's category, ``methods`` too for a member of a type, and ``traits`` too for an
+    interface where the language's word for it is trait. PHP has both, and a trait there is no interface (BACK-3525).
 
     No analyzer emits a ``methods`` category (a method is a ``functions`` element whose
     ``owner`` is its class), so ``type=method`` matched nothing; ``type=function`` still
@@ -83,6 +93,8 @@ def kinds(element: ASTElement) -> List[str]:
     """
     category = str(element.get('category', ''))
     fields = cast(Dict[str, Any], element)
+    if category == 'interfaces' and _calls_it_trait(fields.get('file', '')):
+        return [category, 'traits']
     is_method = category == 'functions' and fields.get('owner') and fields.get('method') is not False
     return [category, 'methods'] if is_method else [category]
 
@@ -234,7 +246,7 @@ KIND_CATEGORIES = {
     'struct': 'structs',
     'import': 'imports',
     'interface': 'interfaces',
-    'trait': 'interfaces',  # Rust traits are stored as interfaces (BACK-1088)
+    'trait': 'traits',  # Rust's and Scala's are stored as interfaces, and are both (kinds)
     'module': 'modules',  # Rust mod (BACK-1636)
     'namespace': 'namespaces',  # PHP, C#, TypeScript
     'test': 'tests',
