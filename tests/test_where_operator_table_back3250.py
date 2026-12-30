@@ -17,6 +17,7 @@ missing, null, ``""``, ``[]`` or ``{}``, and a bare ``F`` the others (ruling M3)
 no number, as ``>=`` and ``<=`` do not, and a text equals itself though it holds ``..`` (BACK-3252).
 """
 import json
+import time
 from datetime import datetime
 from pathlib import PureWindowsPath
 from typing import get_type_hints
@@ -319,6 +320,28 @@ def test_a_bracket_in_an_ast_pattern_is_itself(tmp_path):
     for term in ('return_type=Dict[*]', 'param_type=Dict[*]', 'decorator=*[1]', 'return_type=Dict*'):
         result = run('ast', (tmp_path / 'mod.py').as_posix(), '--where', term, '--format', 'json')
         assert [row['name'] for row in json.loads(result.stdout)['results']] == ['f'], term
+
+
+@pytest.mark.parametrize('noun, source', [('ast', 'def {}(): pass\n'), ('json', '[{{"name": "{}"}}]')], ids=['ast', 'json'])
+def test_a_wildcard_that_nearly_matches_costs_about_what_one_that_matches_does(tmp_path, noun, source):
+    """Each ``*`` gave back what it had read and tried again, so ``*a*a*b`` on a name of 3,000 letters took 11 s on ast and
+    40 s on json, against 0.4 s. Measured in this process's own CPU time, which other work on the machine does not add to."""
+    path = tmp_path / ('mod.py' if noun == 'ast' else 'rows.json')
+    path.write_text(source.format('a' * 2000), encoding='utf-8')
+
+    def ask(term):
+        started = time.process_time()
+        result = run(noun, path.as_posix(), '--where', term, '--format', 'json')
+        spent = time.process_time() - started
+        assert result.returncode == 0, result.stderr
+        return len(json.loads(result.stdout)['results' if noun == 'ast' else 'value']), spent
+
+    ask('name=*b')  # the first request imports the noun
+    found, control = ask('name=*a*a*a')
+    assert found == 1
+    found, spent = ask('name=*a*a*b')
+    assert found == 0
+    assert spent < 3 * control + 1.5, f'{spent:.1f} s, and {control:.1f} s for a pattern that matches'
 
 
 # --- dates compare by period, a range may be open, a bound with no order is refused (BACK-3252, BACK-3354) ----------
