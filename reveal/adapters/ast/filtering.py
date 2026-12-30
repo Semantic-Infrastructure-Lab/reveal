@@ -272,7 +272,7 @@ def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
         return condition
     return {'op': 'glob' if op == 'glob' else 'in',
             'value': [category for word in (value if isinstance(value, list) else [value])
-                      for category in ((word,) if op == 'glob' and '*' in word else _kind_categories(word))]}
+                      for category in ((word,) if '*' in word else _kind_categories(word))]}
 
 
 def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, str, Dict[str, Any]]]:
