@@ -237,6 +237,18 @@ def test_disclosures_scope_to_the_reached_root(tmp_path, fault):
     assert not scan_caches.get_scan_disclosures([checked], None, ['T006'])
 
 
+def test_what_a_directory_check_excludes_is_still_evidence(tmp_path):
+    """``--exclude`` picks what is reported on: a TypedDict in an excluded folder is still the type T006 names."""
+    checked, (hidden,) = _project(tmp_path / 'project', False)
+    def found(*words):
+        report = json.loads(run('check', checked.parent, '--select', 'T006', '--severity', 'low', *words, '--format', 'json').stdout)
+        return report['summary']['files_checked'], [(row['file'].rsplit('/', 1)[-1], len(row['detections'])) for row in report['files'] if row['detections']]
+    assert found() == (3, [('consumer.py', 1)])
+    assert found('--exclude', 'a_hidden_0') == (2, [('consumer.py', 1)])
+    (hidden / 'types_.py').unlink()
+    assert found() == (2, [])
+
+
 def test_parent_preload_disclosure_and_real_child_initializer_transfer(tmp_path, fault):
     checked, hidden = _project(tmp_path / 'project')
     fault['denied'] = set(hidden)
