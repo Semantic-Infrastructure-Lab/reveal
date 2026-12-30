@@ -19,9 +19,10 @@ def odd_repo(tmp_path, monkeypatch):
     temp.mkdir()
     monkeypatch.setattr(tempfile, 'tempdir', str(temp))
 
-    def git(*args, given=None):
-        return subprocess.run(['git', '-c', 'user.name=a', '-c', 'user.email=a@example.com', *args], cwd=root, input=given,
-                              check=True, capture_output=True, encoding='utf-8').stdout.strip()
+    def git(*args, given=''):
+        """Bytes both ways: text mode writes CRLF on Windows, and ``git mktree`` then names an entry ``..\\r``."""
+        return subprocess.run(['git', '-c', 'user.name=a', '-c', 'user.email=a@example.com', *args], cwd=root, input=given.encode(),
+                              check=True, capture_output=True, timeout=60).stdout.decode().strip()
     git('init', '-q')
     (root / 'pkg').mkdir()
     (root / 'pkg' / 'a.py').write_text('def a():\n    return 1\n', encoding='utf-8')
