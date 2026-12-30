@@ -5,10 +5,13 @@ emit any category. The rule is asked of every category in every language here: t
 hold, not from a list of kinds, and ``test_every_declared_category_has_a_sample`` fails for a declaration without a sample.
 """
 import json
+import re
 import zipfile
+from pathlib import Path
 
 import pytest
 
+import reveal
 from conftest import _run_reveal_direct as run
 from reveal.adapters.ast.analysis import analyze_file_outcome
 from reveal.adapters.ast.filtering import KIND_CATEGORIES, kinds
@@ -271,6 +274,17 @@ def test_the_typed_outline_names_a_category_by_its_singular(samples, name):
     counted = typed['stats'].keys() - {'total', 'roots', 'max_depth'}
     assert counted == {'section' if category == 'headings' else singular(category) for category in held}
     assert {row['category'] for row in typed['tree']} <= counted
+
+
+def test_every_kind_the_help_shows_is_one(samples):
+    """``--kind async_function`` was an example in the shipped help; no analyzer has such a kind, so it listed nothing (BACK-3529)."""
+    every = set().union(*(categories(path) for path in samples.iterdir()))
+    accepted = every | {singular(category) for category in every} | {'KIND'}
+    docs = Path(reveal.__file__).parent / 'docs'
+    shown = {(page.name, word) for page in docs.rglob('*.md') for line in page.read_text(encoding='utf-8').split('\n')
+             for _, words in re.findall(r"reveal ast [^#`]*?(--kind[ =]'?|kind!?=)([\w|,]+)", line) for word in re.split('[|,]', words)}
+    assert len({word for _, word in shown}) > 3
+    assert not {(page, word) for page, word in shown if word not in accepted}
 
 
 @pytest.mark.parametrize('transport', ['api', 'mcp'])
