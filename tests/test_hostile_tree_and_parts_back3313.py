@@ -1,8 +1,12 @@
 """A git tree cannot write outside its export folder (BACK-3313), nor a workbook part unpack without limit (BACK-3314)."""
+import os
+import re
 import subprocess
+import sys
 import tempfile
 import zipfile
 import zlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,7 +16,8 @@ from reveal.analyzers.office import base as office
 
 
 @pytest.fixture
-def odd_repo(tmp_path, monkeypatch):
+def forge(tmp_path, monkeypatch):
+    """A repository, its temp folder, and ``commit(name, kind)``: HEAD's tree plus one entry of any name, which git itself never writes."""
     pytest.importorskip('pygit2')
     root, temp = tmp_path / 'repo', tmp_path / 'temp'
     root.mkdir()
@@ -31,10 +36,15 @@ def odd_repo(tmp_path, monkeypatch):
     blob = git('hash-object', '-w', '--stdin', given='x = 1\n')
     inner = git('mktree', given=f'100644 blob {blob}\tOUTSIDE.py\n')
 
-    def commit(*entries):
-        tree = git('mktree', given=git('ls-tree', 'HEAD') + '\n' + ''.join(entries))
-        return git('commit-tree', tree, '-m', 'odd')
-    return root, temp, commit(f'040000 tree {inner}\t..\n'), commit(f'100644 blob {blob}\t..\n'), git('rev-parse', 'HEAD')
+    def commit(name, kind='file'):
+        entry = f'040000 tree {inner}' if kind == 'folder' else f'100644 blob {blob}'
+        return git('commit-tree', git('mktree', given=f"{git('ls-tree', 'HEAD')}\n{entry}\t{name}\n"), '-m', 'odd')
+    return SimpleNamespace(root=root, temp=temp, commit=commit, good=git('rev-parse', 'HEAD'))
+
+
+@pytest.fixture
+def odd_repo(forge):
+    return forge.root, forge.temp, forge.commit('..', 'folder'), forge.commit('..'), forge.good
 
 
 @pytest.mark.parametrize('subpath', ['.', 'pkg'])
@@ -54,6 +64,84 @@ def test_an_entry_named_dot_dot_is_refused_and_writes_nothing_outside(odd_repo, 
         with materialize_ref(repo, odd[which], subpath):
             pass
     assert list(temp.iterdir()) == []
+
+
+REFUSED_BY_THE_FILESYSTEM = 'n' * 300  # past the 255 of every filesystem reveal runs on
+
+
+@pytest.mark.parametrize('kind', ['file', 'folder'])
+def test_a_name_the_filesystem_refuses_is_a_failed_analysis(forge, kind):
+    import pygit2
+    from reveal.diff.architecture_diff import materialize_ref
+    repo = pygit2.Repository(str(forge.root))
+    with materialize_ref(repo, forge.commit('plain.py', kind), '.') as exported:  # control
+        assert (exported / 'plain.py').exists()
+    with pytest.raises(errors.AnalysisFailedError, match=REFUSED_BY_THE_FILESYSTEM) as failed:
+        with materialize_ref(repo, forge.commit(REFUSED_BY_THE_FILESYSTEM, kind), '.'):
+            pass
+    assert 'reveal-archdiff' not in str(failed.value) and list(forge.temp.iterdir()) == []
+
+
+def test_the_command_names_the_entry_and_not_the_export_folder(forge):
+    (forge.root / 'pkg' / 'a.py').write_text('def b():\n    return 2\n', encoding='utf-8')
+
+    def overview(ref):
+        return subprocess.run([sys.executable, '-m', 'reveal', 'overview', '.', '--against', ref], cwd=forge.root, capture_output=True,
+                              encoding='utf-8', timeout=120, env={**os.environ, 'REVEAL_NO_UPDATE_CHECK': '1'})
+    assert overview(forge.good).returncode == 0  # control
+    failed = overview(forge.commit(REFUSED_BY_THE_FILESYSTEM))
+    assert (failed.returncode, failed.stdout) == (3, '')
+    assert REFUSED_BY_THE_FILESYSTEM in failed.stderr and 'reveal-archdiff' not in failed.stderr
+
+
+def exportable(monkeypatch, platform, name):
+    """Whether an entry of that name is written on that platform (``os.name``)."""
+    from reveal.diff import architecture_diff as diff
+    monkeypatch.setattr(diff, 'os', SimpleNamespace(name=platform))
+    try:
+        return diff._exportable(SimpleNamespace(name=name)) == name
+    except errors.AnalysisFailedError as error:
+        assert repr(name) in str(error)
+        return False
+
+
+@pytest.mark.parametrize('platform', ['posix', 'nt'])
+@pytest.mark.parametrize('name', ['', '.', '..', 'a/b', '../a'])
+def test_a_name_that_leaves_its_folder_is_refused_everywhere(monkeypatch, platform, name):
+    assert not exportable(monkeypatch, platform, name)
+
+
+@pytest.mark.parametrize('platform', ['posix', 'nt'])
+@pytest.mark.parametrize('name', [
+    'a.py', '.a', '..a', '...a', ' a', 'a b.py', 'a..b', 'caf\u00e9.py', 'console.py', 'auxiliary', 'nul_.py', 'com.py', 'com10', 'lpt', 'a.con'])
+def test_an_ordinary_name_is_written_everywhere(monkeypatch, platform, name):
+    assert exportable(monkeypatch, platform, name)
+
+
+@pytest.mark.parametrize('name', [
+    '..\\a', 'C:a', 'a:stream',
+    '.. ', '.. .', '. ', '...', '....', ' ', 'a.', 'a ', 'a. .',
+    '..\r', 'a\n', 'a\x01', 'a\x1f', 'a?', 'a*', 'a<', 'a>', 'a"', 'a|',
+    'nul', 'NUL.txt', 'aux.py', 'Con', 'prn .c', 'CONIN$', 'conout$', 'com1', 'COM\u00b9.c', 'lpt0', 'LPT9.tar.gz'])
+def test_a_name_windows_reads_as_another_is_refused_there_only(monkeypatch, name):
+    assert exportable(monkeypatch, 'posix', name)
+    assert not exportable(monkeypatch, 'nt', name)
+
+
+@pytest.mark.parametrize('kind', ['file', 'folder'])
+@pytest.mark.parametrize('name', ['.. ', '...', 'nul'])
+def test_a_tree_that_windows_would_misread_exports_nothing_there(forge, monkeypatch, name, kind):
+    import pygit2
+    from reveal.diff import architecture_diff as diff
+    repo, ref = pygit2.Repository(str(forge.root)), forge.commit(name, kind)
+    if os.name != 'nt':  # control: an ordinary name here
+        with diff.materialize_ref(repo, ref, '.') as exported:
+            assert (exported / name).exists()
+    monkeypatch.setattr(diff, 'os', SimpleNamespace(name='nt'))
+    with pytest.raises(errors.AnalysisFailedError, match=re.escape(repr(name))):
+        with diff.materialize_ref(repo, ref, '.'):
+            pass
+    assert list(forge.temp.iterdir()) == []
 
 
 MAIN = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
