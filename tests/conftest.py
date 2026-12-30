@@ -473,7 +473,7 @@ def pytest_collection():
     """Collect with the garbage collector off, then leave what was collected out of its later passes.
 
     Every xdist worker collects the whole suite, millions of objects that live as long as the worker: each full pass over
-    them freed nothing, and together they cost 5 of the 39 CPU seconds a worker spends collecting."""
+    them freed nothing, and together they took a fifth of the CPU a worker spends collecting."""
     gc.disable()
     try:
         return (yield)

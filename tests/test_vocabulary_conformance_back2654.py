@@ -528,8 +528,8 @@ _PARSERS = {}
 
 
 def _parser(noun):
-    """The noun's declared parser, for reading its options only: building one takes 2 ms, and one test asks for it
-    17,000 times. It is built again when what it is generated from changes (``at_the_cut`` replaces retirement rows)."""
+    """The noun's declared parser, for reading its options only: building one takes a millisecond or two, and one
+    test asks for it 17,000 times. It is built again when what it is generated from changes (``at_the_cut`` replaces retirement rows)."""
     specs = _adapter(noun).PARAM_SPECS
     key = noun, id(specs), tuple(row.stage for row in RETIREMENTS.values())
     if key not in _PARSERS:
