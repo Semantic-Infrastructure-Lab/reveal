@@ -32,7 +32,7 @@ Usage:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from functools import cached_property
 from typing import Callable, Dict, Iterator, List, Optional, TYPE_CHECKING, cast
 
@@ -137,18 +137,13 @@ def _create_element_from_item(
         category=category,
     )
 
-    # Copy additional properties from item (skip computed properties)
-    skip_props = {"name", "line", "line_end", "line_count", "depth"}
-    for prop_key, prop_value in item.items():
-        if prop_key in skip_props:
-            continue
-        # Only set if it's a data attribute, not a property
-        if hasattr(el, prop_key):
-            try:
-                setattr(el, prop_key, prop_value)
-            except AttributeError:
-                # Skip computed properties that can't be set
-                pass
+    # Copy the item's values for the fields the element declares. An item may have a key named as something the element
+    # computes (XML's nested ``children``), which is no value for it (BACK-3536).
+    given = cast(Dict[str, object], item)
+    for declared in fields(element_class):
+        key = declared.name
+        if key in given and not key.startswith("_") and key not in ("name", "line", "line_end"):
+            setattr(el, key, given[key])
 
     return cast(TypedElement, el)
 
