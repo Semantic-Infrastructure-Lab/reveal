@@ -8,6 +8,7 @@ give one file two counts; those rules run under ``reveal check``. The result say
 any rule that declares no scope, and the text footer repeats it.
 """
 import hashlib
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 # The rule registry is imported inside the functions that read it: queries.py takes the
@@ -28,10 +29,17 @@ def ignored_codes() -> List[str]:
     return RuleRegistry.codes_outside_scope(RuleScope.FILE)
 
 
-def issue_count_basis() -> Dict[str, Any]:
-    """What the count counts: the rule, the field, and the rule set with a stable id."""
+def issue_count_basis(path: Path) -> Dict[str, Any]:
+    """What the count counts: the rule, the field, and the rule set with a stable id. The set is what the config of *path*
+    runs; for a directory without its overrides, which hold for some files only (BACK-3259)."""
+    from ...config import FileConfig, RevealConfig, config_for_file
     from ...rules import RuleRegistry, RuleScope
-    codes = RuleRegistry.codes_in_scope(RuleScope.FILE)
+    if path.is_file():
+        in_effect = config_for_file(path)
+    else:
+        config = RevealConfig.get(path)
+        in_effect = FileConfig(config._config, path, config)
+    codes = RuleRegistry.codes_in_scope(RuleScope.FILE, in_effect)
     basis: Dict[str, Any] = {
         'rule': COUNTING_RULE,
         'field': COUNT_FIELD,
@@ -39,17 +47,17 @@ def issue_count_basis() -> Dict[str, Any]:
         'rule_set_id': hashlib.sha256(','.join(codes).encode('utf-8')).hexdigest()[:8],
         'rules': codes,
     }
-    undeclared = RuleRegistry.codes_in_scope(None)
+    undeclared = RuleRegistry.codes_in_scope(None, in_effect)
     if undeclared:
         basis['undeclared'] = undeclared
     return basis
 
 
-def note_issue_count_basis(result: Any) -> None:
-    """Record the counting rule in ``result['meta']['issue_count']`` (not on a failed result)."""
+def note_issue_count_basis(result: Any, path: Path) -> None:
+    """Record the counting rule for *path* in ``result['meta']['issue_count']`` (not on a failed result)."""
     if result.get('error'):
         return
-    result.setdefault('meta', {})['issue_count'] = issue_count_basis()
+    result.setdefault('meta', {})['issue_count'] = issue_count_basis(path)
 
 
 def issue_count_line(result: Any) -> Optional[str]:

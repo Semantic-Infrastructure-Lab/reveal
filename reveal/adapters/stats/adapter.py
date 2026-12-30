@@ -648,7 +648,7 @@ class MetricsAdapter(ResourceAdapter):
         The scan-cap and discovery-loss notes of the cross-file rules are not part of the
         count's evidence any more (BACK-1884): those rules do not run here.
         """
-        note_issue_count_basis(result)
+        note_issue_count_basis(result, self.path)
         for message in self._quality_config.get('deprecations', []):
             note_warning(result, {'type': 'deprecated_config_key', 'message': message})
         # The per-file rows' sort only where those rows are drawn: view=hotspots leaves it unread, and says so.

@@ -15,7 +15,7 @@ from .base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Sever
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
 from .profiles import ProfileSelection, typed
 from .settings import COMMON, SettingProblem, require_declared, setting_problems
-from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_for_file, config_warning, get_config, note_config_warning
+from reveal.config import RULE_CODE, FileConfig, RevealConfig, RuleWords, config_for_file, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
 from reveal.utils.path_utils import TestLayout, failure_of, to_posix
 from reveal.utils.plugin_trust import project_plugin_dir, project_plugins_trusted, untrusted_warning
@@ -680,12 +680,13 @@ class RuleRegistry:
         return codes
 
     @classmethod
-    def codes_in_scope(cls, scope: Optional[RuleScope]) -> List[str]:
-        """Codes of the enabled rules that declare *scope*, sorted; None asks for the rules
-        that declare no scope (BACK-1884)."""
+    def codes_in_scope(cls, scope: Optional[RuleScope], in_effect: Optional[FileConfig] = None) -> List[str]:
+        """Codes of the rules that declare *scope* and run by default, or by the config *in_effect*, sorted; None asks for
+        the rules that declare no scope (BACK-1884)."""
         if not cls._discovered:
             cls.discover()
-        return sorted(r.code for r in cls._rules if r.enabled and r.scope == scope)
+        return sorted(r.code for r in cls._rules if r.scope == scope
+                      and (r.enabled if in_effect is None else cls.runs_by_config(r, in_effect)))
 
     @classmethod
     def codes_outside_scope(cls, scope: RuleScope) -> List[str]:

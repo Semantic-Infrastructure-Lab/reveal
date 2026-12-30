@@ -641,7 +641,10 @@ serves `reveal metrics` and `--view hotspots`, so both use the same file count a
 
 The result says so. `meta.issue_count` holds the counting rule (`file-local rules only`), the
 field, the rule count, a stable `rule_set_id` (the first 8 hex digits of a SHA-256 over the
-sorted codes) and the codes; `undeclared` lists any plugin rule that declares no scope (it is
+sorted codes) and the codes. They are the file-local rules the config of the path runs: one that `rules.disable` or a
+`rules.select` leaves out is not listed, and one off by default is once the config turns it on, so two counts with the
+same id compare. For a directory, an override or a nested config that changes the rules of some files is not shown there.
+`undeclared` lists any plugin rule that declares no scope (it is
 not counted; set `scope = RuleScope.FILE` on it, see the
 [rule authoring guide](../development/RULE_AUTHORING_GUIDE.md)). Text output ends with
 `Issue count (local_check_issues): file-local rules only -- N rules, set <id>; ...`.
