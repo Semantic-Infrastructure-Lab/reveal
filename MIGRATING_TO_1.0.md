@@ -483,11 +483,20 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `*` is the one wildcard and covers the whole value: `name=an*` found Hanna on every noun but `ast`; write `name=*an*`. On
   `ast`, `?` and `[...]` are ordinary characters: use `~=` with a regular expression.
 - Text is compared as text: `zip=123` does not find `"00123"`, and `answer=yes` finds the text `yes`.
-- `>`, `<`, `>=` and `<=` take a number or a date; another bound (`name>m`) exits 2. Dates compare by period:
+- `>`, `<`, `>=` and `<=` take a number or a date; another bound (`name>m`, `complexity>nan`) exits 2. Dates compare by period:
   `created>2026-02` starts in March.
+- A range between two numbers lists no text that is no number: `json --where v=1.0..2.0` listed the text `1.10.2`.
+- git `date` and `timestamp` refuse a value of another kind under `=` and `!=` too: `date=abc`, `date!=abc`, `timestamp=abc` and
+  `date=2026-02-31` answered, exit 0; they exit 2.
+- `json --where FIELD` alone lists the rows that have the field, as on the other nouns; it exited 2.
+- `markdown --format json` repeats a value as you typed it: `filters[].value` and `query.FIELD.value` are `"yes"` and `"5"`, not
+  `true` and `5`.
 - `ast --where 'return_type=str | None'` is that one type; `str|None`, without spaces, is two alternatives. A true/false field
   (`has_annotations`) takes `true`, `yes`, `1`, `false`, `no`, `0` and `null`; another value exits 2.
 - `git --where hash=ID` takes 4 to 40 hexadecimal characters; another value (`hash=abc`, `hash=HEAD`) exits 2.
+  `hash~=` searches all 40 characters of the id, not the 7 the list shows: tie a pattern to the start with `^`.
+- `ast --kind trait` lists PHP's traits, and an interface only in Rust and Scala, which call it a trait; it listed every
+  language's interfaces. Use `--kind interface` for those.
 - `--sort` on a field that holds numbers and text warns `sort_mixed`, not `sort_failed`: the rows are sorted.
 
 ## Python API

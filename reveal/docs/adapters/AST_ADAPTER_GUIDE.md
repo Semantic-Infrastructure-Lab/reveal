@@ -183,11 +183,11 @@ Find code elements by name using wildcards or regex:
 # Wildcard matching: the whole name, * is any run of characters
 reveal ast ./src --where 'name=test_*'           # Starts with test_
 reveal ast ./src --where 'name=*helper*'         # Contains "helper"
-reveal ast ./src --where 'name=get_?'            # get_ + one char
 
 # Regex matching (NEW: ~= operator)
 reveal ast ./src --where 'name~=^test_'          # Regex: starts with test_
 reveal ast ./src --where 'name~=.*Manager$'      # Regex: ends with Manager
+reveal ast ./src --where 'name~=^get_.$'         # Regex: get_ + one character
 ```
 
 ### 5. **Type Filtering**

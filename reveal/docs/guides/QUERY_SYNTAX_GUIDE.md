@@ -502,7 +502,7 @@ with a space on each side belongs to the type too: `return_type=str | None` list
 ### Numeric Comparisons (`>`, `<`, `>=`, `<=`)
 
 **Number comparison**:
-- Type coercion attempts numeric conversion
+- The bound is read as a number, and so is a text value that is one (`"60"` meets `lines>50`)
 - `lines>50` matches 51, 100, 200
 
 **No text order**: `>`, `<`, `>=`, `<=` compare numbers and dates. A field value that is neither matches nothing, and a

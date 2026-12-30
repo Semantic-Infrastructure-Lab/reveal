@@ -297,19 +297,21 @@ reveal ast ./src --where 'complexity>10' --where 'lines>50'
 - `complexity<N` - Low complexity (simple functions)
 - `lines>N` - Function line count
 - `lines<N` - Short functions
-- `type=X` - Element type (function, class, method, async_function)
-- `depth>N` - Nesting depth (complexity indicator)
-- `depth<N` - Shallow nesting
+- `kind=X` (or `--kind X`) - Element kind: function, method, class, struct, enum, ...; an async function is a `function`
+- `nesting_depth>N` - Nesting depth (complexity indicator)
+- `nesting_depth<N` - Shallow nesting
 - `decorator=X` - Has a decorator, annotation or attribute named X: `property`, `Override`, C# `HttpGet` (`[HttpGet("{id}"), Authorize]`), PHP `Route` (`#[Route("/x")]`), Rust `derive` (`#[derive(Debug)]`); `System.Obsolete` or `Obsolete` for a qualified name; `*Debug*` globs the source text; `decorator!=X` excludes
 - `param_type=X` - Filter by parameter annotation (glob supported: `List*`)
 - `return_type=X` - Filter by return annotation (glob supported: `Optional*`)
-- `has_annotations=true/false` - `false` = fully unannotated; `true` = fully annotated
+- `has_annotations=true/false` - `false` = fully unannotated; `true` = at least one annotation
 - `callers>N` - Inbound caller count above N (combine with `complexity>10` for prime refactor targets)
-- `reveal_type=VAR` - Show type evidence for a variable without editing source
-- `show=dict-heatmap` - Rank untyped dicts (params, loop vars, locals) by keys read; suggests TypedDict names
-- `show=dict-schemas` - Cluster those into shapes shared across files; flags existing TypedDicts readers bypass or that have drifted
 
-`reveal_type=`, `show=dict-heatmap` and `show=dict-schemas` are **Python only**. On a mixed tree they analyze the `.py` files and add a `W-CAP-1` warning naming what was skipped (`analyzes Python only; 12 file(s) in other languages were not analyzed: …`, also in JSON `meta.warnings`). `reveal 'help://languages/<lang>'` lists the Python-only features a language lacks.
+**Options beside the filters:**
+- `--reveal-type VAR` - Show type evidence for a variable without editing source
+- `--view dict-heatmap` - Rank untyped dicts (params, loop vars, locals) by keys read; suggests TypedDict names
+- `--view dict-schemas` - Cluster those into shapes shared across files; flags existing TypedDicts readers bypass or that have drifted
+
+`--reveal-type`, `--view dict-heatmap` and `--view dict-schemas` are **Python only**. On a mixed tree they analyze the `.py` files and add a `W-CAP-1` warning naming what was skipped (`analyzes Python only; 12 file(s) in other languages were not analyzed: …`, also in JSON `meta.warnings`). `reveal 'help://languages/<lang>'` lists the Python-only features a language lacks.
 
 **Filter combinations:**
 ```bash
@@ -319,8 +321,8 @@ reveal ast ./src --where 'complexity>10' --where 'lines>50'
 # Short AND simple (good examples)
 reveal ast ./src --where 'complexity<3' --where 'lines<20'
 
-# All async functions
-reveal ast ./src --kind async_function
+# All async functions: no kind of their own, so search the text (each hit names its function)
+reveal ./src --grep 'async def'
 
 # All properties
 reveal ast ./src --where decorator=property
