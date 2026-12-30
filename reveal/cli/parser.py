@@ -17,6 +17,7 @@ from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_sw
 from ..utils.env_settings import env_text
 from ..utils.query_binding import is_legacy_flag_action
 from ..utils.query_parser import line_range
+from ..utils.severity import CHECK_GATES
 from .routing.declared import (JsonUsageParser, invalid_path_read, invalid_uri_request, path_read_flag_message,
                                uri_flag_message)
 from ..rules.base import category_legend
@@ -240,10 +241,10 @@ def _add_global_options(target, *, main_modes: bool = True, compact: bool = Fals
                              'human-readable report and a machine-readable artifact. '
                              'scheme://resource URIs, `reveal check` and declared adapter commands only; '
                              'also written when --format is json. A write that fails exits 3.')
-    target.add_argument('--fail-on', choices=['none', 'findings', 'low', 'medium', 'high'], default=None,
+    target.add_argument('--fail-on', choices=CHECK_GATES, default=None, metavar='{none,findings}',
                         help=('Findings gate (default: none); unsupported values exit 2.' if compact else
-                              'Findings gate: Check defaults to high (low/medium/high); other qualified commands use findings. none suppresses findings only; '
-                              'required analysis/output failures remain errors. Unsupported operations reject it.'))
+                              'Findings gate of a URI that has one (reveal sqlite://DB --view health --fail-on none); a path has none '
+                              'and exits 2: gate code with reveal check PATH --fail-on LEVEL.'))
     target.add_argument('--copy', '-c', action='store_true',
                         help='Copy output to clipboard' if compact else 'Copy output to clipboard (also prints normally)')
     target.add_argument('--verbose', '-v', action='store_true',

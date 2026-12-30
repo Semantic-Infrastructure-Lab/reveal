@@ -14,9 +14,10 @@ from pathlib import Path
 from argparse import Namespace
 from typing import NoReturn
 from ..argparsing import AppendListAction
-from ..routing.declared import CommandUsageParser, hide_retired_flags
+from ..routing.declared import CommandUsageParser, describe_fail_on, hide_retired_flags
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                             rule_selection, severity_level)
+from ...utils.severity import CHECK_GATES
 from ...utils.uri import lower_scheme
 from ...rules.base import category_legend
 from ..invocation import retirement_note
@@ -59,9 +60,9 @@ def create_check_parser() -> argparse.ArgumentParser:
     )
     add_arguments(parser)
     hide_retired_flags(parser, 'check', ())  # its help lists current spellings only, as a declared noun's (BACK-2961)
-    parser._option_string_actions['--fail-on'].help = (
+    describe_fail_on(parser, CHECK_GATES, (
         'Exit 1 at or above this severity (default: high); none disables findings only. '
-        'findings gates on displayed findings before pagination. Incomplete analysis/output exits 3.')
+        'findings gates on displayed findings before pagination. Incomplete analysis/output exits 3.'))
     return parser
 
 

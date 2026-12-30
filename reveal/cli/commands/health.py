@@ -6,8 +6,8 @@ from argparse import Namespace
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional
-from ..routing.declared import CommandUsageParser, hide_retired_flags, refuse_request
-from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
+from ..routing.declared import CommandUsageParser, describe_fail_on, hide_retired_flags, refuse_request
+from ...utils.results import (FINDINGS_GATES, AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
                               requested_fail_on)
 from ..routing.ledger import complete, mark
 from ..routing.subcommand import emit_subcommand_result
@@ -72,6 +72,8 @@ def create_health_parser() -> argparse.ArgumentParser:
         help='Also check the targets .reveal.yaml lists under health.targets'
     )
     hide_retired_flags(parser, 'health', ())  # as check's (BACK-3503)
+    describe_fail_on(parser, FINDINGS_GATES, 'Exit 1 when a target has a finding (findings, the default); none reports it and does '
+                                             'not fail. A target that could not be checked exits 3 with either.')
     return parser
 
 

@@ -608,7 +608,7 @@ def create_declared_parser(name: str, *, uri_request: bool = False) -> '_Declare
     parser.noun = name
     shared = parser.add_argument_group('Shared options')
     _add_global_options(shared, main_modes=False, compact=True)
-    _describe_fail_on(parser, tuple(getattr(adapter, 'FINDINGS_POLICIES', ('none',))))
+    describe_fail_on(parser, tuple(getattr(adapter, 'FINDINGS_POLICIES', ('none',))))
     # The global --all reaches every declared noun's subcommand as it reaches its URI form (BACK-2654): it binds
     # what the noun's --all declaration gives the selected answer; an answer with no cap is already every row, so
     # --all there answers as without it, with no note (COMMAND_MODEL "Applicability", BACK-2656).
@@ -650,8 +650,8 @@ def _has_findings_gate(args, command: str | None) -> bool:
     return command is None and bool(peek(args, 'check', False)) and bool(path) and '://' not in path
 
 
-def _describe_fail_on(parser: argparse.ArgumentParser, policies: tuple) -> None:
-    """Show only this noun's --fail-on values (BACK-2486).
+def describe_fail_on(parser: argparse.ArgumentParser, policies: tuple, help_text: Optional[str] = None) -> None:
+    """Show only this command's --fail-on values (BACK-2486), and *help_text* for them when given.
 
     The flag comes from the shared global-options parent, which lists every policy.
     Only the displayed values narrow: rejection stays in validate_execution_policy so
@@ -663,6 +663,8 @@ def _describe_fail_on(parser: argparse.ArgumentParser, policies: tuple) -> None:
     if 'findings' not in policies:
         action.help = ('This command has no findings gate, so only none is accepted; '
                        '--fail-on findings exits 2. Required analysis/output failures remain errors.')
+    if help_text:
+        action.help = help_text
 
 
 def _batch_has_no_gate(args, command: str | None) -> bool:
