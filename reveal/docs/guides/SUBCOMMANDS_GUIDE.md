@@ -785,6 +785,8 @@ git diff --name-only | reveal check --stdin  # check only changed files
 
 Exit code 1 is set consistently across all invocation forms: single file, directory, and `check --stdin` piped file lists.
 
+A line of `check --stdin` that is a URI or a command is refused and the rest are checked: exit 2, or 3 when a file could not be checked in full, and `--exit-zero` does not change the 2. With `--format json` the one document says so itself: each refused line is an `invalid_request` in `meta.errors`, and a file that did not parse gives the `parse_recovered` (or `analysis_failed`) and `analysis_incomplete` warnings that `reveal check DIR` gives. When no file was checked and a line was refused, the document has a top-level `error`.
+
 A requested `--output json=PATH` that cannot be written (the path is a directory, the parent is missing or read-only) exits 3 in all three forms: the report on stdout is still printed in full, and `Error: Requested JSON artifact failed: ...` is printed once on stderr. This outranks issues found (1) and the legacy `--exit-zero`. With `--format json` the artifact would equal the printed document, so `--output json=PATH` is not written and cannot fail. (Before this, `check` printed a `Warning:` and kept the scan's exit code, so a gate could read 0 for a run whose artifact was never written.) `printf 'a.py\nb.py\n' | reveal check --stdin --output json=PATH` writes PATH once, for the whole run, as one `check` document with a `files[]` entry per input; it used to be rewritten per file, so it held only the last one.
 
 ### See Also

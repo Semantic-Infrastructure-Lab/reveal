@@ -15,7 +15,8 @@ pytestmark = [pytest.mark.cli, pytest.mark.expects_refusal]
 REFUSED = ['ssl://x.com', 'check a.py', 'git://a.py@HEAD --limit 5']
 
 
-FILES = {'a.py': 'try:\n    pass\nexcept:\n    pass\n', 'clean.py': 'x = 1\n', 'broken.py': 'def f(:\n  x = = 1\n', 'bad.json': '{"a": \n'}
+FILES = {'a.py': 'try:\n    pass\nexcept:\n    pass\n', 'clean.py': 'x = 1\n', 'broken.py': 'def f(:\n  x = = 1\n', 'bad.json': '{"a": \n',
+         'bad.ipynb': '{"a": \n'}
 
 
 def _write(root, *names):
@@ -94,8 +95,8 @@ def _losses(document):
                   for warning in document['meta']['warnings'])
 
 
-@pytest.mark.parametrize('names', [['clean.py'], ['clean.py', 'broken.py'], ['clean.py', 'bad.json'], ['clean.py', 'broken.py', 'bad.json']],
-                         ids=len)
+@pytest.mark.parametrize('names', [['clean.py'], ['clean.py', 'broken.py'], ['clean.py', 'bad.json'], ['clean.py', 'bad.ipynb'],
+                                   ['clean.py', 'broken.py', 'bad.json', 'bad.ipynb']], ids=' '.join)
 def test_a_list_says_what_was_lost_as_the_directory_does(tmp_path, names):
     _write(tmp_path, *names)
     whole = _run_reveal_in(tmp_path, 'check', '.', '--format', 'json')
@@ -103,4 +104,5 @@ def test_a_list_says_what_was_lost_as_the_directory_does(tmp_path, names):
     assert listed.returncode == whole.returncode == (0 if len(names) == 1 else 3)
     assert _losses(_document(listed)) == _losses(_document(whole))
     kinds = {kind for kind, *_ in _losses(_document(listed))}
-    assert ('analysis_incomplete' in kinds) is (len(names) > 1) and ('parse_recovered' in kinds) is ('broken.py' in names)
+    assert ('analysis_incomplete' in kinds) is (len(names) > 1) and ('parse_recovered' in kinds) is bool({'broken.py', 'bad.json'} & {*names})
+    assert ('analysis_failed' in kinds) is ('bad.ipynb' in names)

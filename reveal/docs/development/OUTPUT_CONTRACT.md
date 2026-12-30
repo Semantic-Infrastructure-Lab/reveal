@@ -840,7 +840,7 @@ printed answer and the other files intact. Closing stdout early alone keeps exit
 `reveal check` writes text, grep and JSON files from one analysis: a typed
 `--limit` caps the files with issues in each, `--max-items` the findings of text and JSON. `check --stdin` keeps its per-file stdout stream; its JSON file is
 one document (`files[]`, `summary`), its text and grep files hold the stream in input order, and
-it takes file paths only (a URI line exits `2`).
+it takes file paths only (a URI line exits `2`). Its document holds each refused line in `meta.errors` (`invalid_request`).
 
 ### For adapter authors
 
