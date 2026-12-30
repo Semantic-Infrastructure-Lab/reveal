@@ -13,7 +13,9 @@ import pytest
 from conftest import _run_reveal_in
 from test_ast_kind_words_back3521 import ask, samples, singular  # noqa: F401 -- samples is the fixture
 
+from reveal import registry
 from reveal.adapters.ast.filtering import kinds
+from reveal.base import FileAnalyzer
 from reveal.registry import display_name_for_extension, get_all_analyzers
 
 pytestmark = pytest.mark.cli
@@ -177,6 +179,42 @@ def test_a_word_that_is_both_answers_as_the_kind_and_its_files_are_named_by_ext(
     assert (listed.returncode, listed.stdout.split()[-1]) == (0, f'x{ext}')
     empty = _run_reveal_in(tmp_path, '.', '--type', word)
     assert empty.returncode == 0 and f"No scanned element has type '{word}'" in empty.stdout
+
+
+@pytest.mark.parametrize('word,held_by', [('trait', 'a.rs'), ('traits', 'a.scala'), ('Trait', 'a.php'), ('interface', 'a.rs'), ('query', 'a.graphql'),
+                                          ('queries', 'a.graphql'), ('child', 'a.xml'), ('children', 'a.xml'), ('PROPERTIES', 'a.cs')])
+def test_a_kind_word_lists_what_ast_lists_for_it(samples, word, held_by):  # noqa: F811
+    """A Rust trait is an interface and a trait, ``children`` is no regular plural: the words are the ast noun's, whichever
+    way they are asked. A directory query reads no XML, so its ``child`` is on the file alone."""
+    for target in ('.', held_by):
+        ours, noun = (json.loads(_run_reveal_in(samples, *words, '--all', '--format', 'json').stdout)
+                      for words in ((target, '--type', word), ('ast', target, '--kind', word)))
+        assert ours == noun, target
+    assert ours['results']
+
+
+@pytest.mark.parametrize('word,names', [('dataClasses', ['A']), ('dataClass', ['A']), ('Widget', ['B']), ('widgets', ['B'])])
+def test_a_plugins_kind_is_a_kind_before_it_is_a_language(tmp_path, monkeypatch, word, names):
+    """A plugin's category may have a capital letter, and ``ast --kind dataClass`` finds it as it is typed. ``--type`` lowered
+    the word before it asked whether it is a kind, so beside an extension of that name it listed the files."""
+    class WidgetAnalyzer(FileAnalyzer):
+        KINDS = ('dataClasses', 'widgets')
+
+        def get_structure(self, **_):
+            return {'dataClasses': [{'name': 'A', 'line': 1, 'line_end': 1}], 'widgets': [{'name': 'B', 'line': 1, 'line_end': 1}]}
+
+    for ext in ('.dataclass', '.dataclasses', '.widget', '.widgets'):
+        monkeypatch.setitem(registry._ANALYZER_REGISTRY, ext, WidgetAnalyzer)
+    registry._drop_extension_caches()
+    try:
+        (tmp_path / 'a.widget').write_text('x\n', encoding='utf-8')
+        assert _rows(tmp_path, 'ast', '.', '--kind', word) == [('a.widget', name) for name in names]
+        assert _rows(tmp_path, '.', '--type', word) == [('a.widget', name) for name in names]
+        listed = _run_reveal_in(tmp_path, '.', '--files', '--type', 'dataclass')  # in small letters it names no category
+        assert (listed.returncode, listed.stdout.split()[-1]) == (0, 'a.widget')
+    finally:
+        monkeypatch.undo()
+        registry._drop_extension_caches()
 
 
 @pytest.mark.parametrize('word', ['python', 'py', 'ini', 'cmd'])
