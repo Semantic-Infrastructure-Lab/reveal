@@ -66,7 +66,7 @@ def test_unsupported_view_rejects_json_destination_even_with_json_stdout(project
     destination = tmp_path / 'mirror.json'
     result = _run_reveal_direct(target, '--format', 'json', '--output', f'json={destination}')
     assert result.returncode == 2, result.stderr
-    assert result.stdout == ''
+    assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'invalid_request'  # stdout was empty (BACK-3193)
     assert 'not supported' in result.stderr
     assert not destination.exists()
 
