@@ -1352,7 +1352,7 @@ def handle_profile_rules(directory: Path, args: 'Namespace') -> None:
     """
     named, directory = directory, directory.resolve()
     collection = _collect_requested(directory, as_spelled(directory, named), args)
-    mark(args, 'exit_zero')  # it always exits 0
+    mark(args, 'exit_zero', 'format')  # it always exits 0, in text: another format was refused, or noted, before
     files_to_check = collection.files
     disclosures = _collection_disclosures(collection, directory)
     for message in disclosures:

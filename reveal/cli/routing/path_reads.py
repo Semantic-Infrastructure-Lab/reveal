@@ -85,7 +85,7 @@ class Reader:
     def instead(self, target: PathTarget, word: str) -> str:
         if not isinstance(self.readers, str):
             return self.readers(target, word)
-        return self.readers.removeprefix('nothing: ') if self.readers.startswith('nothing: ') else f'it reads {self.readers}'
+        return self.readers.removeprefix('nothing: ') if self.readers.startswith('nothing: ') else f'it is read by {self.readers}'
 
 
 def _view(*views: str) -> Callable[[PathTarget, Any], bool]:
@@ -112,12 +112,14 @@ def _slices(target: PathTarget, args: Any) -> bool:
 def _slice_instead(target: PathTarget, word: str) -> str:
     if target.is_dir:
         return 'slice a file with it; cap a listing with --max-entries N (or --depth N)'
-    return 'it reads the file view (not of an HTML file), an element and --grep'
+    return 'it is read by the file view (not of an HTML file), an element and --grep'
 
 
 def _limit_instead(target: PathTarget, word: str) -> str:
     if target.view == 'grep':
         return '--max-items N caps the hits, --all shows every one'
+    if target.view in MODES or target.view in REPORTS:
+        return f'this answer has no rows to cap; reveal ast {word} --limit N caps element rows'
     if target.is_dir:
         return f'cap it with --max-entries N (or --depth N); reveal ast {word} --limit N caps element rows'
     return f'slice the file with --head N, --tail N or :N-M; reveal ast {word} --limit N caps element rows'
@@ -206,7 +208,7 @@ PATH_READERS: Dict[str, Reader] = {
                                 or (t.viewed and bool(getattr(a, 'transitive', False))),
                                 'a directory, and an element view that follows calls (--transitive)'),
     'ext': Reader(lambda t, a: t.is_dir and t.view in ('tree', 'files', 'grep', 'ast'),
-                  'a directory tree, --files, --grep or a --name/--type query'),
+                  'the tree, --files, --grep and a --name/--type query of a directory'),
     'fast': Reader(_view('tree'), 'the directory tree'),
     'dir_limit': Reader(_view('tree'), 'the directory tree'),
     'max_entries': Reader(_view('tree', 'files'), 'the directory tree and --files'),
