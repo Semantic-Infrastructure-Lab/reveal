@@ -5,7 +5,7 @@ categories has ``skip_categories``. The names a config may use, the judgment of 
 (``BaseRule.get_threshold``) and its help card all come from that one declaration.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, NamedTuple, Optional, Sequence, Tuple, Type
 
 from ..utils.did_you_mean import did_you_mean
@@ -22,12 +22,12 @@ CONTENT_CATEGORIES = ('code', 'config', 'data', 'doc')
 @dataclass(frozen=True)
 class RuleSetting:
     """One setting: its *kind* ('integer', 'switch', 'word' or 'list'), the *default* the rule uses when no config sets it,
-    the lowest integer it takes, and the *words* it is one of (a list: each item is). *was* is its name before 1.0."""
+    the lowest integer it takes, and the *words* it is one of (a list: each item is)."""
     kind: str
     default: Any = None
     minimum: Optional[int] = None
     words: Tuple[str, ...] = ()
-    was: str = ''
+    _was: str = field(default='', repr=False, kw_only=True)  # a built-in rule's name for it before 1.0
 
     def __post_init__(self) -> None:
         if self.kind not in _PROBLEMS:
@@ -97,7 +97,7 @@ def setting_problems(named: 'RuleWords', rule_classes: Sequence[Type['BaseRule']
     value one for each that has it (a user's rule may share a built-in's code)."""
     declared = [{**settings_of(rule_class), **COMMON} for rule_class in rule_classes]
     known = sorted({name for settings in declared for name in settings})
-    renamed = {setting.was: name for settings in declared for name, setting in settings.items() if setting.was}
+    renamed = {setting._was: name for settings in declared for name, setting in settings.items() if setting._was}
     for name, value in (named.settings or {}).items():
         where = f"config {named.source}: {named.key}.{name}: "
         if name in renamed:

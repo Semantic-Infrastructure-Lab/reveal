@@ -25,7 +25,7 @@ class C905(BaseRule):
 
     # Depth threshold (standard recommendation)
     MAX_DEPTH = 4
-    settings = {'max_depth': RuleSetting('integer', MAX_DEPTH, minimum=0, was='MAX_DEPTH')}
+    settings = {'max_depth': RuleSetting('integer', MAX_DEPTH, minimum=0, _was='MAX_DEPTH')}
 
     def check(self,
              file_path: str,

@@ -23,7 +23,7 @@ class R913(BaseRule, ASTParsingMixin):
 
     # Threshold for "too many"
     MAX_ARGS = 5
-    settings = {'max_args': RuleSetting('integer', MAX_ARGS, minimum=0, was='MAX_ARGS')}
+    settings = {'max_args': RuleSetting('integer', MAX_ARGS, minimum=0, _was='MAX_ARGS')}
 
     @staticmethod
     def _get_def_line(content: str, node) -> str:
