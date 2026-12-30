@@ -76,7 +76,7 @@ def test_a_rule_that_crashes_is_no_clean_answer(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('given,option', [({'select': ['ZZZ']}, '--select=ZZZ'), ({'ignore': ['ZZZ']}, '--ignore=ZZZ'), ({'select': ['B', 'S999']}, '--select=B,S999'),
-                                          ({'select': []}, '--select='), ({'select': ['']}, '--select='), ({'select': ['b001']}, '--select=b001')], ids=str)
+                                          ({'select': []}, '--select='), ({'select': ['']}, '--select='), ({'ignore': ''}, '--ignore='), ({'select': ['b001']}, '--select=b001')], ids=str)
 def test_a_rule_selection_that_names_no_rule_is_an_invalid_request(tmp_path, monkeypatch, given, option):
     folder = _tree(tmp_path, 'high.py')
     refused = _run_reveal_in(folder, 'check', 'high.py', option)
