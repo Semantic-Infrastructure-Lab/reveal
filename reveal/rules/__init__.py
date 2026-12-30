@@ -604,7 +604,7 @@ class RuleRegistry:
     @classmethod
     def _candidate_rules(cls, select: Optional[List[str]], ignore: Optional[List[str]],
                          file_config: Any) -> List[Type[BaseRule]]:
-        """The rules one file's check goes through, their settings judged. Without a typed select the configured
+        """The rules one file's check goes through, the settings of those that run judged. Without a typed select the configured
         selection counts, the config's own or a profile's in its place. It may turn on a rule that is off by default;
         ``runs_by_config`` then judges each."""
         if not typed(select):
@@ -617,8 +617,8 @@ class RuleRegistry:
             cls.require_usable_settings(file_config.settings, codes)
             return candidates
         rules = file_config._config.get('rules', {})
-        off = {r.code for r in candidates if cls._turned_off(r, rules)}
-        cls.require_usable_settings(file_config.settings, codes, reads=lambda code, _name: code not in off)
+        cls.require_usable_settings(file_config.settings, codes, reads=lambda code, _name: any(
+            r.code == code and cls.runs_by_config(r, file_config, select) for r in candidates))
         named = select or _named(rules, 'select')
         return [r for r in candidates if r.enabled or r.code in named or _own_enabled(rules, r)]
 
@@ -952,9 +952,10 @@ def _named(rules: Dict[str, Any], key: str) -> List[str]:
 
 
 def _own_enabled(rules: Dict[str, Any], rule_class: Type[BaseRule]) -> Optional[bool]:
-    """``rules.<CODE>.enabled`` in a merged config; None when it is not set."""
-    enabled: Optional[bool] = rules.get(rule_class.code, {}).get('enabled')
-    return enabled
+    """``rules.<CODE>.enabled`` in a merged config; None when it is not set. A value that is neither true nor false counts
+    as true: whether the rule runs hangs on it, so ``require_usable_settings`` fails the request."""
+    block = rules.get(rule_class.code, {})
+    return block['enabled'] is not False if 'enabled' in block else None
 
 
 def known_patterns(words: Sequence[str], names_one: bool = False) -> List[str]:

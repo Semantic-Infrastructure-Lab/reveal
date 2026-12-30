@@ -243,7 +243,8 @@ These rules have settings of their own:
 
 `reveal help://rules/CODE` shows a rule's settings, those of a rule of your own included. Numbers are whole and not
 negative. A value of the wrong type or out of range exits 2 naming the file and the key, on any answer that runs the
-rule: `check` and `metrics` do not fail on the settings of a rule the config turns off. A rule set to anything but
+rule: `check` and `metrics` do not fail on the settings of a rule they do not run, because the config turns it off, a
+`rules.select` or a profile leaves it out, or it is off by default. A rule set to anything but
 its settings (`E501: false`: use `disable`) exits 2 on any answer that runs rules. A name the rule does not have is
 ignored with one warning. `check --select` replaces the configured selection, `disable` and `enabled` included, and reads
 the settings of the selected rules only: `--select C905` runs C905 where the config disables it or sets its `enabled` to
