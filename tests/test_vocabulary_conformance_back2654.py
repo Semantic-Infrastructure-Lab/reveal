@@ -524,6 +524,19 @@ def _keyword(noun, spec):
     return next((flag for flag in flags if flag.startswith('--')), f'--{spec.name}')[2:].replace('-', '_')
 
 
+_PARSERS = {}
+
+
+def _parser(noun):
+    """The noun's declared parser, for reading its options only: building one takes 2 ms, and one test asks for it
+    17,000 times. It is built again when what it is generated from changes (``at_the_cut`` replaces retirement rows)."""
+    specs = _adapter(noun).PARAM_SPECS
+    key = noun, id(specs), tuple(row.stage for row in RETIREMENTS.values())
+    if key not in _PARSERS:
+        _PARSERS[key] = specs, create_declared_parser(noun)  # the specs are kept, so that their id stays theirs
+    return _PARSERS[key][1]
+
+
 def _flags(noun, controls):
     """*controls* ({control name or legacy-free spelling: value}) as the noun's flags, rendered by ``typed_words``: a
     value of ``true`` on a flag that takes none is the bare flag. One call per occurrence, so a repeat is two calls."""
@@ -532,7 +545,7 @@ def _flags(noun, controls):
         return []
     if noun not in COMMANDS:
         raise NoFlag(f'{noun} has no declared parser: no flag spells {sorted(controls)}')
-    parser, adapter = create_declared_parser(noun), _adapter(noun)
+    parser, adapter = _parser(noun), _adapter(noun)
     options = typed_options(parser, adapter)
     words = []
     for name, value in controls.items():
@@ -627,7 +640,7 @@ def _binding_values(noun, spec):
               SHARED_CONTROLS.get(spec.name), *_candidate_values(spec))
     found = [value for value in dict.fromkeys(v for v in values if v is not None) if _validated(spec, value)[0] == 'binds']
     flags = [flag for flag in (spec.cli.flags if spec.cli else ()) if flag.startswith('--')]
-    if noun in COMMANDS and flags and create_declared_parser(noun)._option_string_actions[flags[0]].nargs == 0:
+    if noun in COMMANDS and flags and _parser(noun)._option_string_actions[flags[0]].nargs == 0:
         return [value for value in found if value in ('true', True)][:1]  # a switch with no value is only given
     return found
 
@@ -873,7 +886,7 @@ def _subcommand_options(noun):
     """Every option string the noun's subcommand takes, or None for a noun with no subcommand (codex)."""
     if _sub(noun) is None:
         return None
-    return {option for action in create_declared_parser(noun)._actions for option in action.option_strings}
+    return {option for action in _parser(noun)._actions for option in action.option_strings}
 
 
 def _after_uri(noun, option):
@@ -1178,7 +1191,7 @@ def _in_base(noun, spec):
 
 
 def _takes_no_value(noun, flag):
-    return create_declared_parser(noun)._option_string_actions[flag].nargs == 0
+    return _parser(noun)._option_string_actions[flag].nargs == 0
 
 
 def _scalar_flags(noun):
@@ -1319,7 +1332,7 @@ def _uri_of(argv):
     if '://' in argv[0]:
         return argv[0]
     noun, path, *flags = argv
-    actions = create_declared_parser(noun)._option_string_actions
+    actions = _parser(noun)._option_string_actions
     pairs, index = [], 0
     while index < len(flags):
         option = flags[index]
@@ -1942,7 +1955,7 @@ def legacy_bare_field_filters(noun):
 # --- rule 10: one mechanism per kind of spelling ----------------------------------------------------------
 
 def probe_spellings_declared(noun):
-    parser = create_declared_parser(noun) if noun in COMMANDS else None
+    parser = _parser(noun) if noun in COMMANDS else None
     cases = []
     for spec in _specs(noun):
         cases.append(Case(f'{spec.name} has no alias_normalize', getattr(spec, 'alias_normalize', None) is None,
@@ -1992,7 +2005,7 @@ def probe_repeatability_declared(noun):
 def _legacy_flag_words(noun, spec, entry, same):
     """The argv that gives legacy *entry*'s raw value *same* by its old flag: the bare flag where it takes no value
     (a switch, or one that implies its value), ``--flag=raw`` where its value is optional, else ``--flag raw``."""
-    action = create_declared_parser(noun)._option_string_actions.get(entry.flag)
+    action = _parser(noun)._option_string_actions.get(entry.flag)
     if action is None:
         return None
     if action.nargs == 0 or getattr(entry, 'flag_value', None) is not None:
@@ -2577,7 +2590,7 @@ def legacy_defaults(noun):
 
 def _value_flag(noun):
     """A declared control's flag that takes one value (given last, it is missing that value)."""
-    for action in create_declared_parser(noun)._actions:
+    for action in _parser(noun)._actions:
         if (action.option_strings and action.nargs is None and action.dest in {s.name for s in _specs(noun)}
                 and not action.choices):
             return action.option_strings[0]
@@ -2727,7 +2740,7 @@ def _flag_options(noun):
     """(option, main-parser action, declared-parser action) for every option of the main parser and of the noun's
     declared parser, one per pair of actions (``-v`` is ``--verbose``), less _NOT_A_REQUEST_FLAG."""
     main = {option: action for action in create_argument_parser('')._actions for option in action.option_strings}
-    own = {option: action for action in create_declared_parser(noun)._actions for option in action.option_strings}
+    own = {option: action for action in _parser(noun)._actions for option in action.option_strings}
     seen = set()
     for option in dict.fromkeys([*main, *own]):
         pair = (id(main.get(option)), id(own.get(option)))
@@ -2832,7 +2845,7 @@ _JOIN_VALUES = {'exclude': ('tests', 'app.py')}
 def _legacy_join_cases(noun):
     """Rule 1 after a URI, for each declared control a value-taking flag of the noun's parser sets."""
     cases = []
-    for action in create_declared_parser(noun)._actions:
+    for action in _parser(noun)._actions:
         option = next((o for o in action.option_strings if o.startswith('--')), None)
         spec = _flag_control(noun, option, action) if option and action.nargs != 0 else None
         if spec is None:
@@ -3161,7 +3174,7 @@ def probe_help_one_spelling(noun):
     """Rule 28: none for a noun with no parser of its own (stats)."""
     if noun not in COMMANDS:
         return []
-    parser, specs = create_declared_parser(noun), _adapter(noun).PARAM_SPECS
+    parser, specs = _parser(noun), _adapter(noun).PARAM_SPECS
     usage, text = parser.format_usage(), parser.format_help()
     cases = []
     removed = {flag for spec in specs if spec.cli and spec.removed for flag in spec.cli.flags}  # refused on every answer (BACK-3503)
@@ -3891,7 +3904,7 @@ def probe_every_control_has_a_flag(noun):
     elif _sub(noun) is None:
         flags_of = (lambda spec: [])
     else:
-        flags_of = partial(_flags_setting, parser=create_declared_parser(noun))
+        flags_of = partial(_flags_setting, parser=_parser(noun))
     return [Case(f'{spec.name}: spelled by a flag', bool(flags_of(spec)),
                  f'{noun} declares {spec.name} with no flag that sets it'
                  + ('' if _sub(noun) is not None or noun == ELEMENT else ' (no subcommand: no declared parser at all)'))
