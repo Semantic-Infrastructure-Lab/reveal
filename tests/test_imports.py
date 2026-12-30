@@ -1212,7 +1212,7 @@ class TestClassifyImportIsIntra:
         # No config → count=0 and note explains configuration
         assert result['count'] == 0
         assert 'note' in result
-        assert 'reveal.yaml' in result['note'].lower() or '.reveal.yaml' in result['note']
+        assert 'architecture.layers' in result['note']
 
     def test_violations_detects_layer_violation(self, tmp_path):
         """Layer violation is reported when import crosses a deny boundary."""

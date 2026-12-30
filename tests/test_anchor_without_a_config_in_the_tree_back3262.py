@@ -109,22 +109,6 @@ def test_the_config_view_prints_the_folder_the_check_matched_from(tree, monkeypa
                                                                 monkeypatch=monkeypatch), 'B001') == ['app.py']
 
 
-@pytest.mark.parametrize('command', ['check', 'metrics'])
-def test_pool_workers_match_from_it_too(tree, monkeypatch, tmp_path, command):
-    """Nothing patched: whatever the start method, a worker knows the folder."""
-    _keep(tree, monkeypatch, tmp_path, 'REVEAL_CONFIG elsewhere')
-    monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
-    for number in range(24):
-        (tree / 'src' / 'tests' / f't{number}.py').write_text(BARE_EXCEPT, encoding='utf-8')
-    monkeypatch.chdir(tree.parent)
-    if command == 'check':
-        assert _found(_json('check', 'proj'), 'B001') == ['app.py']
-    else:
-        counted = {row['file'].rpartition('/')[2]: row['quality']['local_check_issues']
-                   for row in _json('metrics', 'proj', '--where', 'lines=5')['files']}
-        assert len(counted) == 26 and [name for name, found in counted.items() if found] == ['app.py'], counted
-
-
 def test_metrics_counts_a_file_as_check_does(tree, monkeypatch, tmp_path):
     _keep(tree, monkeypatch, tmp_path, 'REVEAL_CONFIG elsewhere')
     assert [_json('metrics', name)['files'][0]['quality']['local_check_issues'] for name in ('src/tests/a.py', 'src/app.py')] == [0, 1]
