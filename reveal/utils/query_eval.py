@@ -62,8 +62,13 @@ def _in_text_order(text: str, low: str, high: str, case_sensitive: bool) -> bool
 
 @lru_cache(maxsize=256)
 def _wildcard_pattern(target: str, case_sensitive: bool) -> 're.Pattern[str]':
-    runs = [re.escape(part) for part in re.split(r'\*+', target)]
-    return re.compile('.*'.join(runs), re.DOTALL if case_sensitive else re.DOTALL | re.IGNORECASE)
+    first, *inner = [re.escape(part) for part in re.split(r'\*+', target)]
+    if inner:
+        # Each inner part is taken where it first stands, and never tried again further on (an atomic group): if the rest is
+        # not found after the first place, it is not after a later one, and trying made a near match cost n**stars.
+        *inner, last = inner
+        first += ''.join(f'(?>.*?{part})' for part in inner) + f'.*{last}'
+    return re.compile(first, re.DOTALL if case_sensitive else re.DOTALL | re.IGNORECASE)
 
 
 def matches_wildcard(text: str, pattern: str, case_sensitive: bool) -> bool:
