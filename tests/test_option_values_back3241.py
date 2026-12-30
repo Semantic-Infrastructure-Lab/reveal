@@ -153,3 +153,35 @@ def test_the_python_api_and_mcp_refuse_a_blank_search(tree, monkeypatch, blank):
     with pytest.raises(RequestValidationError, match='--grep needs a value'):
         api.analyze('a.py', grep=blank)
     assert '--grep needs a value' in str(mcp_server.reveal_grep('.', blank))  # it printed the directory tree
+
+
+SORTERS = [name for name in NOUNS if any(action.dest == 'sort' for _, action in options(_parser(name)))]
+OWN_FIELDS = {'claude', 'calls', 'imports'}  # they refuse a field that is not theirs, '-name' and '-' alike
+SORTED = {'json': 'd.json', 'claude': '', 'codex': ''}  # what a noun reads where it is no folder
+
+
+@pytest.mark.parametrize('sort', ['-', '--', '- '])
+@pytest.mark.parametrize('request_words', [
+    *[[noun, *filter(None, [SORTED.get(noun, '.')])] for noun in SORTERS],
+    ['a.py'], ['a.py', '--name', 'f'], ['.'], ['.', '--files'], ['.', '--type', 'function'], ['--stdin']], ids=' '.join)
+def test_a_descending_sort_by_nothing_is_blank(tree, request_words, sort):
+    """``--sort="-$FIELD"`` with FIELD unset answered in source order, exit 0, on every request but a listing."""
+    (tree / 'd.json').write_text('[{"b": 1}, {"b": 2}]\n', encoding='utf-8')
+    run = _run_reveal_in(tree, *request_words, f'--sort={sort}', stdin='a.py\n')
+    assert run.returncode == 2 and 'sort' in run.stderr and not run.stdout, (run.returncode, run.stderr)
+    named = _run_reveal_in(tree, *request_words, '--sort=-name', stdin='a.py\n')
+    assert named.returncode == 0 or request_words[0] in OWN_FIELDS, named.stderr
+
+
+def test_the_nouns_that_sort_are_found():
+    assert {'ast', 'json', 'markdown', 'metrics', 'claude', 'imports', 'calls'} <= set(SORTERS)
+
+
+def test_the_python_api_refuses_a_sort_by_nothing(tree, monkeypatch):
+    from reveal import api
+    from reveal.errors import RequestValidationError
+    monkeypatch.chdir(tree)
+    for ask in (lambda: api.query('ast', 'a.py', sort='-'), lambda: api.analyze('a.py', sort='-')):
+        with pytest.raises(RequestValidationError, match='sort'):
+            ask()
+    assert api.query('ast', 'a.py', sort='-name')['results']
