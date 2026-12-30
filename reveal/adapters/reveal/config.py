@@ -21,9 +21,8 @@ def _invalid_values(config: 'RevealConfig') -> List[Tuple[str, str, str]]:
     unknown = RuleRegistry.unknown_rules(config)
     if unknown and not RuleRegistry.rules_not_loaded(config):
         found += [(named.source, named.key.partition('.')[0] or 'rules', problem) for named, problem in unknown]
-    found += [(named.source, named.key.partition('.')[0], problem)
-              for named, problem in RuleRegistry.unusable_settings(config)]
-    return found
+    return found + [(named.source, named.key.partition('.')[0], problem)
+                    for named, problem in RuleRegistry.unusable_settings(config)]
 
 
 def _architecture_problem() -> List[Tuple[str, str, str]]:
