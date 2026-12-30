@@ -1034,7 +1034,23 @@ def test_a_hash_is_a_prefix_of_the_full_id_of_any_length_from_four(answer, tmp_p
         assert 'alice' in held and answer('git', f'hash={prefix}') == held, length
         assert answer('git', f'hash={prefix.upper()}') == held, length
         assert answer('git', f'hash!={prefix}') == but(*held), length
-    assert answer('git', f"hash={ids['alice']}0") == [] == answer('git', f"hash={ids['alice'][1:9]}")
+    assert answer('git', f"hash={ids['alice'][1:9]}") == []
+
+
+@pytest.mark.parametrize('value', ['zzzz', '245fa2g', 'HEAD', 'main~1', '0x1234', '12 34', 'abcd|1234', '0' * 41, '0' * 64])
+def test_a_hash_no_commit_can_have_is_refused(answer, value):
+    """``hash=zzzz`` answered that no commit matches, exit 0, and ``hash!=zzzz`` every commit, where ``hash=abc`` exits 2."""
+    for operator in ('=', '==', '!='):
+        assert answer('git', f'hash{operator}{value}') == 2, operator
+        assert answer('git', f"hash{operator}{'0' * 40}") == ([] if operator != '!=' else sorted(NAMES))
+        assert answer('git', f'hash{operator}null') == ([] if operator != '!=' else sorted(NAMES))  # a value of every field
+
+
+def test_a_search_of_the_hash_takes_any_text(answer):
+    """``~=`` and a wildcard read the id as text, and text that is in no id is in no commit."""
+    for text in ('zzzz', '0' * 41, 'z'):
+        assert answer('git', f'hash~={text}') == answer('git', f'hash={text}*') == [], text
+        assert answer('git', f'hash!~{text}') == answer('git', f'hash!={text}*') == sorted(NAMES), text
 
 
 @pytest.mark.parametrize('value', ['abc', 'a', ''])
@@ -1045,8 +1061,9 @@ def test_a_hash_shorter_than_four_is_refused(answer, operator, value):
 
 def test_a_refused_hash_says_what_to_type(tmp_path):
     argv, _ = _git(tmp_path)
-    result = run(*argv, '--where', 'hash=abc')
-    assert result.returncode == 2 and "'abc'" in result.stderr and '4' in result.stderr
+    for value, wrong in (('abc', "'abc' is shorter"), ('245fa2g', "'245fa2g' is not hexadecimal"), ('a' * 41, 'is longer')):
+        result = run(*argv, '--where', f'hash={value}')
+        assert result.returncode == 2 and 'the first 4 or more characters of one, and ' in result.stderr and wrong in result.stderr
 
 
 def test_a_wildcard_reads_the_full_hash(answer, tmp_path):
