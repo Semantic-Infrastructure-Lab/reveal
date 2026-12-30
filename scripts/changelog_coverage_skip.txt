@@ -17,46 +17,46 @@ BACK-2676 --all's fragment derived from each cap's ParamSpec on calls, surface, 
 BACK-3032 help://claude page order and wording (guide prose); covered by the BACK-3030 help entry
 BACK-1894 adapter guide Quick Start wording (git, codex, markdown, contracts); no behavior change
 BACK-3034 codex session timestamps formatted without the deprecated datetime.utcfromtimestamp; the same text, no user-visible change
-BACK-1055 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
-BACK-2260 covered by the grouped entry "`--stdin` answers a list with one JSON document."
-BACK-2579 covered by the grouped entry "Large trees are faster, with the same answers."
-BACK-2594 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
+BACK-1055 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2260 covered by the grouped entry "`--stdin --format json` is one `batch` document"
+BACK-2579 covered by the grouped entry "Large trees, same answers"
+BACK-2594 covered by the grouped entry "`claude` and `codex` read what current clients write"
 BACK-2695 internal wording or tooling; no user-visible change
 BACK-2754 internal wording or tooling; no user-visible change
 BACK-2904 covered by the grouped entry "`tree-sitter-language-pack` must be `>=1.25.0,<=1.29.0`"
-BACK-2915 covered by the grouped entry "Large trees are faster, with the same answers."
-BACK-2916 covered by the grouped entry "Large trees are faster, with the same answers."
-BACK-2924 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
-BACK-2926 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
-BACK-2947 covered by the grouped entry "Text that lists a row per file, definition or caller stops at 100 rows"
-BACK-2952 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2955 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2957 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2963 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
-BACK-2968 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
-BACK-2972 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2973 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2974 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2977 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
-BACK-2978 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2983 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
-BACK-2992 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-2998 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
-BACK-2999 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-3001 covered by the grouped entry "An answer that lost input says so and exits 3."
-BACK-3010 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-3016 covered by the grouped entry "An answer that lost input says so and exits 3."
-BACK-3020 covered by the grouped entry "An answer that lost input says so and exits 3."
-BACK-3036 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-3037 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
-BACK-3039 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-3040 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
-BACK-3044 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
-BACK-3048 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
-BACK-3053 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
-BACK-3066 covered by the grouped entry "Large trees are faster, with the same answers."
-BACK-3068 covered by the grouped entry "Large trees are faster, with the same answers."
-BACK-3069 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-2915 covered by the grouped entry "Large trees, same answers"
+BACK-2916 covered by the grouped entry "Large trees, same answers"
+BACK-2924 covered by the grouped entry "`claude` and `codex` read what current clients write"
+BACK-2926 covered by the grouped entry "`claude` and `codex` read what current clients write"
+BACK-2947 covered by the grouped entry "Long text lists stop at 100 rows"
+BACK-2952 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2955 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2957 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2963 covered by the grouped entry "An option an answer does not read exits 2"
+BACK-2968 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2972 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2973 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2974 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2977 covered by the grouped entry "An option an answer does not read exits 2"
+BACK-2978 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2983 covered by the grouped entry "An option an answer does not read exits 2"
+BACK-2992 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2998 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-2999 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-3001 covered by the grouped entry "An answer that lost input says so and exits 3"
+BACK-3010 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-3016 covered by the grouped entry "An answer that lost input says so and exits 3"
+BACK-3020 covered by the grouped entry "An answer that lost input says so and exits 3"
+BACK-3036 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-3037 covered by the grouped entry "`claude` and `codex` read what current clients write"
+BACK-3039 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-3040 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-3044 covered by the grouped entry "An option an answer does not read exits 2"
+BACK-3048 covered by the grouped entry "An option an answer does not read exits 2"
+BACK-3053 covered by the grouped entry "Errors, hints and help name commands that run"
+BACK-3066 covered by the grouped entry "Large trees, same answers"
+BACK-3068 covered by the grouped entry "Large trees, same answers"
+BACK-3069 covered by the grouped entry "Large trees, same answers"
 BACK-2218 one category list for the surface scanners; no user-visible change
 BACK-2100 internal: failure causes are typed, not parsed; no user-visible change
 BACK-2223 removes functions only tests called; no user-visible change
@@ -77,15 +77,15 @@ BACK-3363  regression since 0.136.0, never released: nginx file audits read --on
 BACK-3303  regression since 0.136.0, never released: pack --against --content shows a non-UTF-8 file again
 BACK-3312  regression since 0.136.0, never released: run from the home folder, the user plugins load again
 BACK-3446  regression since 0.136.0, never released: components give one answer when a source file is also reachable through a symlink
-BACK-3276  security batch: a password in a target address is printed nowhere; its grouped entry is written when the batch closes
+BACK-3276  security: a password in a target address is printed nowhere; covered by the Security entries
 BACK-3249  security batch, as BACK-3276
 BACK-3331  security batch, as BACK-3276
 BACK-3305  docs: the env guide states the masking rule the code has
-BACK-3239  security batch: programs named by a repository's git config; its grouped entry is written when the batch closes
+BACK-3239  security: programs named by a repository's git config; covered by the Security entries
 BACK-3313  security batch, as BACK-3239: a tree entry named '..'
 BACK-3314  security batch, as BACK-3239: the size limit on every xlsx part
 BACK-3159  security batch, as BACK-3239: schema checks run from an allow-list; SECURITY.md corrected
-BACK-3163  freeze batch: failed requests answer their JSON document; its grouped entry is written when the batch closes
+BACK-3163  covered by the "A request that cannot be run exits 2" entry
 BACK-3164  freeze batch, as BACK-3163: lost output is exit 3
 BACK-3192  freeze batch, as BACK-3163: an upper-case scheme
 BACK-3213  freeze batch, as BACK-3163: no private key in a JS outline
@@ -95,7 +95,7 @@ BACK-3295  freeze batch, as BACK-3163: markdown --columns
 BACK-3299  freeze batch, as BACK-3163: xlsx sheet names
 BACK-3304  freeze batch, as BACK-3163: contracts languages
 BACK-3356  freeze batch, as BACK-3163: diff exits
-BACK-3153  honest-failure batch: a loss is not a clean answer; its grouped entry is written when the batch closes
+BACK-3153  covered by the "An answer that lost input" entry
 BACK-3160  honest-failure batch, as BACK-3153: directories that cannot be listed
 BACK-3161  honest-failure batch, as BACK-3153: --show-ast and element diffs
 BACK-3162  honest-failure batch, as BACK-3153: health on SQLite and nginx
@@ -106,3 +106,152 @@ BACK-3263  honest-failure batch, as BACK-3153: front matter that is not YAML
 BACK-3296  honest-failure batch, as BACK-3153: imports --entrypoints warnings
 BACK-3297  honest-failure batch, as BACK-3153: imports --violations on a file and across the project
 BACK-3307  honest-failure batch, as BACK-3153: ssl over an nginx config with nothing to check
+# Grouped under an entry of the section rewritten for readers (2026-12-30); the commit subject says which.
+BACK-1382 covered by a grouped entry
+BACK-1419 covered by a grouped entry
+BACK-1489 covered by a grouped entry
+BACK-1696 covered by a grouped entry
+BACK-1763 covered by a grouped entry
+BACK-1776 covered by a grouped entry
+BACK-1952 covered by a grouped entry
+BACK-2054 covered by a grouped entry
+BACK-2091 covered by a grouped entry
+BACK-2281 covered by a grouped entry
+BACK-2318 covered by a grouped entry
+BACK-2320 covered by a grouped entry
+BACK-2322 covered by a grouped entry
+BACK-2475 covered by a grouped entry
+BACK-2523 covered by a grouped entry
+BACK-2568 covered by a grouped entry
+BACK-2669 covered by a grouped entry
+BACK-2670 covered by a grouped entry
+BACK-2699 covered by a grouped entry
+BACK-2737 covered by a grouped entry
+BACK-2742 covered by a grouped entry
+BACK-2743 covered by a grouped entry
+BACK-2757 covered by a grouped entry
+BACK-2782 covered by a grouped entry
+BACK-2791 covered by a grouped entry
+BACK-2794 covered by a grouped entry
+BACK-2807 covered by a grouped entry
+BACK-2808 covered by a grouped entry
+BACK-2810 covered by a grouped entry
+BACK-2825 covered by a grouped entry
+BACK-2826 covered by a grouped entry
+BACK-2867 covered by a grouped entry
+BACK-2887 covered by a grouped entry
+BACK-2894 covered by a grouped entry
+BACK-2910 covered by a grouped entry
+BACK-2912 covered by a grouped entry
+BACK-2913 covered by a grouped entry
+BACK-2918 covered by a grouped entry
+BACK-2921 covered by a grouped entry
+BACK-2923 covered by a grouped entry
+BACK-2925 covered by a grouped entry
+BACK-2928 covered by a grouped entry
+BACK-2929 covered by a grouped entry
+BACK-2930 covered by a grouped entry
+BACK-2931 covered by a grouped entry
+BACK-2934 covered by a grouped entry
+BACK-2942 covered by a grouped entry
+BACK-2943 covered by a grouped entry
+BACK-2946 covered by a grouped entry
+BACK-2948 covered by a grouped entry
+BACK-2950 covered by a grouped entry
+BACK-2951 covered by a grouped entry
+BACK-2954 covered by a grouped entry
+BACK-2956 covered by a grouped entry
+BACK-2959 covered by a grouped entry
+BACK-2961 covered by a grouped entry
+BACK-2970 covered by a grouped entry
+BACK-2971 covered by a grouped entry
+BACK-2975 covered by a grouped entry
+BACK-2976 covered by a grouped entry
+BACK-2979 covered by a grouped entry
+BACK-2980 covered by a grouped entry
+BACK-2981 covered by a grouped entry
+BACK-2984 covered by a grouped entry
+BACK-2985 covered by a grouped entry
+BACK-2988 covered by a grouped entry
+BACK-2989 covered by a grouped entry
+BACK-2993 covered by a grouped entry
+BACK-2994 covered by a grouped entry
+BACK-2995 covered by a grouped entry
+BACK-2996 covered by a grouped entry
+BACK-3000 covered by a grouped entry
+BACK-3003 covered by a grouped entry
+BACK-3004 covered by a grouped entry
+BACK-3005 covered by a grouped entry
+BACK-3006 covered by a grouped entry
+BACK-3007 covered by a grouped entry
+BACK-3008 covered by a grouped entry
+BACK-3009 covered by a grouped entry
+BACK-3014 covered by a grouped entry
+BACK-3018 covered by a grouped entry
+BACK-3019 covered by a grouped entry
+BACK-3025 covered by a grouped entry
+BACK-3026 covered by a grouped entry
+BACK-3059 covered by a grouped entry
+BACK-3072 covered by a grouped entry
+BACK-3075 covered by a grouped entry
+BACK-3076 covered by a grouped entry
+BACK-3077 covered by a grouped entry
+BACK-3078 covered by a grouped entry
+BACK-3080 covered by a grouped entry
+BACK-3081 covered by a grouped entry
+BACK-3082 covered by a grouped entry
+BACK-3083 covered by a grouped entry
+BACK-3084 covered by a grouped entry
+BACK-3089 covered by a grouped entry
+BACK-3091 covered by a grouped entry
+BACK-3092 covered by a grouped entry
+BACK-3097 covered by a grouped entry
+BACK-3099 covered by a grouped entry
+BACK-3100 covered by a grouped entry
+BACK-3101 covered by a grouped entry
+BACK-3102 covered by a grouped entry
+BACK-3103 covered by a grouped entry
+BACK-3106 covered by a grouped entry
+BACK-3107 covered by a grouped entry
+BACK-3110 covered by a grouped entry
+BACK-3112 covered by a grouped entry
+BACK-3116 covered by a grouped entry
+BACK-3117 covered by a grouped entry
+BACK-3118 covered by a grouped entry
+BACK-3119 covered by a grouped entry
+BACK-3120 covered by a grouped entry
+BACK-3122 covered by a grouped entry
+BACK-3123 covered by a grouped entry
+BACK-3125 covered by a grouped entry
+BACK-3126 covered by a grouped entry
+BACK-3128 covered by a grouped entry
+BACK-3129 covered by a grouped entry
+BACK-3134 covered by a grouped entry
+BACK-3135 covered by a grouped entry
+BACK-3136 covered by a grouped entry
+BACK-3137 covered by a grouped entry
+BACK-3138 covered by a grouped entry
+BACK-3139 covered by a grouped entry
+BACK-3142 covered by a grouped entry
+BACK-3143 covered by a grouped entry
+BACK-3144 covered by a grouped entry
+BACK-3146 covered by a grouped entry
+BACK-3148 covered by a grouped entry
+BACK-3156 covered by a grouped entry
+BACK-3225 covered by a grouped entry
+BACK-3243 covered by a grouped entry
+BACK-3247 covered by a grouped entry
+BACK-3252 covered by a grouped entry
+BACK-3255 covered by a grouped entry
+BACK-3260 covered by a grouped entry
+BACK-3261 covered by a grouped entry
+BACK-3266 covered by a grouped entry
+BACK-3311 covered by a grouped entry
+BACK-3435 covered by a grouped entry
+BACK-3503 covered by a grouped entry
+BACK-3505 covered by a grouped entry
+BACK-3510 covered by a grouped entry
+BACK-3514 covered by a grouped entry
+BACK-3516 covered by a grouped entry
+BACK-3517 covered by a grouped entry
+BACK-3525 covered by a grouped entry
