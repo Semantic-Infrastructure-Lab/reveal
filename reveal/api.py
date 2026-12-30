@@ -32,7 +32,7 @@ import functools
 import os
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar, Union, cast
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, TypeVar, Union, cast
 
 _Entry = TypeVar('_Entry', bound=Callable[..., Any])
 
@@ -592,8 +592,8 @@ def _query_undeclared_uri(
 
 def check(
     path: str,
-    select: Union[str, List[str], None] = None,
-    ignore: Union[str, List[str], None] = None,
+    select: Union[str, Sequence[str], None] = None,
+    ignore: Union[str, Sequence[str], None] = None,
 ) -> List:
     """Run quality checks on a file.
 
@@ -605,7 +605,7 @@ def check(
         path: Path to the file to check.
         select: Rule codes or prefixes to include (e.g. ``["C", "M101"]``, or ``"C,M101"`` as ``--select`` takes it).
             When ``None`` all applicable rules run, but I002, which reads the whole project: select it by name.
-        ignore: Rule codes or prefixes to exclude (e.g. ``["E501"]``).
+        ignore: Rule codes or prefixes to exclude (e.g. ``["E501"]``); an empty list or tuple excludes none, and ``""`` raises.
 
     Returns:
         List of :class:`~reveal.rules.base.Detection` objects.  Each has
@@ -645,7 +645,8 @@ def check(
     # One host request, as query() and an MCP tool call are: project-wide rule memos
     # (I002's import graph among them) are revalidated against the tree first (BACK-2093).
     with host_request():
-        selected, ignored = _rules_named(select), _rules_named(None if ignore == [] else ignore)
+        ignores_nothing = not ignore and not isinstance(ignore, str)  # None, or an empty list or tuple
+        selected, ignored = _rules_named(select), _rules_named(None if ignores_nothing else ignore)
         analyzer_class = analyzer_class_for(path_str, True)
         if analyzer_class is None:
             raise RequestValidationError(AnalyzerNotFoundError(path_str, not_analyzed=not_analyzed(path_str)).message)
@@ -660,7 +661,7 @@ def check(
         return checked.detections
 
 
-def _rules_named(given: Union[str, List[str], None]) -> Optional[List[str]]:
+def _rules_named(given: Union[str, Sequence[str], None]) -> Optional[List[str]]:
     """A rule selection as the CLI judges ``--select``: ``RequestValidationError`` for a rule reveal does not have, or for
     none at all. None: no selection was given."""
     from .errors import RequestValidationError
