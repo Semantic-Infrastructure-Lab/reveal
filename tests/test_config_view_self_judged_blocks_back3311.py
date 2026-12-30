@@ -63,7 +63,8 @@ def test_both_views_answer_and_list_it(project, monkeypatch, case, kind):
     view = json.loads(run.stdout)
     (entry,) = view['sources']['invalid_values']
     assert (entry['source'], entry['key']) == (path, key)
-    assert entry['message'] in refused.stderr, (entry['message'], refused.stderr)
+    assert entry['message'].removeprefix(f'config {path}: ') in refused.stderr, (entry['message'], refused.stderr)
+    assert path in entry['message']
     assert view['active_config']['rules'] == {'disable': ['B001']}
     for argv in (('reveal://config',), ('dev', 'inspect-config')):
         text = _run(*argv)

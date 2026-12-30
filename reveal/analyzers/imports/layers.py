@@ -83,7 +83,7 @@ def _reject_unknown_keys(mapping: Dict[str, Any], known: Tuple[str, ...], where:
     if not unknown:
         return
     parts = [f"'{key}'{did_you_mean(str(key), known)}" for key in unknown]
-    raise LayerConfigError(f"{where} has unknown key(s) {', '.join(parts)}; known keys: {', '.join(known)}")
+    raise LayerConfigError(f"{where} has unknown key(s) {', '.join(parts)}; known: {', '.join(known)}")
 
 
 @dataclass
@@ -305,6 +305,13 @@ def _declaring_source(config: 'RevealConfig') -> Optional['ConfigSource']:
     return next((source for source in reversed(config.sources) if source.sets_layers), None)
 
 
+def layers_declared_in(start_path: Path) -> str:
+    """The nearest config file that declares the layers in force at *start_path*, as a layer problem names it."""
+    from ...config import RevealConfig
+    source = _declaring_source(RevealConfig.get(start_path))
+    return to_posix(source.path) if source else '.reveal.yaml'
+
+
 def layer_root(start_path: Path) -> Path:
     """The folder the layers in force at *start_path* are declared for, spelled as an ancestor of *start_path*.
 
@@ -354,10 +361,8 @@ def load_layer_config(start_path: Path) -> Optional[LayerConfig]:
 
     # The merged config does not remember which file a layer came from, so a malformed layer
     # names the nearest file that declares layers as the place to look.
-    source = _declaring_source(merged)
-    shown = to_posix(source.path) if source else '.reveal.yaml'
     config = LayerConfig.from_dict(
         {'architecture': architecture},
-        source=f"layer configuration for {to_posix(start_path)} (nearest {shown})",
+        source=f"layer configuration for {to_posix(start_path)} (nearest {layers_declared_in(start_path)})",
     )
     return config if config.layers else None

@@ -21,8 +21,22 @@ def _invalid_values(config: 'RevealConfig') -> List[Tuple[str, str, str]]:
     unknown = RuleRegistry.unknown_rules(config)
     if unknown and not RuleRegistry.rules_not_loaded(config):
         found += [(named.source, named.key.partition('.')[0] or 'rules', problem) for named, problem in unknown]
-    return found + [(named.source, named.key.partition('.')[0], problem)
-                    for named, problem in RuleRegistry.unusable_settings(config)]
+    found += [(named.source, named.key.partition('.')[0], problem)
+              for named, problem in RuleRegistry.unusable_settings(config)]
+    return found
+
+
+def _architecture_problem() -> List[Tuple[str, str, str]]:
+    """The ``_invalid_values`` row of an ``architecture`` its reader refuses: the schema leaves that judgment to it."""
+    from ...analyzers.imports.layers import LayerConfigError, layers_declared_in, load_layer_config
+    from ...errors import CONFIG_FAILURES
+    try:
+        load_layer_config(Path.cwd())
+    except LayerConfigError as exc:
+        return [(layers_declared_in(Path.cwd()), 'architecture', str(exc))]
+    except CONFIG_FAILURES:  # a file that did not load, or a root that is none: listed where that is
+        pass
+    return []
 
 
 def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
@@ -39,7 +53,7 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
         Dict containing active config, sources, and metadata
     """
     from ...config import CONFIG_ENV_VARS, CUSTOM_CONFIG_ENV, NO_CONFIG_ENV, RevealConfig, config_env_vars
-    from ...errors import ConfigLoadError, ConfigValidationError
+    from ...errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError
 
     # Get current config instance
     config = RevealConfig.get()
@@ -48,10 +62,16 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
     # This view is where a config that cannot be used is diagnosed, so it shows the failure an answer would
     # meet (BACK-2677) instead of failing with it.
     test_layout: Dict[str, Any]
+    self_judged = _architecture_problem()
     try:
         test_layout = config.inspect_test_layout(layout)
     except (ConfigLoadError, ConfigValidationError) as exc:
         test_layout = {'error': redact_secrets(str(exc))}
+    except TestLayoutValidationError as exc:
+        test_layout = {'error': redact_secrets(str(exc))}
+        declared = config._test_layout_source(layout)
+        source = to_posix(declared.path) if declared else ''
+        self_judged.append((source, 'test_layout', f'config {source}: {exc}'))
 
     env_vars = config_env_vars()
     # Set REVEAL_* variables the config loader does not read (cache, workers, a misspelling):
@@ -94,7 +114,7 @@ def get_config(reveal_root: Optional[Path] = None) -> Dict[str, Any]:
             # Values an answer that reads the key fails on, naming it (BACK-2677).
             'invalid_values': [
                 {'source': source, 'key': key, 'message': redact_secrets(message)}
-                for source, key, message in _invalid_values(config)
+                for source, key, message in _invalid_values(config) + self_judged
             ],
         },
         'metadata': {
