@@ -306,6 +306,7 @@ _SELF_VALIDATED_KEYS = ('test_layout', 'architecture')
 RULE_CODE = re.compile(r'^[A-Z]+[0-9]+$')
 
 _RULE_BLOCK = {"type": "object"}  # what it may set is the rule's to say (rules/settings.py)
+_PROFILE_NAME = {"type": "string"}  # ``--profile`` names it as text; YAML reads 2024 and yes as something else
 _RULES_SCHEMA = {  # ``rules``, and an override's ``rules``
     "type": "object",
     "properties": {
@@ -386,6 +387,7 @@ CONFIG_SCHEMA = {
         },
         "profiles": {
             "type": "object",
+            "propertyNames": _PROFILE_NAME,
             "additionalProperties": {
                 "type": "object",
                 "properties": {
@@ -404,7 +406,7 @@ CONFIG_SCHEMA = {
 def _unknown_names(error: Any) -> List[Tuple[str, List[str]]]:
     """``(name, the names known beside it)`` for each name the schema *error* says is not a setting; [] when the error
     is about a value."""
-    if 'propertyNames' in error.absolute_schema_path:
+    if error.schema is not _PROFILE_NAME and 'propertyNames' in error.absolute_schema_path:
         return [(str(error.instance), list(_RULES_SCHEMA['properties']))]
     if error.validator == 'additionalProperties':
         known = list(error.schema['properties'])
@@ -414,6 +416,8 @@ def _unknown_names(error: Any) -> List[Tuple[str, List[str]]]:
 
 def _value_problem(error: Any) -> str:
     """What the schema *error* says is wrong with a value; '' for the value of a name that is itself no setting."""
+    if error.schema is _PROFILE_NAME:
+        return f'the name {error.instance} is not text; quote it'
     if error.schema is not _RULE_BLOCK:
         return str(error.message)
     if not RULE_CODE.match(str(error.absolute_path[-1])):
@@ -968,7 +972,7 @@ class RevealConfig:
             if not removed:
                 return
             # Deepest and highest list index first, so an earlier removal never moves a later one.
-            for where in sorted(removed, key=lambda parts: [(1, p) if isinstance(p, int) else (0, p) for p in parts],
+            for where in sorted(removed, key=lambda parts: [(1, p) if isinstance(p, int) else (0, str(p)) for p in parts],
                                 reverse=True):
                 container: Any = config
                 for part in where[:-1]:
@@ -990,7 +994,7 @@ class RevealConfig:
         values that fall back to their defaults."""
         removed: List[List[Any]] = []
         for error in validator.iter_errors(config):
-            where = list(error.absolute_path)
+            where = [*error.absolute_path, *([error.instance] if error.schema is _PROFILE_NAME else [])]
             unknown = _unknown_names(error)
             for name, known in unknown:
                 cls._note_unread(path, '.'.join(map(str, [*where, name])),
