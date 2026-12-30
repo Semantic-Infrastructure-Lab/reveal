@@ -9,17 +9,27 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
+import reveal
+
 ENVELOPE = ('contract_version', 'type', 'source', 'source_type', 'meta')
 VAR = 'REVEAL_BACK3054_VAR'
-LINES = f'env://{VAR}\nnope://x\ncheck reveal/utils/results.py\n'
+LINES = f'env://{VAR}\nnope://x\ncheck bad.py\n'
+
+
+@pytest.fixture(autouse=True)
+def folder(tmp_path, monkeypatch):
+    """One file with a finding, outside the checkout: a rule about the whole project reads one file, not all of reveal."""
+    (tmp_path / 'bad.py').write_text('def f(a):\n    try:\n        return a\n    except:\n        return None\n', encoding='utf-8')
+    monkeypatch.chdir(tmp_path)
 
 
 def _run(*argv, stdin=LINES):
     proc = subprocess.run([sys.executable, '-m', 'reveal', *argv], input=stdin, capture_output=True, text=True,
-                          encoding='utf-8', timeout=120, env={**os.environ, VAR: 'x'})
+                          encoding='utf-8', timeout=120, env={**os.environ, VAR: 'x', 'PYTHONPATH': str(Path(reveal.__file__).parents[1])})
     return proc.returncode, proc.stdout, proc.stderr
 
 
@@ -40,7 +50,7 @@ def test_the_document_is_typed_batch_and_carries_the_envelope():
 def test_each_entry_is_the_direct_request_with_one_outcome_word():
     _, doc = _doc('--stdin')
     assert [(e['request'], e['exit_code'], e['outcome']) for e in doc['results']] == [
-        (f'env://{VAR}', 0, 'ok'), ('nope://x', 2, 'failed'), ('check reveal/utils/results.py', 1, 'ok')]
+        (f'env://{VAR}', 0, 'ok'), ('nope://x', 2, 'failed'), ('check bad.py', 1, 'ok')]
     assert [e['data']['type'] for e in doc['results']] == ['env_variable', 'invalid_request', 'check']
 
 
@@ -54,7 +64,7 @@ def test_summary_and_only_failures_shape_the_document():
     _, doc = _doc('--stdin', '--summary')
     assert 'results' not in doc and doc['summary']['total'] == 3
     _, doc = _doc('--stdin', '--only-failures')
-    assert [e['request'] for e in doc['results']] == ['nope://x', 'check reveal/utils/results.py']
+    assert [e['request'] for e in doc['results']] == ['nope://x', 'check bad.py']
 
 
 def test_the_retired_flag_exits_2_naming_the_document():
@@ -65,7 +75,7 @@ def test_the_retired_flag_exits_2_naming_the_document():
 @pytest.mark.parametrize('argv,stdin', [
     (('--stdin',), LINES),
     (('health', '--stdin'), 'ssl://localhost:1\n'),
-    (('check', '--stdin'), 'reveal/utils/results.py\n'),
+    (('check', '--stdin'), 'bad.py\n'),
 ])
 def test_every_stdin_document_carries_the_envelope(argv, stdin):
     _, doc = _doc(*argv, stdin=stdin)
