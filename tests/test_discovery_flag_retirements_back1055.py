@@ -15,6 +15,11 @@ _ROOT = Path(__file__).resolve().parent.parent
 _SOURCE = 'reveal/version.py'
 
 
+@pytest.fixture(autouse=True)
+def no_update_check(monkeypatch):
+    monkeypatch.setenv('REVEAL_NO_UPDATE_CHECK', '1')
+
+
 def _reveal(*args):
     return _run_reveal_in(_ROOT, *args)
 
