@@ -41,9 +41,10 @@ if TYPE_CHECKING:
 
 from .reveal_types import StructureItem
 from .elements import TypedElement
+from .utils.formatting import singularize
 
 
-# Map analyzer output keys (plural) to category names (singular)
+# Map analyzer output keys (plural) to category names (singular); any other key is called by its singular
 _CATEGORY_MAP = {
     "functions": "function",
     "classes": "class",
@@ -56,8 +57,7 @@ _CATEGORY_MAP = {
     "methods": "method",
     "code_blocks": "code_block",
     "links": "link",
-    "properties": "property",  # C# properties/indexers (BACK-1409); stripping the 's' gave 'propertie'
-    # Add more as needed
+    "properties": "property",  # C# properties/indexers (BACK-1409)
 }
 
 
@@ -233,7 +233,7 @@ class TypedStructure:
                 continue
 
             # Map plural key to singular category
-            category = _CATEGORY_MAP.get(key, key.rstrip("s"))
+            category = _CATEGORY_MAP.get(key, singularize(key))
 
             # Skip if items is not a list
             if not isinstance(items, list):

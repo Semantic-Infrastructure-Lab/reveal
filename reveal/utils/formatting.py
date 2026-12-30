@@ -16,8 +16,14 @@ def lines_label(count: Any, grouped: bool = False) -> str:
     return f"{shown} line" if count == 1 else f"{shown} lines"
 
 
+_IRREGULAR_PLURALS = {'child': 'children'}
+
+
 def pluralize(word: str) -> str:
-    """The plural of a regular English noun: ``enum`` is ``enums``, ``query`` is ``queries``, ``class`` is ``classes``."""
+    """The plural of a regular English noun: ``enum`` is ``enums``, ``query`` is ``queries``, ``class`` is ``classes``;
+    and of the irregular ones reveal meets (``child``, an element inside an XML element)."""
+    if word in _IRREGULAR_PLURALS:
+        return _IRREGULAR_PLURALS[word]
     if re.search(r'[^aeiou]y$', word):
         return word[:-1] + 'ies'
     if re.search(r'(s|x|z|ch|sh)$', word):
@@ -26,7 +32,10 @@ def pluralize(word: str) -> str:
 
 
 def singularize(word: str) -> str:
-    """The singular of a regular English plural, ``pluralize`` read backwards; a word without a plural ending is returned as it is."""
+    """The singular of a plural, ``pluralize`` read backwards; a word without a plural ending is returned as it is."""
+    for one, many in _IRREGULAR_PLURALS.items():
+        if word == many:
+            return one
     if word.endswith('ies') and len(word) > 3:
         return word[:-3] + 'y'
     if re.search(r'(ss|x|z|ch|sh|us)es$', word):

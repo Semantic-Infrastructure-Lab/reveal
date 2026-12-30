@@ -241,10 +241,6 @@ KIND_CATEGORIES = {
 }
 
 
-# The kinds whose plural is no regular one.
-_IRREGULAR_PLURALS = {'child': 'children'}  # the elements of an XML document
-
-
 def _kind_categories(word: str) -> Tuple[str, ...]:
     """The categories a kind *word* names, in any case: the one the table gives it, or the word itself and its plural.
 
@@ -253,7 +249,7 @@ def _kind_categories(word: str) -> Tuple[str, ...]:
     word = word.lower()
     if word in KIND_CATEGORIES:
         return (KIND_CATEGORIES[word],)
-    return (word, _IRREGULAR_PLURALS.get(word) or pluralize(word))
+    return (word, pluralize(word))
 
 
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
