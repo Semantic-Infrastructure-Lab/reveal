@@ -435,6 +435,8 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
   silence, exit 0; `reveal check` and `reveal metrics` exit 2 naming the file or variable.
 - A profile's prefix no longer turns on `D002` or `L002`, which are off by default: name the full code, or set
   the rule's own `enabled: true`.
+- A profile name that YAML does not read as text (`2024:`, `yes:`) makes any `check --profile` exit 2, a profile beside it
+  included: quote it (`"2024":`).
 - `reveal check --profile NAME` no longer runs a rule the config turns off (`rules.disable`, `rules.enabled: false`, or
   the rule's own `enabled: false`), so it can exit 0 where it exited 1; `--select CODE` still runs it. A code no rule
   has in `rules.disable` exits 2 there too.
