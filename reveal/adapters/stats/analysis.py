@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Iterator, cast
 
+from ...errors import ConfigValidationError
 from ...registry import DECLARATION_ONLY_EXTENSIONS, get_analyzer, not_analyzed
 from ...utils.path_utils import OnHidden, _walk_code_files
 from ...utils.results import PARSE_RECOVERED, outcome_of
@@ -144,6 +145,8 @@ def analyze_file(file_path: Path, calculate_file_stats_func) -> Optional[Dict[st
 
         return cast(Dict[str, Any], stats)
 
+    except ConfigValidationError:
+        raise  # not this file's failure: the request names a setting it cannot use, exit 2 (BACK-3259)
     except Exception as e:  # boundary-ok: broad-except -- any analyzer, any file: one failure must not stop a repo-wide scan; the returned analysis_failed record is counted and named in the run's analysis_failed warning
         # boundary-ok: oserror-cause -- metrics names the file as typed; the public error path respells it (BACK-2831)
         return {'analysis_failed': f"{type(e).__name__}: {e}", 'path': str(file_path)}

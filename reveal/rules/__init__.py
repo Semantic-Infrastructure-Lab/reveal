@@ -9,12 +9,12 @@ import logging
 import sys
 import time
 from pathlib import Path
-from typing import List, Type, Optional, Dict, Any, FrozenSet, Iterable, Iterator, Sequence, Tuple
+from typing import Callable, List, Type, Optional, Dict, Any, FrozenSet, Iterable, Iterator, Sequence, Tuple
 
 from .base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Severity
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
 from .profiles import ProfileSelection, typed
-from .settings import SettingProblem, require_declared, setting_problems
+from .settings import COMMON, SettingProblem, require_declared, setting_problems
 from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_for_file, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
 from reveal.utils.path_utils import TestLayout, failure_of, to_posix
@@ -562,11 +562,12 @@ class RuleRegistry:
         return [(named, problem.message) for named, problem in cls._setting_problems(config) if problem.fails]
 
     @classmethod
-    def require_usable_settings(cls, config: RevealConfig, codes: Iterable[str], off: Iterable[str] = ()) -> None:
-        """Fail the request when a setting of one of the rules *codes* cannot be used, unless it is *off*; warn of a name
-        that is none of theirs (BACK-3259)."""
+    def require_usable_settings(cls, config: RevealConfig, codes: Iterable[str],
+                                reads: Callable[[str, str], bool] = lambda code, name: True) -> None:
+        """Fail the request when a setting of one of the rules *codes* cannot be used and the answer *reads* it (the code,
+        the setting's name); warn of a name that is none of theirs (BACK-3259)."""
         for named, problem in cls._setting_problems(config, codes):
-            if problem.fails and named.words[0] in off:
+            if problem.fails and not reads(named.words[0], problem.name):
                 continue  # nothing reads it; reveal://config lists it
             if problem.fails:
                 raise ConfigValidationError(f"{problem.message}; fix or remove that value")
@@ -616,7 +617,8 @@ class RuleRegistry:
             cls.require_usable_settings(file_config.settings, codes)
             return candidates
         rules = file_config._config.get('rules', {})
-        cls.require_usable_settings(file_config.settings, codes, off={r.code for r in candidates if cls._turned_off(r, rules)})
+        off = {r.code for r in candidates if cls._turned_off(r, rules)}
+        cls.require_usable_settings(file_config.settings, codes, reads=lambda code, _name: code not in off)
         named = select or _named(rules, 'select')
         return [r for r in candidates if r.enabled or r.code in named or _own_enabled(rules, r)]
 
@@ -730,7 +732,8 @@ class RuleRegistry:
         if rule_class is None:
             return None
         file_config = config_for_file(Path(_as_checked(file_path)))
-        cls.require_usable_settings(file_config.settings, {code})
+        # The caller reads what the rule declares; whether the rule runs, and how it grades, is check_file's to judge.
+        cls.require_usable_settings(file_config.settings, {code}, reads=lambda _code, name: name not in COMMON)
         return cls._configured_rule(rule_class, file_config)
 
     @classmethod

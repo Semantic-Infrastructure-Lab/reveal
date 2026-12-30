@@ -45,7 +45,7 @@ from .queries import SORT_FIELDS, get_quality_config, field_value, matches_filte
 from .aggregation import FINDINGS_RULE, aggregate_stats, has_findings, identify_hotspots
 from .provenance import PROVENANCE_RESULT_TYPE, provenance_report
 from ...reveal_types import PathFailure
-from ...errors import RequestValidationError
+from ...errors import ConfigValidationError, RequestValidationError
 
 
 def _pool_results(executor, args: list) -> list:
@@ -59,6 +59,8 @@ def _pool_results(executor, args: list) -> list:
     for a, future in zip(args, futures):
         try:
             results.append(future.result())
+        except ConfigValidationError:
+            raise  # as analyze_file: the request's failure, not a lost file
         except Exception as e:  # boundary-ok: broad-except -- future.result() re-raises whatever the worker raised (arbitrary analyzer and rule code) or BrokenProcessPool; the failure record below goes to _analysis_failures and the run's analysis_failed warning
             # boundary-ok: oserror-cause -- metrics names the file as typed; the public error path respells it (BACK-2831)
             results.append({'analysis_failed': f"{type(e).__name__}: {e}", 'path': a[0]})
@@ -518,13 +520,13 @@ class MetricsAdapter(ResourceAdapter):
         params = bound_constructor_params(PARAM_SPECS, query, params)
         _validate_request(params)
         # Metrics reads the rule settings (check-issue counts, hotspot thresholds): one that cannot be used fails the
-        # request before analysis (COMMAND_MODEL "Configuration failures", BACK-2677), not per file as lost evidence.
+        # request (COMMAND_MODEL "Configuration failures", BACK-2677), not per file as lost evidence. The selection is
+        # judged here; the settings by ``check_file``, which knows the rules it runs on each file (BACK-3259).
         from ...config import RevealConfig
-        from ...rules import RuleRegistry, RuleScope
+        from ...rules import RuleRegistry
         config = RevealConfig.get(self.path)
         config.require('rules', 'overrides')
         RuleRegistry.require_known_rules(config)
-        RuleRegistry.require_usable_settings(config, set(RuleRegistry.codes_in_scope(RuleScope.FILE)))
         self.query_params = params
         filter_query, self.result_control = parse_result_control(self._control_query())
         self.view = _VIEW.read(self.query_params)  # the binder already checked it against VIEWS
