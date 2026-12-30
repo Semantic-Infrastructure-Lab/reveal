@@ -10,6 +10,7 @@ being listed.
 A rule selection is not a setting: ``--select`` and ``--ignore`` given again add to it, as ``--exclude`` does (R1).
 """
 import json
+import sys
 
 import pytest
 
@@ -56,6 +57,8 @@ def tree(tmp_path_factory):
     (root / 'a.py').write_text('def f(x):\n    try:\n        return x\n    except:\n        return None\n', encoding='utf-8')
     (root / 'r.md').write_text('---\ntitle: T\n---\n# H\n\n[a](http://x.com)\n', encoding='utf-8')
     (root / 'n.conf').write_text('server { listen 80; server_name x.com; }\n', encoding='utf-8')
+    if sys.platform != 'win32':  # Windows reads ' ' as the current folder: a folder of that name makes it name one here too
+        (root / ' ').mkdir()
     return root
 
 
