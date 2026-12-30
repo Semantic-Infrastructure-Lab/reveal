@@ -211,6 +211,28 @@ def test_alternatives_and_a_name_beside_the_kind(samples):
     assert ask(samples, '--where', 'name=E', '--where', 'kind!=struct', '--kind', 'enum') == (named, [])
 
 
+@pytest.mark.parametrize('word, category', [*KIND_CATEGORIES.items(), ('enum', 'enums'), ('type', 'types'), ('query', 'queries'), ('Struct', 'structs')])
+def test_a_word_beside_a_wildcard_is_still_a_kind(samples, word, category):
+    """``kind=enu*|struct`` listed the enums, no struct, and a warning that nothing has type ``struct`` (BACK-3525)."""
+    everything, _ = ask(samples)
+    held, _ = ask(samples, '--kind', f'{category}|properties')
+    beside, unknown = ask(samples, '--where', 'kind=prop*')
+    assert beside and not unknown and len(held) > len(beside)
+    for either in (f'{word}|prop*', f'prop*|{word}', f'prop*,{word}', f'{category}|prop*'):
+        assert ask(samples, '--where', f'kind={either}') == (held, []), either
+        assert ask(samples, '--where', f'kind!={either}') == (others(everything, held), []), either
+
+
+def test_a_wildcard_reads_the_category_as_it_is_stored(samples):
+    """A wildcard is no word: ``enu*`` finds ``enums``, ``*num`` does not, and a misspelled word beside one is named as typed."""
+    rust = samples / 'a.rs'
+    assert [row['name'] for row in ask(rust, '--where', 'kind=enu*')[0]] == ['E']
+    rows, (message,) = ask(rust, '--where', 'kind=*num|structt')
+    assert not rows and "has type '*num', 'structt' (" in message
+    rows, (message,) = ask(rust, '--where', 'kind=enu*|functoin')
+    assert [row['name'] for row in rows] == ['E'] and "has type 'functoin' (" in message
+
+
 def test_a_word_the_scan_has_no_category_for_is_still_named_as_typed(samples):
     python = samples / 'a.py'
     everything, _ = ask(python)
