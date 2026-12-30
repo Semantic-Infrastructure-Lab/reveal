@@ -11,12 +11,16 @@ import os
 import pytest
 
 from conftest import _run_reveal_in
+from test_ast_kind_words_back3521 import ask, samples, singular  # noqa: F401 -- samples is the fixture
 
+from reveal.adapters.ast.filtering import kinds
 from reveal.registry import display_name_for_extension, get_all_analyzers
 
 pytestmark = pytest.mark.cli
 
 EXTENSIONS = sorted(ext for ext in get_all_analyzers() if ext.startswith('.'))
+# The extensions that are also what an element is called: --type means the element, --ext the files.
+KINDS_TOO = {'.service', '.properties'}  # a .proto's services, C#'s properties
 
 
 @pytest.fixture(scope='module')
@@ -98,7 +102,7 @@ def _listed(root, word):
     return {ext for ext in EXTENSIONS if any(line.endswith(f'x{ext}') for line in run.stdout.splitlines())}
 
 
-@pytest.mark.parametrize('ext', EXTENSIONS)
+@pytest.mark.parametrize('ext', [ext for ext in EXTENSIONS if ext not in KINDS_TOO])
 def test_every_registered_extension_names_its_language(one_of_each, ext):
     listed, name = _listed(one_of_each, ext[1:]), display_name_for_extension(ext)
     assert ext in listed
@@ -134,3 +138,47 @@ def test_the_answer_is_the_ast_nouns_own(tree):
     noun = json.loads(_run_reveal_in(tree, 'ast', 'op.cpp', '--where', 'name~=operator&&', '--sort=-name', '--limit', '1',
                                      '--format', 'json').stdout)
     assert ours == noun
+
+
+@pytest.fixture(scope='module')
+def kind_words(samples):  # noqa: F811
+    """The plural and the singular of every category a query of a directory finds, read from the elements of the samples.
+    A Dockerfile's ``cmd`` is none: no directory query reads a Dockerfile, so ``--type cmd`` lists the batch files."""
+    held = {kind for row in ask(samples)[0] for kind in kinds(row)}
+    return sorted(held | {singular(category) for category in held})
+
+
+def test_a_kind_word_is_a_kind_before_it_is_a_language(samples, kind_words):  # noqa: F811
+    """``--type service`` listed the ``.ini`` files, exit 0, where ``--type services`` and ``ast --kind service`` list a
+    .proto's services: ``.service`` is an extension reveal reads. A kind added to an analyzer, or an extension to the
+    registry, that makes another such word is caught here."""
+    from reveal.cli.routing.path_reads import selected_answers
+    from argparse import Namespace
+    read_as_files = [word for word in kind_words for word in (word, word.upper())
+                     if 'ast' not in selected_answers(samples, Namespace(type=word))]
+    assert read_as_files == []
+    assert {f'.{word}' for word in kind_words if f'.{word}' in EXTENSIONS} == KINDS_TOO  # the collisions there are
+    assert len(kind_words) > 40
+
+
+@pytest.mark.parametrize('ext', sorted(KINDS_TOO))
+def test_a_word_that_is_both_answers_as_the_kind_and_its_files_are_named_by_ext(samples, tmp_path, ext):  # noqa: F811
+    word = ext[1:]
+    rows = _rows(samples, '.', '--type', word)
+    noun = json.loads(_run_reveal_in(samples, 'ast', '.', '--kind', word, '--format', 'json').stdout)['results']
+    assert rows and rows == sorted((os.path.basename(row['file']), row['name']) for row in noun)
+    kept = [row for row in rows if row[0].endswith('.proto')]
+    assert _rows(samples, '.', '--type', word, '--ext', 'proto') == kept  # --ext is another question here
+    refused = _run_reveal_in(samples, '.', '--type', word, '--files')
+    assert refused.returncode == 2 and '--files and --type' in refused.stderr
+    (tmp_path / f'x{ext}').write_text('[a]\nb = 1\n', encoding='utf-8')
+    (tmp_path / 'a.py').write_text('def f():\n    pass\n', encoding='utf-8')
+    listed = _run_reveal_in(tmp_path, '.', '--files', '--ext', word)
+    assert (listed.returncode, listed.stdout.split()[-1]) == (0, f'x{ext}')
+    empty = _run_reveal_in(tmp_path, '.', '--type', word)
+    assert empty.returncode == 0 and f"No scanned element has type '{word}'" in empty.stdout
+
+
+@pytest.mark.parametrize('word', ['python', 'py', 'ini', 'cmd'])
+def test_a_language_is_no_kind(samples, word):  # noqa: F811
+    assert _run_reveal_in(samples, '.', '--type', word, '--files').returncode == 0
