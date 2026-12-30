@@ -88,5 +88,5 @@ def test_a_stdin_run_that_cannot_hold_one_result_per_sink_refuses_the_sink(proje
     code, stdout, stderr = _run(f'ast://{project / "a.py"}\n', '--stdin', *extra, '--output', f'json={out}')
     assert code == 2, stderr
     assert '--stdin' in stderr and 'check' in stderr, stderr
-    assert stdout == ''
+    assert (json.loads(stdout)['meta']['errors'][0]['code'] == 'invalid_request') if extra else stdout == ''  # BACK-3193
     assert not out.exists()

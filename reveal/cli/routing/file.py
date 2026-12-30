@@ -17,7 +17,7 @@ from typing import Any, Callable, NoReturn, Optional
 # A module-level import so callers can mock reveal.cli.routing.file.handle_file in tests.
 from .declared import PathReadRefused, invalid_path_read, is_path_read, path_read_refusal, _labelled, _run_declared  # noqa: E402
 from .formats import (  # noqa: E402
-    DEFAULT_OUTPUT_FORMATS, reject_unhonored_also_json, require_supported_format, unsupported_format,
+    DEFAULT_OUTPUT_FORMATS, unhonored_sink, unsupported_format,
 )
 from ...file_handler import handle_file  # noqa: E402
 from .grep import handle_grep, handle_grep_directory
@@ -308,14 +308,14 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
         show_directory_tree, show_file_list, show_directory_tree_json, show_file_list_json,
     )
     if getattr(args, 'meta', False):
-        _require_summary_output(args)
+        _require_output(str(path), args, '--meta', DEFAULT_OUTPUT_FORMATS)
         _show_directory_meta(path, args)
         return
     # A search's hit list is a flat result list: --max-items caps it (BACK-1633), so the
     # directory-listing note below is not for --grep, and --ext keeps the files the
     # listing would (it was dropped, and every file type was searched).
     if getattr(args, 'grep', None):
-        reject_unhonored_also_json(args, '--grep')
+        _require_output(str(path), args, '--grep')
         handle_grep_directory(to_posix(path), args.grep, args, _parse_ext_arg(getattr(args, 'ext', None)),
                               answer_consumer=answer_consumer)
         return
@@ -338,8 +338,7 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
             "(use --max-entries to bound the number of entries shown)",
             file=sys.stderr,
         )
-    require_supported_format(args, DEFAULT_OUTPUT_FORMATS, 'a directory listing')
-    reject_unhonored_also_json(args, 'a directory listing')
+    _require_output(str(path), args, 'a directory listing', DEFAULT_OUTPUT_FORMATS)
     sort_by, descending = _listing_sort(args)
     include_extensions = _query_extensions(args)
     output_format = getattr(args, 'format', 'text')
@@ -361,10 +360,12 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     _hand_off(_listing_answer(str(path), output_format, build, listing, failures, lost_dirs), answer_consumer)
 
 
-def _require_summary_output(args: 'Namespace') -> None:
-    """--meta prints text or JSON and writes no file: another format, or a file sink, exits 2 (BACK-3193)."""
-    require_supported_format(args, DEFAULT_OUTPUT_FORMATS, '--meta')
-    reject_unhonored_also_json(args, '--meta')
+def _require_output(path_str: str, args: 'Namespace', label: str, formats: Optional[tuple] = None) -> None:
+    """Refuse a format *label*, an answer of a path read, does not print (*formats*; None: it judges its own) and a file
+    sink, which none writes: exit 2, with the refusal's document in JSON (BACK-3193)."""
+    reason = (unsupported_format(args, formats, label) if formats else None) or unhonored_sink(args, label)
+    if reason:
+        _refuse(path_str, args, [reason])
 
 
 def _listing_answer(path: str, output_format: str, build, listing: dict, failures: list, lost_dirs: list):
@@ -568,7 +569,7 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
     """Route a resolved file path — to ast query if convenience flags set, else normal handler. *request*: the bound
     element request (``_element_request``); binding refused a grep or query flag beside it (one answer per request)."""
     if getattr(args, 'grep', None):
-        reject_unhonored_also_json(args, '--grep')
+        _require_output(str(path), args, '--grep')
         handle_grep(to_posix(path), args.grep, args, answer_consumer=answer_consumer)
         return
     if getattr(args, 'name', None) or getattr(args, 'sort', None) or getattr(args, 'type', None):
@@ -576,11 +577,11 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
         return
 
     if args.meta:
-        _require_summary_output(args)
+        _require_output(str(path), args, '--meta', DEFAULT_OUTPUT_FORMATS)
     element = element_from_path or args.element
     if not element and getattr(args, 'section', None):  # a non-Markdown file was refused before this (path_reads)
         element = args.section
-    reject_unhonored_also_json(args, 'the file view')
+    _require_output(str(path), args, 'the file view')
     handle_file(str(path), element, args.meta, args.format, args, element_request=request,
                 answer_consumer=answer_consumer)
 
@@ -621,7 +622,7 @@ def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', r
     if reason:
         _refuse(path_str, args, [f'Error: {reason}'])
     if view in NGINX_REPORTS:
-        require_supported_format(args, DEFAULT_OUTPUT_FORMATS if view in JSON_REPORTS else ('text',), VIEW_NAMES[view])
+        _require_output(path_str, args, VIEW_NAMES[view], DEFAULT_OUTPUT_FORMATS if view in JSON_REPORTS else ('text',))
     sort = getattr(args, 'sort', None)
     if view in ('tree', 'files') and sort and sort.lstrip('-') not in DIR_SORT_FIELDS:
         _refuse(path_str, args, [f"Error: {VIEW_NAMES[view]} sorts by {', '.join(DIR_SORT_FIELDS[:3])} (--sort=-FIELD for "

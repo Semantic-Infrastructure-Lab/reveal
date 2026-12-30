@@ -223,8 +223,8 @@ def _also_json_typed() -> bool:
     return invocation is not None and invocation.typed('--also-json')
 
 
-def reject_unhonored_also_json(args: Any, label: str) -> None:
-    """Exit 2 when a file sink (--output FORMAT=PATH, --also-json) was given to an output path that never writes it.
+def unhonored_sink(args: Any, label: str) -> Optional[str]:
+    """The refusal of a file sink (--output FORMAT=PATH, --also-json) given to an output path that never writes it, or None.
 
     It is honored by scheme:// URIs (and the file/directory flags that route to
     one), by declared commands and by check; the file view, directory listing, --grep and the other
@@ -234,11 +234,15 @@ def reject_unhonored_also_json(args: Any, label: str) -> None:
     from ...utils.json_utils import file_sinks
     sinks = file_sinks(args)
     if not sinks:
-        return
+        return None
     spelling = '--also-json' if _also_json_typed() else f'--output {sinks[0][0]}=PATH'
-    print(
-        f"Error: {spelling} is not supported by {label}; it works with analysis "
-        "commands, resource URIs and `reveal check`. Use --format json for this command's JSON.",
-        file=sys.stderr,
-    )
-    sys.exit(2)
+    return (f"Error: {spelling} is not supported by {label}; it works with analysis "
+            "commands, resource URIs and `reveal check`. Use --format json for this command's JSON.")
+
+
+def reject_unhonored_also_json(args: Any, label: str) -> None:
+    """Exit 2 with ``unhonored_sink``'s refusal: a command that is no path read."""
+    message = unhonored_sink(args, label)
+    if message:
+        print(message, file=sys.stderr)  # boundary-ok: print -- the unsupported-sink error line
+        sys.exit(2)

@@ -348,6 +348,10 @@ def _apply_output_sinks(parser, args: Namespace, invocation: Invocation) -> None
         answer_retired_spelling(error, args, lambda text: invalid_request(text, args) if invalid_request else None)
     except OutputSinkError as error:
         drop_file_sinks(args)
+        listed = '@FILE' if str(getattr(args, 'path', None) or '').startswith('@') else getattr(args, 'stdin', False)
+        if listed and invocation.command is None:  # a list is no path read, whose document the parser answers with
+            from .cli.routing.declared import refuse_mode
+            refuse_mode(args.path if listed == '@FILE' else 'stdin', f'Error: {error}', args)
         answer_in_json = getattr(parser, 'answer_in_json', None)  # the main and declared parsers; not every command's
         if answer_in_json is not None:
             answer_in_json(str(error), args)
