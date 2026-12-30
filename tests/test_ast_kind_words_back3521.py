@@ -16,7 +16,10 @@ from conftest import _run_reveal_direct as run
 from reveal.adapters.ast.analysis import analyze_file_outcome
 from reveal.adapters.ast.filtering import KIND_CATEGORIES, kinds
 from reveal.base import FileAnalyzer
+from reveal.elements import MarkdownElement, PythonElement, TypedElement
 from reveal.registry import _ANALYZER_REGISTRY, get_analyzer, get_analyzer_mapping
+from reveal.structure import TypedStructure
+from reveal.type_system import RevealType
 
 C = 'enum E { A };\nunion U { int i; };\nstruct S { int i; };\n#include <stdio.h>\nint f(void) { return 1; }\n'
 TS = "import a from 'a';\nenum E { A }\ninterface I { x: number }\ntype T = string;\nnamespace N { export const x = 1; }\nclass K { m() {} }\nfunction f() {}\n"
@@ -56,7 +59,7 @@ SAMPLES = {
                 'enum E { A = 0; }\n'),
     'a.tf': ('resource "a" "r" { }\ndata "a" "d" { }\nvariable "v" { }\noutput "o" { value = 1 }\nlocals { a = 1 }\nmodule "m" { }\n'
              'provider "p" { }\n'),
-    'a.xml': '<a xmlns:x="urn:x"><b/><x:c/></a>\n',
+    'a.xml': '<a xmlns:x="urn:x"><b><d/></b><x:c/></a>\n',
     'a.json': '{"a": 1}\n', 'a.yaml': 'a: 1\n', 'a.toml': 'a = 1\n[s]\nb = 2\n', 'a.ini': '[s]\na = 1\n',
     'a.jsonl': '{"a": 1}\n', 'a.csv': 'a,b\n1,2\n', 'a.md': '# H\n', 'a.rst': 'H\n=\n\ntext\n',
     'a.ipynb': json.dumps({'cells': [{'cell_type': 'code', 'source': ['x = 1'], 'metadata': {}, 'outputs': []}],
@@ -280,6 +283,27 @@ def test_the_typed_outline_names_a_category_by_its_singular(samples, name):
     counted = typed['stats'].keys() - {'total', 'roots', 'max_depth'}
     assert counted == {'section' if category == 'headings' else singular(category) for category in held}
     assert {row['category'] for row in typed['tree']} <= counted
+
+
+@pytest.mark.parametrize('name', [*SAMPLES, *OFFICE])
+def test_the_typed_outline_answers_for_every_analyzer(samples, name):
+    """``reveal FILE.xml --typed`` exited 3 on a file with an element inside an element: the row's own ``children`` took the
+    place of the ones the outline computes (BACK-3536)."""
+    path = (samples / name).as_posix()
+    shown, document = run(path, '--typed'), run(path, '--typed', '--format', 'json')
+    assert (shown.returncode, shown.stderr, document.returncode, document.stderr) == (0, '', 0, '')
+    answer = json.loads(document.stdout)
+    assert len(answer['tree']) == answer['stats']['roots'] and answer['source'] == path
+    assert f"Elements: {answer['stats']['total']} " in shown.stdout or not answer['tree'] and 'No structure available' in shown.stdout
+
+
+@pytest.mark.parametrize('element_class', [TypedElement, PythonElement, MarkdownElement])
+def test_a_row_does_not_replace_what_an_element_computes(element_class):
+    """An analyzer's row may have any key: one named as a property or a method of the element is no value for it."""
+    computed = {key: 'from the row' for key in dir(element_class) if not key.startswith('_')}
+    kind = RevealType(name='t', extensions=[], scheme='t', element_class=element_class)
+    typed = TypedStructure.from_analyzer_output({'things': [{**computed, 'name': 'N', 'line': 2, 'line_end': 3}]}, 'a.t', kind)
+    assert typed.to_tree()['roots'][0]['path'] == 'N'
 
 
 def test_every_kind_the_help_shows_is_one(samples):
