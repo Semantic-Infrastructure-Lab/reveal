@@ -220,7 +220,8 @@ def test_a_mode_prints_text_only(tree, monkeypatch, answer):
     run = _run_reveal_in(tree, *ANSWERS[answer], '--format', 'json')
     assert run.returncode == 2 and '--format json is not supported by' in run.stderr
     monkeypatch.setenv('REVEAL_FORMAT', 'json')  # a session's preference is no request
-    assert _run_reveal_in(tree, *ANSWERS[answer]).returncode == 0
+    preferred = _run_reveal_in(tree, *ANSWERS[answer])
+    assert preferred.returncode == 0 and preferred.stderr.count('Note:') == 1, preferred.stderr  # and no "--format has no effect"
 
 
 SINK = ['--output', 'json=sink.json']
