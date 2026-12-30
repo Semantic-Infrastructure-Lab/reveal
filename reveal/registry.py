@@ -795,16 +795,16 @@ def language_extensions(word: str) -> list:
 
 
 def names_element_kind(word: str) -> bool:
-    """Whether *word* is the singular or the plural, in any case, of a category of elements an analyzer emits: a common one
+    """Whether *word* is the singular or the plural (``category_spellings``) of a category of elements an analyzer emits: a common one
     (``functions``) or one an analyzer declares (``DECLARATION_CATEGORIES``, ``KINDS``). A category that no
     one declares is known only by the elements that have it, so an analyzer whose category is also an extension declares it
     (``test_a_kind_word_is_a_kind_before_it_is_a_language``)."""
     from .structure import _CATEGORY_MAP
-    from .utils.formatting import pluralize
+    from .utils.formatting import category_spellings
     kinds = set(_CATEGORY_MAP)
     for analyzer in get_analyzer_mapping().values():
         kinds.update(getattr(analyzer, 'DECLARATION_CATEGORIES', ()), getattr(analyzer, 'KINDS', ()))
-    return not kinds.isdisjoint((word.lower(), pluralize(word.lower())))
+    return not kinds.isdisjoint(category_spellings(word))
 
 
 def _drop_extension_caches() -> None:
