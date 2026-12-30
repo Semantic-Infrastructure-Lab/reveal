@@ -257,11 +257,11 @@ def _kind_categories(word: str) -> Tuple[str, ...]:
     """The categories a kind *word* names, in any case: the one the table gives it, or the word itself and its plural.
 
     An analyzer names its categories in the plural (``enums``, ``rpcs``) or has one name for them (``data``), so the
-    two spellings reach every category without a list of them, and no category is the singular of another (BACK-3521)."""
-    word = word.lower()
-    if word in KIND_CATEGORIES:
-        return (KIND_CATEGORIES[word],)
-    return (word, pluralize(word))
+    two spellings reach every category without a list of them, and no category is the singular of another (BACK-3521).
+    The word as it is typed is read too: a plugin's category may have a capital letter (``dataClasses``)."""
+    if word.lower() in KIND_CATEGORIES:
+        return (KIND_CATEGORIES[word.lower()],)
+    return tuple(dict.fromkeys(name for spelled in (word.lower(), word) for name in (spelled, pluralize(spelled))))
 
 
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
