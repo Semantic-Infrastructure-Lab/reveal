@@ -76,7 +76,7 @@ def test_a_rule_that_crashes_is_no_clean_answer(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('given,option', [({'select': ['ZZZ']}, '--select=ZZZ'), ({'ignore': ['ZZZ']}, '--ignore=ZZZ'), ({'select': ['B', 'S999']}, '--select=B,S999'),
-                                          ({'select': []}, '--select='), ({'select': ['']}, '--select='), ({'ignore': ''}, '--ignore='), ({'select': ['b001']}, '--select=b001')], ids=str)
+                                          ({'select': []}, '--select='), ({'select': ()}, '--select='), ({'select': ''}, '--select='), ({'select': ['']}, '--select='), ({'ignore': ''}, '--ignore='), ({'select': ('ZZZ',)}, '--select=ZZZ'), ({'ignore': ('ZZZ',)}, '--ignore=ZZZ'), ({'select': ['b001']}, '--select=b001')], ids=str)
 def test_a_rule_selection_that_names_no_rule_is_an_invalid_request(tmp_path, monkeypatch, given, option):
     folder = _tree(tmp_path, 'high.py')
     refused = _run_reveal_in(folder, 'check', 'high.py', option)
@@ -90,10 +90,20 @@ def test_a_rule_selection_that_names_no_rule_is_an_invalid_request(tmp_path, mon
 
 @pytest.mark.parametrize('given,rules', [({'select': ['B']}, ['B001']), ({'select': ['B', 'I001']}, ['B001', 'I001']), ({'select': 'B,I001'}, ['B001', 'I001']),
                                          ({'select': ['B001', 'I001'], 'ignore': ['I']}, ['B001']), ({'select': ['B'], 'ignore': []}, ['B001']),
+                                         ({'select': ('B',), 'ignore': ()}, ['B001']), ({'select': ('B', 'I001'), 'ignore': ('I',)}, ['B001']), ({'select': 'B,I001', 'ignore': 'I'}, ['B001']),
                                          ({'select': [' B001 ']}, ['B001'])], ids=str)
 def test_a_selection_that_names_rules_runs_them(tmp_path, monkeypatch, given, rules):
     monkeypatch.chdir(_tree(tmp_path, 'high.py'))
     assert sorted({finding.rule_code for finding in api.check('high.py', **given)}) == rules
+
+
+def test_an_empty_sequence_ignores_nothing(tmp_path, monkeypatch):
+    """``ignore=()`` raised, as the text ``''`` does; a caller's own empty collection of codes is no blank shell variable."""
+    monkeypatch.chdir(_tree(tmp_path, 'high.py'))
+    every = _rows(finding.to_dict() for finding in api.check('high.py'))
+    assert every
+    for nothing in (None, [], ()):
+        assert _rows(finding.to_dict() for finding in api.check('high.py', ignore=nothing)) == every, repr(nothing)
 
 
 def test_a_file_no_analyzer_reads_is_an_invalid_request(tmp_path, monkeypatch):
