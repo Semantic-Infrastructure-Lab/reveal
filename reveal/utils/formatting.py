@@ -4,7 +4,7 @@ import os
 import re
 import shlex
 import textwrap
-from typing import Any, List
+from typing import Any, List, Tuple
 
 
 def lines_label(count: Any, grouped: bool = False) -> str:
@@ -43,6 +43,12 @@ def singularize(word: str) -> str:
     if word.endswith('s') and not word.endswith('ss'):
         return word[:-1]
     return word
+
+
+def category_spellings(word: str) -> Tuple[str, ...]:
+    """The categories of elements a kind *word* can name, in any case: the word itself and its plural. The word as it is
+    typed is read too: a plugin's category may have a capital letter (``dataClasses``)."""
+    return tuple(dict.fromkeys(name for spelled in (word.lower(), word) for name in (spelled, pluralize(spelled))))
 
 
 def format_size(size: int) -> str:

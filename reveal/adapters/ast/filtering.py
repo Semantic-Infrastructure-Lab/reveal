@@ -6,7 +6,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...registry import file_extension, get_analyzer_for_extension
 from ...reveal_types import ASTElement
-from ...utils.formatting import pluralize
+from ...utils.formatting import category_spellings
 from ...utils.query_eval import NEGATIONS, compare_values, matches_wildcard, presence_matches
 from .queries import (ALL_OP, BOOLEAN_FILTER_KEYS, NUMERIC_FILTER_KEYS, WHOLE_TERM, condition_pairs,
                       positive_condition)
@@ -254,14 +254,14 @@ KIND_CATEGORIES = {
 
 
 def _kind_categories(word: str) -> Tuple[str, ...]:
-    """The categories a kind *word* names, in any case: the one the table gives it, or the word itself and its plural.
+    """The categories a kind *word* names, in any case: the one the table gives it, or the word itself and its plural
+    (``category_spellings``).
 
     An analyzer names its categories in the plural (``enums``, ``rpcs``) or has one name for them (``data``), so the
-    two spellings reach every category without a list of them, and no category is the singular of another (BACK-3521).
-    The word as it is typed is read too: a plugin's category may have a capital letter (``dataClasses``)."""
+    two spellings reach every category without a list of them, and no category is the singular of another (BACK-3521)."""
     if word.lower() in KIND_CATEGORIES:
         return (KIND_CATEGORIES[word.lower()],)
-    return tuple(dict.fromkeys(name for spelled in (word.lower(), word) for name in (spelled, pluralize(spelled))))
+    return category_spellings(word)
 
 
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
