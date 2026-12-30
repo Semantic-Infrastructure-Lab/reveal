@@ -130,7 +130,7 @@ def others(rows, left_out):
 def test_the_singular_and_the_plural_list_the_same_rows(samples, name):
     path = samples / name
     everything, _ = ask(path)
-    for category in sorted(categories(path) - {'traits'}):  # its singular: test_a_trait_is_a_trait_where_the_language_has_both
+    for category in sorted(categories(path)):
         held, unknown = ask(path, '--kind', category)
         assert held and not unknown, category
         one = singular(category)
@@ -162,21 +162,35 @@ def test_every_declared_category_has_a_sample(samples):
 
 def test_no_word_means_two_categories(samples):
     """The singular of one category is no other category, and the table of words does not send it elsewhere."""
-    every = set().union(*(categories(path) for path in samples.iterdir())) - {'traits'}
+    every = set().union(*(categories(path) for path in samples.iterdir()))
     assert not [category for category in every if singular(category) != category and singular(category) in every]
     assert not [category for category in every if KIND_CATEGORIES.get(singular(category), category) != category]
 
 
-@pytest.mark.xfail(strict=True, reason='BACK-3521: trait is read as interfaces, where Rust and Scala hold a trait; PHP has both. Waits for a ruling')
-def test_a_trait_is_a_trait_where_the_language_has_both(samples):
-    held, _ = ask(samples / 'a.php', '--kind', 'traits')
-    assert ask(samples / 'a.php', '--kind', 'trait')[0] == held
+def test_a_trait_is_what_the_language_calls_one(samples):
+    """``--kind trait`` listed every language's interfaces, and in PHP, which has both, left the traits out. What the source
+    calls a trait is one (BACK-3525): Rust's and Scala's are kept as interfaces, and still answer to that word too."""
+    traits, found = [], set()
+    for name in SAMPLES:
+        rows, _ = ask(samples / name)
+        lines = (samples / name).read_text(encoding='utf-8').split('\n')
+        called = [row for row in rows if lines[row['line'] - 1].startswith('trait ')]
+        for word in ('trait', 'traits', 'Trait'):
+            assert ask(samples / name, '--kind', word)[0] == called, (name, word)
+        assert ask(samples / name, '--where', 'kind!=trait')[0] == others(rows, called), name
+        assert ask(samples / name, '--kind', 'interface')[0] == [row for row in rows if row['category'] == 'interfaces'], name
+        found |= {name} if called else set()
+        traits += called
+    assert found == {'a.php', 'a.rs', 'a.scala'}
+    together = [(row['name'], row['line']) for row in ask(samples, '--kind', 'trait')[0]]
+    assert sorted(together) == sorted((row['name'], row['line']) for row in traits)
 
 
 @pytest.mark.parametrize('word, category', KIND_CATEGORIES.items())
 def test_a_word_of_the_table_lists_what_it_did(samples, word, category):
     held, _ = ask(samples, '--kind', category)
-    assert held and {row['category'] for row in held} == {'functions' if category == 'methods' else category}
+    kept_as = {'methods': {'functions'}, 'traits': {'traits', 'interfaces'}}.get(category, {category})
+    assert held and {row['category'] for row in held} == kept_as
     assert ask(samples, '--kind', word) == (held, [])
 
 
