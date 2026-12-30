@@ -645,7 +645,7 @@ def check(
     # One host request, as query() and an MCP tool call are: project-wide rule memos
     # (I002's import graph among them) are revalidated against the tree first (BACK-2093).
     with host_request():
-        selected, ignored = _rules_named(select), _rules_named(ignore or None)
+        selected, ignored = _rules_named(select), _rules_named(None if ignore == [] else ignore)
         analyzer_class = analyzer_class_for(path_str, True)
         if analyzer_class is None:
             raise RequestValidationError(AnalyzerNotFoundError(path_str, not_analyzed=not_analyzed(path_str)).message)
