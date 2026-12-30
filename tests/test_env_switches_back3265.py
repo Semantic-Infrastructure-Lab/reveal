@@ -9,13 +9,20 @@ taken for one state in silence. ``REVEAL_NO_CONFIG=1`` dropped ``REVEAL_C901_THR
 Each switch is judged by what the command does, never by the reader's return value.
 """
 
+import asyncio
+import contextlib
+import importlib
+import io
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+import reveal
 
 from reveal.config import RevealConfig
 from reveal.utils.env_settings import ENV_VARS
@@ -139,10 +146,27 @@ def _mcp_call(project, **variables):
 
 
 def _mcp_access_log(project, monkeypatch):
+    """The server's module, run anew: a start of the server without a new interpreter. The last test starts real ones."""
     log = project.parent / 'access.jsonl'
-    run = _mcp_call(project, REVEAL_MCP_ACCESS_LOG_PATH=str(log))
-    assert run.stdout.strip() == 'False []', run.stderr
-    return log.exists(), run
+    monkeypatch.setenv('REVEAL_MCP_ACCESS_LOG_PATH', str(log))
+    monkeypatch.setattr('reveal.config.get_cache_path', lambda name: project.parent / name)
+    from mcp.types import CallToolRequestParams
+
+    import reveal.mcp_server
+    asked, out, err = [], io.StringIO(), io.StringIO()
+
+    def urlopen(request, timeout=None):
+        asked.append(request.full_url)
+        raise OSError('no network in a test')
+    monkeypatch.setattr('urllib.request.urlopen', urlopen)
+    monkeypatch.setattr(reveal, 'mcp_server', reveal.mcp_server)  # both are put back after the test
+    monkeypatch.delitem(sys.modules, 'reveal.mcp_server')
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        server = importlib.import_module('reveal.mcp_server')
+        params = CallToolRequestParams(name='reveal_structure', arguments={'path': str(project / 'a.py')})
+        result = asyncio.run(server.mcp._handle_call_tool(None, params))
+    assert (result.is_error, asked) == (False, []), err.getvalue()
+    return log.exists(), SimpleNamespace(returncode=0, stdout=out.getvalue(), stderr=err.getvalue())
 
 
 OBSERVE = {
