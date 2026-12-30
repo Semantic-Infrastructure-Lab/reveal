@@ -211,6 +211,28 @@ def test_a_mode_prints_text_only(tree, monkeypatch, answer):
     assert _run_reveal_in(tree, *ANSWERS[answer]).returncode == 0
 
 
+SINK = ['--output', 'json=sink.json']
+
+
+@pytest.mark.parametrize('words,source', [
+    *[(['n.conf', *report], 'n.conf') for report in (['--extract', 'domains'], ['--check-conflicts'], ['--check-acl'], ['--diagnose'],
+                                                     ['--cpanel-certs'], ['--global-audit', *SINK])],
+    (['a.py', '--meta', *SINK], 'a.py'), (['.', '--meta', *SINK], '.'), (['a.py', *SINK], 'a.py'), (['.', *SINK], '.'),
+    (['a.py', '--grep', 'f', *SINK], 'a.py'), (['.', '--grep', 'f', *SINK], '.'), (['a.py', '--show-ast'], 'a.py'),
+    (['@list.txt', *SINK], '@list.txt'), (['--stdin', *SINK], 'stdin')], ids=str)
+def test_a_format_or_file_that_is_refused_says_so_in_json(tree, words, source):
+    """It exited 2 with an empty stdout; ``--show-ast --format json``, refused beside it, printed its document."""
+    (tree / 'list.txt').write_text('a.py\n', encoding='utf-8')
+    run = _run_reveal_in(tree, *words, '--format', 'json', stdin='a.py\n')
+    assert run.returncode == 2 and run.stdout and not (tree / 'sink.json').exists(), run.stderr
+    document = json.loads(run.stdout)
+    error, = document['meta']['errors']
+    assert (document['source'], error['code'], document['error']) == (source, 'invalid_request', error['message'])
+    assert run.stderr == f"Error: {error['message']}\n"
+    in_text = _run_reveal_in(tree, *words, stdin='a.py\n')
+    assert '--output' not in words or (in_text.returncode, in_text.stdout, in_text.stderr) == (2, '', run.stderr)
+
+
 @pytest.mark.parametrize('words', [['--sort=-name', '--asc'], ['--sort', 'name', '--desc', '--asc'], ['--files', '--desc', '--asc']], ids=' '.join)
 def test_both_directions_are_refused(tree, words):
     assert _run_reveal_in(tree, '.', *words).returncode == 2
