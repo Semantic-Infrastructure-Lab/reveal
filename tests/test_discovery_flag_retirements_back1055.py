@@ -5,6 +5,8 @@ The folded flags are refused; the help:// topics that
 replace them carry the assertions, with members established by running them (BACK-2938)."""
 import json
 import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -62,7 +64,11 @@ def test_the_adapter_topics_list_the_same_adapters():
 
 
 def test_the_internal_adapter_is_found_by_where():
-    assert set(_json('help://adapters', '--where', 'internal=true')['adapters']) == {'reveal'}
+    """A process of its own: another test of this one may have registered an internal adapter (``demo``)."""
+    done = subprocess.run([sys.executable, '-m', 'reveal', 'help://adapters', '--where', 'internal=true', '--format', 'json'],
+                          cwd=_ROOT, capture_output=True, text=True, encoding='utf-8', timeout=180)
+    assert done.returncode == 0, done.stderr
+    assert set(json.loads(done.stdout)['adapters']) == {'reveal'}
     assert _json('help://schemas/reveal')['adapter'] == 'reveal'
 
 
