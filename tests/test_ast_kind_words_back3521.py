@@ -242,14 +242,20 @@ def test_a_word_beside_a_wildcard_is_still_a_kind(samples, word, category):
         assert ask(samples, '--where', f'kind!={either}') == (others(everything, held), []), either
 
 
-def test_a_wildcard_reads_the_category_as_it_is_stored(samples):
-    """A wildcard is no word: ``enu*`` finds ``enums``, ``*num`` does not, and a misspelled word beside one is named as typed."""
+@pytest.mark.parametrize('option', [('--kind', '{}'), ('--where', 'kind={}')], ids=['kind', 'where'])
+def test_a_wildcard_reads_the_category_as_it_is_stored(samples, option):
+    """A wildcard is no word: ``enu*`` finds ``enums`` and ``*num`` does not, which ``--kind`` read as ``*nums`` too. A
+    misspelled word beside one is named as typed."""
     rust = samples / 'a.rs'
-    assert [row['name'] for row in ask(rust, '--where', 'kind=enu*')[0]] == ['E']
-    rows, (message,) = ask(rust, '--where', 'kind=*num|structt')
-    assert not rows and "has type '*num', 'structt' (" in message
-    rows, (message,) = ask(rust, '--where', 'kind=enu*|functoin')
-    assert [row['name'] for row in rows] == ['E'] and "has type 'functoin' (" in message
+
+    def listed(kind):
+        rows, unknown = ask(rust, option[0], option[1].format(kind))
+        return [row['name'] for row in rows], [message.split(' (')[0] for message in unknown]
+
+    assert listed('enu*') == listed('*nums') == (['E'], [])
+    assert listed('*num') == ([], ["No scanned element has type '*num'"])
+    assert listed('*num|structt') == ([], ["No scanned element has type '*num', 'structt'"])
+    assert listed('enu*|functoin') == (['E'], ["No scanned element has type 'functoin'"])
 
 
 def test_a_word_the_scan_has_no_category_for_is_still_named_as_typed(samples):
