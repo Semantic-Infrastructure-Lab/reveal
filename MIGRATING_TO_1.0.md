@@ -479,13 +479,29 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
   `reveal check -r "$FILE"` or `reveal check "$FILE" --exclude PATTERN` drops them. `check FILE` does not take `--limit`.
 - `check --only-failures` and `check --advanced` were hidden and did nothing: drop them.
 - `check --stdin` reads `--profile`, `--limit` and `--max-items`, which it ignored; a line that is a command exits 2.
+  A line that is a command or a URI exits 2 under `--exit-zero` too, which made it 0. With `--format json` each refused line
+  is an entry of `meta.errors`, and a list of only such lines prints a document; it printed nothing.
 - `check --limit N` caps the files of `--format json`, `grep` and file sinks too. Without it they still hold every file.
 - `check --profile-rules` prints text, for a directory: `--format json`, `--fail-on`, `--severity`, `--limit` and the
   other options of the report exit 2 beside it.
 - `health` has no `--select` and no `--respect-gitignore`: `reveal check PATH --select RULES`.
+- `health` JSON rows have no `scan_budget` (it was always null), and MCP `reveal_health` has no `select`.
 - An empty `--ignore` exits 2, as an empty `--select` does: leave the option out.
+- A blank value exits 2 on every command: `check . --changed "$RANGE"` with RANGE unset checked the whole tree, and
+  `reveal a.py --grep "$TERM"` printed the outline. So does `--sort="-$FIELD"` with FIELD unset, which sorted nothing.
+- One setting given two values exits 2 naming both: `check --profile security --profile maintenance` kept the last.
+  A repeated `--select` or `--ignore` adds up; the last one won.
 - `reveal PATH` and `reveal://` refuse what they do not read too: `reveal a.py --select B001` printed the outline; it is
   `reveal check a.py --select B001`. In a list (`reveal --stdin`, `reveal @FILE`) each path is refused or answered as it is alone.
+- `reveal --stdin --validate-schema NAME` reads `--select`, `--ignore`, `--ext` and `--format`; another option of the report
+  (`--links`, `--limit 5`) was ignored and exits 2.
+- `--show-ast`, `--decorator-stats`, `--agent-help` and the nginx reports `--extract`, `--check-conflicts`, `--check-acl`,
+  `--diagnose` and `--cpanel-certs` print text only: `--format json` exits 2; they printed text. A `REVEAL_FORMAT=json` is
+  noted, not refused.
+- `--meta` prints text or JSON: `--format grep` exits 2, and so does `reveal DIR --meta --output json=PATH`, which wrote no file.
+- `reveal DIR --type LANGUAGE --ext E` exits 2: give one of them. `--type typescript` lists `.mts` and `.cts` too, and every
+  language reveal reads has a name (`--type cpp`). An element kind wins over an extension of the same name: `--type service`
+  lists a .proto's services, and `--ext service` the files.
 - The MCP tools refuse an argument they do not read: `reveal_structure(FILE, ext=...)`, or one a tool does not declare.
 
 ## Filters (`--where`)

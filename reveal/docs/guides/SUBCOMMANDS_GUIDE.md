@@ -719,7 +719,7 @@ reveal check [path] [flags]
 | `--select RULES` | Run only specific rules or categories: `B,S` or `B001,I002`; repeat it to add more |
 | `--changed RANGE` | Check only the files a git range changed (`main..HEAD`; a single ref such as `HEAD` means uncommitted changes). PATH, default `.`, bounds the search. `scope.changed` / a `Scope:` line states the range and file count; an unusable range exits 2 |
 | `--ignore RULES` | Skip rules or categories; repeatable |
-| `--profile NAME` | Apply a named rule preset (e.g., `maintenance`, `security`, `ci-strict`); list with `reveal help://profiles`. A rule the config turns off (`rules.disable`, or its own `enabled: false`) stays off; only `--select` runs it |
+| `--profile NAME` | Apply a named rule preset (e.g., `maintenance`, `security`, `ci-strict`); list with `reveal help://profiles`. A rule the config turns off (`rules.disable`, or its own `enabled: false`) stays off; only `--select` runs it. A list (`--stdin`) is checked under the working directory's definition of the profile, whatever project each file is in |
 | `--stdin` | Check the files piped in, one path per line: one report and one exit code for the list |
 | `--exclude PATTERN`, `--respect-gitignore on\|off`, `--recursive, -r` | What a directory check walks (always recursive) |
 | `--limit N` | Show the first N files with issues, in every format; `0` shows every file. Without it a directory's text report shows 50; JSON, grep and a list show every file |
