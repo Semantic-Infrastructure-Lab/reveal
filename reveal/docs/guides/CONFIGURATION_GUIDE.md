@@ -116,6 +116,8 @@ Without `root: true` the patterns are matched from the git root. With no git eit
 the topmost config file read: the highest `.reveal.yaml` or `[tool.reveal]` on the way up from the checked file, or the
 `REVEAL_CONFIG` file when it lies there. A file in your home folder is read but does not make that the project root. A
 config file in a folder above the project therefore moves the anchor up: write `root: true` in the project's own.
+It moves the patterns only: a project's own rules (`.reveal/rules/`) come from the declared or git root, and without
+either from the folder you run reveal in, as its analyzer and adapter plugins do.
 
 ### YAML (Recommended)
 ```yaml

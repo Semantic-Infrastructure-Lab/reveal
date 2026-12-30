@@ -518,6 +518,8 @@ class RevealConfig:
         """
         self._config = merged_config
         self._project_root = project_root or Path.cwd()
+        # Where a rule this config names may be kept (``<folder>/.reveal/rules``); the first is where the run's own are.
+        self.plugin_roots: Tuple[Path, ...] = (self._project_root,)
         # (config file, why) for each file that exists but could not be loaded, so its
         # settings are NOT in this config; ``check`` discloses them (BACK-1857).
         self.load_failures: List[Tuple[str, str]] = []
@@ -712,6 +714,9 @@ class RevealConfig:
             if not record_warning(entry):  # outside an invocation: logged once per load, as before
                 logger.log(level, log_format, *log_args)
         instance.sources = sources
+        if project_root is None:  # a file above the project moves what patterns match from, not whose code runs
+            instance.plugin_roots = (start_path, *(_cached_resolve(source.path.parent) for source in sources
+                                                   if source.layer in ('project', 'custom')))
         instance.rule_words = (*(words for source in sources for words in source.rule_words), *_env_rule_words())
         return instance
 
@@ -1220,10 +1225,10 @@ class RevealConfig:
     def project_config_dir(self) -> Path:
         """Get project config directory (backwards compatibility for rule discovery).
 
-        Anchored to the project root rather than the cwd so that project-local
-        rules resolve identically no matter which subdirectory reveal runs from.
+        The declared or git root's, so that project-local rules resolve identically no matter which
+        subdirectory reveal runs from; without one the folder asked about, as for the other plugins.
         """
-        return self._project_root / '.reveal'
+        return self.plugin_roots[0] / '.reveal'
 
     def get_legacy_paths(self) -> Dict[str, Path]:
         """Get legacy config paths for migration (backwards compatibility).

@@ -506,8 +506,7 @@ class RuleRegistry:
     def rules_not_loaded(cls, config: RevealConfig) -> bool:
         """Whether a rule that *config* may name is missing through no fault of it: its project's own rules are not
         trusted or belong to another project than the current folder's, or some rule module did not load."""
-        own = project_plugin_dir(config.project_root, 'rules')
-        if own is not None and own != cls._project_rules_dir:
+        if any(project_plugin_dir(root, 'rules') not in (None, cls._project_rules_dir) for root in config.plugin_roots):
             return True
         return any(entry.get('code') == 'rule_class_missing' or
                    (entry.get('code') == 'plugin_load_failed' and entry.get('kind') == 'rule')
