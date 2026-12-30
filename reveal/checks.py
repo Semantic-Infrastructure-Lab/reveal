@@ -150,7 +150,7 @@ def check_loss_warnings(recovered: List[str], failed: List[Tuple[str, str]],
 
 
 def _file_losses(path: str, source_degraded: bool, parse_error_reason: Optional[str],
-                 rules_raised: bool) -> Tuple[List[str], List[Tuple[str, str]], List[str]]:
+                 rules_raised: bool) -> Tuple[list, list, list]:
     """What check_loss_warnings is told of one file: a degraded source with an analyzer's reason failed analysis,
     without one the parser recovered (BACK-2682)."""
     failed = source_degraded and bool(parse_error_reason)

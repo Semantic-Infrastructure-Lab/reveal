@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
-from ...registry import get_analyzer_mapping, get_markdown_extensions, language_extensions
+from ...registry import get_markdown_extensions, language_extensions, names_element_kind
 from ..defaults import _option_names, _parser_defaults
 from ..invocation import typed_spelling
 
@@ -330,19 +330,11 @@ def _reports_on(dest: str, path: Path) -> bool:
     return path.suffix.lower() == '.conf' if dest in NGINX_REPORTS else path.suffix.lower() in get_markdown_extensions()
 
 
-def _names_a_kind(word: str) -> bool:
-    """Whether *word* is what ``ast --kind`` calls an element: a kind ast itself names, or a category an analyzer declares."""
-    from ...adapters.ast.filtering import KIND_CATEGORIES, normalize_type_condition
-    declared = {category for analyzer in get_analyzer_mapping().values()
-                for category in (*getattr(analyzer, 'DECLARATION_CATEGORIES', ()), *getattr(analyzer, 'KINDS', ()))}
-    return not declared.union(KIND_CATEGORIES.values()).isdisjoint(normalize_type_condition({'op': '==', 'value': word})['value'])
-
-
 def listed_language(word: Optional[str]) -> List[str]:
     """The extensions of the language ``--type WORD`` names on a directory; empty when the word is an element kind. A word
     that is both is the kind (``service``: a .proto's services, and an extension), and ``--ext`` names the files."""
     extensions = language_extensions(word) if word else []
-    return [] if extensions and _names_a_kind(word or '') else extensions
+    return [] if extensions and names_element_kind(word or '') else extensions
 
 
 def selected_answers(path: Path, args) -> Dict[str, str]:
