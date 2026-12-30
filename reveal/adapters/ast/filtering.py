@@ -265,13 +265,14 @@ def _kind_categories(word: str) -> Tuple[str, ...]:
 
 
 def normalize_type_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
-    """*condition* on ``kind`` with each word it is equal to as the categories the word names; any other operator reads
-    the categories as they are."""
+    """*condition* on ``kind`` with each word it is equal to as the categories the word names, a word beside a wildcard
+    (``enu*|struct``) too; a wildcard and any other operator read the categories as they are."""
     op, value = condition['op'], condition['value']
-    if op not in ('==', 'in'):
+    if op not in ('==', 'in', 'glob'):
         return condition
-    return {'op': 'in', 'value': [category for word in (value if isinstance(value, list) else [value])
-                                  for category in _kind_categories(word)]}
+    return {'op': 'glob' if op == 'glob' else 'in',
+            'value': [category for word in (value if isinstance(value, list) else [value])
+                      for category in ((word,) if op == 'glob' and '*' in word else _kind_categories(word))]}
 
 
 def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, str, Dict[str, Any]]]:
@@ -287,7 +288,7 @@ def kind_terms(query: Dict[str, Any]) -> Iterator[Tuple[bool, str, Dict[str, Any
             if part.lower() == 'null':
                 continue
             name = part.lower() if op == 'in' else part
-            if op in ('==', 'in'):
+            if op in ('==', 'in', 'glob'):
                 name = KIND_CATEGORIES.get(name.lower(), name)
             yield condition['op'] in NEGATIONS, name, normalize_type_condition({'op': op, 'value': part})
 

@@ -364,6 +364,7 @@ and the numbers: `complexity=null` lists classes and imports, which have no comp
 
 A `kind` value that no scanned element has and ast does not name (`kind!=functoin`) is answered with an `unknown_type_value`
 warning that lists the kinds found, exit 0. A regex, a wildcard or a range reads the category itself: `kind~=^enums$`, `kind=enum*`.
+A word beside a wildcard is still a word: `kind=enu*|struct` lists the enums and the structs.
 
 A `name` term with a wildcard and no `--kind` leaves import rows out, so `name=al*` and `name!=al*` together miss an import
 whose text matches; add `--kind import` to search imports.
