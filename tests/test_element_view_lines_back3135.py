@@ -1,10 +1,10 @@
 """An element view says which lines it analyzed, refuses a selection outside its element (BACK-3129, BACK-3135), and
 reads a line or an ordinal as the definition the element read shows (BACK-3138, BACK-3147)."""
 import json
-import subprocess
-import sys
 
 import pytest
+
+from conftest import _run_reveal_direct as reveal
 
 SOURCE = '''import os
 
@@ -31,11 +31,6 @@ def module(tmp_path):
     path = tmp_path / 'm.py'
     path.write_text(SOURCE, encoding='utf-8')
     return path
-
-
-def reveal(*args):
-    return subprocess.run([sys.executable, '-m', 'reveal', *map(str, args)],
-                          capture_output=True, text=True, encoding='utf-8')
 
 
 def codes(document):

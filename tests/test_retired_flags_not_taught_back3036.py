@@ -4,11 +4,10 @@ text is refused. help://schemas/claude described /message --range (and --head/--
 import collections
 import json
 import re
-import subprocess
-import sys
 
 import pytest
 
+from conftest import _run_reveal_direct as _reveal
 from reveal.adapters.base import get_adapter_class
 from reveal.cli.invocation import RETIREMENTS
 
@@ -29,10 +28,6 @@ def _retired_flags_by_noun():
 def _taught(text, flags):
     return [(flag, line.strip()) for line in text.splitlines() for flag in sorted(flags)
             if re.search(re.escape(flag) + r'(?![\w-])', line) and not _RETIRED_CONTEXT.search(line)]
-
-
-def _reveal(*args):
-    return subprocess.run([sys.executable, '-m', 'reveal', *args], capture_output=True, text=True, encoding='utf-8')
 
 
 @pytest.mark.parametrize('noun, flags', sorted(_retired_flags_by_noun().items()))

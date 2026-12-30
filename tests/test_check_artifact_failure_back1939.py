@@ -10,12 +10,10 @@ inherits the policy; these tests drive it through `--output json=PATH`.
 A directory path is the portable unwritable target (it cannot be opened as a file on any OS).
 """
 import json
-import os
-import subprocess
-import sys
 
 import pytest
 
+from conftest import _run_reveal_in
 from reveal.utils.json_utils import write_requested_artifact
 
 _BAD = "def f(x):\n    try:\n        return 1 / x\n    except:\n        pass\n"
@@ -24,9 +22,7 @@ _FAILED = 'Requested JSON artifact failed'
 
 
 def _reveal(cwd, *args, stdin=None):
-    env = {**os.environ, 'REVEAL_DISK_CACHE': '0'}
-    return subprocess.run([sys.executable, '-m', 'reveal', *args], cwd=cwd, capture_output=True,
-                          text=True, env=env, timeout=120, check=False, encoding='utf-8', input=stdin)
+    return _run_reveal_in(cwd, *args, stdin=stdin)
 
 
 @pytest.fixture(scope='module')

@@ -6,15 +6,15 @@ and that they properly translate to AST queries under the hood.
 
 import unittest
 import tempfile
-import subprocess
-import sys
 import os
 import json
 from pathlib import Path
 
 import pytest
 
-# BACK-1149: exercises reveal.main's CLI entry point via conftest._run_reveal_direct/subprocess
+from conftest import _run_reveal_direct, _run_reveal_in
+
+# BACK-1149: exercises reveal.main's CLI entry point via conftest._run_reveal_direct
 pytestmark = pytest.mark.cli
 
 
@@ -23,14 +23,7 @@ class TestConvenienceFlags(unittest.TestCase):
 
     def run_reveal(self, file_path, *args):
         """Run reveal command and return result."""
-        cmd = [sys.executable, "-m", "reveal.main", str(file_path)] + list(args)
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            encoding='utf-8'
-        )
-        return result
+        return _run_reveal_direct(file_path, *args)
 
     def setUp(self):
         """Create a sample Python file for testing."""
@@ -229,14 +222,7 @@ class TestConvenienceFlagsErrorHandling(unittest.TestCase):
 
     def run_reveal(self, file_path, *args):
         """Run reveal command and return result."""
-        cmd = [sys.executable, "-m", "reveal.main", str(file_path)] + list(args)
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            encoding='utf-8'
-        )
-        return result
+        return _run_reveal_direct(file_path, *args)
 
     def test_name_on_nonexistent_file(self):
         """--name on nonexistent file should error gracefully."""
@@ -304,8 +290,7 @@ class TestConvenienceFlagsOnDirectory(unittest.TestCase):
     """Test that convenience flags work on directories (not silently ignored)."""
 
     def run_reveal(self, *args):
-        cmd = [sys.executable, "-m", "reveal.main"] + list(args)
-        return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8')
+        return _run_reveal_direct(*args)
 
     def setUp(self):
         self.tmpdir = tempfile.mkdtemp()
@@ -346,13 +331,7 @@ class TestNameFlagAlias(unittest.TestCase):
     """--name is the canonical flag; --search is a backwards-compat alias. Both must produce identical output."""
 
     def run_reveal(self, *args):
-        import subprocess
-        import sys
-        return subprocess.run(
-            [sys.executable, '-m', 'reveal.main'] + list(args),
-            capture_output=True, text=True, encoding='utf-8',
-            cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        )
+        return _run_reveal_in(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *args)
 
     def setUp(self):
         import tempfile

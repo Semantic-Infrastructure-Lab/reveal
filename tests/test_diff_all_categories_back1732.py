@@ -12,17 +12,15 @@ function/class/import change renders byte-for-byte as before.
 """
 
 import json
-import subprocess
-import sys
 
 import pytest
 
+from conftest import _run_reveal_in
 from reveal.diff import compute_structure_diff
 
 
 def _reveal(cwd, *args):
-    return subprocess.run([sys.executable, '-m', 'reveal', *args], cwd=cwd,
-                          capture_output=True, text=True, encoding='utf-8', timeout=60)
+    return _run_reveal_in(cwd, *args)
 
 
 PAIRS = {

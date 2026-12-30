@@ -5,15 +5,14 @@ BACK-2919's tests ran on absolute paths only; the relative spelling the help tea
 """
 import json
 import os
-import subprocess
-import sys
 
 import pytest
 
+from conftest import _run_reveal_in
+
 
 def _calls(cwd, *args):
-    return subprocess.run([sys.executable, '-P', '-m', 'reveal', 'calls', *args, '--format', 'json'],
-                          cwd=cwd, capture_output=True, text=True, encoding='utf-8', timeout=120)
+    return _run_reveal_in(cwd, 'calls', *args, '--format', 'json')
 
 
 @pytest.fixture(params=['marker', 'no-marker'])

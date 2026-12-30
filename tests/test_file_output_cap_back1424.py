@@ -6,21 +6,13 @@ minified/bundled file (by name or by content) gets a much lower cap. --max-items
 bare file used to truncate silently ("Functions (3):" for a 150k-function file).
 """
 import json
-import subprocess
-import sys
 
+from conftest import _run_reveal_direct as run_reveal
 from reveal.defaults import DisplayDefaults
 from reveal.utils.path_utils import is_minified_content
 
 CAP = DisplayDefaults.FILE_MAX_ITEMS
 MIN_CAP = DisplayDefaults.MINIFIED_FILE_MAX_ITEMS
-
-
-def run_reveal(*args):
-    return subprocess.run(
-        [sys.executable, '-m', 'reveal.main'] + list(args),
-        capture_output=True, text=True, encoding='utf-8',
-    )
 
 
 def write_many(path, n):

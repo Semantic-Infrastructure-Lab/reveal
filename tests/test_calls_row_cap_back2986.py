@@ -4,10 +4,10 @@
 --max-items without a word: the router cut the list of levels, which holds one entry.
 """
 import json
-import subprocess
-import sys
 
 import pytest
+
+from conftest import _run_reveal_in
 
 CALLERS = 130
 TEXT_CAP = 100
@@ -28,8 +28,7 @@ def wide(tmp_path_factory):
 
 
 def _run(root, *args):
-    return subprocess.run([sys.executable, '-P', '-m', 'reveal', 'calls', '.', *args], cwd=root,
-                          capture_output=True, text=True, encoding='utf-8', timeout=120)
+    return _run_reveal_in(root, 'calls', '.', *args)
 
 
 def _json(root, *args):

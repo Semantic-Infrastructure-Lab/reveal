@@ -2,23 +2,16 @@
 
 import json
 import os
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import pytest
 
-# BACK-1149: exercises reveal.main's CLI entry point via conftest._run_reveal_direct/subprocess
+from conftest import _run_reveal_direct as run_reveal
+
+# BACK-1149: exercises reveal.main's CLI entry point via conftest._run_reveal_direct
 pytestmark = pytest.mark.cli
-
-
-def run_reveal(*args):
-    return subprocess.run(
-        [sys.executable, '-m', 'reveal.main'] + list(args),
-        capture_output=True, text=True, encoding='utf-8', timeout=120,
-    )
 
 
 class TestGrepMarkdown(unittest.TestCase):

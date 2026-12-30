@@ -4,22 +4,19 @@ same data (BACK-1055 H7).
 The folded flags are refused; the help:// topics that
 replace them carry the assertions, with members established by running them (BACK-2938)."""
 import json
-import os
 import shlex
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from conftest import _run_reveal_in
 
 _ROOT = Path(__file__).resolve().parent.parent
 _SOURCE = 'reveal/version.py'
 
 
 def _reveal(*args):
-    env = dict(os.environ, PYTHONPATH=str(_ROOT), REVEAL_NO_UPDATE_CHECK='1')
-    return subprocess.run([sys.executable, '-m', 'reveal', *args], cwd=str(_ROOT), env=env, capture_output=True,
-                          text=True, encoding='utf-8', timeout=180)
+    return _run_reveal_in(_ROOT, *args)
 
 
 def _ok(*args):
