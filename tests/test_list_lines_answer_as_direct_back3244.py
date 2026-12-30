@@ -29,7 +29,7 @@ FILES = {
 # Options the list itself reads or refuses, so no line has them: which lines it takes, what one run does once.
 OF_THE_LIST = {
     'ext': 'keeps the lines with these extensions', 'section': 'names one element of one file, refused for a list (BACK-1765)',
-    'validate_schema': 'one report over the list', 'stdin': 'the list', 'copy': 'copies the whole run', 'perf': 'times the whole run',
+    'validate_schema': 'one report over the list, not one per line; the options beside it: test_every_option_is_read_or_refused_back3191', 'stdin': 'the list', 'copy': 'copies the whole run', 'perf': 'times the whole run',
     'format': 'the JSON list is its own column here',
 }
 # Modes that answer without the list, or refuse it.

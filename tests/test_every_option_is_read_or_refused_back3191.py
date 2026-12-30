@@ -10,6 +10,8 @@ Generated from the parser: each option is tried with a valid value, in text and 
 things must be true: it exits 2, the answer changes, the file it names is written, or the cell is listed below with the
 reason why an unchanged answer is right. "Has no effect" is allowed for the three presentation options only.
 """
+import json
+
 import pytest
 
 from conftest import _run_reveal_in
@@ -27,10 +29,12 @@ ANSWERS = {
     'file-kind': ['a.py', '--type', 'function'], 'file-sort': ['a.py', '--sort', 'name'], 'typed': ['a.py', '--typed'],
     'element': ['a.py', 'f'], 'line': ['a.py:4'], 'view': ['a.py', 'f', '--view', 'boundary'],
     'markdown': ['r.md'], 'section': ['r.md', 'H'], 'html': ['p.html'], 'nginx': ['n.conf'],
-    'schema': ['r.md', '--validate-schema', 'session'], 'conflicts': ['n.conf', '--check-conflicts'],
+    'schema': ['r.md', '--validate-schema', 'session'], 'schema-list': ['--stdin', '--validate-schema', 'session'],
+    'conflicts': ['n.conf', '--check-conflicts'],
     'extract': ['n.conf', '--extract', 'domains'], 'show-ast': ['a.py', '--show-ast'], 'decorators': ['.', '--decorator-stats'], 'agent-help': ['--agent-help'],
     'reveal': ['reveal://analyzers'], 'reveal-check': ['reveal://', '--check', '--select', 'V016'],
 }
+LISTED = 'r.md\na.py\n'  # what the list form is given; no other answer reads it
 MODES = ('show-ast', 'decorators', 'agent-help', 'conflicts', 'extract')  # they print text only
 
 # The options that shape how an answer is printed: one with nothing to shape says so and exits 0 (BACK-2744).
@@ -56,7 +60,7 @@ CELLS = {
 VALUES = {'exclude': '*.py', 'ext': 'md', 'related_depth': '2', 'related_limit': '1', 'log_path': 'n.log', 'depth': '1',
           'max_entries': '1', 'dir_limit': '1', 'respect_gitignore': 'off', 'breadcrumbs': 'off', 'fallback': 'off',
           'group': 'off', 'ignore': 'V016,F', 'link_type': 'external', 'limit': '1'}
-SKIPPED = {'disable_breadcrumbs': 'it writes the user configuration', 'stdin': 'a list: test_list_lines_answer_as_direct_back3244',
+SKIPPED = {'disable_breadcrumbs': 'it writes the user configuration', 'stdin': 'the other lists: test_list_lines_answer_as_direct_back3244',
            'format': 'the formats of an answer: test_a_mode_prints_text_only and the contract tests', 'perf': 'it writes a log',
            'copy': 'the clipboard'}
 
@@ -85,7 +89,7 @@ def tree(tmp_path_factory):
 def _judged(tree, base, before, words):
     sink = tree / 'sink.json'
     sink.unlink(missing_ok=True)
-    return verdict(before, _run_reveal_in(tree, *base, *words), sink)
+    return verdict(before, _run_reveal_in(tree, *base, *words, stdin=LISTED), sink)
 
 
 def _cells(given):
@@ -105,10 +109,31 @@ def _allowed(answer, dest, verdict):
                                          if form == 'text' or answer not in MODES])
 def test_an_option_is_read_or_refused(tree, answer, form):
     base = ANSWERS[answer] + (['--format', 'json'] if form == 'json' else [])
-    before = _run_reveal_in(tree, *base)
+    before = _run_reveal_in(tree, *base, stdin=LISTED)
     verdicts = {' '.join(words): (dest, _judged(tree, base, before, words)) for dest, words in _cells(base)}
     assert {words: verdict for words, (dest, verdict) in verdicts.items() if not _allowed(answer, dest, verdict)} == {}
     assert len(verdicts) > 100
+
+
+@pytest.mark.parametrize('form', ['text', 'json'])
+def test_a_schema_report_over_a_list_refuses_what_it_refuses_on_a_file(tree, form):
+    """``echo doc.md | reveal --stdin --validate-schema session --links`` answered as if ``--links`` was not there, and so
+    for every option but the ones it reads; the list alone reads ``--ext``."""
+    alone, listed = ANSWERS['schema'], ANSWERS['schema-list']
+    unlike = {}
+    for dest, words in _cells(alone + listed):
+        runs = [_run_reveal_in(tree, *base, *words, '--format', form, stdin='r.md\n') for base in (alone, listed)]
+        if (runs[0].returncode == 2) != (runs[1].returncode == 2):
+            unlike[' '.join(words)] = [run.returncode for run in runs]
+        elif runs[1].returncode == 2 and form == 'json' and '--output' not in words:
+            assert not runs[1].stdout or json.loads(runs[1].stdout)['error'], words
+    assert unlike == {'--ext md': [2, 1]}
+    (tree / 'list.txt').write_text('r.md\n', encoding='utf-8')
+    refused = _run_reveal_in(tree, '@list.txt', '--validate-schema', 'session', '--links', '--format', form)
+    assert refused.returncode == 2 and '--links is not read by --validate-schema' in refused.stderr
+    if form == 'json':
+        document = json.loads(refused.stdout)
+        assert (document['type'], document['meta']['errors'][0]['code']) == ('schema_validation_batch', 'invalid_request')
 
 
 def test_the_cells_listed_as_right_are_cells(tree):
