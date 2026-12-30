@@ -36,7 +36,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from .nav_surface_common import _get_text, _get_line
 
 from reveal.core import node_children as _children
-from reveal.utils.formatting import pluralize
+from reveal.utils.formatting import pluralize, singularize
 
 _VERBS = ('get', 'post', 'put', 'patch', 'delete', 'options')
 _CANONICAL_ACTIONS = ('index', 'create', 'new', 'show', 'update', 'destroy')
@@ -108,7 +108,7 @@ class _Resource:
     def nested_path(self) -> str:
         if self.singular:
             return self.path
-        return f'{self.path}/:{_singularize(self.name)}_{self.param}'
+        return f'{self.path}/:{singularize(self.name)}_{self.param}'
 
 
 @dataclass(frozen=True)
@@ -684,14 +684,3 @@ def _join(prefix: str, segment: str) -> str:
     if re.fullmatch(r'(\(+[^)]+\))(\(+/:[^)]+\))*', path):
         path = re.sub(r'^(\(+)/', r'/\1', path)
     return path
-
-
-def _singularize(word: str) -> str:
-    """The inflector's common cases -- enough for `:<singular>_id` params."""
-    if word.endswith('ies') and len(word) > 3:
-        return word[:-3] + 'y'
-    if re.search(r'(ss|x|z|ch|sh|us)es$', word):
-        return word[:-2]
-    if word.endswith('s') and not word.endswith('ss'):
-        return word[:-1]
-    return word

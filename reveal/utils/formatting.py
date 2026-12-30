@@ -25,6 +25,17 @@ def pluralize(word: str) -> str:
     return word + 's'
 
 
+def singularize(word: str) -> str:
+    """The singular of a regular English plural, ``pluralize`` read backwards; a word without a plural ending is returned as it is."""
+    if word.endswith('ies') and len(word) > 3:
+        return word[:-3] + 'y'
+    if re.search(r'(ss|x|z|ch|sh|us)es$', word):
+        return word[:-2]
+    if word.endswith('s') and not word.endswith('ss'):
+        return word[:-1]
+    return word
+
+
 def format_size(size: int) -> str:
     """Format file size in human-readable form.
 
