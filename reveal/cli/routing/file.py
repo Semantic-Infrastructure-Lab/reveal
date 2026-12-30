@@ -308,14 +308,14 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
         show_directory_tree, show_file_list, show_directory_tree_json, show_file_list_json,
     )
     if getattr(args, 'meta', False):
-        _require_output(str(path), args, '--meta', DEFAULT_OUTPUT_FORMATS)
+        _require_output(to_posix(path), args, '--meta', DEFAULT_OUTPUT_FORMATS)
         _show_directory_meta(path, args)
         return
     # A search's hit list is a flat result list: --max-items caps it (BACK-1633), so the
     # directory-listing note below is not for --grep, and --ext keeps the files the
     # listing would (it was dropped, and every file type was searched).
     if getattr(args, 'grep', None):
-        _require_output(str(path), args, '--grep')
+        _require_output(to_posix(path), args, '--grep')
         handle_grep_directory(to_posix(path), args.grep, args, _parse_ext_arg(getattr(args, 'ext', None)),
                               answer_consumer=answer_consumer)
         return
@@ -338,7 +338,7 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
             "(use --max-entries to bound the number of entries shown)",
             file=sys.stderr,
         )
-    _require_output(str(path), args, 'a directory listing', DEFAULT_OUTPUT_FORMATS)
+    _require_output(to_posix(path), args, 'a directory listing', DEFAULT_OUTPUT_FORMATS)
     sort_by, descending = _listing_sort(args)
     include_extensions = _query_extensions(args)
     output_format = getattr(args, 'format', 'text')
@@ -569,7 +569,7 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
     """Route a resolved file path — to ast query if convenience flags set, else normal handler. *request*: the bound
     element request (``_element_request``); binding refused a grep or query flag beside it (one answer per request)."""
     if getattr(args, 'grep', None):
-        _require_output(str(path), args, '--grep')
+        _require_output(to_posix(path), args, '--grep')
         handle_grep(to_posix(path), args.grep, args, answer_consumer=answer_consumer)
         return
     if getattr(args, 'name', None) or getattr(args, 'sort', None) or getattr(args, 'type', None):
@@ -577,11 +577,11 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
         return
 
     if args.meta:
-        _require_output(str(path), args, '--meta', DEFAULT_OUTPUT_FORMATS)
+        _require_output(to_posix(path), args, '--meta', DEFAULT_OUTPUT_FORMATS)
     element = element_from_path or args.element
     if not element and getattr(args, 'section', None):  # a non-Markdown file was refused before this (path_reads)
         element = args.section
-    _require_output(str(path), args, 'the file view')
+    _require_output(to_posix(path), args, 'the file view')
     handle_file(str(path), element, args.meta, args.format, args, element_request=request,
                 answer_consumer=answer_consumer)
 
