@@ -876,6 +876,9 @@ A commit in a list shows the first 7 characters of its id. A pattern without `^`
 `hash~=abc` also lists commits whose shown `hash` does not hold `abc`, and `hash!~abc` leaves them out. In JSON the full id
 is `commit.full_hash`, in the answer for one commit (`reveal git://.@abc1234`).
 
+`hash=` and `hash!=` take only what can be a commit id: 4 to 40 characters of 0-9 and a-f. Another value (`hash=HEAD`, a
+typing error) exits 2. `hash~=`, `hash!~` and a wildcard take any text.
+
 ### Combining Filters
 
 ```bash

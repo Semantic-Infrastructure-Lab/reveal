@@ -4,6 +4,7 @@ One check for every noun with ``--where`` field filters: ``complexity>abc``, ``n
 row, which reads as "there are none" (ruling S2, BACK-3252, BACK-3354).
 """
 
+from string import hexdigits
 from typing import Any, Callable, Dict, Iterable, List, Tuple
 
 from .query_eval import BOOL_WORDS, read_number
@@ -32,6 +33,7 @@ BOOL = f"true/false field ({', '.join(BOOL_WORDS)})"
 _TYPED = frozenset({NUMBER, DATE, BOOL})  # the kinds that refuse a value of another kind
 _NOT_ONE = {ANY: 'neither', BOOL: 'none of these'}
 MIN_COMMIT_PREFIX = 4  # git's own minimum for an abbreviated id
+COMMIT_ID_LENGTH = 40  # a SHA-1 id: pygit2 opens no SHA-256 repository
 # kind -> (whether a value can be compared, what an ordering takes)
 _COMPARABLE: Dict[str, Tuple[Callable[[Any], bool], str]] = {
     NUMBER: (_is_number, 'numbers'), TEXT: (_is_number, 'numbers'), COMMIT_ID: (_is_number, 'numbers'), DATE: (is_time_bound, 'dates'),
@@ -56,9 +58,13 @@ def _takes_any_value(op: Any, value: Any) -> bool:
 
 
 def _check_commit_prefix(field: str, value: str, help_topic: str) -> None:
-    if len(value) < MIN_COMMIT_PREFIX and not is_range(value):
+    if is_range(value) or value.lower() == 'null':
+        return
+    wrong = ('shorter' if len(value) < MIN_COMMIT_PREFIX else 'longer' if len(value) > COMMIT_ID_LENGTH
+             else '' if set(value.lower()) <= set(hexdigits) else 'not hexadecimal')
+    if wrong:
         raise ValueError(f"filter on {field!r}: {field} takes a commit id or the first {MIN_COMMIT_PREFIX} or more characters "
-                         f"of one, and {value!r} is shorter. See: reveal help://{help_topic}")
+                         f"of one, and {value!r} is {wrong}. See: reveal help://{help_topic}")
 
 
 def check_filter_value(field: str, op: Any, value: Any, *, kind: str, help_topic: str) -> None:

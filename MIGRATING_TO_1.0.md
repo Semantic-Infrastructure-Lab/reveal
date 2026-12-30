@@ -487,7 +487,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `created>2026-02` starts in March.
 - `ast --where 'return_type=str | None'` is that one type; `str|None`, without spaces, is two alternatives. A true/false field
   (`has_annotations`) takes `true`, `yes`, `1`, `false`, `no`, `0` and `null`; another value exits 2.
-- `git --where hash=ID` takes 4 characters or more; a shorter one exits 2.
+- `git --where hash=ID` takes 4 to 40 hexadecimal characters; another value (`hash=abc`, `hash=HEAD`) exits 2.
 - `--sort` on a field that holds numbers and text warns `sort_mixed`, not `sort_failed`: the rows are sorted.
 
 ## Python API
