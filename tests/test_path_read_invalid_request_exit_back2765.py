@@ -19,9 +19,9 @@ DOC_MD = '# Intro\n\nSee [b](b.md).\n'
 
 # argv, the message (the site's first stderr line without its label)
 REFUSALS = [
-    (['ok.py', '--related'], '--related is not read by the file view: it reads a Markdown file (reveal doc.md --related)'),
-    (['ok.py', '--related-all'], '--related-all is not read by the file view: it reads a Markdown file (reveal doc.md --related)'),
-    (['ok.py', '--section', 'X'], '--section is not read by the file view: it reads a Markdown file (reveal FILE.md --section NAME)'),
+    (['ok.py', '--related'], '--related is not read by the file view: it is read by a Markdown file (reveal doc.md --related)'),
+    (['ok.py', '--related-all'], '--related-all is not read by the file view: it is read by a Markdown file (reveal doc.md --related)'),
+    (['ok.py', '--section', 'X'], '--section is not read by the file view: it is read by a Markdown file (reveal FILE.md --section NAME)'),
     (['ok.py', '--summary'], '--summary only works with the ssl:// adapter'),
     (['ok.py', '--check-acl'], '--check-acl only works with nginx config files'),
 ]

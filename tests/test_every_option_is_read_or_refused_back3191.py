@@ -173,7 +173,19 @@ def test_no_refusal_says_that_an_option_reads_nothing_and_goes_on():
     said = {(name, dest): reader.instead(target, 'a.py') for name, table in {'path': path_reads.PATH_READERS, **COMMAND_READERS}.items()
             for dest, reader in table.items()}
     assert {row: text for row, text in said.items() if 'nothing:' in text} == {}
-    assert said['path', 'exclude'] == 'it reads a directory listing'
+    assert said['path', 'exclude'] == 'it is read by a directory listing'
+    assert {row: text for row, text in said.items() if text.startswith('it reads ')} == {}  # the option does not read the answer
+
+
+@pytest.mark.parametrize('words', [['a.py', '--name', 'f', '--ext', 'py'], ['a.py', '--show-ast', '--limit', '3'], ['--agent-help', '--limit', '3'],
+                                   ['.', '--decorator-stats', '--limit', '3'], ['r.md', '--validate-schema', 'session', '--limit', '3']],
+                         ids=' '.join)
+def test_a_refusal_does_not_advise_what_the_answer_refuses(tree, words):
+    """``a.py --show-ast --limit 3`` said to give ``--head N``, and ``a.py --name f --ext py`` that ``--ext`` reads a
+    ``--name`` query."""
+    said = _run_reveal_in(tree, *words).stderr
+    assert 'is not read by' in said and '--head' not in said and '--max-entries' not in said
+    assert '--ext' not in words or 'of a directory' in said
 
 
 @pytest.mark.parametrize('words,named', [

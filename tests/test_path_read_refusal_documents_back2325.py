@@ -23,8 +23,8 @@ SITES = [
     (['ok.py', 'foo', '--grep', 'x'], 2, 'code_element', "--grep answers for the whole of ok.py; it does not select 'foo'"),
     (['ok.py', '--hotspots'], 2, 'file_structure',
      "--hotspots is not a path option: the hotspot ranking is the metrics noun's view"),
-    (['ok.py', '--related'], 2, 'file_structure', '--related is not read by the file view: it reads a Markdown file (reveal doc.md --related)'),
-    (['ok.py', '--section', 'X'], 2, 'file_structure', '--section is not read by the file view: it reads a Markdown file (reveal FILE.md --section NAME)'),
+    (['ok.py', '--related'], 2, 'file_structure', '--related is not read by the file view: it is read by a Markdown file (reveal doc.md --related)'),
+    (['ok.py', '--section', 'X'], 2, 'file_structure', '--section is not read by the file view: it is read by a Markdown file (reveal FILE.md --section NAME)'),
     (['nginx'], 2, 'file_structure', 'nginx is a URI noun: reveal nginx://.'),
 ]
 

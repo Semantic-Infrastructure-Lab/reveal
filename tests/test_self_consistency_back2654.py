@@ -1221,7 +1221,7 @@ def _refused_others(harness, monkeypatch, printed):
         ran += 1
         if any('://' in word and ' -' in word for word in argv):
             problems.append(f'{surfaces[0]} prints {command!r}: it quotes the flags into the URI')
-        elif code == 2 and not out.strip():
+        elif code == 2 and (not out.strip() or '"code": "invalid_request"' in out):  # a verdict exits 2 with its answer
             problems.append(f'{surfaces[0]} prints {command!r} (ran {" ".join(argv)}): {err.strip().splitlines()[-1][:200]}')
     return problems, ran
 

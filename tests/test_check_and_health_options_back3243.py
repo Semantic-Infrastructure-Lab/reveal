@@ -331,6 +331,13 @@ def test_the_cost_table_is_text_only(tree, monkeypatch, form):
     assert 'Profiled' in _run_reveal_in(tree, 'check', '.', '--profile-rules').stdout
 
 
+def test_a_format_the_session_prefers_is_noted_once(tree, monkeypatch):
+    """It added "--format has no effect on 'reveal check'", where no --format was typed."""
+    monkeypatch.setenv('REVEAL_FORMAT', 'json')
+    run = _run_reveal_in(tree, 'check', '.', '--profile-rules')
+    assert run.stderr.count('Note:') == 1 and 'REVEAL_FORMAT=json is not supported' in run.stderr, run.stderr
+
+
 def test_the_cost_table_counts_the_changed_files(tree):
     run = _run_reveal_in(tree, 'check', '.', '--profile-rules', '--changed', 'HEAD~1..HEAD')
     assert run.returncode == 0 and 'Profiled 1 files' in run.stdout and not run.stderr
