@@ -531,13 +531,14 @@ _JSON_ONLY_MODES = frozenset({'discover', 'capabilities'})
 
 def _run_special_mode(dest: str, handler: Callable[[Any], Any], args: Any) -> None:
     from .cli.routing.ledger import FlagLedger, mark, peek
+    from .cli.routing.path_reads import MODES
     if not isinstance(args, Namespace):  # a test's Mock: nothing to track
         handler(args)
         return
     ledger = FlagLedger(args, view=f"--{dest.replace('_', '-')}")
     tracked = ledger.track(args)
     mark(tracked, dest, 'all')  # --all: the answer is already every row (BACK-3044)
-    if dest in _JSON_ONLY_MODES and peek(tracked, 'format') == 'json':
+    if dest in MODES or (dest in _JSON_ONLY_MODES and peek(tracked, 'format') == 'json'):  # MODES: refuse_beside_mode judged it
         mark(tracked, 'format')
     try:
         with ledger.dispatching(''):
