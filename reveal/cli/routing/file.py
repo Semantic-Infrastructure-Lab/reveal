@@ -23,13 +23,13 @@ from ...file_handler import handle_file  # noqa: E402
 from .grep import handle_grep, handle_grep_directory
 from .ledger import FlagLedger, ledger_of, mark, peek  # noqa: E402
 from .path_reads import (  # noqa: E402
-    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, selected_answers, target_of, two_answers, two_languages, unread_option,
+    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, listed_language, selected_answers, target_of, two_answers, two_languages, unread_option,
 )
 from ..defaults import _parser_defaults  # noqa: E402
 from ..invocation import retirement_note, typed_spelling  # noqa: E402
 from ...utils.json_utils import json_answer, print_json_result  # noqa: E402
 from ...utils.path_utils import to_posix  # noqa: E402
-from ...registry import get_markdown_extensions, language_extensions  # noqa: E402
+from ...registry import get_markdown_extensions  # noqa: E402
 
 
 def _parse_file_line_syntax(path_str: str) -> tuple[Path, Optional[str]]:
@@ -239,7 +239,7 @@ def _files_option(args: 'Namespace', extensions: Optional[list]) -> Optional[str
 def _query_extensions(args: 'Namespace') -> Optional[list]:
     """The extensions a request keeps, from --ext or --type LANGUAGE; None for every file."""
     given = _parse_ext_arg(getattr(args, 'ext', None))
-    return given or language_extensions(getattr(args, 'type', None) or '') or None
+    return given or listed_language(getattr(args, 'type', None)) or None
 
 
 def _guard_hotspots_flag(args: 'Namespace', path_str: str) -> None:
@@ -324,7 +324,7 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     #      filter the directory listing to files of that language/format.
     #   2. AST node-type filter (--type class, --type function) — user wants to
     #      search for AST nodes of that type across the directory.
-    # selected_answers decides which, by the languages the registry knows.
+    # selected_answers decides which: a kind some analyzer declares, else a language the registry knows.
     if 'ast' in selected_answers(path, args):
         _answer_query(path, args, answer_consumer)
         return

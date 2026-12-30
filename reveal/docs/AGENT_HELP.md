@@ -432,6 +432,7 @@ reveal src/ --grep 'TODO'            # grouped by file, then by element
 reveal docs/ --grep 'TODO' --ext md  # only the files `reveal docs/ --ext md` lists
 reveal src/ --name parse --ext ts,tsx  # definitions in those files only (also beside --type function)
 reveal src/ --type typescript          # lists a language's files (.ts, .tsx, .mts, .cts); --ext beside it exits 2
+reveal src/ --type service            # an element kind wins over an extension of the same name (--ext service lists the files)
 ```
 
 Each hit is printed as `LINE: text` (the line stripped, cut to 120 characters around

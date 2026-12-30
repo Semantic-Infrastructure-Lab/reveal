@@ -16,9 +16,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Optional, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
-from ...registry import get_markdown_extensions, language_extensions
+from ...registry import get_analyzer_mapping, get_markdown_extensions, language_extensions
 from ..defaults import _option_names, _parser_defaults
 from ..invocation import typed_spelling
 
@@ -329,6 +329,21 @@ def _reports_on(dest: str, path: Path) -> bool:
     return path.suffix.lower() == '.conf' if dest in NGINX_REPORTS else path.suffix.lower() in get_markdown_extensions()
 
 
+def _names_a_kind(word: str) -> bool:
+    """Whether *word* is what ``ast --kind`` calls an element: a kind ast itself names, or a category an analyzer declares."""
+    from ...adapters.ast.filtering import KIND_CATEGORIES, normalize_type_condition
+    declared = {category for analyzer in get_analyzer_mapping().values()
+                for category in (*getattr(analyzer, 'DECLARATION_CATEGORIES', ()), *getattr(analyzer, 'KINDS', ()))}
+    return not declared.union(KIND_CATEGORIES.values()).isdisjoint(normalize_type_condition({'op': '==', 'value': word})['value'])
+
+
+def listed_language(word: Optional[str]) -> List[str]:
+    """The extensions of the language ``--type WORD`` names on a directory; empty when the word is an element kind. A word
+    that is both is the kind (``service``: a .proto's services, and an extension), and ``--ext`` names the files."""
+    extensions = language_extensions(word) if word else []
+    return [] if extensions and _names_a_kind(word or '') else extensions
+
+
 def selected_answers(path: Path, args) -> Dict[str, str]:
     """view -> the option that picked it, for every answer the request chose. On a directory --sort and --type LANGUAGE
     order and filter the listing; on a file --files picks nothing."""
@@ -340,7 +355,7 @@ def selected_answers(path: Path, args) -> Dict[str, str]:
             continue
         if dest in REPORTS and (is_dir or not _reports_on(dest, path)):
             continue
-        if is_dir and dest == 'type' and language_extensions(value):
+        if is_dir and dest == 'type' and listed_language(value):
             continue
         picked.setdefault(view, typed_spelling(dest, '--' + dest.replace('_', '-')))
     return picked
@@ -355,6 +370,6 @@ def two_answers(picked: Dict[str, str]) -> Optional[str]:
 def two_languages(path: Path, args) -> Optional[str]:
     """The refusal of --type LANGUAGE beside --ext, which says the same thing (R9), or None."""
     word, ext = getattr(args, 'type', None), getattr(args, 'ext', None)
-    if not (path.is_dir() and word and ext and language_extensions(word)):
+    if not (path.is_dir() and ext and listed_language(word)):
         return None
     return f'--type {word} and --ext {ext} each say which files: give one of them'

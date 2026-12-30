@@ -490,7 +490,8 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
                         help='Sort ascending (use with --files to reverse its default newest-first order)')
     parser.add_argument('--type', type=str, metavar='TYPE',
                         help='Filter by element kind (function, class, method, etc.); on a directory, a language (python, typescript, '
-                             'cpp, ... or an extension reveal reads) lists its files instead')
+                             'cpp, ... or an extension reveal reads) lists its files instead; a word that is both '
+                             '(service, properties) is the kind: name the files with --ext')
     parser.add_argument('--all', action='store_true',
                         help='Show all results (no limit, e.g., reveal claude:// --all; on a file, lifts the '
                              '500-per-category outline cap)')

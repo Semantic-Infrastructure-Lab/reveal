@@ -15,7 +15,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
     and message schemas.
     """
     language = 'proto'
-    SLICE_FIELDS = ('services', 'rpcs', 'messages', 'enums')  # not the file's one package
+    KINDS = SLICE_FIELDS = ('services', 'rpcs', 'messages', 'enums')  # not the file's one package
 
     def get_structure(self, **kwargs) -> Dict[str, Any]:
         """Extract Protocol Buffers structure."""

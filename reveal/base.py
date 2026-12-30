@@ -48,6 +48,9 @@ class FileAnalyzer(ABC):
     # sample shown when no flag is given, disclosed as a cut.
     SLICE_FIELDS: Optional[tuple] = None
     DEFAULT_HEAD: Optional[int] = None
+    # The categories only this analyzer emits (a .proto's ``services``): ``reveal DIR --type WORD`` lists elements of a
+    # kind some analyzer declares, and the files of a language otherwise (BACK-3432).
+    KINDS: tuple = ()
     # Producers refine rejected document shapes; parser/read failures remain analysis failures.
     structure_failure_cause = FailureCause.ANALYSIS
 
