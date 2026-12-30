@@ -230,7 +230,7 @@ def _kind_and_key(value: Any, beside_numbers: bool) -> Tuple[str, Any]:
     reads it, and a date is its ISO text, so a quoted date and an unquoted one share an order."""
     if isinstance(value, (str, date)):
         number = read_number(value) if beside_numbers else None
-        return ('text', str(value)) if number is None or number != number else ('numbers', number)  # nan has no place
+        return ('text', str(value)) if number is None else ('numbers', number)
     return ('numbers', value) if isinstance(value, (int, float)) else (_NO_ORDER, None)
 
 

@@ -6,7 +6,7 @@ row, which reads as "there are none" (ruling S2, BACK-3252, BACK-3354).
 
 from typing import Any, Callable, Dict, Iterable, List, Tuple
 
-from .query_eval import BOOL_WORDS
+from .query_eval import BOOL_WORDS, read_number
 from .query_parser import QueryFilter, is_range
 from .time_window import is_time_bound
 
@@ -17,13 +17,7 @@ _PRESENCE_OPS = frozenset({'?', '!'})  # a bare field and !field, which compare 
 
 
 def _is_number(value: Any) -> bool:
-    if isinstance(value, bool):
-        return False
-    try:
-        float(value)
-    except (TypeError, ValueError):
-        return False
-    return True
+    return not isinstance(value, bool) and read_number(value) is not None
 
 
 def _is_bool_word(value: Any) -> bool:

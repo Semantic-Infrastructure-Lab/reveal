@@ -159,7 +159,7 @@ A value is the text you typed; the field's own value decides how it is read.
 - On a number field, `n=5` and `n=5.0` both match 5
 - `>`, `<` and a range read text that is a number as one: `"50"` meets `s>25`
 - Whole numbers compare exactly at any size, so an id such as `9007199254740993` matches only itself
-- A bound that is neither a number nor a date (`age>m`) exits 2: nothing could meet it
+- A bound that is neither a number nor a date (`age>m`, `age>nan`) exits 2: nothing could meet it
 
 **String comparison**:
 - Text is equal to the text you typed and to nothing else: `zip=123` does not match `"00123"`, nor `version=1.1` the

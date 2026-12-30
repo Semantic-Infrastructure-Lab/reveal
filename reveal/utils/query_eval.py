@@ -14,7 +14,8 @@ BOOL_WORDS = {'true': True, 'yes': True, '1': True, 'false': False, 'no': False,
 
 def read_number(value: Any) -> Union[int, float, None]:
     """*value* as a number, or None. A whole number stays an int, which Python compares exactly with an int or a float
-    of any size; read as a float, an integer above 2**53 equalled its neighbours (BACK-3507)."""
+    of any size; read as a float, an integer above 2**53 equalled its neighbours (BACK-3507). The text ``nan``, which float()
+    takes, is no number: none is above, below or equal to it (BACK-3252)."""
     if isinstance(value, (int, float)):
         return value
     for convert in (int, float):
@@ -22,7 +23,7 @@ def read_number(value: Any) -> Union[int, float, None]:
             number: Union[int, float] = convert(value)
         except (TypeError, ValueError):
             continue
-        return number
+        return number if number == number else None  # nan alone differs from itself
     return None
 
 
