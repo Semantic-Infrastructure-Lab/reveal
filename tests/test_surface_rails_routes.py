@@ -62,6 +62,16 @@ def test_singular_resource(tmp_path):
                               ('GET', '/session/passkey')]
 
 
+def test_the_parameter_of_an_irregular_plural_is_its_singular(tmp_path):
+    """``resources :children`` nested its routes under ``:children_id``, where Rails has ``:child_id`` (BACK-3530)."""
+    routes = _routes(tmp_path, _draw('''
+        resources :children, only: [] do
+          get "badges"
+        end
+    '''))
+    assert routes == [('GET', '/children/:child_id/badges')]
+
+
 def test_member_collection_nested_and_on(tmp_path):
     """Directly inside `resources` a route is nested (`:user_id`), as
     Mapper#decomposed_match does; member/collection/`on:` pick their scope."""
