@@ -652,6 +652,9 @@ class ParamSpec:
             except (TypeError, ValueError):
                 what = 'a whole number' if self.type == 'integer' else f'a valid {self.type}'
                 raise ValueError(f'{self.name} must be {what}, got {raw!r}') from None
+        if self.name == 'sort' and isinstance(value, str) and not value.strip('- '):
+            # One domain on every noun: '-FIELD' is descending, so '-' names no field (--sort="-$FIELD", BACK-3246).
+            raise ParamValueError(f'sort needs a field, got {value!r}: --sort FIELD, or --sort=-FIELD for descending')
         if value is not None:
             self._check_bounds(value)
         if self.choices and value is not None and value not in self.choices \
