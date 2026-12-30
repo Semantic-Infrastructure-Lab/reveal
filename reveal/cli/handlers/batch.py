@@ -376,13 +376,22 @@ def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:
 
 
 def _handle_schema_batch(args: 'Namespace') -> None:
-    """Load once, collect every selected input, then emit one result and its exit."""
+    """Load once, collect every selected input, then emit one result and its exit. The options are the direct request's: one
+    ``reveal FILE.md --validate-schema NAME`` does not read exits 2 before a line is read (BACK-3244)."""
     from ...checks import require_schema
+    from ...reveal_types import CONTRACT_VERSION
     from ...utils.results import ResultBuilder
     from ...rendering.schema import schema_batch_text
+    from ..routing.path_reads import refusal_of
     from ..routing.subcommand import emit_subcommand_result
 
     schema_name = args.validate_schema
+    refused = refusal_of(Path('FILE.md'), 'FILE.md', _line_args('FILE.md', args))
+    if refused:
+        emit_subcommand_result(dict(ResultBuilder.create(
+            'schema_validation_batch', 'stdin', source_type='runtime', contract_version=CONTRACT_VERSION,
+            errors=[{'code': 'invalid_request', 'message': refused}], error=refused, schema=schema_name, results=[])),
+            args, name='schema_validation_batch', source='stdin', source_type='runtime', render=lambda _result: None, error_exit_code=2)
     schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
                             source_type='runtime', render=lambda r: schema_batch_text(r, args.format))
     results = [_schema_batch_entry(target, schema, args)

@@ -14,6 +14,7 @@ nothing for them to shape; the flag ledger says so (BACK-2744).
 """
 from __future__ import annotations
 
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
@@ -365,6 +366,15 @@ def two_answers(picked: Dict[str, str]) -> Optional[str]:
     """The refusal of a request that chose two answers (COMMAND_MODEL "One answer per request", BACK-3047), or None."""
     options = list(picked.values())
     return f'{options[0]} and {options[1]} each select the answer: give one of them' if len(options) > 1 else None
+
+
+def refusal_of(path: Path, path_str: str, args, element: Optional[str] = None, request=None) -> Optional[str]:
+    """Why *args*, a read of *path*, is refused for its options, or None: two answers chosen, or an option the answer it
+    chose does not read. The one judge of a path read and of a list that answers as one."""
+    picked = selected_answers(path, args)
+    view = next(iter(picked), 'tree' if path.is_dir() else 'file')
+    return two_answers(picked) or two_languages(path, args) or unread_option(target_of(path, view, element, args, request), args,
+                                                                             shlex.quote(path_str))
 
 
 def two_languages(path: Path, args) -> Optional[str]:

@@ -23,7 +23,7 @@ from ...file_handler import handle_file  # noqa: E402
 from .grep import handle_grep, handle_grep_directory
 from .ledger import FlagLedger, ledger_of, mark, peek  # noqa: E402
 from .path_reads import (  # noqa: E402
-    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, listed_language, selected_answers, target_of, two_answers, two_languages, unread_option,
+    JSON_REPORTS, MODES, NGINX_REPORTS, VIEW_NAMES, listed_language, refusal_of, selected_answers, target_of, two_answers, unread_option,
 )
 from ..defaults import _parser_defaults  # noqa: E402
 from ..invocation import retirement_note, typed_spelling  # noqa: E402
@@ -615,10 +615,9 @@ def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', r
     there, as every noun does (COMMAND_MODEL Applicability; BACK-3041, BACK-3046, BACK-3191): two selectors of the
     answer, an option ``path_reads`` does not declare read by it, and a directory sort field the listing does not know.
     It used to print 'has no effect' and exit 0, which an agent reading the exit code never saw."""
-    picked = selected_answers(path, args)
-    view = next(iter(picked), 'tree' if path.is_dir() else 'file')
+    view = next(iter(selected_answers(path, args)), 'tree' if path.is_dir() else 'file')
     element = _parse_file_line_syntax(path_str)[1] or getattr(args, 'element', None)
-    reason = two_answers(picked) or two_languages(path, args) or unread_option(target_of(path, view, element, args, request), args, shlex.quote(path_str))
+    reason = refusal_of(path, path_str, args, element, request)
     if reason:
         _refuse(path_str, args, [f'Error: {reason}'])
     if view in NGINX_REPORTS:

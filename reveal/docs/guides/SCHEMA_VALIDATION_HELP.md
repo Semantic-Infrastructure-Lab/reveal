@@ -324,7 +324,9 @@ not be read carries an error. Text reports the same per-file outcomes.
 Exit 0 means every selected file validated; exit 1 means a file was invalid or
 could not be validated, or no files were selected. An unknown schema is one
 usage error (exit 2). Missing files, directories and non-Markdown inputs count
-as failures. `--ext` selects which input paths to validate.
+as failures. `--ext` selects which input paths to validate. Any other option is judged
+as for one file: `--select`, `--ignore` and `--format` are read, and one the report does not
+read (`--links`, `--limit 5`) exits 2 before a path is read.
 
 ### JSON Format (CI/CD)
 Structured output for automation:
@@ -381,7 +383,7 @@ README.md:1:1:F003:Required field 'session_id' missing from front matter
 ### Exit Codes
 - **0** - All validation passed
 - **1** - Validation failures detected
-- **2** - Unknown schema (a usage error), for a single file or with `--stdin`
+- **2** - Unknown schema, or an option the report does not read (usage errors), for a single file or with `--stdin`
 
 ### GitHub Actions Example
 
