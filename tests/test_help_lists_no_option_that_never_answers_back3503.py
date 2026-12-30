@@ -20,6 +20,8 @@ from test_self_consistency_back2654 import (FORMS, NOUNS, _CLAUDE_RESOURCES, _NA
 from reveal.cli.invocation import COMMANDS
 from reveal.cli.parser import create_argument_parser
 from reveal.cli.routing.declared import create_declared_parser
+from reveal.cli.routing.formats import show_subcommand_formats
+from reveal.main import _subcommand_formats
 
 pytestmark = [pytest.mark.cli, pytest.mark.expects_refusal]
 
@@ -32,10 +34,10 @@ WRITING = {'dev', 'offline'}
 RESOURCES = {
     'claude': [f'claude://{resource}' for resource in (*_CLAUDE_RESOURCES, 'session/infernal-earth-0118/messages')],
     'codex': ['codex://019e5cc5', 'codex://019e5cc5/exchanges'],
-    'help': ['help://search', 'help://rules'], 'markdown': ['reveal markdown proj'],
+    'help': ['help://search', 'help://rules'], 'markdown': ['reveal markdown proj'], 'imports': ['reveal imports proj --importers'],
 }
 VIEWS = [['a.py', 'f', '--view', view] for view in ('flow', 'effects')]
-URIS = [['claude://'], ['env://'], ['ssl://127.0.0.1:1', '--check'], ['ssl://nginx://proj/*.conf', '--check']]
+URIS = [['claude://'], ['env://'], ['sqlite://proj/app.db', '--view=health'], ['ssl://127.0.0.1:1', '--check'], ['ssl://nginx://proj/*.conf', '--check']]
 NAMES = {'ref': 'v1', 'base_path': 'claude-wide'}  # things of the fixture that no example can know
 
 
@@ -71,6 +73,29 @@ def _never_taken(listed, bases, run, given):
     return never, len(listed)
 
 
+def _shown_words(action):
+    """The words the help offers for an option with a closed set of them; none for any other."""
+    if isinstance(action.metavar, str) and action.metavar.startswith('{'):
+        return action.metavar.strip('{}').split(',')
+    return [str(word) for word in action.choices or () if word]
+
+
+def _words_never_taken(offered, bases, run, given):
+    """{(option, word): the last refusal} of each word the help offers that every answer refuses, and how many it offers."""
+    never, count = {}, 0
+    for spelling, action in offered:
+        for word in _shown_words(action):
+            refusal, *_ = _never_taken([(spelling, action)], bases, run, lambda spelling, action: given(spelling, action, word))
+            never.update({(spelling, word): said for said in refusal.values()})
+            count += 1
+    return never, count
+
+
+def _with_words(parser):
+    """(spelling, action) of each option the help shows a closed set of words for, ``--format`` included."""
+    return [(spelling, action) for spelling, action in options(parser) if action.help is not argparse.SUPPRESS and _shown_words(action)]
+
+
 def _runner(folder, stdin=None):
     def run(words):
         done = _run_reveal_in(folder, *words, stdin=stdin)
@@ -102,11 +127,32 @@ def _named(parser):
 def test_the_main_help(path_tree, harness):  # noqa: F811
     """A path's answers, and resources': ``--since``, ``--until`` and ``--fail-on`` are a URI's, some options a host's."""
     (harness.root / 'proj' / 'site.conf').write_text('server { listen 443 ssl; server_name 127.0.0.1; }\n', encoding='utf-8')
-    on_paths, on_resources = _runner(path_tree), _harness_runner(harness)
     never, listed = _never_taken(_named(create_argument_parser('test', full_help=False)), [*URIS, *VIEWS, *ANSWERS.values()],
-                                 lambda words: (on_resources if words[:2] in [uri[:2] for uri in URIS] or [words[0]] in URIS else on_paths)(words),
-                                 _one_value)
+                                 _main_runner(path_tree, harness), _one_value)
     assert never == {} and listed > 30
+
+
+def _main_runner(path_tree, harness):  # noqa: F811
+    on_paths, on_resources = _runner(path_tree), _harness_runner(harness)
+    return lambda words: (on_resources if words[:2] in [uri[:2] for uri in URIS] or [words[0]] in URIS else on_paths)(words)
+
+
+def test_every_word_the_main_help_offers(path_tree, harness):  # noqa: F811
+    """``--fail-on {none,findings,low,medium,high}``: a path refuses each, a URI takes ``none``, and ``sqlite://``
+    ``findings``."""
+    never, offered = _words_never_taken(_with_words(create_argument_parser('test')), [*URIS, *VIEWS, *ANSWERS.values()],
+                                        _main_runner(path_tree, harness), lambda spelling, action, word: [[spelling, word]])
+    assert never == {} and offered >= 4
+
+
+@pytest.mark.parametrize('command,answers', [('check', CHECK), ('health', HEALTH)], ids=('check', 'health'))
+def test_every_word_the_help_of_check_and_health_offers(checked_tree, command, answers):  # noqa: F811
+    """``reveal health --help`` offered ``--fail-on low``, ``medium`` and ``high``, which every target refuses."""
+    parser = COMMANDS[command].load()[0]
+    show_subcommand_formats(parser, _subcommand_formats(command))  # as the command's own --help does
+    never, offered = _words_never_taken(_with_words(parser), [[command, *words] for words in answers.values()],
+                                        _runner(checked_tree, LISTED[command]), lambda spelling, action, word: [[spelling, word]])
+    assert never == {} and offered >= 4
 
 
 @pytest.mark.parametrize('command,answers', [('check', CHECK), ('health', HEALTH)], ids=('check', 'health'))
@@ -138,6 +184,20 @@ def test_the_help_of_a_noun(harness, noun):  # noqa: F811
     bases += [shlex.split(request.removeprefix('reveal ')) for request in RESOURCES.get(noun, [])]
     never, listed = _never_taken(_listed(create_declared_parser(noun)), bases, _harness_runner(harness), _noun_words(noun))
     assert never == {} and listed
+
+
+@pytest.mark.parametrize('noun', [noun for noun in NOUNS if FORMS[noun] and noun != 'reveal'])
+def test_every_word_the_help_of_a_noun_offers(harness, noun):  # noqa: F811
+    bases = [argv for name, _, _, argv in _answer_requests() if name == noun]
+    bases += [shlex.split(request.removeprefix('reveal ')) for request in RESOURCES.get(noun, [])]
+
+    def given(spelling, action, word):
+        spec = _spec(noun, spelling.lstrip('-')) or _spec(noun, action.dest)
+        shown = [shlex.split(example.removeprefix('reveal ')) for example in (spec.examples if spec else ())
+                 if example.startswith(('--', 'reveal '))]
+        return [[spelling, word], *(words for words in shown if word in words or f'{spelling}={word}' in words)]
+    never, offered = _words_never_taken(_with_words(create_declared_parser(noun)), bases, _harness_runner(harness), given)
+    assert never == {} and offered
 
 
 def test_every_command_is_tested_here():
