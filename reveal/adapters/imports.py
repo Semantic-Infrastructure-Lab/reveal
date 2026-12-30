@@ -925,7 +925,7 @@ class ImportsRenderer:
 
         if not_configured:
             print(f"  ℹ️  {note}\n")
-            print(f"  Add layer rules to .reveal.yaml to enable this check.\n")
+            print("  Add layer rules to .reveal.yaml, pyproject.toml or another config file reveal reads to enable this check.\n")
         elif count == 0:
             if _discovery_incomplete(result) or _incomplete(result):
                 print("  No layer violations observed in the available graph; analysis is incomplete.\n")
@@ -2020,7 +2020,7 @@ class ImportsAdapter(ResourceAdapter):
                              'cycles', 'cycle_paths')
 
     def _format_violations(self) -> Dict[str, Any]:
-        """Format layer violations using .reveal.yaml layer rules."""
+        """Format violations of the layers the config declares."""
         layer_config = load_layer_config(self._target_path)
 
         if layer_config is None:
@@ -2028,7 +2028,7 @@ class ImportsAdapter(ResourceAdapter):
                 'layer_violations',
                 violations=[],
                 count=0,
-                note='Layer violation detection requires .reveal.yaml configuration'
+                note='Layer violation detection requires architecture.layers in a config file'
             ), 'violations')
 
         view = self._analysis_view()

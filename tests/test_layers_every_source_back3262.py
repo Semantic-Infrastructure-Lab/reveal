@@ -94,6 +94,8 @@ def test_both_commands_judge_one_file_the_same(project, source):
 def test_both_commands_are_silent_without_layers(project, source):
     project(*_NO_LAYERS[source])
     assert (_checked('.'), _violations('.')) == ([], [])
+    text = _run_reveal_direct('imports', '.', '--violations').stdout
+    assert 'NOT CONFIGURED' in text and 'pyproject.toml' in text  # any config file will do, so no one kind is asked for
 
 
 @pytest.mark.parametrize('source', ['reveal_yaml', 'pyproject'])

@@ -28,7 +28,8 @@ rules use the identical file layout and are discovered the same way.
 
 Project-local rules are anchored to the **project root**, not the current
 working directory — they're found identically whether reveal runs from the
-root or a subdirectory. Both locations are scanned on every `reveal check <path>`
+root or a subdirectory. The root is the folder that declares `root: true`, else the
+git root; a project with neither has its rules found only when reveal runs in its folder. Both locations are scanned on every `reveal check <path>`
 in addition to reveal's own built-in rules; there is no opt-in flag.
 
 MCP checks and `reveal.api.check` pick up added, edited or deleted rule files on the
@@ -114,6 +115,46 @@ loosely-typed rule:
   `I`, `M`, `N`, `S`, `V`, …). A prefix outside that set — `"custom"`
   itself is a common example — is left as the plain string you wrote; every
   consumer tolerates a `str` category by design, this isn't an error state.
+
+## `settings`: what a config may set
+
+`rules.<CODE>` in a config file sets `enabled` and `severity` for every rule. Anything else a rule lets a project set, it
+declares in `settings`, name to `RuleSetting`, and reads with `get_threshold`:
+
+```python
+# <project root>/.reveal/rules/custom/X998.py
+from reveal.rules.base import BaseRule, RuleScope, RuleSetting
+
+class X998(BaseRule):
+    """Flags a file with more lines than a project allows."""
+
+    code = "X998"
+    scope = RuleScope.FILE
+    message = "file-too-long"
+    category = "custom"
+    severity = "medium"
+    file_patterns = ['.py']
+    settings = {'max_lines': RuleSetting('integer', 200, minimum=1)}
+
+    def check(self, file_path, structure, content):
+        lines, limit = content.count('\n') + 1, self.get_threshold('max_lines')
+        if lines <= limit:
+            return []
+        return [self.create_detection(file_path, 1, message=f"{lines} lines (at most {limit})")]
+```
+
+```yaml
+# .reveal.yaml
+rules:
+  X998:
+    max_lines: 80
+```
+
+`RuleSetting(kind, default, minimum=, words=)`: *kind* is `'integer'`, `'switch'` (true or false), `'word'` (one of *words*)
+or `'list'` (texts; each one of *words* when given). `get_threshold` returns what the config sets, else the default. A value
+the declaration does not allow exits 2 naming the file and key, before the rule sees it. A name the rule does not declare is
+ignored with a warning, and `get_threshold` cannot read it. `reveal help://rules/X998` lists the settings with their
+defaults.
 
 ## `scope`: what the rule reads
 

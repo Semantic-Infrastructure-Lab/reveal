@@ -442,19 +442,31 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 - `rules.CODE.severity` and `rules.CODE.enabled` work for every rule (`severity` stopped the check, `enabled` did
   nothing): a config that holds them now changes findings and the exit code.
 - A rule setting of the wrong type, a negative number, or `CODE: false` exits 2 naming the file and key; it crashed the
-  rule or the check, or was ignored. Use `rules.disable` to turn a rule off. `message` and `description` are ignored.
+  rule or the check, or was ignored. `CODE: false` does so whatever runs, the others when the rule runs. Use `rules.disable` to turn a rule off. `message` and `description` are ignored.
 - A rule of your own must declare the settings a config may set: `settings = {'threshold': RuleSetting('integer', 10)}`
   (from `reveal.rules.base`). `get_threshold('threshold', 10)` alone no longer reads the config; the config's key gives
   a warning.
 - `root` set to anything but `true` or `false` gave a warning; it exits 2. A project's `root: true` no longer counts
   when `REVEAL_CONFIG` or `REVEAL_NO_CONFIG` keeps that file from being read.
+- `root = true` in `pyproject.toml` (`[tool.reveal]`) or in the `REVEAL_CONFIG` file sets the project root, as in
+  `.reveal.yaml`; it did not. In a repository whose `sub/pyproject.toml` has it, `sub` is now the root of every command there:
+  what `overrides` match from, and where `imports` and the cross-file rules resolve.
 - In a project with neither `root: true` nor git, `overrides` and `ignore` patterns match from the folder of the topmost
-  config file read; they matched from each checked file's own folder, so `src/tests/**` matched nothing.
+  config file read, or without one in the tree (a user config, a `REVEAL_CONFIG` file kept elsewhere) from the directory
+  named; they matched from each checked file's own folder, so `src/tests/**` matched nothing.
+- `reveal check` (I003) enforces `architecture.layers` from `pyproject.toml`, the user config and the `REVEAL_CONFIG`
+  file; it read `.reveal.yaml` only, so a check that exited 0 can report violations and exit 1.
+- `metrics --format json`: `meta.issue_count.rules`, `rule_count` and `rule_set_id` follow the config, so a project that
+  disables, selects or turns on a file-local rule gets another `rule_set_id`; without such a setting it is unchanged.
 - `imports --format json`: `edge_rule.root_source` is `declared`, not `reveal_yaml`, for a root a config file declares.
 - `extends`, `include`, `imports`, `output`, `cache`, `adapters` and `plugins` never did anything; they and any
   misspelled key now give a warning.
 - `help://rules/CODE --format json`: `rule.thresholds` is `rule.settings`, every setting of the rule with its default.
-- `reveal://config --format json`: `active_config.adapters` is gone, since `adapters` is no setting.
+- `reveal://config --format json`: `active_config.adapters` is gone, since `adapters` is no setting. A set `REVEAL_FORMAT`
+  is under `sources.other_env_vars`, not `sources.env_vars`. A config that does not load is listed, exit 0; the view exited 3.
+- `reveal --disable-breadcrumbs` exits 3 on a user config it cannot parse, which it overwrote, or cannot write, where it said
+  so and exited 0; so does `reveal offline --disable-update-check` when it cannot write. MCP's `reveal_run` refuses
+  `--disable-breadcrumbs`.
 
 ## Options that did nothing
 
@@ -523,3 +535,6 @@ has the full list.
   the variable. In the other on/off variables it gives a warning and the default.
 - `REVEAL_FORMAT` set to a word that is no format (`typed` included) printed a note and answered in text, exit 0; it
   exits 2. A typed `--format` wins, and the variable is then not read.
+- `--format json`: a `REVEAL_*` limit that is no number (`REVEAL_I002_MAX_FILES=abc`) is a `meta.warnings` entry of `type`
+  `config_warning` with the variable in `path`; the type was `config_env_invalid` and the variable in `source`. `code` stays
+  `config_env_invalid`.

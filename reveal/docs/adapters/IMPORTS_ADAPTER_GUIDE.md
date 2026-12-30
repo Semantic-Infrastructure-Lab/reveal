@@ -612,7 +612,7 @@ Rows carry no line number. In JSON:
 
 ### Without Configuration
 
-If `.reveal.yaml` is not configured:
+If no config file declares layers:
 
 ```bash
 reveal imports src --violations
@@ -621,8 +621,9 @@ reveal imports src --violations
 **Returns**:
 ```
 Layer Violations: NOT CONFIGURED
-  ℹ️  Layer violation detection requires .reveal.yaml configuration
-  Add layer rules to .reveal.yaml to enable this check.
+  ℹ️  Layer violation detection requires architecture.layers in a config file
+
+  Add layer rules to .reveal.yaml, pyproject.toml or another config file reveal reads to enable this check.
 ```
 
 **Use cases**:
