@@ -27,7 +27,7 @@ from ...utils.path_utils import (
 )
 from ...utils.pyparse import parse_python
 from ...reveal_types import PathFailure
-from ...config import RevealConfig
+from ...config import RevealConfig, config_for_file
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ def select_test_layout(target: Path) -> TestLayout:
 
 def _disclosure_roots(files: List[Path], select, test_layout: Optional[TestLayout] = None) -> Set[Path]:
     """Eligible/configured targets, not a ledger of actual rule execution."""
-    from .. import RuleRegistry, _as_checked, _file_config
+    from .. import RuleRegistry, _as_checked
     from ..profiles import typed
     rule = M102()
     rule.test_layout = test_layout
@@ -67,7 +67,7 @@ def _disclosure_roots(files: List[Path], select, test_layout: Optional[TestLayou
         path = Path(_as_checked(str(file)))
         if not rule.matches_target(str(path)) or rule._is_entry_point(path):
             continue
-        if not typed(select) and not RuleRegistry.runs_by_config(M102, _file_config(str(path)), select):
+        if not typed(select) and not RuleRegistry.runs_by_config(M102, config_for_file(path), select):
             continue
         if rule._is_test_file(path):
             continue

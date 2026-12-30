@@ -15,7 +15,7 @@ from .base import BaseRule, Detection, RulePrefix, RuleScope, RuleSetting, Sever
 from .ledger import CoverageTally, coverage_report, record_coverage, record_rule_outcome
 from .profiles import ProfileSelection, typed
 from .settings import SettingProblem, require_declared, setting_problems
-from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_warning, get_config, note_config_warning
+from reveal.config import RULE_CODE, RevealConfig, RuleWords, config_for_file, config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
 from reveal.utils.path_utils import TestLayout, failure_of, to_posix
 from reveal.utils.plugin_trust import project_plugin_dir, project_plugins_trusted, untrusted_warning
@@ -39,13 +39,6 @@ def _as_checked(file_path: str) -> str:
         return file_path
     from reveal.config import _cached_resolve
     return str(_cached_resolve(path))
-
-
-def _file_config(file_path: str) -> Any:
-    """The config in effect for *file_path*: the config files that govern it, plus the
-    overrides that match it."""
-    path = Path(file_path)
-    return get_config(start_path=path.parent).get_file_config(path)
 
 
 # select/ignore, whether a profile selects -> (the rule list it was resolved from, that list's length, effective codes).
@@ -736,7 +729,7 @@ class RuleRegistry:
         rule_class = cls.get_rule(code)
         if rule_class is None:
             return None
-        file_config = _file_config(_as_checked(file_path))
+        file_config = config_for_file(Path(_as_checked(file_path)))
         cls.require_usable_settings(file_config.settings, {code})
         return cls._configured_rule(rule_class, file_config)
 
@@ -877,7 +870,7 @@ class RuleRegistry:
         # package missed what `reveal check .` found. Detections still name the file as typed.
         spelled = file_path
         file_path = _as_checked(file_path)
-        file_config = _file_config(file_path)
+        file_config = config_for_file(Path(file_path))
 
         rules = cls._candidate_rules(select, ignore, file_config)
         detections: List[Detection] = []

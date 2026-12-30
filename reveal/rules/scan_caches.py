@@ -17,8 +17,9 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from . import RuleRegistry, _file_config, _as_checked
+from . import RuleRegistry, _as_checked
 from .profiles import typed
+from ..config import config_for_file
 from ..utils.path_utils import scan_roots, TestLayout
 from ..utils.request_cache import register_request_cache
 from ..utils.causes import failure_cause
@@ -205,7 +206,7 @@ def m102_test_layout(directory: Path, select, ignore,
     rule = M102()
     eligible = (path for path in files or []
                 if path.suffix == '.py' and not rule._is_entry_point(path)
-                and (typed(select) or RuleRegistry.runs_by_config(M102, _file_config(_as_checked(str(path))), select)))
+                and (typed(select) or RuleRegistry.runs_by_config(M102, config_for_file(Path(_as_checked(str(path)))), select)))
     return select_test_layout(directory) if next(eligible, None) is not None else None
 
 

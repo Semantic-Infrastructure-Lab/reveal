@@ -116,7 +116,12 @@ Without `root: true` the patterns are matched from the git root. With no git eit
 the topmost config file read: the highest `.reveal.yaml` or `[tool.reveal]` on the way up from the checked file, or the
 `REVEAL_CONFIG` file when it lies there. A file in your home folder is read but does not make that the project root. A
 config file in a folder above the project therefore moves the anchor up: write `root: true` in the project's own.
-It moves the patterns only: a project's own rules (`.reveal/rules/`) come from the declared or git root, and without
+With no git and no config file on the way up (the patterns are in your user config, or in a `REVEAL_CONFIG` file kept
+elsewhere), they are matched from the directory you name: `reveal check DIR` and `reveal metrics DIR` match from `DIR`. For
+one file, or a list on stdin, it is the folder you run reveal in when the file lies below it, else the file's own folder.
+`reveal reveal://config` prints that folder as the project root when run in it.
+
+A config file above the project moves the patterns only: a project's own rules (`.reveal/rules/`) come from the declared or git root, and without
 either from the folder you run reveal in, as its analyzer and adapter plugins do.
 
 ### YAML (Recommended)
@@ -312,7 +317,8 @@ the bad key; a file that cannot be read or parsed exits 3.
 Both commands read the layers from every config source above (`.reveal.yaml`, `pyproject.toml`, the
 `REVEAL_CONFIG` file, the user config). `check` reads the prefixes from the folder of the nearest project
 file that declares layers; layers from a user config, or from a `REVEAL_CONFIG` file kept outside the folders
-above the checked file, are read from the project root. `imports PATH` reads them from `PATH`. Full reference: the
+above the checked file, are read from the project root, which without git is the folder patterns are matched from ("File
+Formats" above). `imports PATH` reads them from `PATH`. Full reference: the
 imports guide, "Configuration (.reveal.yaml)".
 
 ---

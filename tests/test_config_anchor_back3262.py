@@ -110,7 +110,9 @@ def test_no_file_of_the_projects_own_leaves_the_folder_asked_about(proj, monkeyp
         monkeypatch.setenv('REVEAL_NO_CONFIG', '1')
     elif source != 'none':
         (proj / 'pyproject.toml').write_text('[project]\nname = "x"\n', encoding='utf-8')
-    assert _answers() == ((proj / 'src').resolve().as_posix(), ['a.py'], ['app.py'], ['a.py', 'app.py'])
+    # The folder above is matched from itself, so a pattern that is read finds ``src/tests`` there.
+    in_the_folder_above = ['app.py'] if source in ('user', 'a selected file elsewhere') else ['a.py', 'app.py']
+    assert _answers() == ((proj / 'src').resolve().as_posix(), ['a.py'], ['app.py'], in_the_folder_above)
 
 
 def test_a_file_in_the_home_folder_does_not_make_it_a_project(proj, monkeypatch):

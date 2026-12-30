@@ -13,6 +13,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ..help_data import load_help_data
+from ...utils.config_root import scanning
 from ...utils.filter_values import NUMBER, TEXT, check_filters
 from ...utils.query import (
     parse_result_control,
@@ -975,7 +976,8 @@ class MetricsAdapter(ResourceAdapter):
             return self._file_structure(hotspots, rows_omitted, layout)
 
         # Collect filtered directory statistics
-        dir_file_stats = self._collect_filtered_stats(code_only)
+        with scanning(self.path):
+            dir_file_stats = self._collect_filtered_stats(code_only)
         total_filtered = len(dir_file_stats)
 
         # Apply sorting and pagination to the per-file rows (view=hotspots pages its ranking instead)

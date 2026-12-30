@@ -101,7 +101,7 @@ class I003(BaseRule):
         layer_config = load_layer_config(path.parent)
         if layer_config is None:
             return detections
-        project_root = layer_root(path.parent)
+        project_root = layer_root(path)
 
         # Extract imports from the file
         try:

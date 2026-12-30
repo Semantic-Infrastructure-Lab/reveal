@@ -574,10 +574,8 @@ class BaseRule(ABC):
     def _effective_skip_categories(cls, target: str) -> set:
         """skip_categories, overridden by rules.<CODE>.skip_categories in the .reveal.yaml
         that governs *target* (not the cwd's, BACK-1571)."""
-        from reveal.config import RevealConfig
-        path = Path(target)
-        config = RevealConfig.get(start_path=path.parent).get_file_config(path)
-        return set(config.get_rule_config(cls.code, 'skip_categories', cls.skip_categories))
+        from reveal.config import config_for_file
+        return set(config_for_file(Path(target)).get_rule_config(cls.code, 'skip_categories', cls.skip_categories))
 
     def get_description(self) -> str:
         """Get full rule description."""

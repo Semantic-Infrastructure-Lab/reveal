@@ -296,12 +296,14 @@ def run_check(args: Namespace) -> None:
     if not path.is_dir():
         _check_one_file(path, args)
     mark(args, 'recursive')  # a directory always is
-    if getattr(args, 'profile_rules', False):
-        from reveal.cli.file_checker import handle_profile_rules
-        handle_profile_rules(path, args)
-    else:
-        from reveal.cli.file_checker import handle_recursive_check
-        handle_recursive_check(path, args)
+    from reveal.utils.config_root import scanning
+    with scanning(path):
+        if getattr(args, 'profile_rules', False):
+            from reveal.cli.file_checker import handle_profile_rules
+            handle_profile_rules(path, args)
+        else:
+            from reveal.cli.file_checker import handle_recursive_check
+            handle_recursive_check(path, args)
 
 
 def _check_one_file(path: Path, args: Namespace) -> NoReturn:

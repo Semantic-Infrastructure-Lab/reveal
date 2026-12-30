@@ -1,17 +1,52 @@
-"""Which config file makes its folder the project root: the one reading of ``root: true``.
+"""Which config file makes its folder the project root: the one reading of ``root: true``, and the folder that stands
+for the root when nothing says where the project starts.
 
 ``path_utils.resolve_project_root`` climbs with it, and the config loader's walk upward stops where it says so.
 """
 
 import functools
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, BinaryIO, Optional
+from typing import Any, BinaryIO, Iterator, Optional
 
 from .env_settings import env_on, env_text
 
 # The files a directory can declare its settings in, in the order the config loader reads them.
 PROJECT_CONFIG_FILES = ('.reveal.yaml', 'pyproject.toml')
+
+
+# The directory the running scan was asked about, resolved. A pool worker is told it with each task (``utils.parallel``).
+_SCANNED: ContextVar[Optional[Path]] = ContextVar('reveal_scanned_directory', default=None)
+
+
+@contextmanager
+def scanning(directory: Optional[Path]) -> Iterator[None]:
+    """The answer inside is about the files below *directory*."""
+    token = _SCANNED.set(None if directory is None else Path(os.path.realpath(directory)))
+    try:
+        yield
+    finally:
+        _SCANNED.reset(token)
+
+
+def scanned_directory() -> Optional[Path]:
+    return _SCANNED.get()
+
+
+def folder_asked_about(folder: Path) -> Path:
+    """Where the patterns and layers for a file in *folder* (resolved) are read from when no root, no git and no config
+    file on the way up says: the directory being scanned, else the working directory, whichever holds the file; else
+    *folder* (BACK-3262)."""
+    scanned = _SCANNED.get()
+    if scanned is not None and folder.is_relative_to(scanned):
+        return scanned
+    try:
+        here = Path(os.path.realpath(os.getcwd()))
+    except OSError:  # the working directory is gone
+        return folder
+    return here if folder.is_relative_to(here) else folder
 
 
 def config_file_is_root(config_file: Path) -> bool:

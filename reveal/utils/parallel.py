@@ -9,6 +9,7 @@ import threading
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from ..logging_setup import child_start, cwd_reaches_children, worker_init
+from .config_root import scanned_directory, scanning
 from .env_settings import read_env_int
 from .invocation_log import current_log, record_warning, task_log
 from pathlib import Path
@@ -48,7 +49,7 @@ def submit_each(executor, fn, items: Iterable) -> list[Future]:
     What the worker recorded for the invocation (a config problem met only there: a nested
     ``.reveal.yaml`` no parent-side read reaches) comes back with its result and joins the
     parent's invocation log before the Future resolves; the worker never prints it (BACK-2659). The
-    task also runs in the parent's answer format (``_carrying_warnings``).
+    task also runs in the parent's answer format, and knows the directory being scanned (``_carrying_warnings``).
 
     A pool starts its processes from ``submit``, so this is where they are kept off the current directory
     (``child_start``, BACK-3508).
@@ -59,7 +60,7 @@ def submit_each(executor, fn, items: Iterable) -> list[Future]:
     with child_start():
         for item in items:
             try:
-                carried = executor.submit(functools.partial(_carrying_warnings, fn, json_answer), item)
+                carried = executor.submit(functools.partial(_carrying_warnings, fn, json_answer, scanned_directory()), item)
             except BrokenProcessPool as e:
                 refused: Future = Future()
                 refused.set_exception(e)
@@ -71,11 +72,11 @@ def submit_each(executor, fn, items: Iterable) -> list[Future]:
     return futures
 
 
-def _carrying_warnings(fn, json_answer: bool, item) -> tuple:
+def _carrying_warnings(fn, json_answer: bool, scanned: Path | None, item) -> tuple:
     """Worker side of ``submit_each``: ``fn(item)`` and the invocation warnings it recorded first.
     The task runs in the submitting invocation's answer format, so a per-file line the JSON states
     is not printed by the worker either (``json_answer_running``)."""
-    with task_log() as log:
+    with task_log() as log, scanning(scanned):
         before, was_json = set(log.warnings), log.json_answer
         log.json_answer = json_answer
         try:

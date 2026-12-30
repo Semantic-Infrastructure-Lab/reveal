@@ -16,7 +16,7 @@ YAML is the primary format. TOML support via pyproject.toml [tool.reveal] sectio
 
 from .utils.request_cache import register_request_cache, in_host_request
 from .utils.atomic_write import replacing
-from .utils.config_root import config_file_is_root
+from .utils.config_root import config_file_is_root, folder_asked_about
 from .utils.env_settings import (ENV_VARS, EnvVar, config_warning, env_on, env_text, parse_env_int,
                                  parse_env_switch)
 from .utils.did_you_mean import did_you_mean
@@ -489,7 +489,7 @@ class RevealConfig:
 
     # Config instances share a project anchor but may discover different nested layers.
     # Cache each discovery directory and CLI override set until the request resets it.
-    _cache: Dict[Tuple[Optional[Path], Path, str, bool, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]],
+    _cache: Dict[Tuple[Path, Path, str, bool, Tuple[Tuple[str, str], ...], Optional[str], Optional[str]],
                  'RevealConfig'] = {}
 
     @classmethod
@@ -646,13 +646,15 @@ class RevealConfig:
     def get(cls,
             start_path: Optional[Path] = None,
             cli_overrides: Optional[Dict[str, Any]] = None,
-            no_config: bool = False) -> 'RevealConfig':
+            no_config: bool = False,
+            anchor: Optional[Path] = None) -> 'RevealConfig':
         """Get or create config for a discovery directory and actual loader inputs.
 
         Args:
             start_path: Starting path for config discovery (default: cwd)
             cli_overrides: Command-line overrides (highest precedence)
             no_config: If True, skip all config files (defaults, environment variables and *cli_overrides* apply)
+            anchor: Where patterns match from when nothing says where the project starts (default: *start_path*)
 
         Environment variables:
             REVEAL_NO_CONFIG: On (1, true, yes, on) skips all config files, as *no_config* does
@@ -677,23 +679,23 @@ class RevealConfig:
         # Make cli_overrides hashable by converting to JSON string
         cli_key = json.dumps(cli_overrides or {}, sort_keys=True)
         env_key, custom_identity, user_identity = cls._cache_inputs()
-        cache_key = (project_root, start_path, cli_key, no_config, env_key, custom_identity, user_identity)
+        cache_key = (project_root or anchor or start_path, start_path, cli_key, no_config, env_key, custom_identity, user_identity)
         cached = cls._cache.get(cache_key)
         if cached is not None:
             cached._record_warnings()
             return cached
 
-        instance = cls._load_instance(start_path, project_root, cli_overrides, no_config)
+        instance = cls._load_instance(start_path, project_root, cli_overrides, no_config, anchor)
         instance._note_selected_custom(selected_custom)
         cls._cache[cache_key] = instance
         return instance
 
     @classmethod
     def _load_instance(cls, start_path: Path, project_root: Optional[Path], cli_overrides: Optional[Dict[str, Any]],
-                       no_config: bool) -> 'RevealConfig':
+                       no_config: bool, anchor: Optional[Path] = None) -> 'RevealConfig':
         """Load and merge the configs for *start_path* into a new instance, with the problems the
         load met kept on it (``warnings``) and recorded in the running invocation. Without a declared or git
-        *project_root*, its patterns match from the topmost config file read."""
+        *project_root*, its patterns match from the topmost config file read, else from *anchor*."""
         failures: List[Tuple[str, str]] = []
         sources: List[ConfigSource] = []
         notes: List[_LoadNote] = []
@@ -704,7 +706,7 @@ class RevealConfig:
         finally:
             _LOAD_NOTES.reset(token)
             _LOAD_INVALID.reset(invalid_token)
-        instance = cls(merged, project_root or cls._topmost_read(start_path, sources) or start_path)
+        instance = cls(merged, project_root or cls._topmost_read(start_path, sources) or anchor or start_path)
         instance.load_failures = failures
         instance.invalid_values = invalid
         instance.warnings = [entry for entry, _level, _format, _args in notes]
@@ -1294,6 +1296,12 @@ def get_config(start_path: Optional[Path] = None, **kwargs) -> RevealConfig:
     if _config is None or start_path is not None:
         _config = RevealConfig.get(start_path, **kwargs)
     return _config
+
+
+def config_for_file(path: Path) -> FileConfig:
+    """The config in effect for one checked file: the config files that govern it, plus the overrides that match it."""
+    folder = _cached_resolve(path.parent)
+    return get_config(start_path=folder, anchor=folder_asked_about(folder)).get_file_config(path)
 
 
 def _read_yaml_mapping(path: Path) -> Dict[str, Any]:

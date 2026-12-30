@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 import reveal
-from reveal.rules import _file_config, RuleRegistry
+from reveal.config import config_for_file
+from reveal.rules import RuleRegistry
 from reveal.rules.profiles import ProfileSelection
 from reveal.rules.scan_caches import get_scan_disclosures
 
@@ -93,8 +94,8 @@ def test_partial_inventory_scope_uses_native_per_file_config_and_preserves_same_
     write(root / '.reveal.yaml', 'root: true\noverrides:\n  - files: disabled.py\n    rules:\n      disable: [M102]\n')
     inventory = build_partial(worker, observed)
     assert inventory == ({'stable_symbol'} if positive else set())
-    assert RuleRegistry.runs_by_config(RuleRegistry.get_rule('M102'), _file_config(str(worker)))
-    assert not RuleRegistry.runs_by_config(RuleRegistry.get_rule('M102'), _file_config(str(disabled)))
+    assert RuleRegistry.runs_by_config(RuleRegistry.get_rule('M102'), config_for_file(worker))
+    assert not RuleRegistry.runs_by_config(RuleRegistry.get_rule('M102'), config_for_file(disabled))
     before = (len(observed['calls']), len(observed['reads']))
     assert note([disabled]) == []
     assert_loss(note([worker, disabled, worker]), root)

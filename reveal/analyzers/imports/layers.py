@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Iterable, List, Optional, Dict, Any, Tuple
 
 from ...errors import ConfigValidationError
 from ...utils.did_you_mean import did_you_mean
+from ...utils.config_root import folder_asked_about
 from ...utils.path_utils import resolve_project_root, to_posix
 
 if TYPE_CHECKING:
@@ -309,7 +310,7 @@ def layer_root(start_path: Path) -> Path:
 
     A project's own file declares them for its folder. The file ``REVEAL_CONFIG`` names does when it lies inside the
     project, on the way up from *start_path*; anywhere else, like a user or system config, it declares them for the
-    project it is used on (BACK-3262).
+    project it is used on (BACK-3262). Without git that is the directory asked about, or for a file ``folder_asked_about``'s.
     """
     from ...config import RevealConfig
 
@@ -317,7 +318,7 @@ def layer_root(start_path: Path) -> Path:
     resolved = folder.resolve()
     source = _declaring_source(RevealConfig.get(folder))
     project = resolve_project_root(resolved, use_package_markers=False)
-    root = project or resolved
+    root = project or (resolved if start_path.is_dir() else folder_asked_about(resolved))
     if source is not None and source.layer in ('project', 'custom'):
         declared = source.path.parent.resolve()
         inside = project is None or declared.is_relative_to(project)
