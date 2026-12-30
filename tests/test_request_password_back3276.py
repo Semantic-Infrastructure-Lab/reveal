@@ -6,11 +6,13 @@ nothing the run writes. Every registered scheme is asked, so a new adapter is co
 import io
 import json
 import socket
+import subprocess
 import sys
 from argparse import Namespace
 
 import pytest
 
+from conftest import _run_reveal_direct
 import reveal.adapters  # noqa: F401 -- registers every scheme
 from reveal.adapters.base import list_supported_schemes
 from reveal.cli.invocation import COMMANDS
@@ -52,6 +54,20 @@ def run(capsys, monkeypatch):
     return answer
 
 
+@pytest.fixture
+def health_child_in_process(monkeypatch):
+    """``health`` asks its target in a child reveal. Here the child's command line is run in this process, 600 times without
+    600 interpreters; ``test_the_child_that_health_starts_prints_no_piece_of_the_address`` starts the real one."""
+    start = subprocess.run
+
+    def ask(command, **options):
+        if command[1:4] != ['-P', '-m', 'reveal']:
+            return start(command, **options)
+        done = _run_reveal_direct(*command[4:])
+        return subprocess.CompletedProcess(command, done.returncode, done.stdout, done.stderr)
+    monkeypatch.setattr(subprocess, 'run', ask)
+
+
 @pytest.mark.parametrize('scheme', sorted(list_supported_schemes()))
 def test_no_scheme_prints_the_password_of_its_target(run, scheme):
     target = f'{scheme}://bob:{PASSWORD}@{HOST}'
@@ -72,13 +88,44 @@ SHAPES = {
 
 @pytest.mark.parametrize('shape', SHAPES)
 @pytest.mark.parametrize('scheme', sorted(list_supported_schemes()))
-def test_no_scheme_prints_a_piece_of_an_address_that_holds_the_password(run, scheme, shape):
+def test_no_scheme_prints_a_piece_of_an_address_that_holds_the_password(run, health_child_in_process, scheme, shape):
     leaks = []
     for secret in (PASSWORD, WORD):
         target = f'{scheme}://{SHAPES[shape].format(secret)}'
         for words in ([target], [target, '--format', 'json'], ['health', target]):
             if secret.lower() in run(*words).lower():
                 leaks.append(words)
+    assert leaks == []
+
+
+@pytest.fixture
+def children(monkeypatch):
+    """Every child reveal this process starts: what it wrote itself, before the parent read, dropped or masked any of it."""
+    start, wrote = subprocess.run, []
+
+    def ask(command, **options):
+        done = start(command, **options)
+        if command[1:4] == ['-P', '-m', 'reveal']:
+            wrote.append(done.stdout + done.stderr)
+        return done
+    monkeypatch.setattr(subprocess, 'run', ask)
+    return wrote
+
+
+REACH_A_CHILD = [shape for shape, address in SHAPES.items() if '?' not in address]  # a query string is refused before one starts
+
+
+@pytest.mark.parametrize('scheme, shape', [
+    (scheme, REACH_A_CHILD[at % len(REACH_A_CHILD)]) for at, scheme in enumerate(sorted(list_supported_schemes()))])
+def test_the_child_that_health_starts_prints_no_piece_of_the_address(run, children, scheme, shape):
+    """The real process, for one shape of each scheme: its start, its streams and its log lines are not this process's."""
+    leaks = []
+    for secret in (PASSWORD, WORD):
+        children.clear()
+        text = run('health', f'{scheme}://{SHAPES[shape].format(secret)}')
+        assert len(children) == (0 if 'request was removed' in text else 1), text  # a code scheme is refused before a child starts
+        leaks += [where for where, said in (('parent', text), *(('child', wrote) for wrote in children))
+                  if secret.lower() in said.lower()]
     assert leaks == []
 
 
