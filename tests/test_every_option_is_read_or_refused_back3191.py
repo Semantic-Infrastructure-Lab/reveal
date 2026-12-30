@@ -107,7 +107,9 @@ def _allowed(answer, dest, verdict):
 
 @pytest.mark.parametrize('answer,form', [(answer, form) for answer in sorted(ANSWERS) for form in ('text', 'json')
                                          if form == 'text' or answer not in MODES])
-def test_an_option_is_read_or_refused(tree, answer, form):
+def test_an_option_is_read_or_refused(tree, monkeypatch, answer, form):
+    if answer == 'reveal':  # its --check runs every rule about reveal, 25 s: that one rule runs tells as well that it is read
+        monkeypatch.setenv('REVEAL_RULES_SELECT', 'V001')
     base = ANSWERS[answer] + (['--format', 'json'] if form == 'json' else [])
     before = _run_reveal_in(tree, *base, stdin=LISTED)
     verdicts = {' '.join(words): (dest, _judged(tree, base, before, words)) for dest, words in _cells(base)}
