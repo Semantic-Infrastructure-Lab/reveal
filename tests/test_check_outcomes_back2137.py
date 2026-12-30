@@ -23,12 +23,13 @@ pytestmark = pytest.mark.component
 _CLEAN_PY = "def f():\n    return 1\n"
 
 
-def _bad_certificate(tmp_path):
-    """N007 reads the certificate a server names: this one is no certificate, so it cannot answer."""
+def _bad_certificate(tmp_path, configs=("nginx.conf",)):
+    """N007 reads the certificate a server names: this one is no certificate, so it cannot answer for any of *configs*."""
     (tmp_path / "site.pem").write_text("not a certificate\n", encoding="utf-8")
-    (tmp_path / "nginx.conf").write_text(
-        "server {\n    listen 443 ssl;\n    ssl_stapling on;\n"
-        f"    ssl_certificate {(tmp_path / 'site.pem').as_posix()};\n}}\n", encoding="utf-8")
+    for name in configs:
+        (tmp_path / name).write_text(
+            "server {\n    listen 443 ssl;\n    ssl_stapling on;\n"
+            f"    ssl_certificate {(tmp_path / 'site.pem').as_posix()};\n}}\n", encoding="utf-8")
 
 
 def _mixed_tree(tmp_path, py=1):
@@ -119,10 +120,10 @@ class TestPooledCoverage:
 
     def test_pooled_unavailable_survives_the_pool(self, tmp_path, monkeypatch):
         _mixed_tree(tmp_path, py=5)
-        _bad_certificate(tmp_path)
+        _bad_certificate(tmp_path, [f"site{i}.conf" for i in range(5)])
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "2")
         _, payload = _json(tmp_path)
-        assert _rule(payload, "N007")["files"]["unavailable"] == 1
+        assert _rule(payload, "N007")["files"] == {"run": 0, "skipped": 6, "unavailable": 5, "failed": 0}
 
     def test_a_lost_worker_file_is_not_counted_as_run(self, tmp_path, monkeypatch, patch_workers):
         _mixed_tree(tmp_path, py=5)
