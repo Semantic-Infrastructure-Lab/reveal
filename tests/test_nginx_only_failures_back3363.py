@@ -32,8 +32,8 @@ def test_an_audit_that_reads_only_failures_takes_it(conf, audit):
 def test_the_global_audit_filter_changes_the_rows(conf):
     plain = _run_reveal_direct(conf, '--global-audit', '--format', 'json')
     filtered = _run_reveal_direct(conf, '--global-audit', '--only-failures', '--format', 'json')
-    # Exit 2 is this audit's own code for gaps found; a refusal has no document on stdout.
-    assert filtered.returncode == plain.returncode and '"only_failures": true' in filtered.stdout, filtered.stderr
+    # A refusal exits 2; the audit exits 1 for the gaps it finds (BACK-3557).
+    assert filtered.returncode == plain.returncode == 1 and '"only_failures": true' in filtered.stdout, filtered.stderr
     assert '"present": true' in plain.stdout and '"present": true' not in filtered.stdout
     assert filtered.stdout and filtered.stdout != plain.stdout, 'the filter was accepted and changed nothing'
 

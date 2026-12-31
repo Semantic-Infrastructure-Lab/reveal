@@ -11,12 +11,13 @@ Each handler returns a FlagOutput (stdout text, stderr text, exit code) instead 
 printing and exiting; reveal.file_handler writes it out in one place (BACK-916).
 """
 
-import json
 import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
+from reveal.utils.json_utils import safe_json_dumps
 from reveal.utils.lines import split_lines
+from reveal.utils.results import FailureCause, ResultBuilder
 
 if TYPE_CHECKING:
     pass
@@ -27,12 +28,12 @@ if TYPE_CHECKING:
 # hostname (ValueError) or a stray socket error (OSError).
 _CERT_CHECK_ERRORS = (OSError, ValueError)
 
-_SEVERITY_ORDER = {'HIGH': 0, 'MEDIUM': 1, 'LOW': 2, 'INFO': 3}
+_SEVERITY_ORDER = {'high': 0, 'medium': 1, 'low': 2, 'info': 3}
 _SEVERITY_LABEL = {
-    'HIGH':   ('HIGH  ', True),
-    'MEDIUM': ('MED   ', True),
-    'LOW':    ('LOW   ', False),
-    'INFO':   ('INFO  ', False),
+    'high':   ('HIGH  ', True),
+    'medium': ('MED   ', True),
+    'low':    ('LOW   ', False),
+    'info':   ('INFO  ', False),
 }
 
 
@@ -46,10 +47,10 @@ class FlagOutput:
     def line(self, text: str = '') -> None:
         self.out.append(text)
 
-    def exit_if(self, failed: bool) -> 'FlagOutput':
-        """Exit 2 when the audit found failures."""
+    def exit_if(self, failed: bool, code: int = 2) -> 'FlagOutput':
+        """Exit *code* when the audit found failures: 2, but for the audit that is in the 1.0 freeze."""
         if failed:
-            self.code = 2
+            self.code = code
         return self
 
     @property
@@ -59,6 +60,11 @@ class FlagOutput:
     @property
     def stderr(self) -> str:
         return ''.join(f"{text}\n" for text in self.err)
+
+
+def _document(analyzer, result_type: str, data: dict, **envelope) -> str:
+    """An audit's JSON answer."""
+    return safe_json_dumps(ResultBuilder.create(result_type, analyzer.path, data, **envelope), default=str)
 
 
 def _error(*lines: str) -> FlagOutput:
@@ -213,16 +219,15 @@ def _fetch_acme_ssl_data(rows: list, check_ssl_health) -> list:
     return results
 
 
-def _render_acme_json(results: list, only_failures: bool, has_failures: bool) -> FlagOutput:
+def _render_acme_json(results: list, analyzer, only_failures: bool, has_failures: bool) -> FlagOutput:
     """ACME audit results as JSON; exit 2 on failures."""
     output_rows = [r for r in results if not only_failures or r['has_failure']]
     result = FlagOutput()
-    result.line(json.dumps({
-        'type': 'nginx_acme_audit',
+    result.line(_document(analyzer, 'nginx_acme_audit', {
         'has_failures': has_failures,
         'only_failures': only_failures,
         'domains': output_rows,
-    }, default=str))
+    }, warnings=analyzer.balance_warnings()))
     return result.exit_if(has_failures)
 
 
@@ -280,9 +285,9 @@ def _handle_validate_nginx_acme(analyzer, args=None) -> FlagOutput:
     if not rows:
         result = FlagOutput()
         if output_format == 'json':
-            result.line(json.dumps({'type': 'nginx_acme_audit', 'domains': [],
-                                    'has_failures': False,
-                                    'message': 'No ACME challenge location blocks found.'}))
+            result.line(_document(analyzer, 'nginx_acme_audit', {
+                'domains': [], 'has_failures': False, 'message': 'No ACME challenge location blocks found.'},
+                warnings=analyzer.balance_warnings()))
         else:
             result.line("No ACME challenge location blocks found.")
         return result
@@ -297,36 +302,47 @@ def _handle_validate_nginx_acme(analyzer, args=None) -> FlagOutput:
     has_failures = any(r['has_failure'] for r in results)
 
     if output_format == 'json':
-        return _render_acme_json(results, only_failures, has_failures)
+        return _render_acme_json(results, analyzer, only_failures, has_failures)
 
     return _render_acme_text(results, analyzer, only_failures,
                              getattr(args, 'verbose', False), has_failures)
 
 
+def _not_an_nginx_config(analyzer, output_format: str) -> FlagOutput:
+    """--global-audit of a ``.conf`` that another program reads: an invalid request."""
+    message = "--global-audit is only supported for nginx config files."
+    result = FlagOutput(err=[f"Error: {message}"], code=2)
+    if output_format == 'json':
+        result.line(_document(analyzer, 'nginx_global_audit', {'error': message},
+                              errors=[{'code': FailureCause.INVALID_REQUEST.value, 'message': message}]))
+    return result
+
+
 def _handle_global_audit(analyzer, args=None) -> FlagOutput:
-    """Audit http{} block + main context for security/operational directives (--global-audit)."""
+    """Audit http{} block + main context for security/operational directives (--global-audit): exit 1 for a missing one."""
+    output_format = getattr(args, 'format', 'text')
     if not hasattr(analyzer, 'audit_global_directives'):
-        return _error("Error: --global-audit is only supported for nginx config files.")
+        return _not_an_nginx_config(analyzer, output_format)
 
     only_failures = getattr(args, 'only_failures', False)
-    output_format = getattr(args, 'format', 'text')
 
     findings = analyzer.audit_global_directives()
     findings.sort(key=lambda f: (_SEVERITY_ORDER.get(f['severity'], 99), f['label']))
 
     has_failures = any(not f['present'] for f in findings)
+    warnings = analyzer.balance_warnings()
     result = FlagOutput()
 
     if output_format == 'json':
         output = [f for f in findings if not only_failures or not f['present']]
-        result.line(json.dumps({
-            'type': 'nginx_global_audit',
+        result.line(_document(analyzer, 'nginx_global_audit', {
             'has_failures': has_failures,
             'only_failures': only_failures,
             'findings': output,
-        }))
-        return result.exit_if(has_failures)
+        }, warnings=warnings))
+        return result.exit_if(has_failures, code=1)
 
+    result.err.extend(f"⚠️  {warning['message']}" for warning in warnings)
     col_label = max(len(f['label']) for f in findings)
     header = f"  {'directive':<{col_label}}  severity  context  status"
     result.line(header)
@@ -343,7 +359,7 @@ def _handle_global_audit(analyzer, args=None) -> FlagOutput:
 
     if only_failures and printed == 0:
         result.line("✅ No missing directives.")
-    return result.exit_if(has_failures)
+    return result.exit_if(has_failures, code=1)
 
 
 def _conflict_lines(c: dict) -> List[str]:

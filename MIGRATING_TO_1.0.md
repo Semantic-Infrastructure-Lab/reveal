@@ -609,6 +609,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   A `servers`, `locations`, `upstreams` or `maps` row has `line_end`, the line of its `}`; a `maps` row's first line is `line`, as in
   the others, where it was `line_start`. A server's `name` and `domains` are its own block's; one on a single line, or without a
   `server_name`, was given the next server's.
+- `reveal nginx.conf --global-audit` exits 1 when a directive is missing; it exited 2, which means an invalid request. A `.conf` file
+  that is not an nginx config exits 2; it exited 1. Its JSON has `contract_version`, `source`, `source_type` and `meta`, as every
+  answer has, and `findings[].severity` is `high`, `medium`, `low` or `info`; it was in capitals, so `.severity == "HIGH"` is now
+  false without an error. `--validate-nginx-acme --format json` has the four envelope fields too; its exit codes did not move.
 - `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
   `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
   as in Markdown; it was `mailto`.

@@ -42,7 +42,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['server_tokens']['present'])
-        self.assertEqual(findings['server_tokens']['severity'], 'MEDIUM')
+        self.assertEqual(findings['server_tokens']['severity'], 'medium')
         self.assertEqual(findings['server_tokens']['context'], 'http{}')
 
     def test_server_tokens_missing(self):
@@ -63,7 +63,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['hsts']['present'])
-        self.assertEqual(findings['hsts']['severity'], 'HIGH')
+        self.assertEqual(findings['hsts']['severity'], 'high')
 
     def test_hsts_missing(self):
         findings = self._audit(['http {', '    server_tokens off;', '}'])
@@ -78,7 +78,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['xcto']['present'])
-        self.assertEqual(findings['xcto']['severity'], 'MEDIUM')
+        self.assertEqual(findings['xcto']['severity'], 'medium')
 
     def test_xcto_missing(self):
         findings = self._audit(['http {', '}'])
@@ -93,7 +93,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['xfo']['present'])
-        self.assertEqual(findings['xfo']['severity'], 'MEDIUM')
+        self.assertEqual(findings['xfo']['severity'], 'medium')
 
     def test_xfo_missing(self):
         findings = self._audit(['http {', '}'])
@@ -108,7 +108,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['ssl_protocols']['present'])
-        self.assertEqual(findings['ssl_protocols']['severity'], 'MEDIUM')
+        self.assertEqual(findings['ssl_protocols']['severity'], 'medium')
 
     def test_ssl_protocols_missing(self):
         findings = self._audit(['http {', '}'])
@@ -123,7 +123,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['resolver']['present'])
-        self.assertEqual(findings['resolver']['severity'], 'LOW')
+        self.assertEqual(findings['resolver']['severity'], 'low')
 
     def test_resolver_missing(self):
         findings = self._audit(['http {', '}'])
@@ -138,7 +138,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['limit_req_zone']['present'])
-        self.assertEqual(findings['limit_req_zone']['severity'], 'LOW')
+        self.assertEqual(findings['limit_req_zone']['severity'], 'low')
 
     def test_limit_req_zone_missing(self):
         findings = self._audit(['http {', '}'])
@@ -153,7 +153,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['client_max_body_size']['present'])
-        self.assertEqual(findings['client_max_body_size']['severity'], 'LOW')
+        self.assertEqual(findings['client_max_body_size']['severity'], 'low')
 
     def test_client_max_body_size_missing(self):
         findings = self._audit(['http {', '}'])
@@ -168,7 +168,7 @@ class TestAuditGlobalDirectivesHttpBlock(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['gzip']['present'])
-        self.assertEqual(findings['gzip']['severity'], 'INFO')
+        self.assertEqual(findings['gzip']['severity'], 'info')
 
     def test_gzip_off_does_not_match(self):
         findings = self._audit(['http {', '    gzip off;', '}'])
@@ -194,7 +194,7 @@ class TestAuditGlobalDirectivesMainContext(unittest.TestCase):
             '}',
         ])
         self.assertTrue(findings['worker_processes']['present'])
-        self.assertEqual(findings['worker_processes']['severity'], 'INFO')
+        self.assertEqual(findings['worker_processes']['severity'], 'info')
         self.assertEqual(findings['worker_processes']['context'], 'main')
 
     def test_worker_processes_missing(self):

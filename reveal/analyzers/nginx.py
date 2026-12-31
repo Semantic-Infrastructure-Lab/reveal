@@ -12,7 +12,7 @@ from ..registry import register
 from ..utils.nginx_conf import (
     ConfBlock, block_header, block_statements, brace_delta, conf_blocks, directives, is_balanced, line_statements, nginx_listens,
     strip_comments, without_lua)
-from ..utils.results import ResultBuilder
+from ..utils.results import ResultBuilder, WarningEntry
 from reveal.reveal_types import CONTRACT_VERSION
 
 
@@ -449,6 +449,15 @@ class NginxAnalyzer(FileAnalyzer):
                     'signature': sig,
                 })
 
+    def balance_warnings(self) -> List[WarningEntry]:
+        """What an answer about this file must say when its blocks do not close."""
+        return [] if is_balanced(self.content) else [{
+            'type': 'unbalanced_braces',
+            'code': 'unbalanced_braces',
+            'message': 'Braces do not balance (an unterminated block or an extra "}"); '
+                       'the servers and locations listed may be incomplete',
+        }]
+
     def get_structure(self, **kwargs) -> Dict[str, Any]:
         """Extract nginx config structure."""
         servers: List[Dict[str, Any]] = []
@@ -482,7 +491,7 @@ class NginxAnalyzer(FileAnalyzer):
                 in_server = False
                 current_server = None
 
-        unbalanced = not is_balanced(self.content)
+        unbalanced = self.balance_warnings()
         main_directives = self._parse_main_directives()
         http_directives = self._parse_block_directives('http')
         events_directives = self._parse_block_directives('events')
@@ -494,12 +503,7 @@ class NginxAnalyzer(FileAnalyzer):
             contract_version=CONTRACT_VERSION,
             parse_mode='regex',
             confidence=0.5 if unbalanced else 1.0,
-            warnings=[{
-                'type': 'unbalanced_braces',
-                'code': 'unbalanced_braces',
-                'message': 'Braces do not balance (an unterminated block or an extra "}"); '
-                           'the servers and locations listed may be incomplete',
-            }] if unbalanced else None,
+            warnings=unbalanced,
         )
         if unbalanced:
             result['_has_errors'] = True  # `check` must not read this as a clean bill (BACK-3089)
@@ -1033,29 +1037,29 @@ class NginxAnalyzer(FileAnalyzer):
     _GLOBAL_AUDIT_HTTP_CHECKS = [
         # (id, label, severity, regex_pattern)
         # Regex tested against each line in the http{} block at depth 1.
-        ('server_tokens', 'server_tokens off',               'MEDIUM',
+        ('server_tokens', 'server_tokens off',               'medium',
          r'^\s*server_tokens\s+off\s*;'),
-        ('hsts',          'add_header Strict-Transport-Security', 'HIGH',
+        ('hsts',          'add_header Strict-Transport-Security', 'high',
          r'^\s*add_header\s+Strict-Transport-Security\b'),
-        ('xcto',          'add_header X-Content-Type-Options', 'MEDIUM',
+        ('xcto',          'add_header X-Content-Type-Options', 'medium',
          r'^\s*add_header\s+X-Content-Type-Options\b'),
-        ('xfo',           'add_header X-Frame-Options',       'MEDIUM',
+        ('xfo',           'add_header X-Frame-Options',       'medium',
          r'^\s*add_header\s+X-Frame-Options\b'),
-        ('ssl_protocols', 'ssl_protocols',                    'MEDIUM',
+        ('ssl_protocols', 'ssl_protocols',                    'medium',
          r'^\s*ssl_protocols\s+'),
-        ('resolver',      'resolver',                         'LOW',
+        ('resolver',      'resolver',                         'low',
          r'^\s*resolver\s+'),
-        ('limit_req_zone','limit_req_zone',                   'LOW',
+        ('limit_req_zone','limit_req_zone',                   'low',
          r'^\s*limit_req_zone\s+'),
-        ('client_max_body_size', 'client_max_body_size',      'LOW',
+        ('client_max_body_size', 'client_max_body_size',      'low',
          r'^\s*client_max_body_size\s+'),
-        ('gzip',          'gzip on',                          'INFO',
+        ('gzip',          'gzip on',                          'info',
          r'^\s*gzip\s+on\s*;'),
     ]
 
     _GLOBAL_AUDIT_MAIN_CHECKS = [
         # (id, label, severity, regex_pattern) — tested against main-context lines (depth 0)
-        ('worker_processes', 'worker_processes', 'INFO',
+        ('worker_processes', 'worker_processes', 'info',
          r'^\s*worker_processes\s+'),
     ]
 
@@ -1107,7 +1111,7 @@ class NginxAnalyzer(FileAnalyzer):
         Returns a list of findings ordered by severity then directive label:
             id        – machine-readable check identifier
             label     – human-readable directive name
-            severity  – HIGH | MEDIUM | LOW | INFO
+            severity  – high | medium | low | info
             present   – bool: True if the directive was found
             context   – 'http{}' or 'main'
         """
