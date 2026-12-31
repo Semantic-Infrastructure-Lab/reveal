@@ -1,6 +1,7 @@
 """``contracts`` lists its contracts under the same keys whatever languages the folder holds, and each row names its own
 (BACK-3496). One ``.ts`` file beside Python moved every list under ``by_language``."""
 import json
+from pathlib import PurePath
 
 import pytest
 
@@ -47,7 +48,7 @@ def report(*argv):
 
 def rows_of(document, language):
     """The rows of *language* in each list, without the folder their file is in."""
-    return {kind: [{**row, 'file': row['file'].split('/')[-1], 'implementations': len(row.get('implementations', []))}
+    return {kind: [{**row, 'file': PurePath(row['file']).name, 'implementations': len(row.get('implementations', []))}
                    for row in document[kind] if row['language'] == language] for kind in LISTS}
 
 
@@ -72,7 +73,7 @@ def test_every_row_names_the_language_of_its_file(folder):
     file_language = {SAMPLES[name][0]: name for name in languages}
     rows = [row for kind in LISTS for row in document[kind]]
     assert {row['language'] for row in rows} == set(languages) == set(document['languages'])
-    assert all(row['language'] == file_language[row['file'].split('/')[-1]] for row in rows)
+    assert all(row['language'] == file_language[PurePath(row['file']).name] for row in rows)
     assert document['total_contracts'] == sum(len(document[kind]) for kind in LISTS if kind != 'implementers')
 
 
