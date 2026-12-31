@@ -16,7 +16,7 @@ from reveal.display.formatting import select_fields
 def _git_history():
     return {'contract_version': '1.1', 'type': 'git_ref', 'source': '@HEAD',
             'source_type': 'directory', 'ref': 'HEAD',
-            'commit': {'hash': 'a1', 'author': 'x'},
+            'commit_info': {'hash': 'a1', 'author': 'x'},
             'commits': [{'hash': 'a1', 'author': 'x', 'email': 'e', 'message': 'm'},
                         {'hash': 'b2', 'author': 'y', 'email': 'f', 'message': 'n'}],
             'meta': {'warnings': []}}
@@ -35,7 +35,7 @@ class TestSelectFields:
         selected, unmatched = select_fields(_git_history(), ['hash', 'author'])
         assert selected['commits'] == [{'hash': 'a1', 'author': 'x'},
                                        {'hash': 'b2', 'author': 'y'}]
-        assert 'commit' not in selected and 'ref' not in selected
+        assert 'commit_info' not in selected and 'ref' not in selected
         assert unmatched == []
 
     def test_top_level_keys_next_to_a_list(self):

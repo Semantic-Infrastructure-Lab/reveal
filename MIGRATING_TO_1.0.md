@@ -598,6 +598,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   writes the same words, in text too: `"string"`, not `"str"`, and `"array"`, not `"Array"`.
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
+- `reveal git REPO --view history --format json` (and `git REPO@REF`) has the commit it starts at under `commit_info`; it was
+  `commit`, so `.commit.full_hash` is now null without an error. `commit` is a short id wherever an answer has it at the top.
 
 ## Python API
 

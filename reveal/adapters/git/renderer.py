@@ -88,7 +88,7 @@ class GitRenderer:
         print(f"Ref: {result['ref']}")
         print()
 
-        commit = result['commit']
+        commit = result['commit_info']
         print(f"Commit: {commit['full_hash']}")
         print(f"Author: {commit['author']} <{commit['email']}>")
         print(f"Date:   {commit['date']}")

@@ -48,7 +48,7 @@ _SCHEMA_OUTPUT_TYPES = [
         'branches': {'type': 'object'}, 'tags': {'type': 'object'}, 'commits': {'type': 'object'}
     }),
     _git_output_type('git_ref', 'Branch/tag/commit history', {
-        'ref': {'type': 'string'}, 'commit': {'type': 'object'}, 'commits': {'type': 'array'}
+        'ref': {'type': 'string'}, 'commit_info': {'type': 'object'}, 'commits': {'type': 'array'}
     }),
     _git_output_type('git_file_structure', 'File structure (functions, classes, imports) at specific ref', {
         'source_type': {'type': 'string', 'const': 'file'},

@@ -1034,7 +1034,7 @@ Only the newest 10 branches, tags and commits are listed (`--limit N`, or `--lim
   "source": "/home/user/projects/myproject/@main",
   "source_type": "directory",
   "ref": "main",
-  "commit": {
+  "commit_info": {
     "hash": "abc1234", "author": "John Doe", "email": "john@example.com",
     "date": "2026-10-26 23:55:53 -0700", "timestamp": 1793084153,
     "message": "feat: Add new feature", "full_hash": "abc1234567890abcdef...",

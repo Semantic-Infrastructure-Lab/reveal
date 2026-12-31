@@ -324,7 +324,7 @@ class TestRefExploration:
         assert structure['contract_version'] == '1.1'
         assert structure['source_type'] == 'directory'
         assert structure['ref'] == commit_hash
-        assert 'commit' in structure
+        assert 'commit_info' in structure
         assert 'commits' in structure
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
@@ -337,7 +337,7 @@ class TestRefExploration:
         assert structure['contract_version'] == '1.1'
         assert structure['source_type'] == 'directory'
         assert structure['ref'] == 'feature'
-        assert 'commit' in structure
+        assert 'commit_info' in structure
         assert 'commits' in structure
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
@@ -350,7 +350,7 @@ class TestRefExploration:
         assert structure['contract_version'] == '1.1'
         assert structure['source_type'] == 'directory'
         assert structure['ref'] == 'v1.0.0'
-        assert 'commit' in structure
+        assert 'commit_info' in structure
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     def test_invalid_ref(self, git_repo):
@@ -867,7 +867,7 @@ class TestCommitFiltering:
 
         # Should start from the second commit, not HEAD
         assert structure['type'] == 'git_ref'
-        assert structure['commit']['full_hash'] == second_commit_hash
+        assert structure['commit_info']['full_hash'] == second_commit_hash
         # History from second commit should be shorter than from HEAD
         full_adapter = GitAdapter(path=str(git_repo), query={'type': 'history'})
         full_structure = full_adapter.get_structure()
@@ -1492,7 +1492,7 @@ class TestGitRenderer(unittest.TestCase):
         result = {
             'type': 'git_ref',
             'ref': 'HEAD',
-            'commit': {
+            'commit_info': {
                 'full_hash': 'abc1234',
                 'author': 'Test User',
                 'email': 'test@example.com',
@@ -1520,7 +1520,7 @@ class TestGitRenderer(unittest.TestCase):
         result = {
             'type': 'git_ref',
             'ref': 'HEAD',
-            'commit': {
+            'commit_info': {
                 'full_hash': 'abc1234',
                 'author': 'Test User',
                 'email': 'test@example.com',

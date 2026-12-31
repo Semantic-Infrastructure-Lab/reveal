@@ -39,7 +39,7 @@ def get_ref_structure(
         source_type='directory',
         contract_version=CONTRACT_VERSION,
         ref=ref,
-        commit=format_commit_func(commit_obj, detailed=True),
+        commit_info=format_commit_func(commit_obj, detailed=True),
         commits=walk.commits,
         filter_applied=bool(query_filters),
     )

@@ -131,7 +131,7 @@ def _count(value):
 
 _REQUIREMENTS: dict[str, dict[str, Any]] = {
     'git_repository': {'head': dict, 'branches': dict, 'tags': dict, 'commits': dict},
-    'git_ref': {'commit': dict, 'commits': list},
+    'git_ref': {'commit_info': dict, 'commits': list},
     'git_file_structure': {'structure': dict, 'size': _count, 'lines': _count},
     'git_file': {'content': str, 'size': _count, 'lines': _count},
     'git_file_history': {'commits': list, 'count': _count},
