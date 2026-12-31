@@ -18,6 +18,7 @@ from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import GrammarUnavailable
 from ..utils.front_matter import opens_front_matter
 from ..utils.github_anchors import heading_anchors, html_anchor_ids
+from ..utils.links import link_kind
 from ..utils.results import ResultBuilder
 from ..utils.lines import split_lines
 from reveal.reveal_types import CONTRACT_VERSION
@@ -571,25 +572,22 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         Returns:
             Dict with link metadata
         """
+        kind = link_kind(url)
         link_info = {
             'line': line,
             'text': text,
             'url': url,
+            'type': kind,
         }
 
-        # Classify link type
-        if url.startswith('mailto:'):
-            link_info['type'] = 'email'
+        if kind == 'email':
             link_info['email'] = url.replace('mailto:', '')
-        elif url.startswith(('http://', 'https://')):
-            link_info['type'] = 'external'
-
+        elif kind == 'external':
             # Parse URL to extract components
             parsed = urlparse(url)
             link_info['protocol'] = parsed.scheme
             link_info['domain'] = parsed.netloc
         else:
-            link_info['type'] = 'internal'
             link_info['target'] = url
 
             # Check if link is broken (file doesn't exist)

@@ -22,6 +22,7 @@ from ...reveal_types import CONTRACT_VERSION, RevealResult
 from ...utils import print_json_result, write_also_json
 from ...utils.invocation_log import current_log
 from ...utils.json_utils import attach_provenance, write_requested_artifact
+from ...utils.links import link_kind
 from ...utils.path_utils import to_posix
 from ...utils.uri import lower_scheme
 from ...utils.warning_render import render_meta_warnings
@@ -320,10 +321,7 @@ def _parse_text_links(text: str) -> List[dict]:
     for i, line in enumerate(split_lines(text), 1):
         for m in re.finditer(r'\[([^\]]+)\]\(([^)\s]+)[^)]*\)', line):
             url = m.group(2).strip()
-            ltype = ('email' if url.startswith('mailto:')
-                     else 'external' if url.startswith(('http://', 'https://'))
-                     else 'internal')
-            links.append({'line': i, 'text': m.group(1), 'url': url, 'type': ltype})
+            links.append({'line': i, 'text': m.group(1), 'url': url, 'type': link_kind(url)})
     return links
 
 
