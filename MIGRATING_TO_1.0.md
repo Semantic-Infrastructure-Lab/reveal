@@ -654,6 +654,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal sqlite DB/TABLE --view health` exits 2 when there is no such table; it checked the database and passed.
 - A finding of `reveal sqlite DB --view health --format json` names its rule in `.detections[].rule_code`, as one of `reveal check` does; it
   was `rule`.
+- `reveal git REPO --format json`: `branches.recent[].date` and `tags.recent[].date` are the full time, `"2026-01-03 04:00:00 -0800"`, as
+  `commits.recent[].date` is; they were the day, which is `.date[:10]`.
 - `reveal git REPO --view history --format json` (and `git REPO@REF`) has the commit it starts at under `commit_info`; it was
   `commit`, so `.commit.full_hash` is now null without an error. The same holds for each hunk of `reveal git FILE --view blame`
   (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it. For a file at a ref (`reveal git FILE@REF`)

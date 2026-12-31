@@ -1,11 +1,10 @@
 """Git reference, branch, and tag handling."""
 
-from datetime import datetime
 from typing import Dict, Any, List, cast, TYPE_CHECKING
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ...utils.results import ResultBuilder
-from .commits import disclose_timeline_cut, resolve_commit, timeline_fields
+from .commits import commit_time_text, disclose_timeline_cut, resolve_commit, timeline_fields
 from .params import LIMIT
 
 if TYPE_CHECKING:
@@ -121,7 +120,7 @@ def _get_branch_info(repo, branch_name) -> 'Dict[str, Any] | None':
             'commit': str(commit.id)[:7],
             'message': commit.message.split('\n')[0][:80],
             'author': commit.author.name,
-            'date': datetime.fromtimestamp(commit.commit_time).strftime('%Y-%m-%d'),
+            'date': commit_time_text(commit.commit_time),
             'timestamp': commit.commit_time,
         }
     except (KeyError, pygit2.GitError):
@@ -171,7 +170,7 @@ def _get_tag_info(repo, ref_name) -> 'Dict[str, Any] | None':
             'name': tag_name,
             'commit': str(commit_target.id)[:7],
             'message': commit_target.message.split('\n')[0][:80],
-            'date': datetime.fromtimestamp(commit_target.commit_time).strftime('%Y-%m-%d'),
+            'date': commit_time_text(commit_target.commit_time),
             'timestamp': commit_target.commit_time,
         }
     except (KeyError, pygit2.GitError, AttributeError):
