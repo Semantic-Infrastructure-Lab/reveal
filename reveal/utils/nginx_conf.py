@@ -195,18 +195,28 @@ def directives(text: str) -> List[ConfDirective]:
     return found
 
 
+_PORT = re.compile(r'([0-9]+)(?:-[0-9]+)?')
+_ADDRESS = re.compile(r'\*|[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]')  # every address, IPv4 or a host name, IPv6
+
+
 def listen_port(address: str) -> Optional[int]:
-    """The port of a ``listen`` directive's first argument: the number after the last colon of ``address:port``. An
-    address alone listens on 80; a unix socket and a template's variable (``${PORT}``) have none."""
-    port = address.rpartition(':')[2]
-    return None if address.startswith('unix:') or '$' in port else int(port) if port.isdecimal() else 80
+    """The port of a ``listen`` directive's first argument: the number after the last colon of ``address:port``, the first
+    of a range (``8443-8450``). An address alone listens on 80; a unix socket has none, nor has text that is neither, such
+    as a template's placeholder (``${PORT}``, ``@PORT@``; BACK-3556)."""
+    address = address.strip('"\'')
+    if address.startswith('unix:'):
+        return None
+    port = _PORT.fullmatch(address if address.startswith('[') and address.endswith(']') else address.rpartition(':')[2])
+    if port:
+        return int(port.group(1))
+    return 80 if _ADDRESS.fullmatch(address) else None
 
 
 class NginxListen(NamedTuple):
     """One `listen` directive of a server block."""
     args: str
     line: int              # 1-based in the file
-    port: Optional[int]    # None for a unix socket
+    port: Optional[int]    # None for a unix socket or a placeholder
     options: List[str]
 
     @property
@@ -216,9 +226,9 @@ class NginxListen(NamedTuple):
 
 
 def read_listen(args: str, line: int = 0) -> NginxListen:
-    """The ``listen`` directive whose arguments are *args*, at least one word."""
-    words = args.split()
-    return NginxListen(args, line, listen_port(words[0]), [word.lower() for word in words[1:]])
+    """The ``listen`` directive whose arguments are *args*."""
+    address, *options = args.split() or ['']
+    return NginxListen(args, line, listen_port(address), [word.lower() for word in options])
 
 
 def _statement_events(code: str) -> Iterator[Tuple[str, str]]:

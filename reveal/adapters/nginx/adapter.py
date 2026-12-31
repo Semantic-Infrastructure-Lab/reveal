@@ -23,7 +23,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import AdapterFlag, ResourceAdapter, register_adapter, register_renderer
 from ..ssl.probe import probe_http_redirect
-from ...utils.nginx_conf import find_blocks, strip_comments
+from ...utils.nginx_conf import find_blocks, read_listen, strip_comments
 from ...utils.results import ResultBuilder
 from ...rendering.adapters.nginx import NginxRenderer
 from ...utils.path_utils import failure_of
@@ -365,7 +365,7 @@ def _extract_ports(server_block: str) -> List[Dict[str, Any]]:
     server_block = strip_comments(server_block)
     for m in re.finditer(r'listen\s+([^;]+);', server_block):
         spec = m.group(1).strip()
-        is_ssl = 'ssl' in spec or '443' in spec
+        is_ssl = read_listen(spec).tls
         port_match = re.match(r'(?:[\d.]+:)?(\d+)', spec)
         port = port_match.group(1) if port_match else spec
         entry: Dict[str, Any] = {

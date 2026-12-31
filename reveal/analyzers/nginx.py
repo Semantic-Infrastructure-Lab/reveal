@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
-from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, listen_port, strip_comments, without_lua
+from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, read_listen, strip_comments, without_lua
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -136,9 +136,6 @@ class NginxAnalyzer(FileAnalyzer):
             m = re.match(r'ssl_certificate\s+(.*?);', line)
             if m:
                 info['cert_path'] = m.group(1).strip()
-            info['is_ssl'] = True
-        elif 'ssl_certificate' in line:
-            info['is_ssl'] = True
 
     def _parse_server_block(self, line_num: int) -> Dict[str, Any]:
         """Parse server block starting at line_num."""
@@ -161,15 +158,14 @@ class NginxAnalyzer(FileAnalyzer):
         return server_info
 
     def _apply_listens(self, line_num: int, info: Dict[str, Any]) -> None:
-        """The server's ``listen`` directives: ``ports`` is the number of each that has one, ``port`` the first of them.
-        The text label is the first one's address as written."""
-        listens = [text for _, depth, text in block_statements(self._conf_lines, line_num - 1)
+        """The server's ``listen`` directives: ``ports`` is the number of each that has one, ``port`` the first of them, and
+        ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``). The text label is the first one's address as written."""
+        listens = [read_listen(text.split(None, 1)[1]) for _, depth, text in block_statements(self._conf_lines, line_num - 1)
                    if depth == 1 and re.match(r'listen\s', text)]
-        addresses = [text.split()[1] for text in listens]
-        info['ports'] = [port for port in map(listen_port, addresses) if port is not None]
+        info['ports'] = [listen.port for listen in listens if listen.port is not None]
         info['port'] = next(iter(info['ports']), None)
-        info['is_ssl'] = info['is_ssl'] or any('443' in address or 'ssl' in text.lower() for address, text in zip(addresses, listens))
-        label = next(iter(addresses), 'unknown')
+        info['is_ssl'] = any(listen.tls for listen in listens)
+        label = listens[0].args.split()[0] if listens else 'unknown'
         info['signature'] = f" [{label}{' (SSL)' if label == '443' else ''}]"
 
     def _parse_location_block(self, line_num: int, path: str, current_server: Optional[Dict]) -> Dict[str, Any]:

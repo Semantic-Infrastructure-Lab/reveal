@@ -264,8 +264,10 @@ reveal /etc/nginx/conf.d/users/myuser.conf
 
 The analyzer covers two modes:
 - **Structure display** — show servers, locations, upstreams, directives
-  (in `--format json` a server's `port` is the number of its first `listen`, `ports` the number of each, and `is_ssl` says
-  whether one serves TLS; a unix socket has no number, so it is in neither, and `port` is null when no `listen` has one)
+  (in `--format json` a server's `port` is the number of its first `listen` and `ports` the number of each, a range such as
+  `8443-8450` by its first; a unix socket and a template's placeholder (`@PORT@`) have no number, so they are in neither, and
+  `port` is null when no `listen` has one. `is_ssl` is true when a `listen` has the `ssl` option or is on port 443, the rule the
+  N rules use)
 - **Operator commands** — `--check`, `--check-acl`, `--validate-nginx-acme`, `--cpanel-certs`, `--diagnose`, and more
 
 ---

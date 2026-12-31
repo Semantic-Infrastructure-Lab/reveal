@@ -602,7 +602,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   were one group, so `groups` is longer and `elements_matched` counts more. A hit in a struct, an interface, an enum or any other
   definition the outline lists has that `name` and `kind`, and one in no definition has null for both; it was given the function above it.
 - An nginx server's `structure.servers[].port` is a number, `443`, or null; it was text, `"443 (SSL)"`, and the last `listen`'s when
-  there were two. It is the first `listen`'s, and `ports` lists the number of each. `is_ssl` says whether the server has TLS.
+  there were two. It is the first `listen`'s, and `ports` lists the number of each. `is_ssl` is true when a `listen` has the `ssl`
+  option or is on port 443; it was also true for `listen 4430`, for a socket with `ssl` in its path and for a server that only names
+  an `ssl_certificate`, and `--extract domains` listed those servers.
   The label in text and `--format grep` (`name [8081]`) is the first `listen` too; it said `[80]` for any port that starts with 80.
 - `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
   `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
