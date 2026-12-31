@@ -6,6 +6,10 @@ One function writes them all, ``utils/json_utils.safe_json_dumps``; the test goe
 """
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -80,6 +84,48 @@ def test_mcp_and_a_file_sink_write_the_document_stdout_gets(docs, argv):
         assert strict((docs / 'out.json').read_text(encoding='utf-8')) == printed
 
 
+# A project rule can put any value in a finding; no rule of reveal's own holds one JSON has no form for.
+ODD_RULE = '''from datetime import date
+from reveal.rules.base import BaseRule, Severity
+
+
+class X913(BaseRule):
+    code = 'X913'
+    message = 'odd'
+    severity = Severity.HIGH
+    file_patterns = ['.py']
+
+    def check(self, file_path, structure, content):
+        return [self.create_detection(file_path, 1, context=CONTEXT)]
+
+
+CONTEXT = '''
+
+
+def _check(root, context, *argv):
+    """The JSON document of ``reveal check`` on a project whose rule finds *context*, in its own process: a process reads
+    the rules once."""
+    rule = root / '.reveal' / 'rules' / 'custom' / 'X913.py'
+    rule.parent.mkdir(parents=True)
+    rule.write_text(f'{ODD_RULE}{context}\n', encoding='utf-8')
+    (root / 'src').mkdir()
+    (root / 'src' / 'odd.py').write_text('x = 1\n', encoding='utf-8')
+    env = {**os.environ, 'REVEAL_TRUST_PROJECT_PLUGINS': '1', 'REVEAL_DISK_CACHE': '0', 'REVEAL_NO_UPDATE_CHECK': '1',
+           'PYTHONPATH': str(Path(__file__).resolve().parent.parent)}
+    result = subprocess.run([sys.executable, '-m', 'reveal', 'check', *argv, '--select', 'X913'], cwd=root, env=env,
+                            capture_output=True, text=True, encoding='utf-8', timeout=120)
+    assert result.returncode == 1, result.stderr + result.stdout
+    return strict((root / 'out.json').read_text(encoding='utf-8') if '--output' in argv else result.stdout)
+
+
+@pytest.mark.parametrize('argv', [('src/odd.py', '--format', 'json'), ('src', '--format', 'json'),
+                                  ('src', '--output', 'json=out.json')])
+def test_check_writes_a_rules_values_as_every_other_answer(tmp_path, argv):
+    """``check`` and the list documents have a writer of their own (``subcommand_json``): the same rule holds for it."""
+    document = _check(tmp_path, "{'limit': float('nan'), 'names': {'b', 'a'}, 'since': date(2024, 1, 1)}", *argv)
+    assert document['files'][0]['detections'][0]['context'] == {'limit': None, 'names': ['a', 'b'], 'since': '2024-01-01'}
+
+
 # --- controls ----------------------------------------------------------------------------------------------------
 
 def test_values_json_has_are_written_as_before(docs):
@@ -94,6 +140,11 @@ def test_the_answer_itself_is_not_changed():
     answer = {'score': nan, 'tags': {'b', 'a'}}
     assert strict(safe_json_dumps(answer)) == {'score': None, 'tags': ['a', 'b']}
     assert answer['score'] is nan and answer['tags'] == {'a', 'b'}
+
+
+def test_an_object_in_a_finding_is_its_text(tmp_path):
+    document = _check(tmp_path, "{'where': 1j}", 'src/odd.py', '--format', 'json')
+    assert document['files'][0]['detections'][0]['context'] == {'where': '1j'}
 
 
 def test_what_no_rule_covers_still_fails():
