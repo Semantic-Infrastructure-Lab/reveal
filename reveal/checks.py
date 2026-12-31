@@ -327,8 +327,8 @@ def stdin_check_artifact(run: CheckSinkCollection, coverage: Optional[Dict[str, 
         hidden=hidden_gate_warning(run.tally.severity_totals, severity, policy))
     run.caps.note_files(report)
     if run.refused:
-        report.setdefault('meta', {'warnings': []})['errors'] = [
-            {'code': 'invalid_request', 'message': text} for text in run.refused]
+        report.setdefault('meta', {'warnings': []}).setdefault('errors', []).extend(
+            {'code': 'invalid_request', 'message': text} for text in run.refused)
         if not run.paths:
             report['error'] = 'No file was checked: ' + run.refused[0]
     return subcommand_json(report, name='check', source='stdin', source_type='stdin')
