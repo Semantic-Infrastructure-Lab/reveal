@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, Tuple
 
 from .query_eval import read_number
-from .query_parser import QueryParams, peek_query_items, query_key_recorder
+from .query_parser import ParamSpec, ParamValueError, QueryParams, peek_query_items, query_key_recorder
 
 @dataclass(frozen=True)
 class BudgetAccounting:
@@ -168,6 +168,16 @@ def parse_result_control(query: str) -> Tuple[str, ResultControl]:
 
     vars(control)['_reads'] = query_key_recorder(*applied)  # set last: parsing is not reading
     return '&'.join(remaining_parts), control
+
+
+def current_sort_field(text: str, where: ParamSpec) -> str:
+    """*text*, the value of ``--sort``, refused under the retired words *where* refuses in a term (its ``field_words``):
+    left alone such a word names no key of a row, and the rows come back unsorted (BACK-3498)."""
+    word = text.removeprefix('-')
+    current = dict(where.field_words).get(word)
+    if current:
+        raise ParamValueError(f"sort field '{word}' was removed; use --sort={text.replace(word, current)}")
+    return text
 
 
 def unknown_sort_field_warning(field: Optional[str], items: List[Any],

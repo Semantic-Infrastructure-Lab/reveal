@@ -5,8 +5,9 @@ from typing import Tuple
 
 from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
-from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, legacy_slices, where_param,
-                                   whole_number, required_value)
+from ...utils.query_control import current_sort_field
+from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, legacy_slices, where_param, whole_number,
+                                   required_value)
 from .filtering import KNOWN_FIELDS
 from .queries import ALL_OP, echoed_query, field_condition, format_query, parse_query, validate_filter_values
 
@@ -45,14 +46,8 @@ KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struc
 
 
 def _sort_field(value: object) -> str:
-    """``--sort``'s field, refused under the word ``--where`` refuses it under (``depth``, ``type``): left alone it named
-    no key of a row, and the rows came back unsorted (BACK-3498)."""
-    text = string_value(value)
-    word = text.removeprefix('-')
-    current = dict(_FIELD_WORDS).get(word)
-    if current:
-        raise ParamValueError(f"sort field '{word}' was removed; use --sort={text.replace(word, current)}")
-    return text
+    """``--sort``'s field, in the words ``--where`` takes (``depth`` and ``type`` are refused in both)."""
+    return current_sort_field(string_value(value), WHERE)
 
 
 # calls is a retired value (the within-file call graph retired to the calls noun), declared by its value-keyed entry:
