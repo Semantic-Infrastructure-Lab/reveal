@@ -624,6 +624,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `boolean` or `null`. It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
   without an error. The sentence is `value_summary`, its item types in the new words (`Array[string]`). `--view schema`
   writes the same words, in text too: `"string"`, not `"str"`, and `"array"`, not `"Array"`.
+- The outline of a `.csv`, `.ini` or `.xml` file names a value's type with those words too: `number` where it said `float`, and `array`
+  where an `.ini` said `list` (`structure.schema[].type`, `structure.sections[].keys[].type`, `text_type`; the text of a `.csv` as well).
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
 - `reveal git REPO --view history --format json` (and `git REPO@REF`) lists its rows under `commits`, as a file's history does; it was

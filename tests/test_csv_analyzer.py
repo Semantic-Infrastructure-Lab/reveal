@@ -65,7 +65,7 @@ Charlie,35,Chicago"""
         self.assertEqual(schema['count'], 'integer')
 
     def test_type_inference_float(self):
-        """Test float type inference."""
+        """Test number type inference."""
         content = """price,rating
 19.99,4.5
 29.99,4.8
@@ -76,8 +76,8 @@ Charlie,35,Chicago"""
         structure = analyzer.get_structure()
 
         schema = {col['name']: col['type'] for col in structure['schema']}
-        self.assertEqual(schema['price'], 'float')
-        self.assertEqual(schema['rating'], 'float')
+        self.assertEqual(schema['price'], 'number')
+        self.assertEqual(schema['rating'], 'number')
 
     def test_type_inference_string(self):
         """Test string type inference."""

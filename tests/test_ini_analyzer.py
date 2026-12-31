@@ -71,7 +71,7 @@ workers = 4"""
         self.assertEqual(keys['workers']['type'], 'integer')
 
     def test_type_inference_float(self):
-        """Test float type inference."""
+        """Test number type inference."""
         content = """[performance]
 timeout = 30.5
 threshold = 0.95"""
@@ -81,8 +81,8 @@ threshold = 0.95"""
         structure = analyzer.get_structure()
 
         keys = {k['name']: k for k in structure['sections'][0]['keys']}
-        self.assertEqual(keys['timeout']['type'], 'float')
-        self.assertEqual(keys['threshold']['type'], 'float')
+        self.assertEqual(keys['timeout']['type'], 'number')
+        self.assertEqual(keys['threshold']['type'], 'number')
 
     def test_type_inference_boolean(self):
         """Test boolean type inference."""
@@ -113,8 +113,8 @@ modules = auth,api,admin"""
         structure = analyzer.get_structure()
 
         keys = {k['name']: k for k in structure['sections'][0]['keys']}
-        self.assertEqual(keys['allowed_hosts']['type'], 'list')
-        self.assertEqual(keys['modules']['type'], 'list')
+        self.assertEqual(keys['allowed_hosts']['type'], 'array')
+        self.assertEqual(keys['modules']['type'], 'array')
 
     def test_type_inference_string(self):
         """Test string type inference."""

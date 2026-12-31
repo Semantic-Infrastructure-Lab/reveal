@@ -2,7 +2,7 @@
 
 from typing import Any, Collection, List, Optional
 
-# JSON Schema's own words: value_type, root_type, an element's type and --view schema.
+# JSON Schema's own words: what reveal json and the outlines of .csv, .ini and .xml files call a value.
 _TYPE_WORDS = {dict: 'object', list: 'array', str: 'string', int: 'integer', float: 'number', bool: 'boolean',
                type(None): 'null'}
 TYPE_WORDS = tuple(_TYPE_WORDS.values())
@@ -20,12 +20,12 @@ def type_word(value: Any) -> str:
 def _number_word(texts: List[str]) -> Optional[str]:
     """The word of the first number type every text reads as, or None. ``all`` stops at a zero, so the texts after one
     are not read (BACK-3205)."""
-    for read, word in ((int, 'integer'), (float, 'float')):
+    for read in (int, float):
         try:
             all(read(text) for text in texts)
         except ValueError:
             continue
-        return word
+        return _TYPE_WORDS[read]
     return None
 
 
@@ -33,10 +33,10 @@ def text_type_word(text: str, booleans: Collection[str] = (), lists: bool = Fals
     """The word for one value written as *text*: *booleans* are the format's own spellings beside true, yes and 1, and
     *lists* says that a comma separates items there."""
     if not text:
-        return 'empty'
+        return 'empty'    # no JSON word says this
     if text.lower() in _BOOLEAN_TEXTS or text.lower() in booleans:
         return 'boolean'
-    return _number_word([text]) or ('list' if lists and ',' in text else 'string')
+    return _number_word([text]) or _TYPE_WORDS[list if lists and ',' in text else str]
 
 
 def column_type_word(texts: List[str]) -> str:

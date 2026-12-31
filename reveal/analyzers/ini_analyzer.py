@@ -35,7 +35,7 @@ class IniAnalyzer(FileAnalyzer):
     Structure view shows:
     - Section names and count
     - Keys per section
-    - Value types (string, number, boolean, list)
+    - Value types (string, integer, number, boolean, array, empty)
     - Total key count
 
     Extract by section name to view all keys in that section.

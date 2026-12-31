@@ -128,7 +128,7 @@ class TestXmlAnalyzer(unittest.TestCase):
         self.assertEqual(structure['children'][1]['text_type'], 'integer')
 
     def test_type_inference_float(self):
-        """Test float type inference for text content."""
+        """Test number type inference for text content."""
         content = """<?xml version="1.0"?>
 <config>
     <version>1.5</version>
@@ -139,8 +139,8 @@ class TestXmlAnalyzer(unittest.TestCase):
         analyzer = XmlAnalyzer(path)
         structure = analyzer.get_structure()
 
-        self.assertEqual(structure['children'][0]['text_type'], 'float')
-        self.assertEqual(structure['children'][1]['text_type'], 'float')
+        self.assertEqual(structure['children'][0]['text_type'], 'number')
+        self.assertEqual(structure['children'][1]['text_type'], 'number')
 
     def test_type_inference_boolean(self):
         """Test boolean type inference for text content."""
