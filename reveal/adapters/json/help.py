@@ -2,7 +2,7 @@
 
 from typing import Dict, List, Any
 
-from .introspection import TYPE_WORDS
+from ...utils.type_words import TYPE_WORDS
 
 _SCHEMA_QUERY_PARAMS = {
     'schema': {'type': 'flag', 'description': 'Show type structure of data'},

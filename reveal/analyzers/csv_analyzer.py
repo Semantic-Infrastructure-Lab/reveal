@@ -10,6 +10,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.results import ResultBuilder
+from ..utils.type_words import column_type_word
 from reveal.reveal_types import CONTRACT_VERSION
 
 logger = logging.getLogger(__name__)
@@ -41,42 +42,6 @@ class CsvAnalyzer(FileAnalyzer):
         "Hint: a CSV extracts rows by number (1 = first data row), not by column or value. "
         "Columns and sample rows in the outline are descriptions, not addresses."
     )
-
-    def _infer_type(self, values: List[str]) -> str:
-        """Infer data type from sample values.
-
-        Args:
-            values: List of string values (non-empty, non-null)
-
-        Returns:
-            Type name: 'integer', 'float', 'boolean', 'string'
-        """
-        if not values:
-            return 'unknown'
-
-        # Sample up to 100 values for type inference
-        sample = values[:100]
-
-        # Try integer
-        try:
-            all(int(v) for v in sample if v.strip())
-            return 'integer'
-        except (ValueError, AttributeError):
-            pass
-
-        # Try float
-        try:
-            all(float(v) for v in sample if v.strip())
-            return 'float'
-        except (ValueError, AttributeError):
-            pass
-
-        # Try boolean
-        bool_values = {'true', 'false', 'yes', 'no', '0', '1', 't', 'f', 'y', 'n'}
-        if all(v.strip().lower() in bool_values for v in sample if v.strip()):
-            return 'boolean'
-
-        return 'string'
 
     def _get_delimiter(self, content: str) -> str:
         """Detect delimiter from file content.
@@ -146,7 +111,7 @@ class CsvAnalyzer(FileAnalyzer):
         non_empty_values = [v for v in col_values if v and v.strip()]
 
         # Infer type from non-empty values
-        inferred_type = self._infer_type(non_empty_values)
+        inferred_type = column_type_word(non_empty_values)
 
         # Get unique value count and sample
         unique_values = list(set(non_empty_values))[:5]

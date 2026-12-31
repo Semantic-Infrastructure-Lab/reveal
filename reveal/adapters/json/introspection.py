@@ -8,18 +8,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ...utils.results import ResultBuilder
 from ...utils.path_utils import to_posix
-
-
-# The one list of type words, JSON Schema's own: value_type, root_type, an element's type and --view schema.
-_TYPE_WORDS = {dict: 'object', list: 'array', str: 'string', int: 'integer', float: 'number', bool: 'boolean',
-               type(None): 'null'}
-TYPE_WORDS = tuple(_TYPE_WORDS.values())
-
-
-def type_word(value: Any) -> str:
-    """The JSON Schema word for a value ``json.load`` gave. A number written with a fraction or an exponent (``1.0``,
-    ``1e3``) is a ``number`` whatever its value, so the word follows the file."""
-    return _TYPE_WORDS[type(value)]
+from ...utils.type_words import type_word
 
 
 def type_summary(value: Any) -> str:

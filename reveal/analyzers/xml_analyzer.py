@@ -11,6 +11,7 @@ from typing import Dict, Any, List, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.results import ResultBuilder
+from ..utils.type_words import text_type_word
 from reveal.reveal_types import CONTRACT_VERSION
 
 logger = logging.getLogger(__name__)
@@ -60,40 +61,6 @@ class XmlAnalyzer(FileAnalyzer):
         if tag.startswith('{') and '}' in tag:
             return tag[1:tag.index('}')]
         return None
-
-    def _infer_type(self, value: str) -> str:
-        """Infer value type from string representation.
-
-        Args:
-            value: String value
-
-        Returns:
-            Type name: 'integer', 'float', 'boolean', 'string', 'empty'
-        """
-        if not value or not value.strip():
-            return 'empty'
-
-        value = value.strip()
-
-        # Try boolean
-        if value.lower() in ('true', 'false', 'yes', 'no', '1', '0'):
-            return 'boolean'
-
-        # Try integer
-        try:
-            int(value)
-            return 'integer'
-        except ValueError:
-            pass
-
-        # Try float
-        try:
-            float(value)
-            return 'float'
-        except ValueError:
-            pass
-
-        return 'string'
 
     def _count_elements(self, element: ET.Element) -> int:
         """Count total elements in tree recursively.
@@ -166,7 +133,7 @@ class XmlAnalyzer(FileAnalyzer):
         text = (element.text or '').strip()
         if text:
             result['text'] = text
-            result['text_type'] = self._infer_type(text)
+            result['text_type'] = text_type_word(text)
 
         # Add child elements
         if include_children:

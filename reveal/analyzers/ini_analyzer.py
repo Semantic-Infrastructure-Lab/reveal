@@ -9,9 +9,15 @@ from typing import Dict, Any, Optional
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.results import ResultBuilder
+from ..utils.type_words import text_type_word
 from reveal.reveal_types import CONTRACT_VERSION
 
 logger = logging.getLogger(__name__)
+
+
+def _value_type(value: str) -> str:
+    """The type word of an INI value: ``on`` and ``off`` are booleans, and a comma separates the items of a list."""
+    return text_type_word(value, booleans=('on', 'off'), lists=True)
 
 
 @register('.ini', name='INI', icon='⚙️', category='config')
@@ -35,42 +41,6 @@ class IniAnalyzer(FileAnalyzer):
     Extract by section name to view all keys in that section.
     Extract by section.key to view specific value.
     """
-
-    def _infer_type(self, value: str) -> str:
-        """Infer value type from string representation.
-
-        Args:
-            value: String value
-
-        Returns:
-            Type name: 'integer', 'float', 'boolean', 'list', 'string'
-        """
-        if not value:
-            return 'empty'
-
-        # Try boolean
-        if value.lower() in ('true', 'false', 'yes', 'no', 'on', 'off', '1', '0'):
-            return 'boolean'
-
-        # Try integer
-        try:
-            int(value)
-            return 'integer'
-        except ValueError:
-            pass
-
-        # Try float
-        try:
-            float(value)
-            return 'float'
-        except ValueError:
-            pass
-
-        # Check for list (comma-separated)
-        if ',' in value:
-            return 'list'
-
-        return 'string'
 
     def get_structure(self, **kwargs) -> Dict[str, Any]:
         """Extract INI file structure.
@@ -116,7 +86,7 @@ class IniAnalyzer(FileAnalyzer):
                     keys_data.append({
                         'name': key,
                         'value': value,
-                        'type': self._infer_type(value)
+                        'type': _value_type(value)
                     })
 
                 sections_data.append({
@@ -198,7 +168,7 @@ class IniAnalyzer(FileAnalyzer):
             {
                 'name': key,
                 'value': value,
-                'type': self._infer_type(value)
+                'type': _value_type(value)
             }
             for key, value in properties.items()
         ]
@@ -290,7 +260,7 @@ class IniAnalyzer(FileAnalyzer):
                     'section': section,
                     'key': key,
                     'value': value,
-                    'type': self._infer_type(value)
+                    'type': _value_type(value)
                 }
                 found.update(self._key_span(section, key))
                 return found
@@ -309,7 +279,7 @@ class IniAnalyzer(FileAnalyzer):
             {
                 'name': key,
                 'value': value,
-                'type': self._infer_type(value)
+                'type': _value_type(value)
             }
             for key, value in items
         ]
