@@ -12,6 +12,7 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from reveal.utils.github_anchors import heading_anchors, html_anchor_ids
 from reveal.utils.lines import split_lines
 from reveal.utils.request_cache import register_request_cache
+from ...utils.links import link_kind
 from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
@@ -87,8 +88,8 @@ class L001(BaseRule):
             url = link.get('url', '')
             line_num = link.get('line', 1)
 
-            # Skip external links (http://, https://, mailto:)
-            if url.startswith(('http://', 'https://', 'mailto:', 'ftp://', '//')):
+            # Only a file or an anchor can be broken
+            if link_kind(url) != 'internal':
                 continue
 
             # Check if this internal link is broken
