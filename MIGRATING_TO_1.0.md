@@ -609,7 +609,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   The label in text and `--format grep` (`name [8081]`) is the first `listen` too; it said `[80]` for any port that starts with 80.
   A `servers`, `locations`, `upstreams` or `maps` row has `line_end`, the line of its `}`; a `maps` row's first line is `line`, as in
   the others, where it was `line_start`. A server's `name` and `domains` are its own block's; one on a single line, or without a
-  `server_name`, was given the next server's.
+  `server_name`, was given the next server's. `reveal nginx.conf NAME` reads the server whose first `server_name` is NAME, whole; the start of a name
+  matched too, and a server a few lines above the right one could be printed for it.
 - `reveal nginx.conf --global-audit` exits 1 when a directive is missing; it exited 2, which means an invalid request. A `.conf` file
   that is not an nginx config exits 2; it exited 1. Its JSON has `contract_version`, `source`, `source_type` and `meta`, as every
   answer has, and `findings[].severity` is `high`, `medium`, `low` or `info`; it was in capitals, so `.severity == "HIGH"` is now
