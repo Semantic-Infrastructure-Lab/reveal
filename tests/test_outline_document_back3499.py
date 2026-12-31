@@ -6,12 +6,11 @@ built-in, and the formats whose analyzer builds an enveloped result printed a se
 The rules are asked of every registered extension, on each way to the document.
 """
 import json
-import tempfile
 
 import pytest
 
 from conftest import _run_reveal_direct as run
-from outline_samples import EXTENSIONS, LOST_SHEET, sample_name, write_archive, write_samples
+from outline_samples import EXTENSIONS, LOST_SHEET, names_temp_path, sample_name, write_archive, write_samples
 from reveal import api
 from reveal.introspection import resolve_language
 
@@ -63,7 +62,7 @@ def shape_faults(document):
     if paths_of(document, 'contract_version') != ['.contract_version']:
         faults.append('a second contract_version')
     faults += [f'structure.{key}' for key in sorted(ENVELOPE & set(document['structure']))]
-    if tempfile.gettempdir() in json.dumps(document):
+    if names_temp_path(document):
         faults.append('a temp path')
     return faults
 

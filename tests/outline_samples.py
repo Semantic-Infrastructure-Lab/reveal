@@ -1,4 +1,6 @@
 """One small file for every registered extension, for tests that ask a rule of every file outline (BACK-3499)."""
+import json
+import tempfile
 import zipfile
 
 from reveal.registry import _ANALYZER_REGISTRY, fallback_languages
@@ -47,6 +49,12 @@ def sample_text(ext):
 
 def sample_name(ext):
     return 'Dockerfile' if ext == 'dockerfile' else f'sample{ext}'
+
+
+def names_temp_path(document):
+    """Whether *document* holds a path under the temp folder, as Windows spells it or with ``/``."""
+    text = json.dumps(document).replace('\\\\', '/')
+    return tempfile.gettempdir().replace('\\', '/') in text
 
 
 def write_archive(path, parts):

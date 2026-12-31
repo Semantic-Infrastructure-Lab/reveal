@@ -5,12 +5,11 @@ written to, and, for a file that does not parse, an ``error`` nothing read, so a
 """
 import json
 import subprocess
-import tempfile
 
 import pytest
 
 from conftest import _run_reveal_direct as run
-from outline_samples import EXTENSIONS, sample_name, write_samples
+from outline_samples import EXTENSIONS, names_temp_path, sample_name, write_samples
 from reveal import api
 from reveal.registry import get_analyzer
 
@@ -92,7 +91,7 @@ def test_the_outline_at_a_ref_is_the_files_own(ext):
 def test_no_temp_path_and_one_envelope(name):
     _, answer = at_head(name)
     text = json.dumps(answer)
-    assert tempfile.gettempdir() not in text
+    assert not names_temp_path(answer)
     assert text.count('"contract_version"') == 1
     assert not {'type', 'source', 'meta', 'error', '_has_errors'} & set(answer['structure'])
 
