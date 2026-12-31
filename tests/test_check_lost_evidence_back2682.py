@@ -79,7 +79,7 @@ def test_single_file_check_names_the_loss(tmp_path, name, text, kind):
     code, answer = _check(root, name)
     assert code == 3
     lost = _lost(answer)
-    assert list(lost) == [kind], answer['meta']['warnings']
+    assert sorted(lost) == sorted([kind, 'analysis_incomplete']), answer['meta']['warnings']
     assert lost[kind]['files'] == [name]
 
 

@@ -76,9 +76,7 @@ def _ran(project, selection, words, settings=None, where='rules', targets=('.', 
             patch.setattr('sys.stdin', io.StringIO('\n'.join(FILES)))
             run = _run_reveal_direct('check', target, *argv, '--format', 'json')
         assert run.returncode in (0, 1), (run.returncode, run.stderr[-600:])
-        answer = json.loads(run.stdout)
-        records = [part['coverage'] for part in answer['files']] if target == LIST else [answer['coverage']]
-        ran[target] = {row['rule'] for record in records for row in record['rules'] if row['files']['run']}
+        ran[target] = {row['rule'] for row in json.loads(run.stdout)['coverage']['rules'] if row['files']['run']}
     return ran
 
 
