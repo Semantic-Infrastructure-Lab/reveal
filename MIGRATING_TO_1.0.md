@@ -559,7 +559,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `meta.warnings`, `meta.confidence` and `meta.parse_mode`, not `structure.meta`, and `error`, not `structure.error`.
 - A sheet of an `.xlsx` or `.ods` outline has its own name in `structure.sheets[].name`, and its size in `rows`, `cols` and, for
   `.xlsx`, `dimension` and `formulas` (`error` for a sheet that could not be read), the keys `reveal xlsx FILE` uses. The name was a
-  sentence: `Data (A1:B2) - 2 rows, 2 cols`. Text is unchanged.
+  sentence: `Data (A1:B2) - 2 rows, 2 cols`. Text is unchanged. `reveal ast FILE.xlsx` names its rows so too, in text as well.
 - The other rows of an office outline (`.docx`, `.odt`, `.pptx`, `.odp`) had sentences for names too. Each has its plain `name`, and
   beside it `paragraphs` and `words` (`structure.overview[]`), `rows` and `cols` (`tables[]`), `format` and `size` in bytes
   (`media[]`: it was `a.png (PNG, 1.0 KB)`), or `number` and `shapes` (`slides[]`: it was `[1] Title, 3 shapes`). The rows of a
@@ -580,7 +580,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   higher: only the root's children were. The namespaces of an `.xml` file and the sample rows of a `.csv` or `.tsv` are no rows there:
   they had an empty `name` and `line` 0. The outline (`reveal FILE`) has them as before.
 - How deep a function's code nests is `nesting_depth` in every JSON answer: the `functions` rows of a file outline
-  (`reveal FILE --format json`), the rows of `reveal ast` and `issues.deep_nesting` of `reveal metrics`. It was `depth`, and
+  (`reveal FILE --format json`), the rows of `reveal ast`, `issues.deep_nesting` of `reveal metrics` and the two sides of a
+  changed function in `reveal diff` (`diff.functions[].left` and `.right`). It was `depth`, and
   `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and
   names the new word, as `--where 'depth>3'` does; so does `--sort=type`, which is `kind`. The `depth` of a `--typed` node (its
   place in the tree) and of a `calls` walk keep their name.
@@ -620,6 +621,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   were one group, so `groups` is longer and `elements_matched` counts more. A hit in a struct, an interface, an enum or any other
   definition the outline lists has that `name` and `kind`, and one in no definition has null for both; it was given the function above it.
   A group's `line` is the line its definition starts on, null for the hits in none: two groups of one `name` differ in it.
+  `--grep PATTERN --format grep` prints a file's hits in line order; they came group by group.
 - An nginx server's `structure.servers[].port` is a number, `443`, or null; it was text, `"443 (SSL)"`, and the last `listen`'s when
   there were two. It is the first `listen`'s, and `ports` lists the number of each. `is_ssl` is true when a `listen` has the `ssl`
   option or is on port 443; it was also true for `listen 4430`, for a socket with `ssl` in its path and for a server that only names
@@ -634,12 +636,12 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   that is not an nginx config exits 2; it exited 1. Its JSON has `contract_version`, `source`, `source_type` and `meta`, as every
   answer has, and `findings[].severity` is `high`, `medium`, `low` or `info`; it was in capitals, so `.severity == "HIGH"` is now
   false without an error. `--validate-nginx-acme --format json` has the four envelope fields too; its exit codes did not move.
-- `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
-  `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
+- `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other`, no `broken` and no `target`; it
+  was `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
   as in Markdown; it was `mailto`. Its `ftp:`, `javascript:` or other scheme's link is `other`, where it was `relative`; `tel:` stays
   `tel`. With `--broken-only`, a page's link to a missing file is `broken` also when the name begins with `http` or holds a colon.
 - In `reveal json FILE --format json`, `value_type` is one JSON Schema word: `object`, `array`, `string`, `integer`, `number`,
-  `boolean` or `null`. It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
+  `boolean` or `null` (`1.0` is `number`). It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
   without an error. The sentence is `value_summary`, its item types in the new words (`Array[string]`). `--view schema`
   writes the same words, in text too: `"string"`, not `"str"`. There an array of objects, or of items that differ, is a list
   with its first item's schema: `"users": [{"id": "integer"}]`, which was `"users": {"Array": {"id": "int"}}`, so
@@ -676,7 +678,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   now holds Python TypedDicts alone, so `.typed_dicts[]` leaves them out without an error.
 - The cap `contracts` prints beside them is `implementations_limit`, the option's name; it was `impls_cap`.
 - `reveal markdown DIR --view lint` says `empty_frontmatter` for a front matter block with no fields, in JSON, text and
-  `--format grep`. It said `malformed_yaml`, and nothing for `{}`.
+  `--format grep`. It said `malformed_yaml`, and for `{}` nothing (`missing_fields` with `--lint-fields`).
 - An analysis that failed has the `meta.errors[].code` `analysis` on every noun: `reveal pack DIR --against REF` when git cannot list
   the changed files, `reveal json FILE` on a file that does not parse or is nested too deep, an unreadable file, a config file that
   does not load. Those said `adapter_error`, which is left for an exception reveal did not expect. `contracts`, `surface`, `overview`

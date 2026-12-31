@@ -162,7 +162,7 @@ language before it absorbs a flag.
 ### How a name retires
 
 - **Since 1.0:** every retired spelling exits 2 with its replacement named. The
-  retired-names table in `reveal/cli/invocation.py` is the one list; `reveal help://adapters` and
+  retired-names table in `reveal/cli/retirements.py` is the one list; `reveal help://adapters` and
   this page follow it. The 1.0 CHANGELOG entry carries the full old-to-new table, generated
   from the same list.
 - **After 1.0:** a deprecation prints one note naming the replacement and the old spelling

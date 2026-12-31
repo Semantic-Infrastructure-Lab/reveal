@@ -112,14 +112,15 @@ reveal metrics ./src --view hotspots --fail-on findings   # exit 1 on a finding 
 
 **Output**:
 ```
-Top Hotspots (10):
-  1. core.py
-     Quality: 45.2/100 | Score: 15.0
-     Issues: 3 long function(s), 2 deeply nested function(s)
+Top Hotspots (2):
 
-  2. legacy/parser.py
-     Quality: 52.1/100 | Score: 11.2
-     Issues: Touched 51 times in scope
+1. core.py
+   Quality: 45.2/100 | Score: 23.5
+   Issues: Quality: 45.2/100, 3 function(s) >100 lines, 2 function(s) depth >4
+
+2. legacy/parser.py
+   Quality: 52.1/100 | Score: 11.4
+   Issues: Quality: 52.1/100, 1 function(s) >100 lines, Touched 51 times in scope
 ```
 
 File paths are relative to the path you scanned (`./src`).
@@ -737,12 +738,13 @@ Starting hotspot score: **0**
 
 **Factor 5: Churn (commit touches in scope)** — only when in a git repo and `churn=false` isn't set
 - If `commit_count > 20`:
-  - Add: `(commit_count - 20) × 0.2`
-  - Example: touched 47 times → `(47-20)×0.2 = 5.4 points`
+  - Multiply the sum of factors 1 to 4 by: `1 + log2(commit_count / 20) × 0.5`, at most 2.5×, from 160 commits on
+  - Example: touched 47 times → `1 + log2(47/20) × 0.5 = 1.62`, so 10 points become 16.2
+- Churn alone ranks nothing: a file with no points from factors 1 to 4 stays out.
 - A complex file that's also under constant churn ranks higher than an equally complex file nobody touches — see [Query Parameters Reference](#query-parameters-reference) for `churn`/`since`/`merges`.
-- Silently omitted (no `commit_count` in `details`, no churn term in the score) when the target isn't inside a git repo, `pygit2` isn't installed, or `churn=false` is passed — falls back to complexity-only scoring, never a hard error.
+- Silently omitted (no `commit_count` in `details`, no churn factor in the score) when the target isn't inside a git repo, `pygit2` isn't installed, or `churn=false` is passed — falls back to complexity-only scoring, never a hard error.
 
-**Total hotspot score**: Sum of all factors
+**Total hotspot score**: Factors 1 to 4 added, times factor 5
 
 ### Hotspot Ranking
 
@@ -781,14 +783,15 @@ reveal metrics ./src --view hotspots
 
 **Result**:
 ```
-Top Hotspots (10):
-  1. core.py
-     Quality: 45.2/100 | Score: 15.0
-     Issues: 3 long function(s), 2 deeply nested function(s)
+Top Hotspots (2):
 
-  2. legacy/parser.py
-     Quality: 52.1/100 | Score: 11.2
-     Issues: Touched 51 times in scope
+1. core.py
+   Quality: 45.2/100 | Score: 23.5
+   Issues: Quality: 45.2/100, 3 function(s) >100 lines, 2 function(s) depth >4
+
+2. legacy/parser.py
+   Quality: 52.1/100 | Score: 11.4
+   Issues: Quality: 52.1/100, 1 function(s) >100 lines, Touched 51 times in scope
 ```
 
 ### Using Hotspots
@@ -1627,7 +1630,7 @@ reveal metrics ./src --view hotspots
 # No hotspots section in output
 ```
 
-**Cause**: No file scores above 0 on any hotspot factor (quality < 70, average complexity > 10, a long or deeply nested function, or > 20 commits in scope); the section is then omitted
+**Cause**: No file scores above 0 on any hotspot factor (quality < 70, average complexity > 10, a long or deeply nested function); the section is then omitted
 
 **Solution**:
 ```bash
@@ -1916,7 +1919,7 @@ Both retired spellings were removed at the cut: each exits 2 naming its replacem
 - High complexity (impact)
 - Long functions (maintainability risk)
 - Deep nesting (cognitive load)
-- Commit churn in scope (git repositories): more than 20 commits touching the file adds 0.2 per extra commit
+- Commit churn in scope (git repositories): more than 20 commits touching the file multiply the rest, by at most 2.5×
 
 A file with quality 65 but 5 long functions may rank higher as a hotspot than a file with quality 55 but no long functions.
 

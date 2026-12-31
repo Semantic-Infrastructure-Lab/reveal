@@ -78,9 +78,8 @@ def test_the_word_for_a_whole_float_is_where_a_caller_reads_it(here):
     (here / 'n.json').write_text('{"a": 1.0, "b": 1}', encoding='utf-8')
     assert (_answer('json', 'n.json/a')['value_type'], _answer('json', 'n.json/b')['value_type']) == ('number', 'integer')
     assert '`1.0` is `number`' in _bullet('In `reveal json FILE --format json`')
-    schema = _answer('help://schemas/json')
-    [value] = [kind for kind in schema['output_types'] if kind['type'] == 'json_value']
-    assert '1.0' in value['schema']['properties']['value_type']['description']
+    page = _run_reveal_direct('help://schemas/json/json_value', '--format', 'json').stdout
+    assert 'fraction or an exponent (1.5, 1.0, 1e3) is number' in page
     assert '1.0 is a number' in _run_reveal_direct('help://schemas/json').stdout
 
 

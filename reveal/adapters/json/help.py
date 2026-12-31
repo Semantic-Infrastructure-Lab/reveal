@@ -17,7 +17,8 @@ _SCHEMA_QUERY_PARAMS = {
 }
 
 _TYPE_PROPERTIES = {
-    'value_type': {'type': 'string', 'enum': list(TYPE_WORDS)},
+    'value_type': {'type': 'string', 'enum': list(TYPE_WORDS),
+                   'description': 'A number written with a fraction or an exponent (1.5, 1.0, 1e3) is number, any other integer'},
     'value_summary': {'type': 'string', 'description': 'The type for a reader: Object[2 keys], Array[string]'},
 }
 
@@ -57,6 +58,7 @@ _SCHEMA_OUTPUT_TYPES = [
 _SCHEMA_NOTES = [
     'Paths use / separator (like URLs); array indices are 0-based (e.g., /users/0)',
     '--view schema infers types from actual data values — useful for exploring unknown JSON',
+    'value_type and --view schema use one word per type; 1.0 is a number, 1 an integer (as the file writes it)',
     '--view flatten outputs flat "json.key = value" lines — pipe to grep for search',
     'Filtering (=, >, <, !=, ~=, ..) applies to arrays of objects only',
     'Field names in filters support dot notation for nested access (e.g., user.name); a key that holds a dot is read first',
