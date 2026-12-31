@@ -70,6 +70,12 @@ def inflate_part(data: bytes, name: str) -> bytes:
     return unpacked
 
 
+def heading_name(text: str, blank: str) -> str:
+    """What an outline calls a heading: its text, clipped at 80 characters, or *blank* where it has none. A read by name
+    compares with this too, so every name the outline prints finds its section (BACK-3555)."""
+    return (text[:80] + '...' if len(text) > 80 else text) or blank
+
+
 class ZipXMLAnalyzer(FileAnalyzer):
     """Base analyzer for ZIP archives containing XML documents.
 

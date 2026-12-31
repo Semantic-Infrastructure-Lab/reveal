@@ -16,7 +16,7 @@ from ...registry import register
 from ...utils.path_utils import to_posix
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, ResultBuilder,
                               merge_execution_facts)
-from .base import ZipXMLAnalyzer
+from .base import ZipXMLAnalyzer, heading_name
 from reveal.reveal_types import CONTRACT_VERSION
 
 
@@ -116,9 +116,8 @@ class DocxAnalyzer(ZipXMLAnalyzer):
                 word_count += len(text.split())
                 if style in self.HEADING_STYLES:
                     level = self.HEADING_STYLES[style]
-                    heading_name = (text[:80] + '...' if len(text) > 80 else text) if text else f'[{style}]'
                     sections.append({
-                        'name': heading_name,
+                        'name': heading_name(text, f'[{style}]'),
                         'level': level,
                         'style': style,
                         'line': idx + 1,
@@ -174,7 +173,7 @@ class DocxAnalyzer(ZipXMLAnalyzer):
                 return in_section, section_level, start_idx, end_idx, True
             section_text.append(text)
             end_idx = idx + 1
-        elif style in self.HEADING_STYLES and target_name.lower() in text.lower():
+        elif style in self.HEADING_STYLES and (target_name.lower() in text.lower() or target_name == heading_name(text, f'[{style}]')):
             in_section = True
             section_level = self.HEADING_STYLES[style]
             start_idx = idx + 1

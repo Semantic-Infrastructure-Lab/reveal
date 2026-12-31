@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from typing import Dict, Any, List, Optional
 from ...registry import register
 from ...utils.results import ResultBuilder
-from .base import ZipXMLAnalyzer
+from .base import ZipXMLAnalyzer, heading_name
 from reveal.reveal_types import CONTRACT_VERSION
 
 
@@ -115,7 +115,7 @@ class OdtAnalyzer(OdfAnalyzer):
             text = self._get_element_text(elem)
             level = int(elem.get(f'{{{text_ns}}}outline-level', '1'))
             sections.append({
-                'name': text[:80] + ('...' if len(text) > 80 else '') if text else f'[Heading {level}]',
+                'name': heading_name(text, f'[Heading {level}]'),
                 'level': level,
                 'line': idx + 1,
             })
@@ -230,7 +230,7 @@ class OdtAnalyzer(OdfAnalyzer):
                     done = True
                 else:
                     section_text.append(f"{'#' * level} {text}")
-            elif name.lower() in text.lower():
+            elif name.lower() in text.lower() or name == heading_name(text, f'[Heading {level}]'):
                 in_section = True
                 section_level = level
                 start_idx = idx + 1
