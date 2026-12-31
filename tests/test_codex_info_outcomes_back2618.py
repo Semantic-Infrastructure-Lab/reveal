@@ -141,7 +141,7 @@ def test_info_all_metadata_loss_is_failed_inspection(codex, monkeypatch):
     answer = json.loads(result.stdout)
     assert answer['meta']['info_analysis']['usable_paths'] == 0
     assert answer['meta']['info_analysis']['failed_paths'] == 7
-    assert answer['meta']['errors'] == []
+    assert answer['meta']['errors'] == [{'code': 'analysis', 'message': answer['error']}]  # BACK-3558
 
 
 def test_info_readonly_open_race_cannot_create_database(codex, monkeypatch):

@@ -967,7 +967,12 @@ class HelpAdapter(ResourceAdapter):
         result.setdefault('source_type', 'runtime')
         meta = result.setdefault('meta', {})
         meta.setdefault('warnings', [])
-        meta.setdefault('errors', [])
+        errors = meta.setdefault('errors', [])
+        error = result.get('error')
+        if error and not errors:  # a name that matches nothing is a miss, as help://nosuch is (BACK-3558)
+            code = ('invalid_request' if error == 'Missing path' else  # help://capabilities, no PATH typed
+                    'element_not_found' if error in _NAMES_NOTHING else 'analysis')
+            errors.append({'code': code, 'message': HelpAdapter.public_diagnostic(result) or result.get('message') or error})
         return result
 
     def get_element(self, element_name: str, **kwargs) -> Optional[Dict[str, Any]]:

@@ -88,7 +88,8 @@ def _warning(result):
     warnings = [entry for entry in result['meta']['warnings'] if entry.get('unit') == 'directories']
     assert len(warnings) == 1, result['meta']
     assert 'confidence' not in result['meta']
-    assert result['meta']['parse_mode'] == 'python_ast' and not result['meta']['errors']
+    assert result['meta']['parse_mode'] == 'python_ast'
+    assert result['meta']['errors'] in ([], [{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories', 'message': warnings[0]['message']}])  # the owner's result, or the finished answer (BACK-3558)
     return warnings[0]
 
 

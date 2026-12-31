@@ -112,7 +112,7 @@ def test_codex_without_a_db_exits_nonzero(proj, fmt, monkeypatch):
         payload = _json(r)
         assert payload['meta']['session_catalog']['source_present'] is False
         assert payload['meta']['session_catalog']['failed_operations'] == 0
-        assert payload['meta']['errors'] == []
+        assert payload['meta']['errors'] == [{'code': 'invalid_request', 'message': payload['error']}]
 
 @pytest.mark.parametrize('fmt', FORMATS)
 def test_help_unknown_schema_exits_nonzero(proj, fmt):

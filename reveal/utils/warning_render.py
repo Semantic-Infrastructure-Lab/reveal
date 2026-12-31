@@ -22,6 +22,7 @@ complete. This makes it one call.
 from itertools import chain
 from typing import Any, Dict, List, Optional
 
+from reveal.utils.answer_errors import restates_warning
 from reveal.utils.results import RESULT_CONTROL_WARNINGS
 
 
@@ -69,9 +70,9 @@ def meta_warning_lines(
     # So is 'unknown_sort_field' (BACK-1644): both are RESULT_CONTROL_WARNINGS.
     skip = set(RESULT_CONTROL_WARNINGS) | set(skip_types or ())
     warnings = [w for w in collect_meta_warnings(result) if w.get('type') not in skip]
-    # A partial scan's errors are as material as its warnings.
+    # A partial scan's errors are as material as its warnings; one that restates a warning is the warning's to print.
     meta = result.get('meta') or {}
-    warnings.extend(e for e in meta.get('errors', []) if isinstance(e, dict))
+    warnings.extend(e for e in meta.get('errors', []) if isinstance(e, dict) and not restates_warning(e))
     warnings = _not_repeating_error(result, warnings)
     if not warnings:
         return []

@@ -47,6 +47,7 @@ from pathlib import Path, PurePath
 from typing import Dict, Any, Optional, List, Literal, Mapping, Sequence, Tuple, Union
 
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealMeta, RevealResult, WarningEntry
+from reveal.utils.answer_errors import note_errors
 
 
 _CONTRACT_FIELDS: frozenset = frozenset(
@@ -645,9 +646,17 @@ def note_completeness(result: Any, facts: Optional[ExecutionFacts]) -> None:
       ``error`` (OUTPUT_CONTRACT 'Outcomes'), unless the owner wrote one. The lost-evidence warnings keep
       the detail, so text prints it once; ``analysis_failure_text`` joins both for MCP and the Python API
       (BACK-3020).
+    - either, or an invalid request: why, as coded ``meta.errors`` entries (``answer_errors``, BACK-3558).
     """
     if facts is None or not isinstance(result, dict):
         return
+    _note_loss(result, facts)
+    note_errors(result, invalid_request=FailureCause.INVALID_REQUEST in facts.failures,
+                lost=facts.completeness is not AnalysisCompleteness.COMPLETE)
+
+
+def _note_loss(result: Dict[str, Any], facts: ExecutionFacts) -> None:
+    """The ``error`` or the ``analysis_incomplete`` warning ``note_completeness`` promises."""
     if facts.completeness is AnalysisCompleteness.FAILED and FailureCause.OUTPUT not in facts.failures:
         # One short sentence: the lost evidence's own warnings, printed once beside it, say what was lost.
         if not result.get('error'):

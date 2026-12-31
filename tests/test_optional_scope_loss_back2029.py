@@ -79,7 +79,8 @@ def required_exception(kind, result):
 
 def partial_census(kind, result):
     assert result['scope']['complete'] is False
-    assert not result.get('meta', {}).get('errors')
+    # No failed child: only the finished answer's restatement of the lost folder, never on the owner's own result (BACK-3558).
+    assert all(e.get('unit') == 'directories' for e in result.get('meta', {}).get('errors', []))
     assert OWNERS[kind][1].execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
 

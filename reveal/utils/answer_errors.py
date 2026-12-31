@@ -1,0 +1,68 @@
+"""Why an answer failed, as its ``meta.errors`` entries: one code for one fact on every noun (BACK-3558).
+
+``results.note_completeness`` calls ``note_errors`` where each transport finishes an answer, knowing its execution facts;
+the two writers of a JSON document, ``json_utils.json_answer`` and ``subcommand_json``, complete, through ``attach_invocation_warnings``, an answer that no facts reached (an adapter
+outside the declared nouns, a file outline whose grammar is missing). Both only fill what is missing: an owner that knows
+more, as ``help://`` knows a name that matches nothing, writes its own entry.
+"""
+
+from typing import Any, Dict, List, Sequence
+
+ANALYSIS = 'analysis'
+INVALID_REQUEST = 'invalid_request'
+
+# The warnings that mean a file was not read or not analyzed. Not ``parse_recovered`` (the file was read) and not
+# ``scan_capped`` (nothing failed): those leave an answer incomplete with no failure to name.
+_FAILED_READS = frozenset({'analysis_failed', 'check_rules_failed', 'file_measurement_failed', 'unparsed_files',
+                           'unreadable_files', 'worker_lost'})
+
+
+def _lost_input(entry: Dict[str, Any]) -> bool:
+    """Whether a warning, or the entry that restates it, is about a file or a folder that could not be read."""
+    return entry.get('type') in _FAILED_READS or entry.get('type') == 'analysis_incomplete' and entry.get('unit') == 'directories'
+
+
+def restates_warning(entry: Dict[str, Any]) -> bool:
+    """Whether a ``meta.errors`` *entry* is a loss warning's own sentence, which text has printed as the warning."""
+    return entry.get('code') == ANALYSIS and _lost_input(entry)
+
+
+def _error_text(error: Any) -> str:
+    """An answer's ``error`` as one sentence (a missing grammar's is an object with a ``message``)."""
+    return str(error.get('message') or error) if isinstance(error, dict) else str(error)
+
+
+def _loss_entries(warnings: Any) -> List[Dict[str, Any]]:
+    """One ``analysis`` entry per warning about a file or a folder that could not be read, in the warning's words."""
+    return [{'code': ANALYSIS, 'type': warning['type'], **({'unit': warning['unit']} if 'unit' in warning else {}),
+             'message': warning.get('message') or warning['type']}
+            for warning in warnings or () if isinstance(warning, dict) and _lost_input(warning)]
+
+
+def note_errors(result: Dict[str, Any], *, invalid_request: bool = False, lost: bool = False) -> None:
+    """Add to *result* the ``meta.errors`` entries it lacks: with *lost*, the inputs its warnings say could not be read;
+    else its ``error``. *lost* is the owner's: the same warning can be about an optional input of a complete answer. An
+    invalid request names only itself."""
+    raw = result.get('meta')
+    meta: Dict[str, Any] = {'warnings': [], **raw} if isinstance(raw, dict) else {'warnings': []}
+    present = [entry for entry in meta.get('errors') or () if isinstance(entry, dict)]
+    missing: List[Dict[str, Any]] = []
+    if lost and not invalid_request and not any(entry.get('code') == ANALYSIS for entry in present):
+        missing = _loss_entries(meta['warnings'])
+    if result.get('error') and not present and not missing:
+        missing = [{'code': INVALID_REQUEST if invalid_request else ANALYSIS, 'message': _error_text(result['error'])}]
+    if missing:
+        result['meta'] = {**meta, 'errors': [*(meta.get('errors') or ()), *missing]}
+
+
+def with_errors(result: Any, *, recorded: Sequence[Any] = ()) -> Any:
+    """*result* with its ``error`` coded in ``meta.errors``, and each loss the invocation *recorded* beside it (a file of
+    a list that could not be read). The same object when nothing is missing, never mutated."""
+    if not isinstance(result, dict):
+        return result
+    lost = bool(_loss_entries(recorded))
+    if not lost and (not result.get('error') or (result.get('meta') or {}).get('errors')):
+        return result
+    completed = dict(result)
+    note_errors(completed, lost=lost)
+    return completed

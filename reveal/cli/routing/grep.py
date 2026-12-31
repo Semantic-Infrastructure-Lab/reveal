@@ -17,6 +17,7 @@ from ...display.formatting import print_result_control_notes
 from ...display.grep import FORMATS as GREP_FORMATS, _json_view as json_view, render_grep
 from .formats import require_supported_format
 from ...grep_handler import grep_directory, grep_execution_facts, grep_file
+from ...utils.answer_errors import note_errors
 from ...utils.json_utils import json_answer
 from ...utils.results import FailureCause, execution_exit_code
 from .uri import announce_outcome, conclude_outcome
@@ -35,6 +36,7 @@ def _emit(result: Dict[str, Any], args: Namespace, label: str, answer_consumer=N
         if refusal is not None:
             (answer_consumer or (lambda answer: answer.emit()))(refusal)
             return
+    note_errors(result, lost=True)  # a lost source is a failed read in the document of a search too (BACK-3558)
 
     def printer(_answer, **_options):
         output_format = getattr(args, 'format', 'text')

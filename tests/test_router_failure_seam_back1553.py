@@ -206,6 +206,12 @@ def test_no_renderer_reports_errors_itself():
     assert not stale, f'renderers defining render_error, which nothing calls: {stale}'
 
 
+def _with_its_code(result):
+    """*result* as its JSON document: the error an adapter returned is coded in ``meta.errors`` (BACK-3558)."""
+    meta = {'warnings': [], **result.get('meta', {}), 'errors': [{'code': 'analysis', 'message': result['error']}]}
+    return {**result, 'meta': meta}
+
+
 @pytest.mark.parametrize('element', [None, 'san', 'chain', 'issuer', 'subject', 'dates', 'full'])
 def test_offline_ssl_actual_failed_views_are_quiet(element, monkeypatch, capsys):
     """BACK-1555: actual returned shapes, including views the URI harness cannot run."""
@@ -219,7 +225,7 @@ def test_offline_ssl_actual_failed_views_are_quiet(element, monkeypatch, capsys)
     out = io.StringIO()
     with redirect_stdout(out):
         SSLRenderer.render_structure(result, 'json')
-    assert json.loads(out.getvalue()) == result
+    assert json.loads(out.getvalue()) == _with_its_code(result)
 
 
 def test_offline_mysql_actual_slow_log_failure_is_quiet(monkeypatch, capsys):
@@ -257,4 +263,4 @@ def test_nginx_actual_missing_vhost_views_fail_once(element, monkeypatch, capsys
     out = io.StringIO()
     with redirect_stdout(out):
         NginxRenderer.render_structure(result, 'json')
-    assert json.loads(out.getvalue()) == result
+    assert json.loads(out.getvalue()) == _with_its_code(result)

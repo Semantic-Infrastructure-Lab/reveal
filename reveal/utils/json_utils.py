@@ -10,6 +10,7 @@ import sys
 from datetime import datetime, date
 from typing import Any
 
+from .answer_errors import with_errors
 from .query_parser import attach_input_warnings
 from .request_masking import masked_file
 
@@ -101,7 +102,7 @@ def attach_provenance(result):
 def attach_invocation_warnings(result):
     """Return *result* with what this invocation recorded for its answer in ``meta.warnings``: a
     ``retired_spelling`` entry per retired spelling used (the stderr note's fact for a reader of the
-    JSON; ground rule 7) and each ``config_warning`` (BACK-2659). Every JSON document of the
+    JSON; ground rule 7) and each ``config_warning`` (BACK-2659), and its ``meta.errors`` completed (``with_errors``). Every JSON document of the
     invocation carries them, once each. The result itself is not mutated; one with nothing to add is
     returned as is."""
     if not isinstance(result, dict):
@@ -110,7 +111,7 @@ def attach_invocation_warnings(result):
     from .invocation_log import invocation_warnings
     entries = retirement_warnings() + invocation_warnings()
     if not entries:
-        return result
+        return with_errors(result)
     meta = dict(result['meta']) if isinstance(result.get('meta'), dict) else {}
     warnings = list(meta['warnings']) if isinstance(meta.get('warnings'), list) else []
     seen = {(w.get('code'), w.get('field') if w.get('code') == 'retired_spelling' else w.get('message'))
@@ -118,7 +119,7 @@ def attach_invocation_warnings(result):
     meta['warnings'] = warnings + [
         entry for entry in entries
         if (entry['code'], entry['field'] if entry['code'] == 'retired_spelling' else entry['message']) not in seen]
-    return {**result, 'meta': meta}
+    return with_errors({**result, 'meta': meta}, recorded=entries)
 
 
 def file_sinks(args) -> list:
@@ -253,8 +254,8 @@ def print_json_result(result, file=None) -> None:
 
 
 def json_answer(result):
-    """*result* as the JSON document carries it: the request's unused-input warnings and what the invocation recorded
-    (retirement notes, config warnings). ``print_json_result`` prints it; the Python API's noun form returns it, so
+    """*result* as the JSON document carries it: its error's code, the request's unused-input warnings and what the
+    invocation recorded (retirement notes, config warnings). ``print_json_result`` prints it; the Python API's noun form returns it, so
     both carry the same answer (BACK-2717)."""
     return attach_invocation_warnings(attach_input_warnings(_without_steering_keys(result)))
 

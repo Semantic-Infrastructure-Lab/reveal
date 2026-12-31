@@ -90,7 +90,8 @@ def source_warning(result):
     assert warning.get('code') and warning['type'] == 'analysis_incomplete'
     assert 'missing file population is unknown' in warning['message']
     assert 'confidence' not in result['meta']
-    assert result['meta']['parse_mode'] == 'tree_sitter_full' and result['meta']['errors'] == []
+    assert result['meta']['parse_mode'] == 'tree_sitter_full'
+    assert result['meta']['errors'] in ([], [{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories', 'message': warning['message']}])  # the owner's result, or the finished answer (BACK-3558)
     assert not result.get('error')
     return warning
 

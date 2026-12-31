@@ -93,7 +93,8 @@ def _warning(result):
     warnings = [note for note in result['meta']['warnings'] if note.get('unit') == 'directories']
     assert len(warnings) == 1, result['meta']
     assert 'confidence' not in result['meta']
-    assert result['meta']['parse_mode'] == 'tree_sitter_full' and not result['meta']['errors']
+    assert result['meta']['parse_mode'] == 'tree_sitter_full'
+    assert result['meta']['errors'] in ([], [{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories', 'message': warnings[0]['message']}])  # the owner's result, or the finished answer (BACK-3558)
     note = warnings[0]
     assert note['type'] == 'analysis_incomplete'
     assert 'missing file population is unknown' in note['message']
