@@ -2423,8 +2423,9 @@ reveal doc.md --related-all --related-limit 50
 
 **Link types:**
 - `internal` - Relative links (./file.md, ../other.md, #heading)
-- `external` - HTTP/HTTPS links
+- `external` - HTTP/HTTPS links and `//host/path`
 - `email` - mailto: links
+- `other` - Any other scheme (tel:, ftp:, javascript:); never broken
 - `all` - All link types (default)
 
 **Markdown analysis workflows:**

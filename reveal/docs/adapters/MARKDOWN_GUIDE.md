@@ -264,16 +264,16 @@ Links (5):
 ```
 
 **Key Features**:
-- **Grouped by type**: External, Internal, Email
+- **Grouped by type**: External, Internal, Email, Other
 - **Domain display**: Quick domain identification
 - **Broken link detection**: an `X` marker and `[BROKEN]` for missing internal files
 - **Line numbers**: Easy navigation to source
 
 ### Link Types
 
-Reveal classifies links into three categories:
+Reveal classifies links into four kinds:
 
-1. **External**: Full URLs (http://, https://)
+1. **External**: Full URLs (http://, https://), and `//host/path`
    ```markdown
    [GitHub](https://github.com)
    ```
@@ -286,6 +286,11 @@ Reveal classifies links into three categories:
 3. **Email**: mailto: links
    ```markdown
    [Contact](mailto:support@example.com)
+   ```
+
+4. **Other**: any other scheme (tel:, ftp:, javascript:). It names no file, so it is never broken
+   ```markdown
+   [Call us](tel:+15550100)
    ```
 
 ### Filtering Links
@@ -301,6 +306,9 @@ reveal README.md --links --link-type internal
 
 # Email addresses
 reveal README.md --links --link-type email
+
+# Any other scheme (tel:, ftp:, ...)
+reveal README.md --links --link-type other
 ```
 
 #### Filter by Domain
@@ -1064,7 +1072,7 @@ These flags apply specifically to markdown files:
 | Flag | Description |
 |------|-------------|
 | `--links` | Extract all hyperlinks |
-| `--link-type internal\|external\|email` | Filter links by type |
+| `--link-type internal\|external\|email\|other\|all` | Filter links by type |
 | `--domain DOMAIN` | Filter links by domain (e.g., `--domain github.com`) |
 | `--code` | Extract code blocks |
 | `--language LANG` | Filter code blocks by language (requires `--code`) |

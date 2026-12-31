@@ -583,6 +583,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - An nginx server's `structure.servers[].port` is a number, `443`, or null; it was text, `"443 (SSL)"`, and the last `listen`'s when
   there were two. It is the first `listen`'s, and `ports` lists the number of each. `is_ssl` says whether the server has TLS.
   The label in text and `--format grep` (`name [8081]`) is the first `listen` too; it said `[80]` for any port that starts with 80.
+- `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
+  `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
+  as in Markdown; it was `mailto`.
 
 ## Python API
 

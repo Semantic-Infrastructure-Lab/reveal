@@ -268,7 +268,7 @@ class TestHTMLAnalyzer(unittest.TestCase):
         self.assertIn('internal', types)
         self.assertIn('external', types)
         self.assertIn('anchor', types)
-        self.assertIn('mailto', types)
+        self.assertIn('email', types)
         self.assertIn('tel', types)
 
     def test_link_type_filtering(self):

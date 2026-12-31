@@ -199,7 +199,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
 
         Supported options (via StructureOptions or kwargs):
             extract_links: Include link extraction
-            link_type: Filter links by type (internal, external, email)
+            link_type: Filter links by type (internal, external, email, other)
             domain: Filter links by domain
             extract_code: Include code block extraction
             language: Filter code blocks by language
@@ -354,7 +354,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         """Extract all links from markdown using tree-sitter inline parser.
 
         Args:
-            link_type: Filter by type (internal, external, email, all)
+            link_type: Filter by type (internal, external, email, other, all)
             domain: Filter by domain (for external links)
             broken_only: If True, return only broken internal links
 
@@ -466,7 +466,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
 
         Args:
             link_info: Link metadata dict
-            link_type: Type filter (internal, external, email, all)
+            link_type: Type filter (internal, external, email, other, all)
             domain: Domain filter (for external links)
 
         Returns:
@@ -581,13 +581,13 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         }
 
         if kind == 'email':
-            link_info['email'] = url.replace('mailto:', '')
+            link_info['email'] = url.partition(':')[2]
         elif kind == 'external':
             # Parse URL to extract components
             parsed = urlparse(url)
             link_info['protocol'] = parsed.scheme
             link_info['domain'] = parsed.netloc
-        else:
+        elif kind == 'internal':
             link_info['target'] = url
 
             # Check if link is broken (file doesn't exist)

@@ -227,7 +227,7 @@ def _format_single_link(
 
     Args:
         item: Link item dict
-        link_type: Type of link (external, internal, email)
+        link_type: Type of link (external, internal, email, other, ...)
         path: File path (for grep output)
         output_format: Output format ('grep' or default)
     """
@@ -254,7 +254,7 @@ def _format_single_link(
             print(f"             -> {domain}")
 
 
-_LINK_TYPE_ORDER = ('external', 'internal', 'relative', 'anchor', 'email', 'mailto', 'tel')
+_LINK_TYPE_ORDER = ('external', 'internal', 'relative', 'anchor', 'email', 'tel', 'other')
 
 
 def _format_links(
@@ -268,7 +268,7 @@ def _format_links(
         by_type.setdefault(link_type, []).append(item)
 
     # Display each type present: the usual ones first, then any other type the
-    # analyzer emits (HTML: anchor, mailto, tel, relative) in first-seen order.
+    # analyzer emits (HTML: empty) in first-seen order.
     known = [t for t in _LINK_TYPE_ORDER if t in by_type]
     for link_type in known + [t for t in by_type if t not in _LINK_TYPE_ORDER]:
         type_items = by_type[link_type]

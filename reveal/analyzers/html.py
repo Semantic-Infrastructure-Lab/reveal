@@ -7,11 +7,9 @@ from typing import Dict, List, Any, Optional, cast
 from ..base import FileAnalyzer
 from ..registry import register
 from ..structure_options import StructureOptions
+from ..utils.links import link_kind
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
-
-# The CLI's --link-type values are shared with markdown; map them onto HTML's link types.
-_LINK_TYPE_ALIASES = {'all': None, 'email': 'mailto'}
 
 # BeautifulSoup4 is required for HTML parsing. It is imported when the first HTML file is
 # analyzed, not at startup: bs4 and soupsieve cost ~30 ms that most runs never use (BACK-1870).
@@ -117,7 +115,7 @@ class HTMLAnalyzer(FileAnalyzer):
         Supported options (via StructureOptions or kwargs):
             semantic: Extract semantic elements (navigation, content, forms, media, etc.)
             links: Extract all links (maps to extract_links in StructureOptions)
-            link_type: Filter links by type (internal, external, anchor, mailto, tel)
+            link_type: Filter links by type (internal, external, anchor, email, tel)
             domain: Filter links by domain
             broken: Check for broken links (local files only)
             metadata: Extract head metadata (SEO, OpenGraph, Twitter cards)
@@ -451,8 +449,7 @@ class HTMLAnalyzer(FileAnalyzer):
         """Extract and classify links.
 
         Args:
-            link_type: Filter by type (internal, external, anchor, mailto, tel, relative);
-                `all` is no filter and `email` means mailto (the CLI's --link-type values)
+            link_type: Filter by type (internal, external, anchor, email, tel, relative); `all` is no filter
             domain: Filter by domain
             check_broken: Check if local links are broken
             broken_only: Keep only the links found broken (implies check_broken)
@@ -461,7 +458,6 @@ class HTMLAnalyzer(FileAnalyzer):
             List of links with URL, text, line number, and type
         """
         links = []
-        link_type = _LINK_TYPE_ALIASES.get(link_type, link_type) if link_type else None
         check_broken = check_broken or broken_only
 
         for a_tag in self.soup.find_all('a'):
@@ -480,7 +476,7 @@ class HTMLAnalyzer(FileAnalyzer):
             }
 
             # Filter by type
-            if link_type and link_info['type'] != link_type:
+            if link_type and link_type != 'all' and link_info['type'] != link_type:
                 continue
 
             # Filter by domain
@@ -512,12 +508,11 @@ class HTMLAnalyzer(FileAnalyzer):
             return 'empty'
         if href.startswith('#'):
             return 'anchor'
-        if href.startswith('mailto:'):
-            return 'mailto'
+        kind = link_kind(href)
+        if kind in ('email', 'external'):
+            return kind
         if href.startswith('tel:'):
             return 'tel'
-        if href.startswith('http://') or href.startswith('https://'):
-            return 'external'
         if href.startswith('/'):
             return 'internal'
         return 'relative'
