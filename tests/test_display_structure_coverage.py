@@ -707,6 +707,7 @@ class TestRenderJsonOutput:
     def test_fallback_analyzer_info(self):
         """Lines 392-438: fallback analyzer sets type/language fields correctly."""
         analyzer = self._make_analyzer(is_fallback=True, fallback_lang='javascript')
+        analyzer.language = 'javascript'
         structure = {}
         with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):

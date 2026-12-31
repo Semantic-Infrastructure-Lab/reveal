@@ -79,7 +79,7 @@ def test_the_json_document_does_not_contradict_itself(tmp_path):
     (tmp_path / 'main.tf').write_text(HCL_BROKEN, encoding='utf-8')
     result = _reveal_json(tmp_path, 'main.tf')
     assert result['meta'].get('parse_recovered') is True, 'precondition'
-    assert result['structure']['meta']['confidence'] < 1.0
+    assert result['meta']['confidence'] < 1.0
 
 
 def test_the_private_flag_stays_out_of_the_json_payload(tmp_path):
@@ -94,7 +94,7 @@ def test_a_clean_hcl_file_says_nothing_about_recovery(tmp_path):
     result = _reveal_json(tmp_path, 'main.tf')
     assert 'parse_recovered' not in result['meta']
     assert '_has_errors' not in result['structure']
-    assert result['structure']['meta']['confidence'] == 1.0
+    assert result['meta']['confidence'] == 1.0
 
 
 def test_nginx_flags_the_configs_it_could_not_read(tmp_path):

@@ -2850,10 +2850,10 @@ A file's text view shows at most 500 items per category (50 for a minified file)
 ```json
 {
   "file": "src/main.py",
-  "type": "python",
+  "type": "file_structure",
   "analyzer": {
     "type": "explicit",
-    "name": "PythonAnalyzer"
+    "language": "python"
   },
   "meta": {
     "extractable": {
@@ -2883,6 +2883,8 @@ A file's text view shows at most 500 items per category (50 for a minified file)
 ```
 
 **Key fields for agents:**
+- `type` - `file_structure` for every file; the language is `analyzer.language` (the word `help://languages/WORD` takes, or a format name such as `csv`)
+- `meta.warnings`, `meta.confidence`, `meta.parse_mode` - What the analyzer could not read, when it says so
 - `meta.extractable.types` - What element types can be extracted (function, class, section, etc.)
 - `meta.extractable.elements` - Map of type → list of extractable names
 - `meta.extractable.examples` - Ready-to-use extraction commands
@@ -2902,7 +2904,7 @@ reveal app.py --format=json | jq -r '.meta.extractable.examples[0]'
 **Typed JSON output** (--typed --format=json) — a containment tree: classes carry their methods in `children`, and `stats` counts elements by category (element fields trimmed here):
 ```json
 {
-  "type": "python",
+  "type": "typed_structure",
   "file": "src/models.py",
   "stats": {"total": 10, "roots": 7, "max_depth": 1, "import": 2, "function": 6, "class": 2},
   "tree": [

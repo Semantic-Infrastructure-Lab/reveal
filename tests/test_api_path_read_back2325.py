@@ -46,7 +46,7 @@ def _cli(*argv):
 def test_r1_a_file_answers_the_clis_document(fx):
     code, expected, stderr = _cli('ok.py')
     assert code == 0, stderr
-    assert expected['type'] == 'python' and expected['structure']['functions']
+    assert expected['type'] == 'file_structure' and expected['analyzer']['language'] == 'python' and expected['structure']['functions']
     assert api.analyze('ok.py') == expected
 
 

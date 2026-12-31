@@ -678,6 +678,17 @@ def language_for_extension(ext: str) -> Optional[str]:
     return lang or TREESITTER_EXTENSION_MAP.get(ext)
 
 
+def language_word(analyzer: Any) -> str:
+    """The word for the language *analyzer* read its file as: the one ``help://languages/WORD`` accepts (``hcl`` for
+    ``.tf``, ``proto``, ``tsx``). The analyzer says it, not the extension: a ``.h`` may be C++. A format that is no
+    language is its name when that is one word (``csv``, ``nginx``), else the file's extension (``docx``)."""
+    language = getattr(analyzer, 'language', None)
+    if language:
+        return str(language)
+    name = str(getattr(analyzer, 'type_name', '') or '').lower()
+    return name if name and ' ' not in name else file_extension(analyzer.path).lstrip('.').lower() or name
+
+
 def extensions_for_languages(*languages: str) -> FrozenSet[str]:
     """Every extension that language_for_extension() resolves to one of *languages*.
 

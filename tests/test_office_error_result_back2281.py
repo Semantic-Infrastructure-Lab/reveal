@@ -30,7 +30,7 @@ def test_corrupt_office_file_json_error_is_a_string(tmp_path):
     r = _run_reveal_direct(str(path), '--format', 'json')
     assert r.returncode == 2
     data = json.loads(r.stdout)
-    assert data['structure']['error'] == 'Invalid ZIP archive: File is not a zip file'
+    assert data['error'] == 'Invalid ZIP archive: File is not a zip file'
 
 
 def test_missing_part_is_still_a_failed_result_with_a_string(tmp_path):

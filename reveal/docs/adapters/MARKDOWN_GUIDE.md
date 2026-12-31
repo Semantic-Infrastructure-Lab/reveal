@@ -343,7 +343,7 @@ Links (3):
 $ reveal README.md --links --format json
 
 {
-  "analyzer": "...",
+  "analyzer": {"type": "explicit", "language": "markdown"},
   "file": "README.md",
   "meta": {...},
   "structure": {
@@ -371,7 +371,7 @@ $ reveal README.md --links --format json
     ],
     ...
   },
-  "type": "..."
+  "type": "file_structure"
 }
 ```
 
@@ -967,7 +967,7 @@ Structured output for programmatic use:
 $ reveal README.md --links --format json
 
 {
-  "analyzer": "...",
+  "analyzer": {"type": "explicit", "language": "markdown"},
   "file": "README.md",
   "meta": {...},
   "structure": {
@@ -976,7 +976,7 @@ $ reveal README.md --links --format json
     ],
     ...
   },
-  "type": "..."
+  "type": "file_structure"
 }
 ```
 

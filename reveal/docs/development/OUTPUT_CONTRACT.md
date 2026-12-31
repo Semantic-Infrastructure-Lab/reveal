@@ -48,7 +48,12 @@ it raises wherever `reveal check FILE` exits `2` or `3`: `RequestValidationError
 findings there were. An empty list means checked and clean. A neighbouring file that does not parse counts, because D005
 compares files: `ignore=['D005']`, or a `select` without it, avoids that.
 
-A file outline's `type` names its file format, and it carries every structure field.
+A file outline's `type` is `file_structure` for every file (`typed_structure` with `--typed`), and it carries every structure
+field. `analyzer.language` names the language the file was read as, in the word `reveal help://languages/WORD` accepts (`hcl` for a
+`.tf` file, `proto`, `tsx`), or the format where there is no language (`csv`, `xml`, `docx`); `analyzer.type` is `explicit`, or
+`fallback` for the generic outline. The document has one envelope: what the file's analyzer reports of its own reading (warnings,
+errors, and `parse_mode` and `confidence` when it gives them) is in the top-level `meta`, and a failed parse is the top-level
+`error`; `structure` holds only what is in the file.
 Navigation keeps its selection in `meta` and its results in `findings`.
 Check JSON uses `files` and `summary` for both file and directory targets; a
 single-file answer also carries `detections`, `total` and `file`. Imports keeps analysis counts and trust diagnostics together in `meta`;

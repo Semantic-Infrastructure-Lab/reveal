@@ -540,6 +540,12 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `NaN` and `Infinity` are `null`: `reveal json FILE --format json` printed the bare words for a `.json` file that holds them, and
   so did front matter with `.nan` or `.inf`, which a strict JSON parser refuses. Front matter with a date as a key,
   `!!binary` or `!!set` exited 3 with nothing printed; the date is ISO text, the binary its base64 text, the set a sorted list.
+- A file outline (`reveal FILE --format json`, a `--stdin` list, `reveal.analyze`) has `type` `file_structure` for every file; it was
+  the parser's name (`python`, `terraform`, `dynamichaskell`). Read `analyzer.language`, which was null for most files: `python`,
+  `hcl`, `haskell`. With `--typed` the `type` is `typed_structure` for Python too. `analyzer.name` and `analyzer.explicit` are gone;
+  `analyzer.type` says `explicit` or `fallback`.
+- An outline's `structure` no longer repeats `contract_version`, `type`, `source`, `source_type`, `meta` and `error`. Read
+  `meta.warnings`, `meta.confidence` and `meta.parse_mode`, not `structure.meta`, and `error`, not `structure.error`.
 
 ## Python API
 

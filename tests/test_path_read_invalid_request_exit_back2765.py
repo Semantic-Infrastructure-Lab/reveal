@@ -62,7 +62,7 @@ def test_control_the_api_already_raised_the_refusal(fx, argv, message):
 def test_sibling_the_same_flags_where_they_apply(fx):
     assert _run_reveal_direct('doc.md', '--related', '--format', 'json').returncode == 0
     assert _run_reveal_direct('doc.md', '--section', 'Intro').returncode == 0
-    assert api.analyze('doc.md', related=True)['type'] == 'markdown'
+    assert api.analyze('doc.md', related=True)['analyzer']['language'] == 'markdown'
 
 
 def test_sibling_an_invalid_request_that_already_exited_2(fx):

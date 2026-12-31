@@ -14,6 +14,7 @@ from reveal.utils.results import note_truncation, outcome_of, truncations_of
 
 from .coverage import format_coverage_warning, is_empty_code_outline, outline_coverage
 from .element import parse_recovered
+from .outline_envelope import analyzer_block, outline_meta, split_envelope
 from .outline_items import listed_item_line
 from .metadata import _print_file_header
 from .outline import build_hierarchy, build_heading_hierarchy, render_outline
@@ -253,14 +254,13 @@ def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[D
     warning = python_only_file_warning("typed-elements", Path(file_path))  # BACK-1283
     result = {
         "file": file_path,
-        "type": typed.reveal_type.name if typed.reveal_type else None,
         "stats": typed.stats,
         "tree": typed.to_tree().get("roots", []),
     }
     if warning:
         result["warnings"] = [warning]
     return dict(ResultBuilder.create(
-        result.pop('type') or 'typed_structure', analyzer.path, data=result,
+        'typed_structure', analyzer.path, data=result,
         source_type='file', contract_version=CONTRACT_VERSION,
         meta={'warnings': [warning] if warning else [], 'errors': []}))
 
@@ -431,23 +431,13 @@ def _build_extractable_meta(structure: Dict[str, List[Dict[str, Any]]], file_pat
 
 
 def _enrich_structure(structure: Dict[str, Any], file_path: str) -> Dict[str, Any]:
-    """The structure as JSON shows it: each item carries its 'file' (for --stdin), and the
-    cuts are the envelope's, not repeated here."""
+    """The structure as JSON shows it: each item carries its 'file' (for --stdin)."""
     enriched_structure: Dict[str, Any] = {}
     for category, items in structure.items():
         if category == '_has_errors':  # published as meta.parse_recovered (BACK-1729)
             continue
         if category in ('_imports_failed', '_dropped_function_values'):  # published as a meta warning (BACK-1852, 2229)
             continue
-        # A cut is the envelope's meta.warnings entry (_render_json_output), not also the
-        # structure's; a meta that held only cuts (a tree-sitter result's) goes.
-        if category == 'meta' and isinstance(items, dict):
-            cuts = truncations_of(structure)
-            own_meta = dict(items, warnings=[w for w in items.get('warnings') or [] if w not in cuts])
-            if own_meta != {'warnings': []}:
-                enriched_structure[category] = own_meta
-            continue
-
         # Special handling for frontmatter and stats (single dict, not a list)
         if category in ('frontmatter', 'stats'):
             if isinstance(items, dict):
@@ -495,30 +485,15 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
     """The JSON document ``reveal FILE --format json`` prints for *structure* (the envelope: ``type``,
     ``contract_version``, ``source``, ``meta``, ``structure``, ``error``, ``relationships``), before the invocation's
     warnings are attached: built, never printed, so the Python API can return the CLI's own document (BACK-2325)."""
-    is_fallback = getattr(analyzer, 'is_fallback', False)
-    fallback_lang = getattr(analyzer, 'fallback_language', None)
     file_path = str(analyzer.path)
-
-    enriched_structure = _enrich_structure(structure, file_path)
-
-    # Build extractable meta for agent discoverability
-    extractable_meta = _build_extractable_meta(structure, file_path)
-    fallback_type = analyzer.__class__.__name__.replace('Analyzer', '').lower()
-
+    content, own_meta = split_envelope(structure)
     result: Dict[str, Any] = {
         'file': file_path,
-        'type': get_file_type_from_analyzer(analyzer) or fallback_type,
-        'analyzer': {
-            'type': 'fallback' if is_fallback else 'explicit',
-            'language': fallback_lang if is_fallback else None,
-            'explicit': not is_fallback,
-            'name': analyzer.__class__.__name__
-        },
-        'meta': {
-            'extractable': extractable_meta,
-        },
-        'structure': enriched_structure
+        'analyzer': analyzer_block(analyzer),
+        'structure': _enrich_structure(content, file_path)
     }
+    # The cuts are among the analyzer's own warnings (note_truncation writes there).
+    meta = outline_meta(own_meta, _build_extractable_meta(content, file_path), _imports_failed_warnings(structure))
     # BACK-979: an empty structure is ambiguous — a genuinely structure-less
     # file looks identical to one where tree-sitter's grammar fetch failed
     # (offline/air-gapped host). Surface the distinction explicitly so
@@ -532,24 +507,20 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
         }
     elif outcome_of(structure) == 'failed':  # the analyzer's own parser failed (BACK-1590)
         result['error'] = structure['error']
-    warnings = truncations_of(structure) + _imports_failed_warnings(structure)
-    if warnings:
-        cast(Dict[str, Any], result['meta'])['warnings'] = warnings
     if parse_recovered(structure):
-        cast(Dict[str, Any], result['meta'])['parse_recovered'] = True
+        meta['parse_recovered'] = True
     coverage = outline_coverage(structure, analyzer.lines)
     if coverage:
-        cast(Dict[str, Any], result['meta'])['coverage'] = coverage
+        meta['coverage'] = coverage
     relationships = analyzer._extract_relationships(structure)
     if relationships:
         result['relationships'] = relationships
     from ..utils.results import ResultBuilder
     from ..reveal_types import CONTRACT_VERSION
-    meta = result.pop('meta')
     limits = _OUTLINE_LIMITS.get(analyzer.__class__.__name__)
     if limits and structure:
         meta['known_limits'] = list(limits)
-    return dict(ResultBuilder.create(result.pop('type'), analyzer.path, data=result,
+    return dict(ResultBuilder.create('file_structure', analyzer.path, data=result,
                                      source_type='file', contract_version=CONTRACT_VERSION, meta=meta))
 
 

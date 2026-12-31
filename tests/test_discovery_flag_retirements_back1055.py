@@ -51,7 +51,7 @@ def test_the_bare_command_says_no_note():
 
 def test_typed_answers_typed_json():
     typed = _json(_SOURCE, '--typed')
-    assert typed['type'] == 'python' and typed['tree'] and typed['meta']['warnings'] == []
+    assert typed['type'] == 'typed_structure' and typed['tree'] and typed['meta']['warnings'] == []
 
 
 CORE_ADAPTERS = {'ast', 'calls', 'claude', 'git', 'help', 'imports', 'json', 'markdown', 'metrics', 'sqlite'}

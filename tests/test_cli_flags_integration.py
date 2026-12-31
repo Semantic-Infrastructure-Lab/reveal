@@ -398,7 +398,8 @@ class TestOutlineWithJsonFormat(unittest.TestCase):
         import json
         result = self._run('.md', '# Title\n\n## Sub\n\ntext\n', '--outline', '--format', 'json')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)['type'], 'markdown')
+        document = json.loads(result.stdout)
+        self.assertEqual((document['type'], document['analyzer']['language']), ('file_structure', 'markdown'))
 
     def test_outline_without_json_still_text(self):
         result = self._run('.py', 'def alpha():\n    pass\n', '--outline')

@@ -163,7 +163,7 @@ def test_required_sheet_loss_survives_display_cut(cwd, monkeypatch):
             '<sheets><sheet name="S" sheetId="1"/></sheets></workbook>')
         archive.writestr('xl/worksheets/sheet1.xml', '<broken>')
     run = _run_reveal_direct('book.xlsx', '--head', '0', '--format', 'json')
-    assert run.returncode == 3 and json.loads(run.stdout)['structure']['meta']['warnings']
+    assert run.returncode == 3 and json.loads(run.stdout)['meta']['warnings']
 
 
 def test_corrupt_member_of_an_open_archive_is_analysis_failure(cwd, monkeypatch):
