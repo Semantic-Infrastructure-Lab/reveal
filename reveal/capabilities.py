@@ -1377,15 +1377,6 @@ def capability_tiers_for_files(capability: str, paths: Iterable[Any]) -> Dict[st
     return capability_tiers_summary(capability, langs)
 
 
-def capability_tiers_from_coverage(capability: str, coverage: Dict[str, Any]) -> Dict[str, Any]:
-    """Summarize *capability*'s tier from a coverage dict (``by_language`` or ``dominant_language``)."""
-    by_lang = coverage.get('by_language')
-    langs = list(by_lang.keys()) if isinstance(by_lang, dict) else []
-    if not langs and coverage.get('dominant_language'):
-        langs = [coverage['dominant_language']]
-    return capability_tiers_summary(capability, langs)
-
-
 def render_capability_scorecard_markdown(languages: Optional[Iterable[str]] = None) -> str:
     """Render the capability x language tier table as Markdown from ``capability_tier_table()``."""
     table = capability_tier_table(languages)

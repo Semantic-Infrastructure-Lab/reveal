@@ -16,6 +16,7 @@ from .base import ResourceAdapter, register_adapter, register_renderer
 from .surface import _supported_coverage_languages, _unparsed_note
 from .ast.analysis import analysis_skipped_warning
 from .ast.surface_matrix import RECOVERED_KEY, UNPARSED_KEY
+from ..capabilities import capability_tiers_summary
 from ..conventions import decorator_attributes, decorator_name
 from ..registry import JS_TS_LANGUAGES, _is_cpp_header_content, extensions_for_languages
 from ..utils.path_utils import (
@@ -188,6 +189,14 @@ def _merged(reports: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     return {'total_contracts': sum(len(rows or ()) for kind, rows in lists.items() if kind != 'implementers'),
             'languages': list(reports), **lists,
             **{key: found for key, found in evidence.items() if found or key == 'unparsed_files'}}  # the other two only on loss
+
+
+def _languages_in_scope(report: Dict[str, Any]) -> List[str]:
+    """The languages the answer has contracts of, and the folder's most common one where no scanner reads it: the tier of a
+    folder mostly in Lua is not the tier of its one Python file (BACK-3552)."""
+    coverage = report.get('coverage', {})
+    unread = [] if coverage.get('dominant_supported', True) else [coverage['dominant_language']]
+    return [*report['languages'], *unread]
 
 
 def _scanned(**found: Any) -> Dict[str, Any]:
@@ -1115,8 +1124,7 @@ class ContractsAdapter(ResourceAdapter):
             errors=errors,
             data=report,
         )
-        from ..capabilities import capability_tiers_from_coverage
-        result['meta']['capability_tier'] = capability_tiers_from_coverage('contracts', report.get('coverage', {}))
+        result['meta']['capability_tier'] = capability_tiers_summary('contracts', _languages_in_scope(report))
         return self._limited(cast(Dict[str, Any], result))
 
     def _limited(self, result: Dict[str, Any]) -> Dict[str, Any]:

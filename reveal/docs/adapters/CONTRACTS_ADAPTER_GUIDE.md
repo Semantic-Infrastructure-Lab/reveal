@@ -96,6 +96,9 @@ language's contracts are `jq '.interfaces[] | select(.language == "go")'`:
 | `models` | Python Pydantic BaseModels |
 | `path_heuristic` | Python bases recognized by their path |
 
+`meta.capability_tier.by_language` says how well each language in `languages` is checked. A folder mostly in a language
+`contracts` does not read has that one there too, as `structure-only`, and `tier` is the weakest of them.
+
 Keys with nothing for the language are empty lists. Older output used the Python words `abcs`,
 `protocols`, `typeddicts` and `basemodels`, and put non-Python implementers under `dataclasses`.
 
