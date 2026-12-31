@@ -37,11 +37,6 @@ def _takes_text(spec):
     return _read(spec, NAME) in (NAME, [NAME], (NAME,))
 
 
-def _empty_is_the_bare_flag(spec):
-    """An xlsx view's ``--powerquery=`` is ``--powerquery``: its value is optional, and empty is its default mode."""
-    return spec.cli is not None and spec.cli.nargs == '?' and None is not _read(spec, '') == _read(spec, True)
-
-
 SWITCHES = {('metrics', 'respect_gitignore')}  # on or off, taken off the request before its controls bind
 NOUNS = {scheme: getattr(get_adapter_class(scheme), 'PARAM_SPECS', ()) for scheme in sorted(BUILTIN_SCHEMES)}
 TEXT_CONTROLS = [(owner, spec) for owner, specs in NOUNS.items() for spec in specs
@@ -53,14 +48,12 @@ TEXT_CONTROLS = [(owner, spec) for owner, specs in NOUNS.items() for spec in spe
 def test_every_control_that_takes_text_refuses_a_blank(spec, blank):
     """The binding refuses it, which the command line, the Python API and MCP share and which looks nothing up. The options no
     noun declares (``--config``, ``--varflow``) are their parser's, which refuses it (test_option_values_back3241.py)."""
-    if blank == '' and _empty_is_the_bare_flag(spec):
-        pytest.skip('an empty value is the bare flag here')
     with pytest.raises(ValueError, match=spec.name):
         bind_declared_params((spec,), {spec.name: [blank] if _listed(spec) else blank}, transport='typed')
 
 
 @pytest.mark.parametrize('spec', [pytest.param(spec, id=f'{owner}-{spec.name}') for owner, spec in TEXT_CONTROLS
-                                  if not spec.flag_only and not _empty_is_the_bare_flag(spec)])
+                                  if not spec.flag_only])
 def test_a_query_string_is_refused_it_too(spec):
     blank = ' ' if spec.uri_codec == 'raw' else quote(' ')
     with pytest.raises(ValueError, match=spec.name):
