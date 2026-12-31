@@ -645,6 +645,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `.schema.users.Array` is now an error: use `.schema.users[0]`. An array of one plain type is `"array[integer]"` (was `"Array[int]"`).
 - The outline of a `.csv`, `.ini` or `.xml` file names a value's type with those words too: `number` where it said `float`, and `array`
   where an `.ini` said `list` (`structure.schema[].type`, `structure.sections[].keys[].type`, `text_type`; the text of a `.csv` as well).
+- `reveal FILE.ini SECTION.KEY --format json` has the `type` `code_element`, as every element read has, and the type of the value in
+  `value_type`; it was in `type`.
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
 - `reveal git REPO --view history --format json` (and `git REPO@REF`) lists its rows under `commits`, as a file's history does; it was

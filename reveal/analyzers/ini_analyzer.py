@@ -260,7 +260,7 @@ class IniAnalyzer(FileAnalyzer):
                     'section': section,
                     'key': key,
                     'value': value,
-                    'type': _value_type(value)
+                    'value_type': _value_type(value)
                 }
                 found.update(self._key_span(section, key))
                 return found

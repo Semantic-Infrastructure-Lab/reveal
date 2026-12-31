@@ -67,7 +67,7 @@ def test_the_api_says_the_same_words(folder, name):
 
 @pytest.mark.parametrize('key,word', [('part', 'number'), ('items', 'array')])
 def test_a_key_read_alone_has_the_word_of_its_outline_row(folder, key, word):
-    assert answer('t.ini', f'main.{key}')['type'] == word
+    assert answer('t.ini', f'main.{key}')['value_type'] == word
 
 
 @pytest.mark.parametrize('key,word', [('whole', 'integer'), ('flag', 'boolean'), ('text', 'string')])
