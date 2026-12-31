@@ -25,7 +25,7 @@ def _python_outline(source, depth):
 
 @pytest.mark.parametrize('language', sorted(ROWS))
 def test_depth_one_retains_all_logical_peer_records(language):
-    expected = [dict(zip(('type', 'keyword', 'label', 'line_start', 'line_end', 'depth', 'is_exit'), row))
+    expected = [{**dict(zip(('type', 'keyword', 'label', 'line_start', 'line_end', 'depth', 'is_exit'), row)), 'keyword': row[1].lower()}
                 for row in ROWS[language] if row[5] == 1]
     assert _answer(_context(language, 1), _nav_flow) == expected
 

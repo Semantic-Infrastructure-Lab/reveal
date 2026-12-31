@@ -163,7 +163,7 @@ FIELDS = ('type', 'keyword', 'label', 'line_start', 'line_end', 'depth', 'is_exi
 
 def _expected(language, depth=3, bounds=None, keywords=None):
     # Depth limits logical nesting, keeping same-depth alternatives visible.
-    return [dict(zip(FIELDS, row)) for row in ROWS[language]
+    return [{**dict(zip(FIELDS, row)), 'keyword': row[1].lower()} for row in ROWS[language]
             if row[5] <= depth
             and (bounds is None or bounds[0] <= row[3] <= bounds[1])
             and (keywords is None or row[1] in keywords)]

@@ -102,9 +102,9 @@ def test_shared_elif_taxonomy_outline_and_condition_reads(language, variable):
     outline = _run_reveal_direct(path, '--view', 'flow', '--kind', 'if', '--format', 'json')
     assert outline.returncode == 0, outline.stderr
     assert [(f['keyword'], f['line_start']) for f in json.loads(outline.stdout)['findings']] == [
-        ('IF', expected['gates'][0][0]['line']),
-        ('ELIF', expected['gates'][1][1]['line']),
-        ('ELSE', expected['lines'][2] - 1),
+        ('if', expected['gates'][0][0]['line']),
+        ('elif', expected['gates'][1][1]['line']),
+        ('else', expected['lines'][2] - 1),
     ]
     flow = _run_reveal_direct(path, '--varflow', variable, '--format', 'json')
     assert flow.returncode == 0, flow.stderr

@@ -670,6 +670,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   Every `kind` is lower case: `return`, `raise`, `write`, `read/cond` where it said `RETURN`, `RAISE`, `WRITE`, `READ/COND`; an
   `--inputs` row is `input` (was `dep`) and an `--outputs` row `output` (was `mutation`). The top-level `warnings` list is gone: read
   `.meta.warnings[].message`, the same sentences. A filter on an old word selects nothing without an error. Text is unchanged.
+- The `keyword` of a row of `--view flow`, `--view effects --mode loops` or `--scope` is lower case too: `if`, `except`, `return`, `def`
+  (`h2` for a Markdown heading) where it said `IF`, `EXCEPT`, `RETURN`, `DEF`, `H2`. `label` is unchanged.
 
 ## Python API
 

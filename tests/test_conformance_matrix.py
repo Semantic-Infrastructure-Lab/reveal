@@ -630,10 +630,10 @@ def test_ruby_case_when_is_mapped_by_ifmap():
     data = json.loads(out)
     findings = [{"keyword": f["keyword"], "line_start": f["line_start"]} for f in data["findings"]]
     assert findings == [
-        {"keyword": "SWITCH", "line_start": 44},
-        {"keyword": "CASE", "line_start": 45},
-        {"keyword": "CASE", "line_start": 46},
-        {"keyword": "ELSE", "line_start": 47},
+        {"keyword": "switch", "line_start": 44},
+        {"keyword": "case", "line_start": 45},
+        {"keyword": "case", "line_start": 46},
+        {"keyword": "else", "line_start": 47},
     ], f"ruby: case/when ifmap mismatch\n{out}"
 
 
@@ -695,7 +695,7 @@ def test_rust_outline_recognizes_expression_oriented_control_flow():
     out = _run(str(_sample_path("rust")), "count_down", "--view", "flow", "--format", "json")
     data = json.loads(out)
     keywords = [f["keyword"] for f in data["findings"]]
-    assert keywords == ["WHILE", "FOR", "MATCH", "CASE", "CASE"], (
+    assert keywords == ["while", "for", "match", "case", "case"], (
         f"rust: count_down outline keywords mismatch\n{out}"
     )
 

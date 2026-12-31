@@ -39,15 +39,15 @@ python:
   ifmap:
     not_supported: true  # entry_function uses try/except, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 14}
-  - {keyword: EXCEPT, line_start: 18}
+  - {keyword: try, line_start: 14}
+  - {keyword: except, line_start: 18}
   mutations_probe: {range: "13-13", var: result, next_read_line: 17}
   returns:
   - {line: 19, gate_lines: [18]}
   - {line: 21, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 37}
+  - {keyword: for, line_start: 37}
   fanout_effects:
   - {line: 39, kind: cache}
   statewrites:
@@ -81,8 +81,8 @@ c:
   - {kind: return, line: 19}
   - {kind: return, line: 24}
   ifmap:
-  - {keyword: IF, line_start: 14}
-  - {keyword: IF, line_start: 18}
+  - {keyword: if, line_start: 14}
+  - {keyword: if, line_start: 18}
   catchmap:
     not_supported: true  # C has no try/catch
   mutations_probe: {range: "13-13", var: result, next_read_line: 14}
@@ -92,7 +92,7 @@ c:
   - {line: 24, gate_lines: []}
   batch_element: batch_run
   loopmap:
-  - {keyword: FOR, line_start: 39}
+  - {keyword: for, line_start: 39}
   fanout_effects:
   - {line: 41, kind: cache}
   statewrites:
@@ -135,8 +135,8 @@ cpp:
   - {kind: return, line: 23}
   - {kind: return, line: 28}
   ifmap:
-  - {keyword: IF, line_start: 17}
-  - {keyword: IF, line_start: 22}
+  - {keyword: if, line_start: 17}
+  - {keyword: if, line_start: 22}
   catchmap:
     not_supported: true  # C++ fixture uses return-code error handling, no try/catch
   mutations_probe: {range: "16-16", var: result, next_read_line: 17}
@@ -150,7 +150,7 @@ cpp:
   # as the mutations_probe range above.
   batch_element: ":38-47"
   loopmap:
-  - {keyword: FOR, line_start: 42}
+  - {keyword: for, line_start: 42}
   fanout_effects:
   - {line: 44, kind: cache}
   statewrites:
@@ -182,15 +182,15 @@ csharp:
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 22}
-  - {keyword: CATCH, line_start: 26}
+  - {keyword: try, line_start: 22}
+  - {keyword: catch, line_start: 26}
   mutations_probe: {range: "21-21", var: result, next_read_line: 24}
   returns:
   - {line: 28, gate_lines: [26]}
   - {line: 31, gate_lines: []}
   batch_element: Batch.Run
   loopmap:
-  - {keyword: FOR, line_start: 49}
+  - {keyword: for, line_start: 49}
   fanout_effects:
   - {line: 52, kind: cache}
   statewrites:
@@ -227,15 +227,15 @@ java:
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 19}
-  - {keyword: CATCH, line_start: 21}
+  - {keyword: try, line_start: 19}
+  - {keyword: catch, line_start: 21}
   mutations_probe: {range: "18-18", var: result, next_read_line: 20}
   returns:
   - {line: 22, gate_lines: [21]}
   - {line: 25, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 40}
+  - {keyword: for, line_start: 40}
   fanout_effects:
   - {line: 42, kind: cache}
   statewrites:
@@ -264,15 +264,15 @@ javascript:
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 15}
-  - {keyword: CATCH, line_start: 17}
+  - {keyword: try, line_start: 15}
+  - {keyword: catch, line_start: 17}
   mutations_probe: {range: "14-14", var: result, next_read_line: 16}
   returns:
   - {line: 18, gate_lines: [17]}
   - {line: 21, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 36}
+  - {keyword: for, line_start: 36}
   fanout_effects:
   - {line: 38, kind: cache}
   statewrites:
@@ -314,7 +314,7 @@ rust:
   - {kind: return, line: 16}
   - {kind: return, line: 19}
   ifmap:
-  - {keyword: IF, line_start: 15}
+  - {keyword: if, line_start: 15}
   catchmap:
     not_supported: true  # Rust has no try/catch (uses Result/? instead)
   mutations_probe: {range: "14-14", var: result, next_read_line: 15}
@@ -324,7 +324,7 @@ rust:
   - {line: 19, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 53}
+  - {keyword: for, line_start: 53}
   fanout_effects:
   - {line: 55, kind: cache}
   statewrites:
@@ -354,15 +354,15 @@ typescript:
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 15}
-  - {keyword: CATCH, line_start: 17}
+  - {keyword: try, line_start: 15}
+  - {keyword: catch, line_start: 17}
   mutations_probe: {range: "14-14", var: result, next_read_line: 16}
   returns:
   - {line: 18, gate_lines: [17]}
   - {line: 21, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 34}
+  - {keyword: for, line_start: 34}
   fanout_effects:
   - {line: 36, kind: cache}
   statewrites:
@@ -390,8 +390,8 @@ go:
   - {kind: return, line: 26}
   - {kind: return, line: 31}
   ifmap:
-  - {keyword: IF, line_start: 21}
-  - {keyword: IF, line_start: 25}
+  - {keyword: if, line_start: 21}
+  - {keyword: if, line_start: 25}
   catchmap:
     not_supported: true  # Go has no try/catch (uses if err != nil instead)
   mutations_probe: {range: "20-20", var: result, next_read_line: 29}
@@ -404,7 +404,7 @@ go:
   # of its receiver struct (no containment relationship to walk).
   batch_element: Batch.Run
   loopmap:
-  - {keyword: FOR, line_start: 46}
+  - {keyword: for, line_start: 46}
   fanout_effects:
   - {line: 48, kind: cache}
   statewrites:
@@ -434,15 +434,15 @@ kotlin:
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 14}  # try_expression, a TRY since BACK-1530
-  - {keyword: CATCH, line_start: 20}
+  - {keyword: try, line_start: 14}  # try_expression, a TRY since BACK-1530
+  - {keyword: catch, line_start: 20}
   mutations_probe: {range: "12-12", var: result, next_read_line: 15}
   returns:
   - {line: 19, gate_lines: []}
   - {line: 21, gate_lines: [20]}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 36}
+  - {keyword: for, line_start: 36}
   fanout_effects:
   - {line: 38, kind: cache}
   statewrites:
@@ -472,15 +472,15 @@ swift:
   ifmap:
     not_supported: true  # entry_function uses do/catch, no bare if
   catchmap:  # do/catch: the do block is the TRY (BACK-1541; was a lone CATCH)
-  - {keyword: TRY, line_start: 12}
-  - {keyword: CATCH, line_start: 21}
+  - {keyword: try, line_start: 12}
+  - {keyword: catch, line_start: 21}
   mutations_probe: {range: "13-13", var: result, next_read_line: 14}
   returns:
   - {line: 20, gate_lines: []}
   - {line: 22, gate_lines: [21]}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 37}
+  - {keyword: for, line_start: 37}
   fanout_effects:
   - {line: 39, kind: cache}
   statewrites:
@@ -515,15 +515,15 @@ ruby:
   ifmap:
     not_supported: true  # entry_function uses begin/rescue, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 12}
-  - {keyword: CATCH, line_start: 18}
+  - {keyword: try, line_start: 12}
+  - {keyword: catch, line_start: 18}
   mutations_probe: {range: "10-10", var: result, next_read_line: 17}
   returns:
   - {line: 17, gate_lines: []}
   - {line: 19, gate_lines: [18]}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 33}
+  - {keyword: for, line_start: 33}
   fanout_effects:
   - {line: 35, kind: cache}
   statewrites:
@@ -554,15 +554,15 @@ php:
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 13}
-  - {keyword: CATCH, line_start: 21}
+  - {keyword: try, line_start: 13}
+  - {keyword: catch, line_start: 21}
   mutations_probe: {range: "14-14", var: "$result", next_read_line: 16}
   returns:
   - {line: 20, gate_lines: []}
   - {line: 22, gate_lines: [21]}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 37}
+  - {keyword: for, line_start: 37}
   fanout_effects:
   - {line: 39, kind: cache}
   statewrites:
@@ -593,7 +593,7 @@ lua:
   - {kind: return, line: 14}
   - {kind: return, line: 19}
   ifmap:
-  - {keyword: IF, line_start: 13}
+  - {keyword: if, line_start: 13}
   catchmap:
     not_supported: true  # no native try/catch; pcall is a function call
   mutations_probe: {range: "12-12", var: result, next_read_line: 13}
@@ -602,7 +602,7 @@ lua:
   - {line: 19, gate_lines: []}
   batch_element: ":27-32"  # table-method qualified extraction is pinned separately
   loopmap:
-  - {keyword: FOR, line_start: 28}
+  - {keyword: for, line_start: 28}
   fanout_effects:
   - {line: 30, kind: cache}
   statewrites:
@@ -633,15 +633,15 @@ dart:
   ifmap:
     not_supported: true  # processOrder uses try/catch, no bare if
   catchmap:
-  - {keyword: TRY, line_start: 14}
-  - {keyword: CATCH, line_start: 17}
+  - {keyword: try, line_start: 14}
+  - {keyword: catch, line_start: 17}
   mutations_probe: {range: "13-13", var: result, next_read_line: 16}
   returns:
   - {line: 18, gate_lines: [17]}
   - {line: 21, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 31}
+  - {keyword: for, line_start: 31}
   fanout_effects:
   - {line: 33, kind: cache}
   statewrites:
@@ -670,17 +670,17 @@ scala:
   - {kind: return, line: 20}
   - {kind: return, line: 23}
   ifmap:
-  - {keyword: CASE, line_start: 20}  # Scala catch handlers are pattern-matching branches
+  - {keyword: case, line_start: 20}  # Scala catch handlers are pattern-matching branches
   catchmap:
-  - {keyword: TRY, line_start: 15}
-  - {keyword: CATCH, line_start: 19}
+  - {keyword: try, line_start: 15}
+  - {keyword: catch, line_start: 19}
   mutations_probe: {range: "14-14", var: result, next_read_line: 17}
   returns:
   - {line: 20, gate_lines: [19]}
   - {line: 23, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 34}
+  - {keyword: for, line_start: 34}
   fanout_effects:
   - {line: 36, kind: cache}
   statewrites:
@@ -711,7 +711,7 @@ gdscript:
   - {kind: return, line: 15}
   - {kind: return, line: 19}
   ifmap:
-  - {keyword: IF, line_start: 14}
+  - {keyword: if, line_start: 14}
   catchmap:
     not_supported: true  # GDScript has no native try/catch syntax
   mutations_probe: {range: "13-13", var: result, next_read_line: 14}
@@ -720,7 +720,7 @@ gdscript:
   - {line: 19, gate_lines: []}
   batch_element: Batch.run
   loopmap:
-  - {keyword: FOR, line_start: 29}
+  - {keyword: for, line_start: 29}
   fanout_effects:
   - {line: 31, kind: cache}
   statewrites:
@@ -753,9 +753,9 @@ zig:
   ifmap:
     not_supported: true  # processOrder handles errors with catch, no bare if
   catchmap:
-  - {keyword: CATCH, line_start: 13}
-  - {keyword: CATCH, line_start: 16}
-  - {keyword: CATCH, line_start: 20}
+  - {keyword: catch, line_start: 13}
+  - {keyword: catch, line_start: 16}
+  - {keyword: catch, line_start: 20}
   mutations_probe: {range: "13-13", var: result, next_read_line: 20}
   returns:
   - {line: 14, gate_lines: [13]}
@@ -764,7 +764,7 @@ zig:
   - {line: 24, gate_lines: []}
   batch_element: ":33-38"  # struct-qualified extraction is pinned separately
   loopmap:
-  - {keyword: FOR, line_start: 34}
+  - {keyword: for, line_start: 34}
   fanout_effects:
   - {line: 36, kind: cache}
   statewrites:

@@ -138,11 +138,11 @@ def _require_variable(ctx: '_NavCtx', var_name: str, from_line: int, to_line: in
         f'{to_posix(ctx.analyzer.path)}; check the name, or widen the element or range.')
 
 
-def _lower_kind(row: Dict[str, Any]) -> Dict[str, Any]:
-    """*row* with its ``kind`` in lower case, and its events' (a ``--cross-calls`` frame). The collectors and the text
-    say ``RETURN`` and ``WRITE``; a JSON ``kind`` is lower case on every answer (BACK-3390)."""
-    row = {**row, 'kind': row['kind'].lower()} if isinstance(row.get('kind'), str) else row
-    return {**row, 'events': [_lower_kind(event) for event in row['events']]} if 'events' in row else row
+def _lower_words(row: Dict[str, Any]) -> Dict[str, Any]:
+    """*row* with its ``kind`` and ``keyword`` in lower case, and its events' (a ``--cross-calls`` frame). The collectors
+    and the text say ``RETURN`` and ``IF``; the word is lower case in every JSON answer (BACK-3390, BACK-3554)."""
+    row = {**row, **{key: row[key].lower() for key in ('kind', 'keyword') if isinstance(row.get(key), str)}}
+    return {**row, 'events': [_lower_words(event) for event in row['events']]} if 'events' in row else row
 
 
 def _nav_json(view: str, path: str, element: str, from_line: int, to_line: int,
@@ -163,7 +163,7 @@ def _nav_json(view: str, path: str, element: str, from_line: int, to_line: int,
     meta['warnings'] = [*meta.get('warnings', []), *extra_warnings]
     return cast(Dict[str, Any], ResultBuilder.create(
         'element_view', to_posix(path), source_type='file', contract_version=CONTRACT_VERSION,
-        meta=meta, data={'findings': [_lower_kind(row) for row in findings]}))
+        meta=meta, data={'findings': [_lower_words(row) for row in findings]}))
 
 
 def _varflow_trust_warning(analyzer) -> Optional[str]:

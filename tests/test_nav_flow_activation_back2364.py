@@ -10,8 +10,8 @@ from test_nav_flow_contract_back2364 import ROWS, _expected
 
 pytestmark = pytest.mark.component
 
-SELECTED = {'IF', 'ELIF', 'ELSE', 'UNLESS', 'SWITCH', 'CASE', 'DEFAULT',
-            'FOR', 'WHILE', 'LOOP', 'DO', 'TRY', 'CATCH', 'EXCEPT', 'FINALLY'}
+SELECTED = {'if', 'elif', 'else', 'unless', 'switch', 'case', 'default',
+            'for', 'while', 'loop', 'do', 'try', 'catch', 'except', 'finally'}
 
 
 def _fixture(language):
@@ -75,7 +75,7 @@ def test_file_only_flow_uses_literal_source_scope_and_preserves_file_outline(tmp
     result = _run_reveal_direct(path, '--view', 'flow', '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
-    assert [(r['keyword'], r['line_start']) for r in answer['findings']] == [('IF', 1)]
+    assert [(r['keyword'], r['line_start']) for r in answer['findings']] == [('if', 1)]
     assert answer['meta']['view'] == 'flow'
     outline = _run_reveal_direct(path, '--outline', '--format', 'json')
     assert 'findings' not in json.loads(outline.stdout)
