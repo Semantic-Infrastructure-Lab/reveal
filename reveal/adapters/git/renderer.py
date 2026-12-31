@@ -241,17 +241,17 @@ class GitRenderer:
     @staticmethod
     def _render_file_blame_summary(result: dict) -> None:
         """Render blame summary (default view)."""
-        element = result.get('element')
-        if element:
-            print(f"Element Blame: {result['path']} → {element['name']}")
-            print(f"Lines {element['line_start']}-{element['line_end']} ({len(result['hunks'])} hunks)")
+        lines = result.get('element_range')
+        if lines:
+            print(f"Element Blame: {result['path']} → {result['element']}")
+            print(f"Lines {lines['line_start']}-{lines['line_end']} ({len(result['hunks'])} hunks)")
         else:
             print(f"File Blame Summary: {result['path']} ({result['lines']} lines, {len(result['hunks'])} hunks)")
         print()
 
         contributors = GitRenderer._build_contributors(result['hunks'])
         sorted_contributors = sorted(contributors.items(), key=lambda x: x[1]['lines'], reverse=True)
-        total_lines = (element['line_end'] - element['line_start'] + 1) if element else result['lines']
+        total_lines = (lines['line_end'] - lines['line_start'] + 1) if lines else result['lines']
         GitRenderer._render_contributors(sorted_contributors, total_lines)
 
         ignored = result.get('ignored')
@@ -348,7 +348,7 @@ class GitRenderer:
         ci = result['commit_info']
         print(f"Diff: {result['path']} @ {result['commit']} (vs parent)")
         print(f"Commit: {ci['hash']}  {ci['date']}  {ci['author']} — \"{ci['message']}\"")
-        if result.get('element_filter'):
-            print(f"Element filter: {result['element_filter']}")
+        if result.get('element'):
+            print(f"Element filter: {result['element']}")
         print()
         print(result['diff_text'])

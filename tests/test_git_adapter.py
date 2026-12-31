@@ -1010,11 +1010,8 @@ class TestGitAdapterBugFixes:
                     },
                 }
             ],
-            'element': {
-                'name': 'main',
-                'line_start': 1,
-                'line_end': 3,
-            },
+            'element': 'main',
+            'element_range': {'line_start': 1, 'line_end': 3},
             'file_content': ['def main():', "    print('Hello')", '', '', '', '', '', '', '', ''],
             'detail': False,
             'ref': 'HEAD',
@@ -1067,11 +1064,8 @@ class TestGitAdapterBugFixes:
                     },
                 }
             ],
-            'element': {
-                'name': 'helper',
-                'line_start': 10,
-                'line_end': 12,
-            },
+            'element': 'helper',
+            'element_range': {'line_start': 10, 'line_end': 12},
             'file_content': ['line'] * 100,
             'detail': False,
             'ref': 'HEAD',
@@ -2228,8 +2222,8 @@ class TestAutoIgnoreRenderer(unittest.TestCase):
 class TestLineRangeElementSyntax:
     """?element=L<start>-L<end> targets a line range without a named element lookup."""
 
-    def test_line_range_returns_element_info(self, git_repo):
-        """?element=L1-L3 sets element_info with line_start/line_end."""
+    def test_line_range_returns_element_range(self, git_repo):
+        """?element=L1-L3 sets element_range with line_start/line_end; element is the range as typed."""
         adapter = GitAdapter(
             path=str(git_repo),
             subpath='README.md',
@@ -2238,9 +2232,9 @@ class TestLineRangeElementSyntax:
         result = adapter.get_structure()
         assert result['type'] == 'git_file_blame'
         assert 'element' in result
-        assert result['element']['line_start'] == 1
-        assert result['element']['line_end'] == 3
-        assert result['element']['name'] == 'L1-L3'
+        assert result['element_range']['line_start'] == 1
+        assert result['element_range']['line_end'] == 3
+        assert result['element'] == 'L1-L3'
 
     def test_line_range_filters_hunks_to_range(self, git_repo):
         """Hunks outside the requested range are excluded."""
@@ -2264,8 +2258,8 @@ class TestLineRangeElementSyntax:
         )
         result = adapter.get_structure()
         assert 'element' in result
-        assert result['element']['line_start'] == 1
-        assert result['element']['line_end'] == 3
+        assert result['element_range']['line_start'] == 1
+        assert result['element_range']['line_end'] == 3
 
     def test_line_range_swapped_order_normalized(self, git_repo):
         """L5-L1 is treated as L1-L5 (start > end is corrected)."""
@@ -2275,8 +2269,8 @@ class TestLineRangeElementSyntax:
             query={'type': 'blame', 'element': 'L5-L1'},
         )
         result = adapter.get_structure()
-        assert result['element']['line_start'] == 1
-        assert result['element']['line_end'] == 5
+        assert result['element_range']['line_start'] == 1
+        assert result['element_range']['line_end'] == 5
 
     def test_line_range_no_named_element_lookup(self, git_repo):
         """L<s>-L<e> never calls get_element_line_range (analyzer bypass)."""

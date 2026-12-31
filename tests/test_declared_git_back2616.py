@@ -101,7 +101,7 @@ def test_semantic_blame_uses_the_requested_revision_after_worktree_deletion(repo
     result = git(repo_path, f'{repo_path / "code.py"}@HEAD~1', '--view', 'blame', '--element', 'answer')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
-    assert answer['element']['name'] == 'answer'
+    assert answer['element'] == 'answer'
     assert not result.stderr
 
 

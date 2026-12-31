@@ -138,7 +138,7 @@ def test_blame_of_an_element_covers_its_own_lines(tmp_path, data, lines, shown):
     blame = _reveal(repo, 'git', 'm.py', '--view', 'blame', '--element', 'target', '--format', 'json')
     assert blame.returncode == 0, blame.stderr
     result = json.loads(blame.stdout)
-    assert (result['element']['line_start'], result['element']['line_end']) == lines
+    assert (result['element_range']['line_start'], result['element_range']['line_end']) == lines
     assert result['hunks'][0]['clipped_lines'] == 2
     assert result['file_content'][lines[0] - 1:lines[1]] == ['def target():', '    return 2']
     at_ref = json.loads(_reveal(repo, 'git://m.py@HEAD', '--format', 'json').stdout)

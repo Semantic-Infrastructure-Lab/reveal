@@ -645,6 +645,7 @@ reveal git://src/auth@abc1234 --view diff                          # a directory
 **Modifiers**: `element=<name>` scopes to hunks touching that function/class; `context=N` sets context lines around each hunk (default 3).
 
 **Note**: `--view history --element <name>` similarly scopes file history to commits that touched a specific element.
+Every answer to `--element NAME` (blame, history, a timeline, a diff) repeats the name as `element`; without the option the key is absent.
 
 **Also works on directories**: `reveal git://src/auth@abc1234 --view diff` reports
 whether that commit touched anything beneath `src/auth/` (and what), using
@@ -1147,7 +1148,7 @@ gives its parse error as `error`, exit 3.
 }
 ```
 
-With `element=NAME` the JSON also carries an `element` key. The JSON carries the hunks and the file's lines; per-author totals (the text view's "Contributors") are computed by the text renderer and are not in the JSON. `detail` is `true` for `detail=full`.
+With `--element NAME` the JSON also has `element`, the name as typed, and `element_range`, its lines (`{"line_start": 12, "line_end": 20}`). The JSON carries the hunks and the file's lines; per-author totals (the text view's "Contributors") are computed by the text renderer and are not in the JSON. `detail` is `true` for `detail=full`.
 
 ### 6. git_ownership
 

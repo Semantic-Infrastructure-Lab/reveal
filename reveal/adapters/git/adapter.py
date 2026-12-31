@@ -644,8 +644,6 @@ class GitAdapter(ResourceAdapter):
             )
             files.require_history_target(repo, self.ref, git_subpath, element_name, result,
                                          filters=(self.query_filters, content_pattern))
-            if element_name:
-                result['element'] = element_name
             return result
         elif query_type == 'blame':
             return files.get_file_blame(
@@ -684,7 +682,10 @@ class GitAdapter(ResourceAdapter):
             )
 
         if self.subpath:
-            return self._view_subpath(repo, query_type, content_pattern)
+            result = self._view_subpath(repo, query_type, content_pattern)
+            if self.query.get('element'):
+                result['element'] = self.query['element']  # the name typed, on every view that reads one (BACK-3554)
+            return result
         elif query_type == 'history' and 'bucket' in self.query:
             bucket = self.query.get('bucket', 'month')  # its declaration's choices bound it (BACK-2724)
             limit = LIMIT.row_cap(self.query.get('limit', 20000))

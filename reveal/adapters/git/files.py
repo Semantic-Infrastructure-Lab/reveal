@@ -269,7 +269,6 @@ def get_file_diff(
         commit_info=commit_info,
         diff_text=diff_text,
         meta=text_evidence(decoding_loss),
-        element_filter=element,
     )
 
 
@@ -539,7 +538,8 @@ def _filter_ignored_hunks(hunks: List[Dict[str, Any]], ignore_shas: List[str]):
 def _apply_element_blame_filter(element_name, hunks, path, subpath, get_range_func):
     """Filter blame hunks to the line range of a named element or explicit L<s>-L<e> range.
 
-    Returns (element_info, filtered_hunks). A proven absent named element rejects the request.
+    Returns (element_range, filtered_hunks), the range as the answer gives it: line_start and line_end. A proven absent
+    named element rejects the request.
     """
     # Handle explicit line-range syntax: L128-L162 or L128-162
     lr_match = _LINE_RANGE_RE.match(element_name)
@@ -548,30 +548,15 @@ def _apply_element_blame_filter(element_name, hunks, path, subpath, get_range_fu
         el_end = int(lr_match.group(2))
         if el_start > el_end:
             el_start, el_end = el_end, el_start
-        element_info = {'name': element_name, 'line_start': el_start, 'line_end': el_end}
-        filtered = []
-        for h in hunks:
-            h_start = h['lines']['start']
-            h_end = h_start + h['lines']['count'] - 1
-            if h_start <= el_end and h_end >= el_start:
-                clipped = min(h_end, el_end) - max(h_start, el_start) + 1
-                filtered.append({**h, 'clipped_lines': clipped})
-        return element_info, filtered
+    else:
+        bounds = get_range_func(element_name, path, subpath)
+        if not bounds:
+            raise MissingResourceError(
+                f"Element not found: {element_name} in {subpath}. "
+                'Use --element L<start>-L<end> for an explicit line range.')
+        el_start = bounds['line']
+        el_end = bounds['line_end']
 
-    # Named element lookup
-    element_range = get_range_func(element_name, path, subpath)
-    if not element_range:
-        raise MissingResourceError(
-            f"Element not found: {element_name} in {subpath}. "
-            'Use --element L<start>-L<end> for an explicit line range.')
-
-    element_info = {
-        'name': element_name,
-        'line_start': element_range['line'],
-        'line_end': element_range['line_end'],
-    }
-    el_start = element_range['line']
-    el_end = element_range['line_end']
     filtered = []
     for h in hunks:
         h_start = h['lines']['start']
@@ -579,7 +564,7 @@ def _apply_element_blame_filter(element_name, hunks, path, subpath, get_range_fu
         if h_start <= el_end and h_end >= el_start:
             clipped = min(h_end, el_end) - max(h_start, el_start) + 1
             filtered.append({**h, 'clipped_lines': clipped})
-    return element_info, filtered
+    return {'line_start': el_start, 'line_end': el_end}, filtered
 
 
 def _read_blob_lines(repo: 'pygit2.Repository', commit: 'pygit2.Commit', subpath: str) -> List[str]:
@@ -671,9 +656,9 @@ def get_file_blame(
         hunks = _format_blame_hunks(repo, blame)
 
         element_name = query.get('element')
-        element_info = None
+        element_range = None
         if element_name:
-            element_info, hunks = _apply_element_blame_filter(
+            element_range, hunks = _apply_element_blame_filter(
                 element_name, hunks, path, subpath, get_element_line_range_func
             )
 
@@ -721,8 +706,8 @@ def get_file_blame(
         if getattr(repo, 'is_shallow', False):
             result['shallow_clone'] = True
 
-        if element_info:
-            result['element'] = element_info
+        if element_range:
+            result['element_range'] = element_range
         if ignored_summary:
             result['ignored'] = ignored_summary
 
