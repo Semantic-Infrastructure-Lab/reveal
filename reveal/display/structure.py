@@ -679,7 +679,15 @@ def _imports_failed_warnings(structure: Any) -> List[Dict[str, Any]]:
              "the outline's imports list is empty because of the failure, not because the file has none"}]
 
 
-def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> None:
+def _print_order_warning(said: List[Dict[str, Any]], output_format: str) -> None:
+    """The analyzer's word that its rows are not in the document's order; grep's stdout holds rows alone."""
+    for warning in said:
+        if warning.get('type') == 'slide_order_unresolved':
+            stream = sys.stderr if output_format == 'grep' else sys.stdout
+            print(f"\n⚠️  {warning['message']}", file=stream)
+
+
+def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]], output_format: str = 'text') -> None:
     """Say so when the outline is not the whole story: the parse recovered around
     errors (BACK-1084's `_has_errors`, already disclosed by `check`), or it covers
     only a small part of a code file (BACK-1113). A parse that failed outright says
@@ -690,7 +698,8 @@ def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Di
         # An analyzer that knows what it could not read says that, not the tree-sitter notice.
         own = [w['message'] for w in said if w.get('type') == 'unbalanced_braces']
         print(f"⚠️  {own[0]}." if own else PARSE_RECOVERY_NOTICE)
-    for warning in [*_imports_failed_warnings(structure), *(w for w in said if w.get('type') == 'slide_order_unresolved')]:
+    _print_order_warning(said, output_format)
+    for warning in _imports_failed_warnings(structure):
         print()
         print(f"⚠️  {warning['message']}")
     for limit in (_OUTLINE_LIMITS.get(analyzer.__class__.__name__, ()) if Path(str(analyzer.path)).suffix.lower() in _HEADER_SUFFIXES else ()):
@@ -806,7 +815,7 @@ def _handle_standard_output(analyzer: FileAnalyzer, structure: Dict[str, List[Di
     if output_format != 'grep':
         _print_file_header(path, is_fallback, fallback_lang)
     _render_text_categories(structure, path, output_format, heading_depth=heading_depth)
-    _print_coverage_warning(analyzer, structure)
+    _print_coverage_warning(analyzer, structure, output_format)
 
     # Navigation hints
     if output_format == 'text':

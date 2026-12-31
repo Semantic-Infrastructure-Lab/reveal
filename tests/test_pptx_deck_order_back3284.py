@@ -88,6 +88,8 @@ def test_a_deck_whose_order_cannot_be_read_says_the_order_is_a_guess(parts):
     assert answer.returncode == 0 and meta['errors'] == [] and meta.get('confidence') != 1.0
     text = run('a.pptx')
     assert text.returncode == 0 and (text.stdout + text.stderr).count(warning['message']) == 1
+    rows = run('a.pptx', '--format', 'grep')
+    assert rows.stdout.splitlines() == ['a.pptx:1:[1] File1, 1 shapes', 'a.pptx:2:[2] File2, 1 shapes'] and warning['message'] in rows.stderr
 
 
 @pytest.mark.parametrize('parts', [deck([2, 1], [1, 2]), deck([], [])], ids=['a deck in order', 'a deck with no slide'])
