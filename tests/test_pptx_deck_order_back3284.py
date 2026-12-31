@@ -63,15 +63,38 @@ def test_a_slide_part_the_deck_does_not_show_is_no_slide():
     assert run('a.pptx', 'File1').returncode == 2
 
 
-@pytest.mark.parametrize('parts', [
+UNRESOLVED = pytest.mark.parametrize('parts', [
     {name: part for name, part in deck([2, 1], [1, 2]).items() if name != RELS},
     {**deck([2, 1], [1, 2]), RELS: '<broken'},
     deck([2, 1], [1, 2], related=[1]),
     deck([], [1, 2]),
 ], ids=['no relationships', 'broken relationships', 'an id with no relationship', 'an empty list'])
+
+
+@UNRESOLVED
 def test_sibling_a_deck_whose_order_cannot_be_read_keeps_every_part_in_name_order(parts):
     write_archive(Path('a.pptx'), parts)
     assert slides('a.pptx') == [(1, 'File1', 1), (2, 'File2', 2)]
+
+
+@UNRESOLVED
+def test_a_deck_whose_order_cannot_be_read_says_the_order_is_a_guess(parts):
+    write_archive(Path('a.pptx'), parts)
+    answer = run('a.pptx', '--format', 'json')
+    meta = json.loads(answer.stdout)['meta']
+    [warning] = meta['warnings']
+    assert warning['type'] == warning['code'] == 'slide_order_unresolved'
+    assert 'part-name order' in warning['message']
+    assert answer.returncode == 0 and meta['errors'] == [] and meta.get('confidence') != 1.0
+    text = run('a.pptx')
+    assert text.returncode == 0 and (text.stdout + text.stderr).count(warning['message']) == 1
+
+
+@pytest.mark.parametrize('parts', [deck([2, 1], [1, 2]), deck([], [])], ids=['a deck in order', 'a deck with no slide'])
+def test_a_deck_whose_order_is_known_has_no_warning(parts):
+    """The control."""
+    write_archive(Path('a.pptx'), parts)
+    assert json.loads(run('a.pptx', '--format', 'json').stdout)['meta']['warnings'] == []
 
 
 def test_sibling_an_odp_lists_its_pages_in_document_order():
