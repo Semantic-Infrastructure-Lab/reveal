@@ -226,7 +226,7 @@ def test_file_and_directory_measurement_failures_remain_distinct(measured):
     assert text.count('PermissionError') >= 2 and 'fit within budget' not in text.lower()
 
 
-def test_legacy_default_count_lines_zero_and_genuine_no_newline_are_unchanged(measured):
+def test_default_count_lines_is_zero_on_loss_and_counts_a_last_line_without_newline(measured):
     root, core, healthy, state = measured
     state['active'] = True
     state['read'] = {core}
@@ -236,7 +236,7 @@ def test_legacy_default_count_lines_zero_and_genuine_no_newline_are_unchanged(me
         state['active'] = False
     assert state['events'] == [('line_count', core)]
     core.write_text('NO_NEWLINE=1', encoding='utf-8')
-    assert pack._count_lines(core) == 0
+    assert pack._count_lines(core) == 1  # BACK-3464
 
 
 def test_default_six_positional_candidate_helper_still_raises_stat_failure(measured):
@@ -262,10 +262,10 @@ def test_clean_zero_byte_and_no_newline_costs_are_not_measurement_loss(measured)
     root, core, healthy, state = measured
     core.write_text('', encoding='utf-8')
     healthy.write_text('X', encoding='utf-8')
-    result = native(root, 'budget=0-lines')
-    assert result['meta']['selected'] == 2 and result['meta']['used_lines'] == 0
+    result = native(root, 'budget=1-lines')
+    assert result['meta']['selected'] == 2 and result['meta']['used_lines'] == 1
     assert not result['meta'].get('warnings') and not result['meta'].get('line_budget_incomplete')
-    assert all(row['lines'] == 0 for row in result['files']) and state['events'] == []
+    assert sorted(row['lines'] for row in result['files']) == [0, 1] and state['events'] == []
 
 
 @pytest.mark.parametrize('directory_loss', [False, True])

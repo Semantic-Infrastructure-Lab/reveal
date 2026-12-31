@@ -201,7 +201,7 @@ def test_specialized_default_keeps_healthy_content_and_unknown_lines_visible(pro
     assert 'None lines' not in text and 'unreadable:' not in text
 
 
-@pytest.mark.parametrize('budget,expected', [('0', 1), ('0-lines', 2)])
+@pytest.mark.parametrize('budget,expected', [('0', 1), ('0-lines', 1), ('1-lines', 2)])
 def test_real_zero_cost_and_no_final_newline_stay_clean(tmp_path, observed, budget, expected):
     root = tmp_path / 'zero'
     write(root / 'empty.py', '')
@@ -209,12 +209,13 @@ def test_real_zero_cost_and_no_final_newline_stay_clean(tmp_path, observed, budg
     response = invoke('pack', str(root), '--budget', budget, '--format', 'json')
     data = json.loads(response.stdout)
     assert response.returncode == 0 and len(data['files']) == expected
-    assert data['meta']['used_lines'] == 0 and not data['meta'].get('warnings')
+    assert data['meta']['used_lines'] == sum(row['lines'] for row in data['files']) == expected - 1
+    assert not data['meta'].get('warnings')
     assert 'line_budget_incomplete' not in data['meta']
     assert observed['reads'] == observed['stats'] == observed['directory'] == []
 
 
 def test_direct_count_lines_keeps_historical_integer_fallback(tmp_path):
     no_newline = write(tmp_path / 'one.py', 'VALUE=1')
-    assert pack._count_lines(no_newline) == 0
+    assert pack._count_lines(no_newline) == 1
     assert pack._count_lines(tmp_path / 'absent.py') == 0

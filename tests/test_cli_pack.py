@@ -131,7 +131,7 @@ class TestCountLines(unittest.TestCase):
         with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
             f.write("no newline")
             path = Path(f.name)
-        self.assertEqual(_count_lines(path), 0)
+        self.assertEqual(_count_lines(path), 1)
 
 
 # ---------------------------------------------------------------------------

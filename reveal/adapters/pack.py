@@ -581,6 +581,7 @@ def _collect_candidates(
         _walk_files(path, exclude_patterns=exclude_patterns, on_error=on_error, on_hidden=on_hidden),
         on_file_error))
     files = [file for file, _ in measurements]
+    base = path.parent if path.is_file() else path  # a pack of one file names the file, not '.' (BACK-3464)
 
     # BACK-1206: a monorepo can have one _ENTRY_POINT_CONFIG_FILES-name
     # (package.json, Cargo.toml, ...) per sub-package/plugin — dozens of
@@ -593,12 +594,12 @@ def _collect_candidates(
     min_depth_by_name: Dict[str, int] = {}
     for f in files:
         if _is_entry_config_file(f.name):
-            depth = len(f.relative_to(path).parts)
+            depth = len(f.relative_to(base).parts)
             if depth < min_depth_by_name.get(f.name, depth + 1):
                 min_depth_by_name[f.name] = depth
 
     for f, measured in measurements:
-        rel = f.relative_to(path)
+        rel = f.relative_to(base)
         stat = _candidate_stat(f, measured)
         size_chars = stat.st_size
         tokens_approx = size_chars // _APPROX_CHARS_PER_TOKEN
@@ -860,9 +861,9 @@ def _walk_files(
 
 
 def _count_lines(path: Path, *, on_error: Optional[Callable[[OSError], None]] = None) -> int:
-    """Count lines in a file."""
+    """The file's lines, a last one without a newline included (BACK-3464)."""
     try:
-        return path.read_text(encoding='utf-8', errors='ignore').count('\n')
+        return len(split_lines(path.read_text(encoding='utf-8', errors='ignore')))
     except OSError as error:
         # Default callers retain the historical integer fallback. Adopted callers
         # receive the cause and distinguish unknown cost from a measured zero.
