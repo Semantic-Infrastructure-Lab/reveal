@@ -736,7 +736,7 @@ def _build_element_from_item(analyzer, item: StructureItem, category: str, ordin
         span = _span_for_item(analyzer, item, line_start)
         if span is not None:
             return {'name': name, **span}
-    source = _read_lines(analyzer.path, line_start, line_end)
+    source = _read_lines(analyzer.path, line_start, line_end, getattr(analyzer, '_detected_encoding', 'utf-8'))
     if source is None:
         return None
     return {
@@ -755,15 +755,15 @@ def _span_for_item(analyzer, item, line_start):
     return None if node is None else analyzer.element_span(node)
 
 
-def _read_lines(path, start_line, end_line):
-    """Read lines from a file."""
+def _read_lines(path, start_line, end_line, encoding='utf-8'):
+    """Read lines from a file, in the *encoding* its analyzer read it (a Latin-1 file's rows were blank, BACK-3555)."""
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, 'r', encoding=encoding) as f:
             lines = f.readlines()
         if start_line < 1 or end_line > len(lines):
             return None
         return ''.join(lines[start_line - 1:end_line]).rstrip('\n')
-    except (OSError, ValueError) as e:  # unreadable or not UTF-8
+    except (OSError, ValueError) as e:  # unreadable or not in that encoding
         print(f"Warning: could not read lines {start_line}-{end_line} from {to_posix(path)}: {failure_of(e).cause}", file=sys.stderr)
         return None
 

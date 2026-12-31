@@ -146,6 +146,7 @@ class TestExtractionRouting:
         source.write_text("def func1():\n    pass\n\n\n\n", encoding="utf-8")
         analyzer = Mock()
         analyzer.path = source  # a real path: _read_lines no longer swallows open(Mock) (BACK-1059)
+        analyzer._detected_encoding = 'utf-8'
         analyzer.get_structure.return_value = {'functions': [
             {'name': 'func1', 'line': 1, 'line_end': 5}
         ]}
@@ -1009,6 +1010,7 @@ class TestOrdinalEdgeCases:
             # Use a mock analyzer without TreeSitter
             analyzer = Mock()
             analyzer.path = temp_path
+            analyzer._detected_encoding = 'utf-8'
             analyzer.tree = None
 
             item = {'name': 'func1', 'line': 1, 'line_end': 2}
