@@ -37,7 +37,7 @@ def test_overview_discloses_graph_bounds(tmp_path, capsys):
 
 def test_git_blame_key_hunks(capsys):
     hunks = [{'lines': {'start': i * 10, 'count': 10 - i},
-              'commit': {'hash': f'h{i}', 'date': '2026-10-07', 'author': 'a', 'message': 'm'}}
+              'commit_info': {'hash': f'h{i}', 'date': '2026-10-07', 'author': 'a', 'message': 'm'}}
              for i in range(8)]
     GitRenderer._render_key_hunks(hunks)
     assert '... and 3 more' in _out(capsys)

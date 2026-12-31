@@ -602,7 +602,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
 - `reveal git REPO --view history --format json` (and `git REPO@REF`) has the commit it starts at under `commit_info`; it was
-  `commit`, so `.commit.full_hash` is now null without an error. `commit` is a short id wherever an answer has it at the top.
+  `commit`, so `.commit.full_hash` is now null without an error. The same holds for each hunk of `reveal git FILE --view blame`
+  (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it.
 - `reveal env NAME --format json` has no `raw_value`; it was always null.
 - `reveal contracts --format json` lists `abstract_classes`, `interfaces`, `typed_dicts`, `dataclasses`, `implementers`, `models` and
   `path_heuristic` at the top level for any folder. With a second language in it they moved under `by_language.LANGUAGE`, so

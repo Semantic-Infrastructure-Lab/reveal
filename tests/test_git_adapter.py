@@ -632,9 +632,9 @@ class TestFileBlame:
         # Check hunk structure
         hunk = structure['hunks'][0]
         assert 'lines' in hunk
-        assert 'commit' in hunk
-        assert 'author' in hunk['commit']
-        assert 'date' in hunk['commit']
+        assert 'commit_info' in hunk
+        assert 'author' in hunk['commit_info']
+        assert 'date' in hunk['commit_info']
 
 
 class TestGetElement:
@@ -1001,7 +1001,7 @@ class TestGitAdapterBugFixes:
             'hunks': [
                 {
                     'lines': {'start': 1, 'count': 3},
-                    'commit': {
+                    'commit_info': {
                         'hash': 'abc1234',
                         'author': 'Test User',
                         'email': 'test@example.com',
@@ -1058,7 +1058,7 @@ class TestGitAdapterBugFixes:
                 {
                     'lines': {'start': 1, 'count': 100},
                     'clipped_lines': 3,  # set by _apply_element_blame_filter
-                    'commit': {
+                    'commit_info': {
                         'hash': 'def5678',
                         'author': 'Format Bot',
                         'email': 'bot@example.com',
@@ -1149,7 +1149,7 @@ class TestApplyElementBlameFilter(unittest.TestCase):
     def _make_hunk(self, start, count):
         return {
             'lines': {'start': start, 'count': count},
-            'commit': {'hash': 'abc', 'author': 'A', 'date': '2026-01-01', 'message': 'msg'},
+            'commit_info': {'hash': 'abc', 'author': 'A', 'date': '2026-01-01', 'message': 'msg'},
         }
 
     def test_hunk_exactly_matches_element(self):
@@ -1199,7 +1199,7 @@ class TestFilterIgnoredHunks(unittest.TestCase):
     def _make_hunk(self, h_hash, lines_count, message='msg'):
         return {
             'lines': {'start': 1, 'count': lines_count},
-            'commit': {'hash': h_hash, 'author': 'A', 'email': 'a@b', 'date': '2026-01-01', 'message': message},
+            'commit_info': {'hash': h_hash, 'author': 'A', 'email': 'a@b', 'date': '2026-01-01', 'message': message},
         }
 
     def test_no_ignore_returns_all_hunks(self):
@@ -1214,7 +1214,7 @@ class TestFilterIgnoredHunks(unittest.TestCase):
         hunks = [self._make_hunk('abc1234', 10), self._make_hunk('def5678', 5)]
         kept, ignored = _filter_ignored_hunks(hunks, ['abc1234'])
         assert len(kept) == 1
-        assert kept[0]['commit']['hash'] == 'def5678'
+        assert kept[0]['commit_info']['hash'] == 'def5678'
         assert len(ignored) == 1
         assert ignored[0]['hash'] == 'abc1234'
         assert ignored[0]['lines'] == 10
@@ -1663,7 +1663,7 @@ class TestIgnoreBlameIntegration:
         """Return the set of commit hashes that appear in the blame for a file."""
         adapter = GitAdapter(path=str(git_repo), subpath=subpath, query={'type': 'blame'})
         result = adapter.get_structure()
-        return {h['commit']['hash'] for h in result['hunks']}
+        return {h['commit_info']['hash'] for h in result['hunks']}
 
     def test_ignore_suppresses_matching_hunks_and_populates_ignored_key(self, git_repo):
         """Ignoring a commit that owns some lines removes those hunks and adds 'ignored'."""
@@ -1671,7 +1671,7 @@ class TestIgnoreBlameIntegration:
         # Pick the first hunk's hash as our target — it's a real commit in this blame.
         adapter_base = GitAdapter(path=str(git_repo), subpath='README.md', query={'type': 'blame'})
         base = adapter_base.get_structure()
-        target_hash = base['hunks'][0]['commit']['hash']
+        target_hash = base['hunks'][0]['commit_info']['hash']
 
         adapter = GitAdapter(
             path=str(git_repo),
@@ -1684,7 +1684,7 @@ class TestIgnoreBlameIntegration:
         assert 'ignored' in result
         assert any(e['hash'] == target_hash for e in result['ignored'])
         # Target commit must not appear in remaining hunks
-        hunk_hashes = {h['commit']['hash'] for h in result['hunks']}
+        hunk_hashes = {h['commit_info']['hash'] for h in result['hunks']}
         assert target_hash not in hunk_hashes
 
     def test_ignore_with_no_match_leaves_hunks_intact(self, git_repo):
@@ -1696,12 +1696,12 @@ class TestIgnoreBlameIntegration:
         )
         result = adapter.get_structure()
         assert 'ignored' not in result
-        assert {h['commit']['hash'] for h in result['hunks']} == all_hashes
+        assert {h['commit_info']['hash'] for h in result['hunks']} == all_hashes
 
     def test_ignore_prefix_shorter_than_7_chars_still_matches(self, git_repo):
         """A 4-char prefix is enough to match a 7-char hunk hash."""
         adapter_base = GitAdapter(path=str(git_repo), subpath='README.md', query={'type': 'blame'})
-        target_hash = adapter_base.get_structure()['hunks'][0]['commit']['hash']
+        target_hash = adapter_base.get_structure()['hunks'][0]['commit_info']['hash']
         short_prefix = target_hash[:4]
 
         adapter = GitAdapter(
@@ -1792,7 +1792,7 @@ class TestRendererNewFeatures(unittest.TestCase):
     def test_blame_suppressed_block_appears_when_ignored_present(self):
         hunks = [{
             'lines': {'start': 5, 'count': 3},
-            'commit': {'hash': 'def5678', 'author': 'Alice', 'email': 'a@b',
+            'commit_info': {'hash': 'def5678', 'author': 'Alice', 'email': 'a@b',
                        'date': '2026-01-01 00:00:00', 'message': 'Real work'},
         }]
         ignored = [{'hash': 'abc1234', 'message': 'Normalize line endings', 'lines': 7}]
@@ -1805,7 +1805,7 @@ class TestRendererNewFeatures(unittest.TestCase):
     def test_blame_no_suppressed_block_when_no_ignored_key(self):
         hunks = [{
             'lines': {'start': 1, 'count': 5},
-            'commit': {'hash': 'abc1234', 'author': 'Alice', 'email': 'a@b',
+            'commit_info': {'hash': 'abc1234', 'author': 'Alice', 'email': 'a@b',
                        'date': '2026-01-01 00:00:00', 'message': 'Init'},
         }]
         output = self._render(self._blame_result(hunks))
@@ -2159,7 +2159,7 @@ class TestAutoIgnoreBlame:
         # Use the c2 sha as explicit ignore too (it's already in ignore-revs, but let's use c1)
         adapter_base = GitAdapter(path=str(repo_path), subpath='f.txt', query={'type': 'blame', 'ignore': 'off'})
         base = adapter_base.get_structure()
-        first_hash = base['hunks'][0]['commit']['hash']
+        first_hash = base['hunks'][0]['commit_info']['hash']
         adapter = GitAdapter(path=str(repo_path), subpath='f.txt', query={'type': 'blame', 'ignore': first_hash})
         result = adapter.get_structure()
         explicit_entries = [e for e in result.get('ignored', []) if e.get('source') == 'explicit']
@@ -2182,7 +2182,7 @@ class TestAutoIgnoreRenderer(unittest.TestCase):
         return {
             'path': 'f.py',
             'lines': 10,
-            'hunks': [{'lines': {'start': 1, 'count': 10}, 'commit': {
+            'hunks': [{'lines': {'start': 1, 'count': 10}, 'commit_info': {
                 'hash': 'abc1234', 'author': 'A', 'date': '2026-01-01', 'message': 'real work'
             }}],
         }
@@ -2298,7 +2298,7 @@ class TestNamedElementRejection(unittest.TestCase):
     """A proven absent named element rejects instead of returning unfiltered blame."""
 
     def _make_hunks(self):
-        return [{'lines': {'start': 1, 'count': 5}, 'commit': {
+        return [{'lines': {'start': 1, 'count': 5}, 'commit_info': {
             'hash': 'abc1234', 'author': 'A', 'date': '2026-01-01', 'message': 'init'
         }}]
 
@@ -2357,7 +2357,7 @@ class TestDetectNoiseCommits(unittest.TestCase):
     """_detect_noise_commits returns SHAs matching noise pattern and >50% hunk ownership."""
 
     def _make_hunk(self, sha: str, msg: str) -> dict:
-        return {'commit': {'hash': sha, 'message': msg}, 'lines': {'start': 1, 'count': 1}}
+        return {'commit_info': {'hash': sha, 'message': msg}, 'lines': {'start': 1, 'count': 1}}
 
     def test_empty_hunks_returns_empty(self):
         from reveal.adapters.git.files import _detect_noise_commits
@@ -2476,12 +2476,12 @@ class TestFormatBlameHunks:
             assert 'lines' in h
             assert 'start' in h['lines']
             assert 'count' in h['lines']
-            assert 'commit' in h
-            assert 'hash' in h['commit']
-            assert 'author' in h['commit']
-            assert 'date' in h['commit']
-            assert 'message' in h['commit']
-            assert len(h['commit']['hash']) == 7
+            assert 'commit_info' in h
+            assert 'hash' in h['commit_info']
+            assert 'author' in h['commit_info']
+            assert 'date' in h['commit_info']
+            assert 'message' in h['commit_info']
+            assert len(h['commit_info']['hash']) == 7
 
 
 # ─────────────────────────── blame renderer helpers ──────────────────────────
@@ -2489,7 +2489,7 @@ class TestFormatBlameHunks:
 class TestBuildContributors(unittest.TestCase):
 
     def _hunk(self, author, lines, date='2026-01-01', clipped=None):
-        h = {'commit': {'author': author, 'date': date}, 'lines': {'count': lines}}
+        h = {'commit_info': {'author': author, 'date': date}, 'lines': {'count': lines}}
         if clipped is not None:
             h['clipped_lines'] = clipped
         return h
@@ -2601,7 +2601,7 @@ class TestRenderKeyHunks(unittest.TestCase):
     def _hunk(self, start, count, author='alice', message='fix: something'):
         return {
             'lines': {'start': start, 'count': count},
-            'commit': {'hash': 'abc1234', 'date': '2026-01-01', 'author': author, 'message': message},
+            'commit_info': {'hash': 'abc1234', 'date': '2026-01-01', 'author': author, 'message': message},
         }
 
     def test_shows_line_range(self):

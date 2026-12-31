@@ -76,7 +76,7 @@ def _ignored(doc):
 
 
 def _owners(doc):
-    return sorted(hunk['commit']['hash'] for hunk in doc.get('hunks') or [])
+    return sorted(hunk['commit_info']['hash'] for hunk in doc.get('hunks') or [])
 
 
 def _error(run, doc):

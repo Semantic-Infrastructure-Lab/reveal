@@ -173,7 +173,7 @@ class GitRenderer:
 
             for hunk in result['hunks']:
                 lines_info = hunk['lines']
-                commit_info = hunk['commit']
+                commit_info = hunk['commit_info']
                 print(f"Lines {lines_info['start']}-{lines_info['start'] + lines_info['count'] - 1}:")
                 print(f"  {commit_info['hash']} {commit_info['date']} {commit_info['author']}")
                 print(f"  {commit_info['message']}")
@@ -186,14 +186,14 @@ class GitRenderer:
     def _build_contributors(hunks: list) -> dict:
         contributors: dict = {}
         for hunk in hunks:
-            author = hunk['commit']['author']
+            author = hunk['commit_info']['author']
             lines = hunk.get('clipped_lines', hunk['lines']['count'])
             if author not in contributors:
-                contributors[author] = {'lines': 0, 'hunks': 0, 'latest_date': hunk['commit']['date']}
+                contributors[author] = {'lines': 0, 'hunks': 0, 'latest_date': hunk['commit_info']['date']}
             contributors[author]['lines'] += lines
             contributors[author]['hunks'] += 1
-            if hunk['commit']['date'] > contributors[author]['latest_date']:
-                contributors[author]['latest_date'] = hunk['commit']['date']
+            if hunk['commit_info']['date'] > contributors[author]['latest_date']:
+                contributors[author]['latest_date'] = hunk['commit_info']['date']
         return contributors
 
     @staticmethod
@@ -230,7 +230,7 @@ class GitRenderer:
         print("Key hunks (largest continuous blocks):")
         for hunk in key_hunks:
             lines_info = hunk['lines']
-            commit_info = hunk['commit']
+            commit_info = hunk['commit_info']
             start = lines_info['start']
             end = start + lines_info['count'] - 1
             print(f"  Lines {start:3}-{end:3} ({lines_info['count']:3} lines)  {commit_info['hash']} {commit_info['date']} {commit_info['author'][:20]}")

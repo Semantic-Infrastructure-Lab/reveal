@@ -24,8 +24,6 @@ VIEWS = {
     'diff': ([FILE, '--view', 'diff'], 'git_file_diff', ['.commit_info']),
     'blame': ([FILE, '--view', 'blame'], 'git_file_blame', ['.hunks[].commit_info']),
 }
-# The hunks are built in git/files.py, outside this step; the change that clears this mark is with the task (BACK-3390).
-WAITING = {'blame': pytest.mark.xfail(strict=True, reason='a blame hunk still holds its record under commit (BACK-3390, L14)')}
 
 
 @pytest.fixture
@@ -63,7 +61,7 @@ def _values(value, key, path=''):
             yield from _values(item, key, path + '[]')
 
 
-@pytest.mark.parametrize('view', [pytest.param(view, marks=WAITING.get(view, ())) for view in VIEWS])
+@pytest.mark.parametrize('view', list(VIEWS))
 def test_commit_is_an_id_and_commit_info_the_record(proj, view):
     argv, kind, records = VIEWS[view]
     doc = _answer(*argv)

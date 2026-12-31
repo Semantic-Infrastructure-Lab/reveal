@@ -520,13 +520,13 @@ def _filter_ignored_hunks(hunks: List[Dict[str, Any]], ignore_shas: List[str]):
     ignored_by_sha: Dict[str, Dict[str, Any]] = {}
     kept = []
     for h in hunks:
-        h_hash = h['commit']['hash']
+        h_hash = h['commit_info']['hash']
         matched = next((s for s in ignore_shas if h_hash.startswith(s) or s.startswith(h_hash)), None)
         if matched:
             if h_hash not in ignored_by_sha:
                 ignored_by_sha[h_hash] = {
                     'hash': h_hash,
-                    'message': h['commit']['message'],
+                    'message': h['commit_info']['message'],
                     'lines': 0,
                 }
             ignored_by_sha[h_hash]['lines'] += h.get('clipped_lines', h['lines']['count'])
@@ -609,7 +609,7 @@ def _format_blame_hunks(repo: 'pygit2.Repository', blame: Any) -> List[Dict[str,
                 'start': hunk.final_start_line_number,
                 'count': hunk.lines_in_hunk,
             },
-            'commit': {
+            'commit_info': {
                 'hash': str(hunk.final_commit_id)[:7],
                 'author': committer.name,
                 'email': committer.email,
@@ -644,9 +644,9 @@ def _detect_noise_commits(hunks: List[Dict[str, Any]]) -> List[str]:
     hunk_counts: Dict[str, int] = {}
     hunk_msg: Dict[str, str] = {}
     for h in hunks:
-        sha7 = h['commit']['hash']
+        sha7 = h['commit_info']['hash']
         hunk_counts[sha7] = hunk_counts.get(sha7, 0) + 1
-        hunk_msg[sha7] = h['commit']['message']
+        hunk_msg[sha7] = h['commit_info']['message']
     return [
         sha7 for sha7, count in hunk_counts.items()
         if count / total > 0.5 and _BLAME_NOISE_RE.search(hunk_msg[sha7])

@@ -1139,7 +1139,7 @@ gives its parse error as `error`, exit 3.
   "hunks": [
     {
       "lines": {"start": 1, "count": 4},
-      "commit": {"hash": "abc1234", "author": "John Doe", "email": "john@example.com", "date": "2026-10-26 23:55:53 -0700", "message": "feat: Initial implementation"}
+      "commit_info": {"hash": "abc1234", "author": "John Doe", "email": "john@example.com", "date": "2026-10-26 23:55:53 -0700", "message": "feat: Initial implementation"}
     }
   ],
   "file_content": ["\"\"\"Application entry point.\"\"\"", "import os"],
