@@ -489,8 +489,10 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
         'analyzer': analyzer_block(analyzer),
         'structure': _enrich_structure(content, None if at_path else file_path)
     }
+    readable = getattr(type(analyzer), 'READS_BY_NAME', None)  # an office document's other rows have no text to read
+    rows = content if readable is None else {category: content[category] for category in readable if category in content}
     # The cuts are among the analyzer's own warnings (note_truncation writes there).
-    meta = outline_meta(own_meta, _build_extractable_meta(content, file_path), _imports_failed_warnings(structure))
+    meta = outline_meta(own_meta, _build_extractable_meta(rows, file_path), _imports_failed_warnings(structure))
     # BACK-979: an empty structure is ambiguous — a genuinely structure-less
     # file looks identical to one where tree-sitter's grammar fetch failed
     # (offline/air-gapped host). Surface the distinction explicitly so

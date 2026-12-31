@@ -210,7 +210,7 @@ def _extract_listed_item(analyzer, element: str):
         return None
     category, item = matches[0]
     result = _build_element_from_item(analyzer, cast(StructureItem, item), category, 1)
-    if len(matches) > 1:
+    if result is not None and len(matches) > 1:
         result['candidates'] = _listed_candidates(matches, item)
     return result
 
@@ -718,9 +718,12 @@ def _build_element_from_item(analyzer, item: StructureItem, category: str, ordin
         ordinal: Ordinal position
 
     Returns:
-        Element dict with name, line_start, line_end, source
+        Element dict with name, line_start, line_end, source; None when the row has no text to read (BACK-3555)
     """
     from ..treesitter import TreeSitterAnalyzer
+
+    if getattr(type(analyzer), 'READS_BY_NAME', None) is not None:
+        return None  # the row's line is a place in the document, no line of its text
 
     # Extract metadata
     name = item.get('name') or item.get('text') or item.get('title') or f'{category}@{ordinal}'
@@ -734,12 +737,13 @@ def _build_element_from_item(analyzer, item: StructureItem, category: str, ordin
         if span is not None:
             return {'name': name, **span}
     source = _read_lines(analyzer.path, line_start, line_end)
-
+    if source is None:
+        return None
     return {
         'name': name,
         'line_start': line_start,
         'line_end': line_end,
-        'source': source or '',
+        'source': source,
     }
 
 

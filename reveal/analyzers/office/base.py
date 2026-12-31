@@ -15,7 +15,7 @@ import zlib
 import xml.etree.ElementTree as ET
 import logging
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from ...base import FileAnalyzer
 from ...utils import format_size
 from ...utils.results import FailureCause, ResultBuilder
@@ -81,6 +81,9 @@ class ZipXMLAnalyzer(FileAnalyzer):
 
     CONTENT_PATH: str = ''  # Override in subclass
     NAMESPACES: Dict[str, str] = {}  # Override in subclass
+    # The outline categories whose rows ``extract_element`` reads. A row's ``line`` here is its place in the document, not a
+    # line of text, so a row of any other category has no text to read: naming one is a miss (BACK-3555).
+    READS_BY_NAME: Tuple[str, ...] = ()
 
     def _error_result(self, result_type: str, message: str) -> Dict[str, Any]:
         """Build a get_structure() failed result: ``error`` is the message string the

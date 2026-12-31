@@ -82,6 +82,7 @@ class OdfAnalyzer(ZipXMLAnalyzer):
 class OdtAnalyzer(OdfAnalyzer):
     """Analyzer for LibreOffice/OpenOffice Writer documents (.odt)."""
 
+    READS_BY_NAME = ('sections',)
     SLICE_FIELDS = ('sections', 'tables')  # not the one-row overview
 
     # ODF heading outline levels
@@ -283,6 +284,8 @@ class OdtAnalyzer(OdfAnalyzer):
 class OdsAnalyzer(OdfAnalyzer):
     """Analyzer for LibreOffice/OpenOffice Calc spreadsheets (.ods)."""
 
+    READS_BY_NAME = ('sheets',)
+
     def get_structure(self, **kwargs) -> Dict[str, Any]:
         """Extract spreadsheet structure: sheets, dimensions."""
         if self.parse_error:
@@ -424,6 +427,7 @@ class OdsAnalyzer(OdfAnalyzer):
 class OdpAnalyzer(OdfAnalyzer):
     """Analyzer for LibreOffice/OpenOffice Impress presentations (.odp)."""
 
+    READS_BY_NAME = ('slides',)
     SHAPE_WORD = 'frames'  # what the text views call a slide's shapes
 
     def get_structure(self, **kwargs) -> Dict[str, Any]:

@@ -36,6 +36,7 @@ OPENXML_NS = {
 class DocxAnalyzer(ZipXMLAnalyzer):
     """Analyzer for Microsoft Word documents (.docx)."""
 
+    READS_BY_NAME = ('sections',)
     CONTENT_PATH = 'word/document.xml'
     NAMESPACES = OPENXML_NS
     SLICE_FIELDS = ('sections', 'tables')  # not the one-row overview
@@ -235,6 +236,7 @@ def sheet_size(sheet: Dict[str, Any]) -> Dict[str, Any]:
 class XlsxAnalyzer(ZipXMLAnalyzer):
     """Analyzer for Microsoft Excel spreadsheets (.xlsx)."""
 
+    READS_BY_NAME = ('sheets',)
     CONTENT_PATH = 'xl/workbook.xml'
     REQUIRED_STRUCTURE_WARNINGS = frozenset({'sheet_parse_failed', 'sheet_too_large'})
     NAMESPACES = OPENXML_NS
@@ -634,6 +636,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
 class PptxAnalyzer(ZipXMLAnalyzer):
     """Analyzer for Microsoft PowerPoint presentations (.pptx)."""
 
+    READS_BY_NAME = ('slides',)
     CONTENT_PATH = 'ppt/presentation.xml'
     NAMESPACES = OPENXML_NS
 
