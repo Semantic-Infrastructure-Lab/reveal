@@ -224,8 +224,26 @@ class XmlAnalyzer(FileAnalyzer):
                 message='Failed to analyze XML file',
             )
 
-    def _element_spans(self) -> List[Tuple[str, int, int]]:
-        """(tag, first line, last line) of every element, in document order.
+    def typed_structure(self, *, locate: bool = False, **kwargs) -> Dict[str, Any]:
+        """The outline with its elements as typed rows: the tag is the name, the lines are its own, and every element
+        inside it is a row of its ``children``. The outline's own rows show two levels and no line (BACK-3539)."""
+        structure = self.get_structure(**kwargs)
+        if 'children' in structure:  # a document that does not parse has only its error
+            structure['children'] = self._typed_rows()
+        return structure
+
+    def _typed_rows(self) -> List[Dict[str, Any]]:
+        """The root's children as ``{name, line, line_end}`` rows, each with its own as ``children``."""
+        inside: List[List[Dict[str, Any]]] = [[]]  # the rows held by each element still open, by depth
+        for tag, first, last, depth in self._element_spans():
+            held: List[Dict[str, Any]] = []
+            del inside[depth + 1:]
+            inside[depth].append({'name': tag.rsplit(':', 1)[-1], 'line': first, 'line_end': last, 'children': held})
+            inside.append(held)
+        return inside[1]  # the root's: get_structure() parsed the document, so there is one
+
+    def _element_spans(self) -> List[Tuple[str, int, int, int]]:
+        """(tag, first line, last line, depth) of every element, in document order; the root's depth is 0.
 
         ElementTree keeps no positions; expat reports the current line in
         both the start and the end handler, which is exactly the span.
@@ -235,8 +253,8 @@ class XmlAnalyzer(FileAnalyzer):
         parser = xml.parsers.expat.ParserCreate()
 
         def start(tag, _attrs):
-            open_elements.append(len(spans))
-            spans.append([tag, parser.CurrentLineNumber, parser.CurrentLineNumber])
+            spans.append([tag, parser.CurrentLineNumber, parser.CurrentLineNumber, len(open_elements)])
+            open_elements.append(len(spans) - 1)
 
         def end(_tag):
             spans[open_elements.pop()][2] = parser.CurrentLineNumber
@@ -247,7 +265,7 @@ class XmlAnalyzer(FileAnalyzer):
             parser.Parse(self.content, True)
         except xml.parsers.expat.ExpatError:
             return []
-        return [(tag, first, last) for tag, first, last in spans]
+        return [(tag, first, last, depth) for tag, first, last, depth in spans]
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Every element with this tag, as its source (BACK-1411).
@@ -257,7 +275,7 @@ class XmlAnalyzer(FileAnalyzer):
         a bare integer. A prefixed tag answers to its local name too
         (`element` finds `xs:element`), as the outline shows it.
         """
-        matches = [(first, last) for tag, first, last in self._element_spans()
+        matches = [(first, last) for tag, first, last, _ in self._element_spans()
                    if name in (tag, tag.rsplit(':', 1)[-1])]
         if not matches:
             return None

@@ -927,7 +927,8 @@ def show_structure(analyzer: FileAnalyzer, output_format: str, args=None, config
     if args and hasattr(args, 'outline'):
         kwargs['outline'] = args.outline
 
-    structure = analyzer.get_structure(**kwargs)
+    typed = args and getattr(args, 'typed', False)
+    structure = analyzer.typed_structure(**kwargs) if typed else analyzer.get_structure(**kwargs)
     facts = analyzer.structure_execution_facts(structure) if emit is not None else None
     _apply_head_tail_range(analyzer, structure, args)
     default_cap = _default_file_item_cap(analyzer, args, output_format)

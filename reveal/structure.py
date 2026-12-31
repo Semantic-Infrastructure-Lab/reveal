@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
 from functools import cached_property
-from typing import Callable, Dict, Iterator, List, Optional, TYPE_CHECKING, cast
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from .type_system import RevealType
@@ -64,6 +64,18 @@ _CATEGORY_MAP = {
 def category_kind(category: str) -> str:
     """What one element of an outline's *category* is called: ``functions`` lists a ``function``, ``headings`` a ``section``."""
     return _CATEGORY_MAP.get(category, singularize(category))
+
+
+def nested_rows(rows: List[Any]) -> Iterator[Tuple[Any, int]]:
+    """Each row of an outline's category and every row inside it (its ``children``), in document order, with its depth. No
+    recursion: a document may nest deeper than Python's stack."""
+    pending = [(row, 0) for row in reversed(rows)]
+    while pending:
+        row, depth = pending.pop()
+        yield row, depth
+        inside = row.get('children') if isinstance(row, dict) else None
+        if isinstance(inside, list):
+            pending.extend((child, depth + 1) for child in reversed(inside))
 
 
 def _parse_import_name(content: str) -> str:
@@ -239,11 +251,18 @@ class TypedStructure:
             if not isinstance(items, list):
                 continue
 
-            # Create elements from items
-            for item in items:
+            # Create elements from items. A row inside another says what holds it, which lines cannot where both
+            # are on one line, so its element is given its parent instead of computing one (BACK-3539).
+            holders: List[TypedElement] = []
+            for item, depth in nested_rows(items):
                 el = _create_element_from_item(item, category, element_class)
-                if el is not None:
-                    elements.append(el)
+                if el is None:
+                    continue
+                del holders[depth:]
+                if holders:
+                    holders[-1].hold(el)
+                holders.append(el)
+                elements.append(el)
 
         return cls(path=path, reveal_type=reveal_type, elements=elements)
 

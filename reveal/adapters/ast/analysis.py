@@ -11,6 +11,7 @@ from typing import Callable, Dict, Iterator, List, Any, NamedTuple, Optional, Se
 from ...complexity import fallback_complexity
 from ...core.definition_names import element_label
 from ...reveal_types import StructureItem, WarningEntry, PathFailure
+from ...structure import nested_rows
 from ...utils.path_utils import (
     HiddenTally,
     _walk_code_files,
@@ -669,7 +670,7 @@ def _flatten_structure(file_path: str, structure: Dict[str, Any], analyzer, outl
     for category, items in structure.items():
         if not isinstance(items, list):
             continue
-        for item in items:
+        for item, _ in nested_rows(items):
             if not isinstance(item, dict):
                 continue
             result['elements'].append(create_element_dict(
@@ -818,7 +819,7 @@ def _script_only_structure(file_path: str, analyzer) -> Tuple[Optional[Dict[str,
 
 def _analyzer_outcome(file_path: str, analyzer, outline: bool,
                       needle: Optional[str]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    structure = analyzer.get_outline() if outline else analyzer.get_structure()
+    structure = analyzer.typed_structure(locate=outline)
     if outcome_of(structure) == 'failed':
         return None, str(structure['error'])
     structure, failures = _prepare_required_structure(structure, analyzer)

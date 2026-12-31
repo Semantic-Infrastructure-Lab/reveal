@@ -154,6 +154,13 @@ class FileAnalyzer(ABC):
         """
         return self.get_structure()
 
+    def typed_structure(self, *, locate: bool = False, **kwargs) -> Dict[str, Any]:
+        """The structure whose rows ``--typed`` and ``ast`` list as elements: get_structure()'s, or get_outline()'s to
+        *locate* code. An analyzer whose outline rows are no elements by themselves (no name, no line) answers here with
+        rows that are; a row holds the rows inside it as ``children`` (BACK-3539).
+        """
+        return self.get_outline() if locate else self.get_structure(**kwargs)
+
     def cut_structure(self, structure: Any, head: Optional[int] = None, tail: Optional[int] = None,
                       range_: Optional[tuple] = None) -> List[str]:
         """Cut this analyzer's ``get_structure()`` result for --head/--tail/--range, in place.

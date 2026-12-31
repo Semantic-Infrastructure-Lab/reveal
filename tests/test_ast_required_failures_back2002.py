@@ -9,6 +9,7 @@ from reveal.adapters.ast import analysis
 from reveal.adapters.ast.adapter import AstAdapter
 from reveal.analyzers.go import GoAnalyzer
 from reveal.analyzers.python import PythonAnalyzer
+from reveal.base import FileAnalyzer
 from reveal.core.treesitter_parse import GrammarUnavailable
 
 pytestmark = pytest.mark.component
@@ -39,6 +40,8 @@ def _provide(monkeypatch, raw, *, parse_error=None):
 
         def get_outline(self):
             return self.get_structure()
+
+        typed_structure = FileAnalyzer.typed_structure
 
     monkeypatch.setattr('reveal.registry.get_analyzer', lambda *args, **kwargs: Analyzer)
 

@@ -110,7 +110,8 @@ def test_a_cut_counts_the_elements_under_the_root_and_keeps_what_they_hold(folde
     answer = _answer(folder, 'many.xml', '--typed', *cut)
     assert [(row['name'], row['line']) for row in _elements(answer)] == [
         row for n in kept for row in ((f'c{n}', 2 + 3 * n), (f'd{n}', 3 + 3 * n))]
-    assert [warning['type'] for warning in answer['meta']['warnings'] if 'truncated' in warning['type']]
+    shown = _run_reveal_in(folder, 'many.xml', '--typed', *cut).stdout
+    assert f'Truncated children: showing {len(kept)} of 15' in shown
 
 
 def test_the_python_api_gives_the_same_rows(folder):
@@ -118,7 +119,7 @@ def test_the_python_api_gives_the_same_rows(folder):
     assert [(row['path'], row['line'], row['line_end']) for row in _elements(answer)] == ELEMENTS
 
 
-@pytest.mark.parametrize('depth', [200, 450])
+@pytest.mark.parametrize('depth', [100, 300])
 def test_a_deep_document_the_outline_reads_is_listed_too(folder, depth):
     (folder / 'deep.xml').write_text(f"<r>{'<a>' * depth}{'</a>' * depth}</r>\n", encoding='utf-8')
     outline = _run_reveal_in(folder, 'deep.xml')

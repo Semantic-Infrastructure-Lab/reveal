@@ -218,12 +218,16 @@ class TypedElement:
             return min(candidates, key=lambda e: e.line_end - e.line)
         return None
 
+    def hold(self, element: TypedElement) -> None:
+        """Put *element* inside this one: containment the outline states, in place of what ``children`` and ``parent``
+        compute from lines (each is cached in the instance)."""
+        self.__dict__.setdefault("children", []).append(element)
+        element.__dict__["parent"] = self
+
     @property
     def depth(self) -> int:
         """Nesting depth (0 = top-level)."""
-        if self.parent is None:
-            return 0
-        return self.parent.depth + 1
+        return sum(1 for _ in self.ancestors())
 
     @property
     def line_count(self) -> int:
@@ -268,7 +272,7 @@ class TypedElement:
     def ancestors(self) -> Iterator[TypedElement]:
         """Walk up the containment chain."""
         current = self.parent
-        while current:
+        while current is not None:  # an element is falsy when it lists no children
             yield current
             current = current.parent
 
