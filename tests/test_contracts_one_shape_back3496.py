@@ -118,3 +118,13 @@ def test_a_cut_in_the_text_view_names_no_key_the_json_lacks(tmp_path, monkeypatc
     monkeypatch.chdir(tmp_path)
     many(tmp_path)
     assert 'by_language' not in run('contracts', 'big').stdout
+
+
+def test_a_heading_says_its_count_is_at_least_when_limit_cut_the_kind_over_all_languages(tmp_path, monkeypatch):
+    """``--limit 40`` keeps 40 of the 58 interfaces of both languages: all 28 of one and 12 of the other's 30, whose own number is not known."""
+    monkeypatch.chdir(tmp_path)
+    many(tmp_path)
+    headings = [line.strip() for line in run('contracts', 'big', '--limit', '40').stdout.splitlines() if line.strip().startswith(('Protocols', 'Interfaces'))]
+    assert headings == ['Protocols (28+):', 'Interfaces (12+):']
+    whole = [line.strip() for line in run('contracts', 'big', '--limit', '58').stdout.splitlines() if line.strip().startswith(('Protocols', 'Interfaces'))]
+    assert whole == ['Protocols (28):', 'Interfaces (30):']

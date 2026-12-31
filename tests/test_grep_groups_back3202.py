@@ -76,6 +76,12 @@ def groups(document):
     return [(group['name'], group['kind'], group['lines']) for group in document['groups']]
 
 
+def test_a_hit_is_under_the_inner_of_two_definitions_of_one_kind(tmp_path):
+    """An outline lists the outer first, and functions before classes: no sample below has one kind inside itself."""
+    text = 'def outer():\n    def inner():\n        return needle\n    return inner\n\n\nclass A:\n    class B:\n        x = needle\n'
+    assert groups(grep(write(tmp_path, 'a.py', text))) == [('inner', 'function', [3]), ('B', 'class', [9])]
+
+
 @pytest.mark.parametrize('name, text, expected', [
     ('a.py', TWO_RUNS, [('run', 'function', [5]), ('run', 'function', [10]), (None, None, [13, 16])]),
     ('a.md', SECTIONS, [('Fixed', 'section', [7]), ('Fixed', 'section', [13])]),
