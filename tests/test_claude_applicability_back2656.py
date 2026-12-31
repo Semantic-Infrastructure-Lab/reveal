@@ -61,15 +61,13 @@ def _uri(path):
     ((_uri(f'{S}/chain'), '--errors'), 'errors', 'claude_chain, default'),
     ((_uri(f'{S}/chain'), '--detail', 'summary'), 'detail', 'claude_chain, default'),
     ((_uri('sessions'), '--detail', 'normal'), 'detail', 'claude_session_list, default'),
-    ((_uri(S), '--digest', '--detail', 'normal'), 'detail', 'claude_digest, default'),
+    ((_uri(S), '--view', 'digest', '--detail', 'normal'), 'detail', 'claude_digest, view, view=digest'),
     ((_uri('sessions'), '--key', 'model'), 'key', 'claude_session_list, default'),
     ((_uri('history'), '--word'), 'word', 'claude_history, default'),
     ((_uri('sessions'), '--errors'), 'errors', 'claude_session_list, default'),
-    ((_uri(S), '--tokens', '--digest'), 'tokens', 'claude_digest, default'),
-    ((_uri(S), '--tokens', '--errors'), 'tokens', 'claude_errors, default'),
-    ((_uri(S), '--timeline', '--tokens'), 'tokens', 'claude_timeline, default'),
-    ((_uri(S), '--detail', 'summary', '--tokens'), 'detail', 'claude_token_breakdown, default'),
-    ((_uri(S), '--match', 'x', '--tokens'), 'match', 'claude_token_breakdown, default'),
+    ((_uri(f'{S}/tokens'), '--match', 'x'), 'match', 'claude_token_breakdown, default'),
+    ((_uri(S), '--detail', 'summary', '--view', 'tokens'), 'detail', 'claude_token_breakdown, view, view=tokens'),
+    ((_uri(S), '--match', 'x', '--view', 'tokens'), 'match', 'claude_token_breakdown, view, view=tokens'),
     ((_uri(f'{S}/tools'), '--patches', 'true'), 'patches', 'claude_tool_summary, default'),
     ((_uri('info'), '--limit', '1'), 'limit', 'claude_info, default'),
     ((_uri(f'{S}/thinking'), '--where', 'tool==Bash'), 'where', 'claude_thinking, default'),
@@ -81,7 +79,7 @@ def _uri(path):
     ((_uri('settings'), '--detail', 'full'), 'detail', 'claude_settings, default'),
     # the subcommand
     (('claude', 'sessions', '--key', 'model'), 'key', 'claude_session_list, default'),
-    (('claude', S, '--tokens', '--digest'), 'tokens', 'claude_digest, default'),
+    (('claude', S, '--view', 'timeline', '--match', 'x'), 'match', 'claude_timeline, view, view=timeline'),
     (('claude', f'{S}/thinking', '--detail', 'full'), 'detail', 'claude_thinking, default'),
     ((_uri(f'{S}/thinking'), '--since', '2020-01-01'), 'since', 'claude_thinking, default'),
     ((_uri(f'{S}/tools'), '--until', '2030-01-01'), 'until', 'claude_tool_summary, default'),
@@ -99,7 +97,7 @@ def _assert_refused(argv, control, answer):
 
 @pytest.mark.parametrize('uri,keywords,control', [
     ('claude://sessions', {'key': 'model'}, 'key'),
-    (f'claude://{S}', {'tokens': True, 'digest': True}, 'tokens'),
+    (f'claude://{S}', {'view': 'tokens', 'match': 'x'}, 'match'),
     (f'claude://{S}/thinking', {'detail': 'full'}, 'detail'),
 ])
 def test_claude_api_refuses_a_keyword_its_answer_does_not_read(claude, uri, keywords, control):
@@ -148,7 +146,9 @@ _WHERE_TEXT = 'where supports session~=TEXT on catalog listings or tool==NAME'
     ((_uri(f'{S}/workflow'), '--detail', 'raw'), 'detail=raw is not supported by this session view'),
     ((_uri(f'{S}/workflow'), '--where', 'session~=x'), _WHERE_TEXT),
     ((_uri(f'{S}/messages'), '--limit', '1', '--sort', 'bogus'), 'Unsupported sort field for claude_messages: bogus'),
-    ((_uri(S), '--digest', '--view', 'messages'), 'view=messages conflicts with digest'),
+    ((_uri(S), '--errors', '--view', 'messages'), 'view=messages conflicts with errors'),
+    ((_uri(S), '--errors', '--view', 'tokens'), 'view=tokens conflicts with errors'),
+    ((_uri(S), '--tools', 'Bash', '--view', 'digest'), 'view=digest conflicts with tools'),
 ])
 def test_claude_flag_checks_that_are_not_applicability_keep_their_own_text(claude, argv, text):
     _assert_own_text(argv, text)

@@ -52,6 +52,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
     BACK-1055 adds the discovery flags folded into help://, their --all forms (discovery_retirement_keys) and the
     --format typed value. BACK-2871 adds Pack's since (--against). BACK-2872 adds the MCP tools reveal_run replaces.
     BACK-2874 adds check's --rules and --explain. BACK-2963 adds reveal://'s --head, --tail and --range (--max-items N).
+    BACK-3502 adds Claude's tokens, timeline and digest (--view NAME).
     """
     generated = [f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags]  # BACK-2673
     assert sorted(RETIREMENTS) == sorted(generated + discovery_retirement_keys() + ['flag:--format=typed', 'flag:--output=typed',
@@ -62,7 +63,8 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'flag:--returns', 'flag:--search', 'flag:--sideeffects', 'flag:--statewrites',
                                    'flag:--verbose', 'flag:--writes', 'param:ast.callee_of', 'param:ast.calls', 'param:ast.depth', 'param:ast.show', 'param:ast.type',
                                    'param:calls.external', 'param:calls.modules', 'param:calls.rank', 'param:calls.root', 'param:calls.target', 'param:calls.top', 'param:calls.type', 'param:calls.uncalled',
-                                   'param:contracts.impls', 'param:patches.group', 'param:patches.min_categories', 'param:patches.min_patches', 'param:patches.no_suppress', 'param:patches.tests', 'param:patches.top', 'param:contracts.no_implementations', 'param:sqlite.check', 'param:xlsx.range', 'param:xlsx.search', 'param:env.show_secrets', 'param:help.search', 'param:help.top', 'param:surface.by', 'param:surface.depth', 'param:surface.source_only', 'param:surface.top', 'param:surface.type', 'python:element.element_type', 'param:claude.contains', 'param:claude.filter', 'param:claude.full', 'param:claude.last', 'param:claude.raw', 'param:claude.search', 'param:claude.summary', 'param:claude.tail',
+                                   'param:contracts.impls', 'param:patches.group', 'param:patches.min_categories', 'param:patches.min_patches', 'param:patches.no_suppress', 'param:patches.tests', 'param:patches.top', 'param:contracts.no_implementations', 'param:sqlite.check', 'param:xlsx.range', 'param:xlsx.search', 'param:env.show_secrets', 'param:help.search', 'param:help.top', 'param:surface.by', 'param:surface.depth', 'param:surface.source_only', 'param:surface.top', 'param:surface.type', 'python:element.element_type', 'param:claude.tokens', 'param:claude.timeline', 'param:claude.digest',
+                                   'param:claude.contains', 'param:claude.filter', 'param:claude.full', 'param:claude.last', 'param:claude.raw', 'param:claude.search', 'param:claude.summary', 'param:claude.tail',
                                    'param:codex.filter', 'param:codex.full', 'param:codex.goal', 'param:codex.last', 'param:codex.search', 'param:codex.tokens',
                                    'param:git.ignore', 'param:git.no_merges', 'param:git.raw', 'param:git.type', 'param:git.verbose',
                                    'param:json.data-only', 'param:json.flatten', 'param:json.gron', 'param:json.keys', 'param:json.length', 'param:json.schema', 'param:json.type',

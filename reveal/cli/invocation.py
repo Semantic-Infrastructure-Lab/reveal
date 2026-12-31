@@ -684,6 +684,7 @@ RETIREMENTS: Dict[str, Retirement] = {
         '--detail full on a supported expanding view; unsupported views reject', standalone=True),
     'param:claude.raw': Retirement('claude ?raw',
         '--view messages or --view prompts with --detail raw; canonical raw also expands the text display', standalone=True),
+    **{f'param:claude.{word}': Retirement(f'claude ?{word} (--{word})', f'--view {word}, the same answer') for word in ('tokens', 'timeline', 'digest')},
     # Codex vocabulary (BACK-2618, rulings Q1-Q4): filter, full and last/tokens/goal answer exactly as their
     # replacements; search answers as --match except that its JSON query stays a string (match echoes a list of terms),
     # so it is a standalone legacy operation. They are URI words only: the codex subcommand has no flag for

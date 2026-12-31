@@ -459,7 +459,7 @@ def get_token_breakdown(messages: List[Dict], session_name: str,
                         contract_base: Dict[str, Any]) -> Dict[str, Any]:
     """Per-message token breakdown showing context growth over the session.
 
-    Route: claude://session/NAME?tokens
+    Route: claude://session/NAME --view tokens
 
     Each entry covers one API message (records grouped by message.id; see
     _iter_message_usage). cumulative_input tracks input context growth across them.

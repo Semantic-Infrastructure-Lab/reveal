@@ -659,14 +659,8 @@ class ClaudeAdapter(ResourceAdapter):
         """Route to handler by query parameter. Returns None if no query matches."""
         if self._has_query_flag('summary'):
             return get_summary(messages, self.session_name, conversation_path_str, contract_base)
-        if self._has_query_flag('digest'):
-            return get_digest(messages, self.session_name, conversation_path_str, contract_base)
-        if self._has_query_flag('timeline'):
-            return get_timeline(messages, self.session_name, contract_base)
         if self._has_query_flag('errors'):
             return get_errors(messages, self.session_name, contract_base)
-        if self._has_query_flag('tokens'):
-            return get_token_breakdown(messages, self.session_name, contract_base)
         if 'tools' in self.query_params:
             return get_tool_calls(messages, self.query_params['tools'], self.session_name, contract_base)
         if 'search' in self.query_params:
@@ -689,8 +683,8 @@ class ClaudeAdapter(ResourceAdapter):
         """Route to handler by resource path segment."""
         # Structural sub-resources: distinct data shapes, not overview filters.
         # No query-param alias (?thinking, ?workflow, …) — by design (BACK-352).
-        # Contrast with /errors, /summary, /timeline, /tokens below, which ARE
-        # aliases for query-param views added in BACK-270.
+        # Contrast with /errors and /summary below, which ARE aliases for
+        # query-param views added in BACK-270.
         if '/thinking' in self.resource:
             return get_thinking_blocks(messages, self.session_name, contract_base)
         if '/tools' in self.resource:
@@ -717,7 +711,7 @@ class ClaudeAdapter(ResourceAdapter):
             result = get_exchanges(messages, self.session_name, contract_base)
             result['full'] = 'full' in self.query_params
             return result
-        # Path aliases for query-routed views (BACK-270): /errors, /summary, /timeline, /tokens, /digest
+        # --view NAME is the path /NAME (controls.apply_view); /errors and /summary are also query-routed (BACK-270)
         if '/errors' in self.resource:
             return get_errors(messages, self.session_name, contract_base)
         if '/summary' in self.resource:

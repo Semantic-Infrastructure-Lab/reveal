@@ -189,6 +189,9 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `claude ?last` | `--view messages --sort=-message_index --limit N selects latest-first; the legacy slice stays chronological, bare last or zero selects one; canonical limit=0 is uncapped` | error |
 | `claude ?full` | `--detail full on a supported expanding view; unsupported views reject` | error |
 | `claude ?raw` | `--view messages or --view prompts with --detail raw; canonical raw also expands the text display` | error |
+| `claude ?tokens (--tokens)` | `--view tokens, the same answer` | error |
+| `claude ?timeline (--timeline)` | `--view timeline, the same answer` | error |
+| `claude ?digest (--digest)` | `--view digest, the same answer` | error |
 | `codex ?filter=TEXT` | `--where 'session~=TEXT', the same title or first-message substring` | error |
 | `codex ?search=TEXT` | `--match TEXT, the same content search, whose JSON query is a list of terms; repeated terms AND per session` | error |
 | `codex ?full` | `--detail full` | error |
@@ -277,16 +280,13 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `claude://RESOURCE?project=V` | `reveal claude://RESOURCE --project V` | error |
 | `claude://RESOURCE?key=V` | `reveal claude://RESOURCE --key V` | error |
 | `claude://RESOURCE?tail=V` | `--view messages --sort=-message_index --limit N selects latest-first; the legacy slice stays chronological, zero is empty and negative counts retain all turns; canonical limit=0 is uncapped` | error |
-| `claude://RESOURCE?tokens=true` | `reveal claude://RESOURCE --tokens` | error |
 | `claude://RESOURCE?patches=V` | `reveal claude://RESOURCE --patches V` | error |
-| `claude://RESOURCE?digest=true` | `reveal claude://RESOURCE --digest` | error |
 | `claude://RESOURCE?full=V` | `--detail full on a supported expanding view; unsupported views reject` | error |
 | `claude://RESOURCE?raw=V` | `--view messages or --view prompts with --detail raw; canonical raw also expands the text display` | error |
 | `claude://RESOURCE?limit=V` | `reveal claude://RESOURCE --limit V` | error |
 | `claude://RESOURCE?offset=V` | `reveal claude://RESOURCE --offset V` | error |
 | `claude://RESOURCE?sort=V` | `reveal claude://RESOURCE --sort V` | error |
 | `claude://RESOURCE?where=V` | `reveal claude://RESOURCE --where V` | error |
-| `claude://RESOURCE?timeline=true` | `reveal claude://RESOURCE --timeline` | error |
 | `claude://RESOURCE?detail=V` | `reveal claude://RESOURCE --detail V` | error |
 | `claude://RESOURCE?view=V` | `reveal claude://RESOURCE --view V` | error |
 | `claude://RESOURCE?match=V` | `reveal claude://RESOURCE --match V` | error |

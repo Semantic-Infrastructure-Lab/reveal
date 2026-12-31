@@ -102,7 +102,7 @@ and `--view exchanges`.
 - Chronological workflow visualization
 - Error detection with full context
 - Thinking block extraction and token estimates
-- Token breakdown by turn (`--tokens`)
+- Token breakdown by turn (`--view tokens`)
 - Agent tool call tracking (`/agents` sub-route)
 - Context change tracking (directory, branch changes)
 - Composite query support (filter by tool, errors, and tool-result text)
@@ -923,42 +923,42 @@ reveal claude://session/infernal-earth-0118 --detail summary
 
 ---
 
-### `--timeline`
+### `--view timeline`
 
-Returns the chronological message timeline, like `/timeline`: `reveal claude://session/my-session --timeline`.
+Returns the chronological message timeline, like `/timeline`: `reveal claude://session/my-session --view timeline`. The `--timeline` flag was removed.
 
-### `--digest`
+### `--view digest`
 
-**Description**: Flag form of [`/digest`](#14-digest) — composed overview + prompts + assistant narrative in one call
+**Description**: The same answer as [`/digest`](#14-digest) — composed overview + prompts + assistant narrative in one call. The `--digest` flag was removed
 
 **Syntax**:
 ```bash
-reveal 'claude://session/<session-name>' --digest
+reveal 'claude://session/<session-name>' --view digest
 ```
 
 **Example**:
 ```bash
-reveal claude://session/infernal-earth-0118 --digest
+reveal claude://session/infernal-earth-0118 --view digest
 ```
 
 **Output**: Same as `/digest` — see that section for full output shape.
 
-**Use when**: Same as `/digest`; use whichever form (path or flag) reads more naturally.
+**Use when**: Same as `/digest`; use whichever form (path or view) reads more naturally.
 
 ---
 
-### `--tokens`
+### `--view tokens`
 
-**Description**: Token usage breakdown by turn — input, output, cache read/write tokens per assistant message
+**Description**: Token usage breakdown by turn — input, output, cache read/write tokens per assistant message, like `/tokens`. The `--tokens` flag was removed
 
 **Syntax**:
 ```bash
-reveal 'claude://session/<session-name>' --tokens
+reveal 'claude://session/<session-name>' --view tokens
 ```
 
 **Example**:
 ```bash
-reveal claude://session/infernal-earth-0118 --tokens
+reveal claude://session/infernal-earth-0118 --view tokens
 ```
 
 **Output**: One row per API message: `message_index`, `timestamp`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_created_tokens`, `cumulative_input`; `totals` adds `cache_hit_rate`
@@ -1491,7 +1491,7 @@ Each error includes:
 
 ### API Token Usage
 
-The overview's `token_summary` and the `?tokens` view report the API's own usage figures, not estimates. Claude Code writes one JSONL record per content block of a reply and every record repeats that reply's usage (input and cache figures stay the same, output grows while it streams), so records are grouped by `message.id` and counted once, at their largest value. `?tokens` has one entry per API message.
+The overview's `token_summary` and `--view tokens` report the API's own usage figures, not estimates. Claude Code writes one JSONL record per content block of a reply and every record repeats that reply's usage (input and cache figures stay the same, output grows while it streams), so records are grouped by `message.id` and counted once, at their largest value. `--view tokens` has one entry per API message.
 
 ### Token Estimation
 

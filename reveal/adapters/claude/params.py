@@ -13,7 +13,7 @@ from .pagination import PAGE_SPECS
 from .controls import LEVELLED_TYPES
 
 
-PRESENCE_FLAGS = frozenset(('summary', 'errors', 'word', 'tokens', 'digest', 'full', 'raw', 'timeline'))
+PRESENCE_FLAGS = frozenset(('summary', 'errors', 'word', 'full', 'raw'))
 
 
 def patches(value):
@@ -58,6 +58,15 @@ def _session_substring(value):
     return f'session~={text(value)}'
 
 
+# The session views that had a word of their own (?tokens, --tokens), each the same answer as --view NAME (BACK-3502).
+VIEW_WORDS = ('tokens', 'timeline', 'digest')
+
+
+def _view_word(name):
+    """A legacy view word as the view it stands for: present is that view, a typed False is not given."""
+    return lambda value: name if presence(value) else None
+
+
 def _terms(value):
     """Match terms: one string, or every repeat of a repeated match (rule 19), each a string."""
     return [text(item) for item in value] if isinstance(value, (list, tuple)) else [text(value)]
@@ -72,7 +81,6 @@ _CATALOGS = ('claude_session_list', 'claude_cross_session_search')
 ANSWERS = {
     'errors': ('claude_errors', 'claude_filtered_results'),
     'tools': ('claude_tool_calls', 'claude_filtered_results'),
-    'tokens': ('claude_token_breakdown',), 'digest': ('claude_digest',), 'timeline': ('claude_timeline',),
     'contains': (*_MESSAGES, 'claude_filtered_results'),
     'since': (*_CATALOGS, 'claude_file_sessions', 'claude_history'), 'until': _CATALOGS,
     'word': ('claude_cross_session_search',), 'snippet': ('claude_cross_session_search',),
@@ -134,12 +142,11 @@ PARAM_SPECS = tuple(_spec(name, schema) for name, schema in _SCHEMA_QUERY_PARAMS
                         'filter', ("--where 'session~=demo'",),
                         legacy=(LegacySpelling('filter', codec=_session_substring),), convert=name_predicates,
                         default=None, fields=('session', 'tool')), answers=ANSWERS['where']),
-    ParamSpec('timeline', 'flag', 'Chronological message timeline (legacy query selector)', None, presence,
-              ('--timeline',), cli=CliBinding(('--timeline',), action='store_true'), answers=ANSWERS['timeline']),
     ParamSpec('detail', 'string', 'summary, normal, full or raw; levels are qualified by the existing reader', None,
               text, ('/exchanges --detail full',), choices=('summary', 'normal', 'full', 'raw'), cli=CliBinding(('--detail',)),
               answers=ANSWERS['detail']),
-    ParamSpec('view', 'string', 'Existing session answer: ' + ', '.join(SESSION_VIEW_NAMES), None, text, choices=SESSION_VIEW_NAMES, role='operation', cli=CliBinding(('--view',))),
+    ParamSpec('view', 'string', 'Existing session answer: ' + ', '.join(SESSION_VIEW_NAMES), None, text, choices=SESSION_VIEW_NAMES, role='operation', cli=CliBinding(('--view',)),
+              legacy=tuple(LegacySpelling(name, codec=_view_word(name), flag='--' + name, flag_value=True) for name in VIEW_WORDS)),
     ParamSpec('match', 'array', 'Match text in this resource: session content, narrative messages, tool results, workflow tool/detail text, cross-session content, workspace lists or history; repeat to require every term in each row (a message, turn, tool result, entry, session, file or workflow row); unsupported views reject',
               None, _terms, ('--match auth',), uri_codec='percent', repeatable=True, cli=CliBinding(('--match',)),
               answers=ANSWERS['match']),

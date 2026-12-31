@@ -24,14 +24,14 @@ def test_the_presence_flags_derive_from_the_declarations():
 
 
 def test_none_and_a_presence_flag_given_off_are_absent():
-    bound = QueryParams({'tokens': False, 'summary': True, 'search': None, 'project': '', 'patches': False,
+    bound = QueryParams({'errors': False, 'summary': True, 'search': None, 'project': '', 'patches': False,
                          'limit': 0})
     assert dict(runtime_controls(CLAUDE_SPECS, bound).peek_items()) == {
         'summary': True, 'project': '', 'patches': False, 'limit': 0}  # another codec's False and a zero stay given
 
 
 def test_a_plain_mapping_is_accepted():
-    assert dict(runtime_controls(CLAUDE_SPECS, {'tokens': False, 'key': 'model'}).peek_items()) == {'key': 'model'}
+    assert dict(runtime_controls(CLAUDE_SPECS, {'errors': False, 'key': 'model'}).peek_items()) == {'key': 'model'}
 
 
 def test_walking_the_bound_request_reads_none_of_its_controls():
@@ -50,7 +50,7 @@ def test_a_name_without_a_presence_codec_keeps_its_false():
 def test_codex_and_claude_requests_with_a_flag_given_off_answer_as_omitted():
     codex_off = bind_declared_params(CODEX_SPECS, {'last': False, 'search': 'auth'}, transport='typed')
     assert dict(bind_query(None, codex_off).peek_items()) == {'search': 'auth'}
-    claude_off = bind_declared_params(CLAUDE_SPECS, {'tokens': False}, transport='typed')
+    claude_off = bind_declared_params(CLAUDE_SPECS, {'errors': False}, transport='typed')
     resource, runtime = translate_request(None, claude_off, 'session/demo')
     assert (resource, dict(runtime.peek_items())) == ('session/demo', {})
 

@@ -22,12 +22,12 @@ def _flags(params):
 
 
 @pytest.mark.parametrize('resource,params', [
-    ('session/my-session', {'tokens': True, 'digest': True}),
-    ('session/my-session', {'errors': True, 'timeline': True}),
+    ('session/my-session', {'view': 'tokens', 'match': 'auth'}),
+    ('session/my-session/timeline', {'match': 'auth'}),
     ('sessions', {'errors': True}),
     ('plans', {'tools': 'Bash'}),
-    ('history', {'tokens': True}),
-    ('info', {'digest': True}),
+    ('history', {'errors': True}),
+    ('info', {'tools': 'Bash'}),
     ('settings', {'match': 'token'}),
     ('plans/my-plan', {'match': 'token'}),
 ])
@@ -53,18 +53,18 @@ def test_supported_tool_result_composites_remain_valid(transcript, params, appli
 
 def test_named_command_rejects_competing_selectors(transcript):
     result = _run_reveal_in(transcript.parent, 'claude', 'session/my-session',
-                            '--tokens', '--digest', '--format', 'json')
+                            '--view', 'tokens', '--errors', '--format', 'json')
     assert result.returncode == 2
     assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
 
 
 def test_invalid_original_selectors_cannot_be_hidden_by_an_override(transcript):
-    with pytest.raises(RequestValidationError, match="control 'tokens' is not read by this answer"):
-        query('claude://session/my-session?tokens&digest', digest=False)
+    with pytest.raises(RequestValidationError, match="control 'word' is not read by this answer"):
+        query('claude://session/my-session/tokens?word', word=False)
 
 
 def test_false_selector_restores_omission(transcript):
-    assert query('claude://session/my-session', tokens=True, digest=False)['type'] == 'claude_token_breakdown'
+    assert query('claude://session/my-session/tokens', errors=False)['type'] == 'claude_token_breakdown'
 
 
 def test_schema_publishes_selector_composition_rules():
@@ -73,14 +73,14 @@ def test_schema_publishes_selector_composition_rules():
     rules = schema['selector_rules']
     assert rules['combined_selectors'] == [['tools', 'errors']]
     assert rules['session_only'] == ['summary', 'tail']  # the operations; a selector names its answer (BACK-2656)
-    assert schema['query_params']['tokens']['answers'] == ['claude_token_breakdown']
+    assert schema['query_params']['patches']['answers'] == ['claude_files']
     assert 'claude_history' in rules['search_populations']
     assert 'claude_settings' not in rules['search_populations']
 
 
 # The MCP requests per tool, (conflict, valid composite): reveal_run with flags.
 SDK_REQUESTS = {
-    'reveal_run': ({'args': ['claude://session/my-session', '--tokens', '--digest']},
+    'reveal_run': ({'args': ['claude://session/my-session/tokens', '--match', 'auth']},
                    {'args': ['claude://session/my-session', '--tools', 'Bash', '--errors', '--format', 'json',
                              '--provenance']}),
 }
@@ -96,7 +96,7 @@ def test_sdk_rejects_conflict_then_accepts_a_valid_composite(transcript, monkeyp
     async def scenario(session):
         failed = await session.call_tool(tool, conflict)
         assert failed.is_error
-        assert "control 'tokens' is not read by this answer" in _text(failed)
+        assert "control 'match' is not read by this answer" in _text(failed)
         healthy = await session.call_tool(tool, composite)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['type'] == 'claude_filtered_results'

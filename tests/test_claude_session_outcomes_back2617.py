@@ -14,7 +14,7 @@ VIEWS = [
     ('/thinking', [], 'claude_thinking'), ('/tools', [], 'claude_tool_summary'),
     ('', ['--tools', 'Bash'], 'claude_tool_calls'), ('/files', [], 'claude_files'),
     ('/workflow', [], 'claude_workflow'), ('/agents', [], 'claude_session_agents'),
-    ('/context', [], 'claude_context'), ('', ['--tokens'], 'claude_token_breakdown'),
+    ('/context', [], 'claude_context'), ('', ['--view', 'tokens'], 'claude_token_breakdown'),
     ('/timeline', [], 'claude_timeline'), ('', ['--errors'], 'claude_errors'),
     ('/digest', [], 'claude_digest'), ('/exchanges', [], 'claude_exchanges'),
     ('', ['--match', 'auth'], 'claude_search_results'),

@@ -1,7 +1,7 @@
 """Tests for BACK-270: path aliases for query-routed views.
 
-/errors, /summary, /timeline, /tokens are aliases for ?errors, ?summary,
-?timeline, ?tokens — both forms should return the same result type.
+/errors and /summary are aliases for ?errors and ?summary, /timeline and /tokens for --view timeline and
+--view tokens (BACK-3502) — both forms should return the same result type.
 """
 
 import json

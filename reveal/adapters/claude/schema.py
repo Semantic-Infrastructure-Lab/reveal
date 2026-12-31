@@ -45,20 +45,10 @@ _SCHEMA_QUERY_PARAMS = {
         'description': 'Show last N assistant turns — fast session recovery ("where did it stop?")',
         'examples': ['/messages --sort=-message_index --limit 3', '/messages --sort=-message_index --limit 1']
     },
-    'tokens': {
-        'type': 'flag',
-        'description': 'Token usage per API message (input/output/cache), with running input total and session totals',
-        'examples': ['--tokens']
-    },
     'patches': {
         'type': 'boolean',
         'description': 'Include file patch/diff content in the files-touched view (--patches true)',
         'examples': ['--patches true']
-    },
-    'digest': {
-        'type': 'flag',
-        'description': 'Composed readable view: overview + human prompts + assistant narrative in one call (path alias: /digest)',
-        'examples': ['--digest']
     },
     'full': {
         'type': 'flag',
@@ -103,16 +93,16 @@ _SCHEMA_ELEMENTS = {
     'tools': 'All tool usage with success rates',
     'thinking': 'All thinking blocks with content previews and token estimates',
     'errors': 'All errors and exceptions (same as --errors)',
-    'timeline': 'Chronological message timeline (same as --timeline)',
+    'timeline': 'Chronological message timeline (same as --view timeline)',
     'summary': 'Session overview plus per-tool success rates, message sizes and thinking-block count (same as --detail summary)',
-    'tokens': 'Token usage breakdown (same as --tokens)',
+    'tokens': 'Token usage breakdown (same as --view tokens)',
     'context': 'Working-directory and git-branch changes over the session (from the cwd and gitBranch fields of each record)',
     'agents': 'Every Agent tool call with agent_id, agent_type, status and prompt; finished foreground agents add duration, token and tool counts and usage (background launches carry none)',
     'chain': 'Session continuation chain, following README continuing_from: links (needs REVEAL_SESSIONS_DIR)',
     'messages': 'All assistant narrative turns (text only, no tool calls) — best for reading what was said. Add --detail raw for every role=assistant record unfiltered (text, thinking, tool_use, tool_result all included) — bulk forensic scanning, not narrative reading.',
     'prompts': 'Human-typed prompts only — excludes tool-result wrapper turns and harness-injected text (task-notifications, bash-mode wrappers). Add --detail raw for every role=user record unfiltered, tool-result wrapper turns included — bulk forensic scanning, not narrative reading.',
     'message/<n>': 'Single message by zero-based index over raw JSONL records (negative counts from the end: message/-1 = the last raw record, which can be a metadata record rather than a conversation message). NOTE: this is a different counting scheme than /message --offset/--limit, which pages conversation turns (turn numbers are 1-based) — the response includes a `turn` field to cross-reference.',
-    'digest': 'Composed readable view: overview + human prompts + assistant narrative in one call (same as --digest) — removes the need for 3 separate calls to get a readable picture of a session.',
+    'digest': 'Composed readable view: overview + human prompts + assistant narrative in one call (same as --view digest) — removes the need for 3 separate calls to get a readable picture of a session.',
     'exchanges': 'Each real human prompt paired with the assistant\'s final text answer to it (skips thinking/tool-only turns in between) — for "what did I ask, what did it finally say back," one pair at a time. Distinct from /digest, which composes whole-session sections rather than joining prompt to answer.',
 }
 
@@ -174,7 +164,7 @@ _SCHEMA_OUTPUT_TYPES = [
         'hint': {'type': 'string'},
     }),
     _make_output_type('claude_messages', 'Assistant narrative turns (text only, no tool calls) — used by /messages', {'messages': {'type': 'array'}, 'total_turns': {'type': 'integer'}}),
-    _make_output_type('claude_digest', 'Composed readable view: overview + human prompts + assistant narrative in one call (path alias /digest, or --digest)', {
+    _make_output_type('claude_digest', 'Composed readable view: overview + human prompts + assistant narrative in one call (path /digest, or --view digest)', {
         'title': {'type': 'string'}, 'duration': {'type': 'string'},
         'message_count': {'type': 'integer'}, 'files_touched_count': {'type': 'integer'},
         'prompt_count': {'type': 'integer'}, 'prompts': {'type': 'array'},
@@ -199,7 +189,7 @@ _SCHEMA_OUTPUT_TYPES = [
         'query': {'type': 'object', 'description': 'Canonical JSON receipt of applied bound filters, not an executable URI'}, 'filters_applied': {'type': 'array'},
         'result_count': {'type': 'integer'}, 'results': {'type': 'array'},
     }),
-    _make_output_type('claude_token_breakdown', 'Token usage per API message with running input total and session totals (--tokens)', {
+    _make_output_type('claude_token_breakdown', 'Token usage per API message with running input total and session totals (--view tokens)', {
         'messages': {'type': 'array'}, 'totals': {'type': 'object'},
     }),
     _make_output_type('claude_message_range', 'User and assistant messages paged by conversation turn (/message --offset N --limit M)', {

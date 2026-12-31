@@ -1445,7 +1445,7 @@ class TestClaudeSchemaParamParity:
     # filter and last are legacy spellings of where and tail (BACK-2654 note #9): documented as their aliases.
     HANDLER_PARAMS = {'summary', 'errors', 'tools', 'contains', 'raw',
                       'search', 'since', 'word', 'project', 'key',
-                      'tail', 'tokens'}
+                      'tail'}
 
     def _schema_params(self):
         _SCHEMA_QUERY_PARAMS = ClaudeAdapter.get_schema()['query_params']
@@ -2152,7 +2152,7 @@ class TestBack2208ExchangesDiscoverable:
         assert '/exchanges' in proc.stdout and '/digest' in proc.stdout
 
 
-# ─── BACK-353: ?summary=true / ?errors=true / ?timeline=true ─────────────────
+# ─── BACK-353: ?summary=true / ?errors=true ─────────────────
 
 class TestBack353ValueFormQueryParams:
     """BACK-353: bare-flag check only matched ?summary; value form ?summary=true fell through."""
@@ -2199,23 +2199,6 @@ class TestBack353ValueFormQueryParams:
         assert result is not None
         assert result.get('type') == 'claude_errors'
 
-    def test_timeline_value_form_routes_correctly(self, tmp_path):
-        msgs = [_user_msg('hi'), _assistant_msg('hello')]
-        adapter = self._make_session(tmp_path, msgs)
-        adapter.query = 'timeline=true'
-        adapter.query_params = {'timeline': 'true'}
-        result = adapter._route_by_query(adapter.messages, '', adapter._get_contract_base())
-        assert result is not None
-        assert result.get('type') == 'claude_timeline'
-
-    def test_tokens_value_form_routes_correctly(self, tmp_path):
-        msgs = [_user_msg('hi'), _assistant_msg('hello')]
-        adapter = self._make_session(tmp_path, msgs)
-        adapter.query = 'tokens=true'
-        adapter.query_params = {'tokens': 'true'}
-        result = adapter._route_by_query(adapter.messages, '', adapter._get_contract_base())
-        assert result is not None
-        assert result.get('type') == 'claude_token_breakdown'
 
 
 # ─── BACK-350 + BACK-358: short UUID + shared identifier ─────────────────────
@@ -2336,7 +2319,7 @@ class TestHasQueryFlag:
 
     def test_different_flag_no_cross_match(self):
         a = self._adapter(query='errors')
-        assert a._has_query_flag('tokens') is False
+        assert a._has_query_flag('summary') is False
 
 
 class TestResolveTailCount:

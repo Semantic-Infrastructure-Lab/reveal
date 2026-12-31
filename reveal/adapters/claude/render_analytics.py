@@ -155,7 +155,7 @@ def _render_claude_workflow(result: dict, display: Mapping[str, Any] = NO_DISPLA
 
 
 def _render_claude_token_breakdown(result: dict) -> None:
-    """Render per-message token breakdown (claude://session/NAME?tokens)."""
+    """Render per-message token breakdown (claude://session/NAME --view tokens)."""
     session = result.get('session', 'unknown')
     entries = result.get('messages', [])
     totals = result.get('totals', {})

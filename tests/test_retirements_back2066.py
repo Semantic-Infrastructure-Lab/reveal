@@ -379,6 +379,8 @@ PRODUCTION_CASES = {
     'param:codex.search': lambda f: ['codex://sessions/?search=auth'],
     'param:codex.full': lambda f: ['codex://019e5cc5-0000-7000-8000-000000000001/exchanges?full'],
     'param:codex.last': lambda f: ['codex://019e5cc5-0000-7000-8000-000000000001?last'],
+    **{f'param:claude.{word}': lambda f, word=word: ['claude', 'session/my-session', f'--{word}']
+       for word in ('tokens', 'timeline', 'digest')},
     'param:codex.tokens': lambda f: ['codex://019e5cc5-0000-7000-8000-000000000001?tokens'],
     'param:codex.goal': lambda f: ['codex://019e5cc5-0000-7000-8000-000000000001?goal'],
     'param:ast.calls': lambda f: [f'ast://{f}?calls=auth_gate'],

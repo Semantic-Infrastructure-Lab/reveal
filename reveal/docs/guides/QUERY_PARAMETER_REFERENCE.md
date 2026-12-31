@@ -561,9 +561,9 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
   reveal claude://session/my-session/messages --limit 1 --sort=-message_index
   ```
 
-- **`--tokens`** - Token usage breakdown by message role (input/output/cache)
+- **`--view tokens`** - Token usage breakdown by message role (input/output/cache)
   ```bash
-  reveal claude://my-session --tokens
+  reveal claude://my-session --view tokens
   ```
 
 ---

@@ -50,8 +50,7 @@ SESSION_VIEWS = frozenset(('', 'messages', 'prompts', 'thinking', 'tools', 'file
 # The legacy operations (role='operation') select their answer before any selector: a selector beside one is then a
 # control that answer does not read, refused by its declaration (BACK-2656), never a silent second answer.
 OPERATION_VIEWS = (('summary', 'claude_analytics'), ('search', 'claude_search_results'), ('tail', 'claude_messages'))
-SELECTOR_VIEWS = (('digest', 'claude_digest'), ('timeline', 'claude_timeline'), ('errors', 'claude_errors'),
-                  ('tokens', 'claude_token_breakdown'), ('tools', 'claude_tool_calls'))
+SELECTOR_VIEWS = (('errors', 'claude_errors'), ('tools', 'claude_tool_calls'))
 RESOURCE_VIEWS = (('thinking', 'claude_thinking'), ('tools', 'claude_tool_summary'),
                   ('files', 'claude_files'), ('workflow', 'claude_workflow'),
                   ('agents', 'claude_session_agents'), ('context', 'claude_context'),

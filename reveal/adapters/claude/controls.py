@@ -37,8 +37,7 @@ def apply_view(params, resource):
 
 
 def _validate_view_selectors(params, view):
-    compatible = {'summary': ('overview',), 'digest': ('digest',), 'timeline': ('timeline',),
-                  'errors': ('errors',), 'tokens': ('tokens',), 'tools': ('tools',),
+    compatible = {'summary': ('overview',), 'errors': ('errors',), 'tools': ('tools',),
                   'search': ('search',), 'tail': ('messages',)}
     for selector, views in compatible.items():
         if selector in params and view not in views:
@@ -193,7 +192,7 @@ def _match_target(params, resource):
 def _session_match_target(params, resource, noun, suffix):
     """The control match reaches on a session resource, or None where no reader takes it (a view selector, raw role
     records, a sub-view without text rows)."""
-    selectors = ('summary', 'digest', 'timeline', 'tokens', 'tail')
+    selectors = ('summary', 'tail')
     if any(params.get(key) is not None for key in selectors) or 'raw' in params:
         return None
     if 'tools' in params or 'errors' in params:

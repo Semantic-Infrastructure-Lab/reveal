@@ -142,9 +142,9 @@ def claude(tmp_path, monkeypatch):
     return home
 
 
-def test_claude_tokens_flag_given_twice_answers_as_tokens(claude):
-    once, once_doc = _json('claude://session/my-session', '--tokens')
-    twice, twice_doc = _json('claude://session/my-session', '--tokens', '--tokens')
+def test_claude_tokens_view_given_twice_answers_as_tokens(claude):
+    once, once_doc = _json('claude://session/my-session', '--view', 'tokens')
+    twice, twice_doc = _json('claude://session/my-session', '--view', 'tokens', '--view', 'tokens')
     assert once.returncode == 0, once.stderr
     assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
 
