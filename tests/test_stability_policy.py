@@ -11,6 +11,7 @@ import pytest
 import reveal
 from reveal.adapters.base import _ADAPTER_REGISTRY, is_internal_scheme, list_public_schemes
 from reveal.adapters.registry import OPS_SCHEMES
+from test_output_contract_compliance import FIXTURE_REQUESTS, harness  # noqa: F401  (harness is a fixture)
 
 pytestmark = pytest.mark.component
 
@@ -41,6 +42,39 @@ def test_the_schemes_outside_the_freeze_are_the_ones_that_move():
 def test_internal_schemes_are_outside_the_freeze():
     named = _schemes(_bullet(OUTSIDE, 'Internal checks'))
     assert named and all(is_internal_scheme(scheme) for scheme in named)
+
+
+def _keys(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _keys(item)
+
+
+def test_the_meta_keys_it_freezes_are_on_answers(harness):
+    """The keys a script can rely on in ``meta`` are named one by one (BACK-3492); each is on an answer."""
+    sentence = re.search(r'In `meta`,(.*?)keep', _bullet(FROZEN, 'JSON'), re.S)
+    assert sentence, 'the JSON promise does not say which meta keys freeze'
+    named = set(re.findall(r'`(\w+)`', sentence.group(1)))
+    assert named == {'warnings', 'errors', 'known_limits', 'parse_mode', 'confidence', 'capability_tier', 'view'}
+    calls = harness.answer(FIXTURE_REQUESTS['calls'])[1]['meta']
+    view = harness.answer(['proj/app.py', 'main', '--view', 'effects'])[1]['meta']
+    assert named - {'view'} <= set(calls)
+    assert view['view'] == 'effects' and {'warnings', 'errors'} <= set(view)
+
+
+def test_the_help_internals_outside_the_freeze_are_keys_of_answers(harness):
+    """How reveal is built and how an engine describes itself are no promise (BACK-3492). A name that left the answers
+    leaves the list too."""
+    bullet = _bullet(OUTSIDE, 'Help internals and engine descriptions')
+    named = set(re.findall(r'`(\w+)`', bullet)) - {'meta'}
+    requests = (['help'], ['help://schemas/ast'], ['help://capabilities/proj/app.py'], ['imports', 'proj'],
+                FIXTURE_REQUESTS['calls-callees'])
+    assert {'dest', 'fixed_tickets', 'token_estimate', 'class', 'edge_rule'} <= named
+    assert named - {key for argv in requests for key in _keys(harness.answer(argv)[1])} == set()
 
 
 def test_the_python_api_it_promises_exists():

@@ -18,8 +18,8 @@ claude:// and codex:// return a real answer. The harness caches each answer unde
 never caches a refused request, so a test running at the note stage cannot warm an answer a later test reads at the
 cut. Invariants:
 
-1. ``contract``: Output Contract fields are present, ``source_type`` is a declared category and ``type`` is one the
-   noun's schema declares.
+1. ``contract``: Output Contract fields are present, ``source_type`` is one OUTPUT_CONTRACT.md lists and ``type`` is
+   one the noun's schema declares.
 2. ``missing``: a nonexistent resource exits nonzero. It is never a clean empty answer (BACK-1321).
 3. ``error_exit``: a result carrying a top-level ``error`` exits nonzero. An error must not read as success
    (``cli/routing/uri._emit_result``, BACK-1059); the missing requests are its error cases.
@@ -74,9 +74,11 @@ from pathlib import Path
 
 import pytest
 
+import reveal
 from reveal import adapters  # noqa: F401  (registers every adapter)
 from conftest import production_schemes
 from reveal.adapters import base as adapters_base
+from reveal.adapters.registry import OPS_SCHEMES
 from reveal.cli import invocation
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing import subcommand as subcommand_seam
@@ -315,6 +317,8 @@ DAMAGED_REQUESTS = {
 
 # Invariant 11 runs every table above and these: answers no noun request gives. label -> (the --stdin lines or None, argv).
 ENVELOPE_REQUESTS = {
+    'git-ownership': (None, ['git', '.', '--view', 'ownership']),
+    'sqlite-table': (None, ['sqlite', 'proj/app.db/users']),
     **{label: (None, argv) for label, (argv, _) in DAMAGED_REQUESTS.items()},
     'schema-unknown': (None, ['proj/README.md', '--validate-schema', MISSING]),
     'stdin': (['proj/app.py', 'metrics proj'], []),
@@ -325,7 +329,16 @@ ENVELOPE_REQUESTS = {
 
 _REQUIRED_FIELDS = ['contract_version', 'type', 'source', 'source_type']
 _UNSET = object()
-_VALID_SOURCE_TYPES = {'file', 'directory', 'database', 'runtime', 'network'}
+_CONTRACT_DOC = Path(reveal.__file__).parent / 'docs' / 'development' / 'OUTPUT_CONTRACT.md'
+
+
+def _documented_source_types():
+    """The ``source_type`` values OUTPUT_CONTRACT.md lists: the quoted words of the field's **Values**."""
+    field = _CONTRACT_DOC.read_text(encoding='utf-8').partition('**`source_type`** (required)')[2]
+    return set(re.findall(r'`"(\w+)"`', field.partition('**Values**')[2].partition('**Purpose**')[0]))
+
+
+_VALID_SOURCE_TYPES = _documented_source_types()
 _GRAMMAR_CACHE_ENV = 'TREE_SITTER_LANGUAGE_PACK_CACHE_DIR'
 
 
@@ -766,7 +779,7 @@ def test_contract(harness, label):
     assert isinstance(payload, dict), f'{label}: --format json did not print a JSON object'
     for field in _REQUIRED_FIELDS:
         assert payload.get(field), f'{label}: missing or empty contract field {field!r}'
-    assert payload['source_type'] in _VALID_SOURCE_TYPES, payload['source_type']
+    assert payload['source_type'] in _VALID_SOURCE_TYPES - {'unknown'}, payload['source_type']
     noun = _noun(argv)
     schema = (adapters_base.get_adapter_class(noun).get_schema() or {}) if noun in _registered() else {}
     declared = {ot['type'] for ot in schema.get('output_types', [])}
@@ -807,6 +820,49 @@ def test_every_other_document_carries_the_whole_envelope(harness, label):
     assert _envelope_faults(payload) == [], f"{label}: type {payload.get('type')!r}"
     if payload['type'] == 'batch':
         assert [_envelope_faults(entry['data']) for entry in payload['results']] == [[]] * len(lines)
+
+
+def _source_types(value):
+    """Every ``source_type`` in *value*, those of the answers inside a list document included."""
+    if isinstance(value, dict):
+        if isinstance(value.get('source_type'), str):
+            yield value['source_type']
+        for item in value.values():
+            yield from _source_types(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _source_types(item)
+
+
+def test_every_source_type_is_documented(harness):
+    """Every ``source_type`` of every request here is one OUTPUT_CONTRACT.md lists, or the answer of a hosting-operations
+    noun, which is outside the freeze."""
+    seen = {}
+    for row, argv in {**_ENVELOPE_ROWS, **{label: argv for label, (lines, argv) in ENVELOPE_REQUESTS.items()
+                                          if lines is None}}.items():
+        if not _unrunnable(harness, argv) and _noun(argv) not in OPS_SCHEMES:
+            for value in _source_types(harness.answer(argv)[1]):
+                seen.setdefault(value, row)
+    for label, (lines, argv) in ENVELOPE_REQUESTS.items():
+        if lines is not None:
+            for value in _source_types(json.loads(harness.run_stdin(lines, *argv, '--format', 'json')[1])):
+                seen.setdefault(value, label)
+    assert {'file', 'directory', 'database', 'runtime', 'stdin', 'table', 'unknown'} <= set(seen), seen
+    assert {value: row for value, row in seen.items() if value not in _VALID_SOURCE_TYPES} == {}
+
+
+def test_every_source_type_the_code_names_is_documented():
+    """The same rule on the source: a value no request here reaches is documented, or in a hosting-operations noun."""
+    package = Path(reveal.__file__).parent
+    named = {}
+    for path in package.rglob('*.py'):
+        where = path.relative_to(package)
+        if where.parts[0] == 'adapters' and Path(where.parts[1]).stem in OPS_SCHEMES:
+            continue
+        for value in re.findall(r"""\bsource_type['"]?\s*[=:]\s*['"](\w+)['"]""", path.read_text(encoding='utf-8')):
+            named.setdefault(value, where.as_posix())
+    assert {'repository', 'stdin', 'table'} <= set(named), named
+    assert {value: where for value, where in named.items() if value not in _VALID_SOURCE_TYPES} == {}
 
 
 @pytest.mark.parametrize('label', sorted(DAMAGED_REQUESTS))
@@ -862,7 +918,7 @@ def test_a_failure_reads_the_same_however_it_happened(harness, label, tmp_path):
         assert payload.get(field), f'{label}: failure envelope lacks {field!r}'
     assert payload['contract_version'] == CONTRACT_VERSION, (
         f"{label}: failure envelope says contract_version {payload['contract_version']!r}")
-    assert payload['source_type'] in _VALID_SOURCE_TYPES | {'unknown'}, payload['source_type']
+    assert payload['source_type'] in _VALID_SOURCE_TYPES, payload['source_type']
     error = payload.get('error')
     assert error, f'{label}: exited {code} with no top-level error in its envelope'
 
