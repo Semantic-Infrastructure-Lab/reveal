@@ -176,9 +176,9 @@ def unrelated(repo):
 # The two commands that ask git for the changed files; the last two rows are requests git can refuse outright.
 @pytest.mark.parametrize('command, said, code, exit_code', [
     (('check', '.', '--changed', 'main...other'), 'no merge base', 'analysis', 3),
-    (('pack', '.', '--against', 'main'), 'no merge base', 'adapter_error', 3),
+    (('pack', '.', '--against', 'main'), 'no merge base', 'analysis', 3),
     (('check', '.', '--changed', 'main..other'), 'git not found', 'analysis', 3),
-    (('pack', '.', '--against', 'other'), 'git not found', 'adapter_error', 3),
+    (('pack', '.', '--against', 'other'), 'git not found', 'analysis', 3),
     (('check', '.', '--changed', 'main..nosuch'), 'nosuch', 'invalid_request', 2),
     (('pack', '.', '--against', 'nosuch'), 'nosuch', 'invalid_request', 2),
 ])

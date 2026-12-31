@@ -164,4 +164,4 @@ def test_selected_transcript_decode_failure_is_analysis_not_usage(transcript):
         query('claude://session/my-session')
     result = _run_reveal_in(transcript.parent, 'claude://session/my-session', '--format', 'json')
     assert result.returncode == 3
-    assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'adapter_error'
+    assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'analysis'
