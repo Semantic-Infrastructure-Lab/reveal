@@ -248,7 +248,8 @@ These fields are OPTIONAL but recommended for common patterns:
 ### Trust Metadata Field
 
 **Every answer of reveal's own nouns is v1.1 and carries `meta`**, a failed one too, with explicit
-`warnings` and `errors` arrays. `ResultBuilder` builds v1.1 unless its caller names `'1.0'`. Parse
+`warnings` and `errors` arrays (all but `reveal reveal:// --check`, reveal's check of itself, which has none and is outside the
+freeze). `ResultBuilder` builds v1.1 unless its caller names `'1.0'`. Parse
 quality and confidence fields remain optional and require their own evidence.
 
 **`meta`** (required in v1.1, dict)

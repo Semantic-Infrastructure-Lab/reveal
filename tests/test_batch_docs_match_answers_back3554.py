@@ -83,6 +83,14 @@ def test_the_word_for_a_whole_float_is_where_a_caller_reads_it(here):
     assert '1.0 is a number' in _run_reveal_direct('help://schemas/json').stdout
 
 
+def test_the_one_answer_without_meta_is_named_where_every_answer_is_promised_it():
+    """When the self-check gains ``meta``, this fails: take the exception out of both documents."""
+    assert 'meta' not in _answer('reveal://', '--check', '--select', 'V001')
+    assert 'but `reveal reveal:// --check`' in _bullet('So do the last answers that lacked it')
+    contract = (ROOT / 'reveal/docs/development/OUTPUT_CONTRACT.md').read_text(encoding='utf-8')
+    assert 'all but `reveal reveal:// --check`' in contract
+
+
 def test_the_roadmap_names_the_module_that_holds_the_retired_names():
     text = ' '.join((ROOT / 'ROADMAP.md').read_text(encoding='utf-8').split())
     module = re.search(r'retired-names table in `(reveal/[\w/]+\.py)`', text).group(1)

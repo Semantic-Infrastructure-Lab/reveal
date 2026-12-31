@@ -547,7 +547,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   provenance view's `contract_version` is `1.1`, not `1.0`.
 - So do the last answers that lacked it: `reveal --stdin --validate-schema NAME`, a `--validate-schema` naming no known
   schema, and the failed answers of `reveal xlsx FILE` (its views included) and `reveal metrics FILE`. Each said `1.0`.
-  `.meta.warnings[]` runs on every answer. An adapter plugin that names no contract version gets the same.
+  `.meta.warnings[]` runs on every answer but `reveal reveal:// --check`, reveal's check of itself. An adapter plugin that names no contract version gets the same.
 - `NaN` and `Infinity` are `null`: `reveal json FILE --format json` printed the bare words for a `.json` file that holds them, and
   so did front matter with `.nan` or `.inf`, which a strict JSON parser refuses. Front matter with a date as a key,
   `!!binary` or `!!set` exited 3 with nothing printed; the date is ISO text, the binary its base64 text, the set a sorted list.
