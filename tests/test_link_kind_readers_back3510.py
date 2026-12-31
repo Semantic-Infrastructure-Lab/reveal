@@ -12,7 +12,7 @@ from reveal.rules.validation.V009 import V009
 pytestmark = pytest.mark.cli
 
 NOT_FILES = ['https://h/x.md', 'HTTPS://h/x.md', 'http://h/x.md', '//h/y.md', 'mailto:a@b.c', 'MAILTO:a@b.c', 'ftp://h/x.md', 'tel:12', 'vscode://file/x.md']
-FILES = ['gone.md', '../gone.md', 'C:/x/gone.md', '12:30.md']
+FILES = ['gone.md', '../gone.md', '/gone/x.md', 'C:/x/gone.md', '12:30.md']
 
 
 def test_related_lists_files_only(tmp_path):

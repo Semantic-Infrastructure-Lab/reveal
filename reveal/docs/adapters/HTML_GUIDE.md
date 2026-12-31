@@ -90,7 +90,7 @@ reveal page.html --semantic media       # img, video, audio
 # Extract all links
 reveal page.html --links
 
-# Filter by link type (internal, external, email, all = no filter)
+# Filter by link type (internal, external, email, other, all = no filter)
 reveal page.html --links --link-type internal
 reveal page.html --links --link-type external
 
@@ -107,9 +107,10 @@ reveal page.html --links --broken-only
 - `anchor` - `#section` links
 - `email` - `mailto:` links
 - `tel` - Phone number links
-- `relative` - `./page.html` links, and any other scheme (`javascript:`, `ftp:`)
+- `relative` - `./page.html` links
+- `other` - any other scheme (`javascript:`, `ftp:`)
 
-Text output groups the links by these types. `--link-type` accepts `internal`, `external`, `email` and `all` (`other` is a kind of Markdown link and lists none here); for `anchor`, `tel` or `relative` use the JSON (`.structure.links[] | select(.type == "anchor")`). `--broken-only` keeps the relative links whose target file does not exist, marked `[BROKEN]`.
+Text output groups the links by these types. `--link-type` accepts `internal`, `external`, `email`, `other` and `all`; for `anchor`, `tel` or `relative` use the JSON (`.structure.links[] | select(.type == "anchor")`). `--broken-only` keeps the relative links whose target file does not exist, marked `[BROKEN]`.
 
 ### 4. Metadata Extraction
 

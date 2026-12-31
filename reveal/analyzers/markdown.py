@@ -1027,7 +1027,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             return None
 
         # Skip URLs
-        if rel_path.startswith(('http://', 'https://', 'mailto:')):
+        if link_kind(rel_path) != 'internal':
             return None
 
         # Resolve the path

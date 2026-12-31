@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Tuple, cast
 
 from ...registry import get_markdown_extensions
+from ...utils.links import link_kind
 from ...utils.path_utils import OnHidden, _walk_code_files, to_posix, to_relative_display, failure_of, failure_records
 
 logger = logging.getLogger(__name__)
@@ -129,7 +130,7 @@ def extract_internal_links_outcome(path: Path, base_path: Path) -> Tuple[List[st
     """``(links, failure)``: internal markdown links from a file as relative paths;
     ``([], "ErrorType: message")`` when the file could not be read (BACK-1854).
 
-    Scans for ``[text](url)`` patterns.  Skips external links (http/https/mailto)
+    Scans for ``[text](url)`` patterns.  Skips links that name no file (``link_kind``)
     and anchor-only links (#section).  Resolves each URL relative to the source
     file's directory, then expresses the target as a path relative to base_path.
     Only returns targets that actually exist on disk within base_path.
@@ -157,7 +158,7 @@ def extract_internal_links_outcome(path: Path, base_path: Path) -> Tuple[List[st
     for m in pattern.finditer(content):
         url = m.group(2)
         # Skip external, anchor-only, and non-markdown links
-        if url.startswith(('http://', 'https://', 'mailto:', '//')):
+        if link_kind(url) != 'internal':
             continue
         if url.startswith('#'):
             continue

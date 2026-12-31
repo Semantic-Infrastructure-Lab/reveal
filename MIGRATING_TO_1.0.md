@@ -616,7 +616,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   false without an error. `--validate-nginx-acme --format json` has the four envelope fields too; its exit codes did not move.
 - `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
   `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
-  as in Markdown; it was `mailto`.
+  as in Markdown; it was `mailto`. Its `ftp:`, `javascript:` or other scheme's link is `other`, where it was `relative`; `tel:` stays
+  `tel`. With `--broken-only`, a page's link to a missing file is `broken` also when the name begins with `http` or holds a colon.
 - In `reveal json FILE --format json`, `value_type` is one JSON Schema word: `object`, `array`, `string`, `integer`, `number`,
   `boolean` or `null`. It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
   without an error. The sentence is `value_summary`, its item types in the new words (`Array[string]`). `--view schema`

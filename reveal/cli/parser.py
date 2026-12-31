@@ -546,7 +546,7 @@ def _add_markdown_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--links', action='store_true',
                         help='Extract links from markdown files')
     parser.add_argument('--link-type', choices=['internal', 'external', 'email', 'other', 'all'],
-                        help='Filter links by type (requires --links); other: any other scheme in Markdown, such as tel: or ftp:')
+                        help='Filter links by type (requires --links); other: any other scheme, such as ftp: or javascript:')
     parser.add_argument('--broken-only', action='store_true', dest='broken_only',
                         help='Show only broken internal links (requires --links or implies it)')
     parser.add_argument('--domain', type=str,

@@ -16,6 +16,7 @@ import socket
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...utils.threadsafe import main_thread_gc
 from ...utils.causes import failure_cause
+from ...utils.links import link_kind
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ class L002(BaseRule):
         external_links = [
             (link.get('text', ''), link.get('url', ''), link.get('line', 1))
             for link in links
-            if link.get('url', '').startswith(('http://', 'https://'))
+            if link_kind(link.get('url', '')) == 'external' and not link['url'].startswith('//')  # no scheme to ask with
         ]
 
         if not external_links:
@@ -213,6 +214,7 @@ class L002(BaseRule):
         """
         suggestions = []
         parsed = urlparse(broken_url)
+        broken_url = f'{parsed.scheme}{broken_url[len(parsed.scheme):]}'  # in lower case, as the parser has it
 
         # Check for http vs https
         if parsed.scheme == 'http':

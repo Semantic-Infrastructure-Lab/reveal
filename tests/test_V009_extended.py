@@ -95,22 +95,6 @@ Also check [example](../examples/demo.md).
         # Should be filtered out
         self.assertEqual(len(links), 0)
 
-    def test_is_external_link_http(self):
-        """Should detect http links as external."""
-        self.assertTrue(self.rule._is_external_link('http://example.com'))
-        self.assertTrue(self.rule._is_external_link('http://example.com/path'))
-
-    def test_is_external_link_https(self):
-        """Should detect https links as external."""
-        self.assertTrue(self.rule._is_external_link('https://example.com'))
-        self.assertTrue(self.rule._is_external_link('https://example.com/path'))
-
-    def test_is_external_link_relative(self):
-        """Should not detect relative links as external."""
-        self.assertFalse(self.rule._is_external_link('docs/guide.md'))
-        self.assertFalse(self.rule._is_external_link('../other.md'))
-        self.assertFalse(self.rule._is_external_link('/absolute/path.md'))
-
     @patch('reveal.rules.validation.V009.find_reveal_root')
     def test_check_with_broken_link(self, mock_find_root):
         """Should detect broken internal links."""

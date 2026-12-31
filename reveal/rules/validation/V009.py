@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ...utils.links import link_kind
 from .utils import find_reveal_root
 
 logger = logging.getLogger(__name__)
@@ -119,16 +120,12 @@ class V009(BaseRule):
         Returns:
             Link info dict or None if link should be skipped
         """
-        # Skip external links
-        if self._is_external_link(link_target):
+        # Skip links that name no file: a web page, an address, another scheme
+        if link_kind(link_target) != 'internal':
             return None
 
         # Skip anchor-only links (#heading)
         if link_target.startswith('#'):
-            return None
-
-        # Skip mailto: links
-        if link_target.startswith('mailto:'):
             return None
 
         # Remove anchor fragments (file.md#heading -> file.md)
@@ -142,11 +139,6 @@ class V009(BaseRule):
             'target_clean': link_target_clean,
             'match': match
         }
-
-    def _is_external_link(self, link_target: str) -> bool:
-        """Check if link is external (http/https)."""
-        return (link_target.startswith('http://') or
-                link_target.startswith('https://'))
 
     def _validate_link(
             self,

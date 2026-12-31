@@ -115,7 +115,7 @@ class HTMLAnalyzer(FileAnalyzer):
         Supported options (via StructureOptions or kwargs):
             semantic: Extract semantic elements (navigation, content, forms, media, etc.)
             links: Extract all links (maps to extract_links in StructureOptions)
-            link_type: Filter links by type (internal, external, anchor, email, tel)
+            link_type: Filter links by type (internal, external, anchor, email, tel, relative, other)
             domain: Filter links by domain
             broken: Check for broken links (local files only)
             metadata: Extract head metadata (SEO, OpenGraph, Twitter cards)
@@ -449,7 +449,7 @@ class HTMLAnalyzer(FileAnalyzer):
         """Extract and classify links.
 
         Args:
-            link_type: Filter by type (internal, external, anchor, email, tel, relative); `all` is no filter
+            link_type: Filter by type (internal, external, anchor, email, tel, relative, other); `all` is no filter
             domain: Filter by domain
             check_broken: Check if local links are broken
             broken_only: Keep only the links found broken (implies check_broken)
@@ -509,10 +509,8 @@ class HTMLAnalyzer(FileAnalyzer):
         if href.startswith('#'):
             return 'anchor'
         kind = link_kind(href)
-        if kind in ('email', 'external'):
-            return kind
-        if href.startswith('tel:'):
-            return 'tel'
+        if kind != 'internal':
+            return 'tel' if href[:4].lower() == 'tel:' else kind
         if href.startswith('/'):
             return 'internal'
         return 'relative'
@@ -527,27 +525,16 @@ class HTMLAnalyzer(FileAnalyzer):
             True if link appears broken, False otherwise
         """
         # Only check local/relative links: never a scheme URL (mailto:, tel:, ftp:, javascript:)
-        if re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', href):
+        if link_kind(href) != 'internal':
             return False
         href = href.split('#', 1)[0].split('?', 1)[0]
         if not href:
             return False  # a bare fragment or query: same page
-        if href.startswith('/') or (not href.startswith('http') and not href.startswith('#')):
-            # Build target path relative to current file
-            if href.startswith('/'):
-                # Absolute path from root (can't check without knowing web root)
-                return False
-            else:
-                # Relative path. Strip a leading './' only — str.lstrip('./')
-                # strips *characters*, not the prefix, so it mangles
-                # multi-level '../../foo' into bare 'foo' (every leading
-                # '.'/'/' character stripped), silently resolving against the
-                # wrong directory (BACK-550, same bug as BACK-549 in
-                # javascript.py's _resolve_relative_js).
-                clean_href = href[2:] if href.startswith('./') else href
-                target = self.path.parent / clean_href
-                return not target.exists()
-        return False
+        if href.startswith('/'):
+            return False  # from the web root, which no file tells
+        # Strip a leading './' only: str.lstrip('./') strips characters, not the prefix, so '../../foo' became 'foo' and
+        # was looked for in the wrong directory (BACK-550, as BACK-549 in javascript.py's _resolve_relative_js).
+        return not (self.path.parent / href.removeprefix('./')).exists()
 
     def _extract_semantic_elements(self, element_type: str) -> List[Dict[str, Any]]:
         """Extract semantic HTML elements.
