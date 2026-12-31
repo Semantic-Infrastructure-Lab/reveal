@@ -707,6 +707,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   (`h2` for a Markdown heading) where it said `IF`, `EXCEPT`, `RETURN`, `DEF`, `H2`. `label` is unchanged.
 - `reveal FILE --typed --format json` lists each cut (`--head`, `--tail`, `--range`, `--max-items`, or the 10 children shown of an XML
   root) in `meta.warnings` as `truncated`, as the plain outline does. The list was empty for a cut answer.
+  A file its own parser refuses (exit 3) has the reason in `meta.errors`, which was empty too.
 - In text and `--format grep`, and in messages on stderr, a file's name that holds a control character or a byte that is not UTF-8 is
   printed as git prints it: `"a\nb.py":3:text`. It was printed raw, so a newline split the row. JSON is unchanged; other names too.
 

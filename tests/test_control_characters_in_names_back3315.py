@@ -5,7 +5,7 @@ reads as a row of its own (``forged.py:1:def fake()``) in the listing, in ``--gr
 printed as git prints it, ``"esc\\033[31mred.py"``, and only when it needs that; JSON escapes already and holds the name.
 
 Every command that reads a path is asked, in text and in every other line format it prints: a command that is not in the
-table fails ``test_every_command_is_asked``. Windows cannot create these names, so there only the spelling is tested.
+table fails ``test_every_command_is_asked``. Windows cannot create these names, so there only the spelling and the pool's rows are tested.
 """
 import json
 import os
@@ -139,10 +139,9 @@ def test_a_file(tree, request_, code, name):
     assert QUOTED[name][1:-1] in shown(run), shown(run)[:1500]
 
 
+@posix_names
 @pytest.mark.parametrize('request_', MISSING, ids=' '.join)
 def test_a_name_that_is_not_there_is_quoted_in_the_error(tree, request_):
-    if sys.platform == 'win32' and request_[0] == 'git':
-        pytest.skip('git on Windows rejects the argument before reveal names it')
     run = _run_reveal_in(tree, *[word.format('nosuch\x1b\nforged.py') for word in request_])
     assert run.returncode in (2, 3), shown(run)[:600]
     assert_clean(run)

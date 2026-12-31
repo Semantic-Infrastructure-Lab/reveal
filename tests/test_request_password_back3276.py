@@ -20,6 +20,7 @@ from reveal.main import main
 from reveal.utils.json_utils import write_also_json, write_text_artifact
 from reveal.utils.request_masking import masked, note_request, request_masking
 from reveal.utils.secrets import redact_secrets
+from reveal.utils.shown_names import MessageStream
 
 pytestmark = [pytest.mark.conformance, pytest.mark.expects_refusal]
 
@@ -249,8 +250,9 @@ def test_the_streams_are_the_callers_again_after_the_run():
         assert masked(f'bob:{PASSWORD}') == 'bob:***'
         assert sys.stdout is not before[0]
     assert (sys.stdout, sys.stderr) == before and masked(PASSWORD) == PASSWORD
-    with request_masking(['src', '--limit', '3']):
-        assert (sys.stdout, sys.stderr) == before
+    with request_masking(['src', '--limit', '3']):  # stderr quotes a hostile file name in every run (BACK-3315)
+        assert sys.stdout is before[0] and isinstance(sys.stderr, MessageStream)
+    assert (sys.stdout, sys.stderr) == before
     with request_masking((), late=True):
         note_request(f'mysql://bob:{PASSWORD}@db')
         assert masked(f'"bob:{PASSWORD}@db"') == '"bob:***@db"'

@@ -67,6 +67,15 @@ def test_control_a_whole_answer_says_no_cut(tree, name):
     assert len(answer['tree']) == 3 and _cuts(answer) == []
 
 
+def test_a_file_its_parser_refuses_says_why(tree):
+    """It exits 3 with an empty tree; ``meta.errors`` was empty too, so the document read as a file with nothing in it."""
+    (tree / 'bad.xml').write_text('<a><b>', encoding='utf-8')
+    run = _run_reveal_in(tree, 'bad.xml', '--typed', '--format', 'json')
+    errors = json.loads(run.stdout)['meta']['errors']
+    assert run.returncode == 3 and [error['code'] for error in errors] == ['analysis'], errors
+    assert errors[0]['message'].startswith('XML parse error')
+
+
 def test_control_the_text_said_it_once_and_still_does(tree):
     assert _run_reveal_in(tree, 'a.py', '--typed', '--head', '1').stdout.count('Truncated functions: showing 1 of 3') == 1
 
