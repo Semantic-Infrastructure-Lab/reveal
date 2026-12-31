@@ -244,7 +244,8 @@ def _print_typed_header(typed, category_filter=None, match_count=None):
 
 def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
     """The JSON document ``reveal FILE --typed --format json`` prints (the full typed structure with its containment
-    tree), before the invocation's warnings are attached."""
+    tree), before the invocation's warnings are attached. What the analyzer's result says of the reading, its cuts among
+    them (``note_truncation``), is in ``meta`` as in the plain outline's document."""
     from reveal.structure import TypedStructure
     from reveal.capabilities import python_only_file_warning
     from ..utils.results import ResultBuilder
@@ -253,6 +254,7 @@ def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[D
     file_path = str(analyzer.path)
     typed = TypedStructure.from_analyzer_output(structure, file_path)  # auto-detects type from extension
     warning = python_only_file_warning("typed-elements", Path(file_path))  # BACK-1283
+    _, own_meta = split_envelope(structure)
     result = {
         "file": file_path,
         "stats": typed.stats,
@@ -263,7 +265,8 @@ def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[D
     return dict(ResultBuilder.create(
         'typed_structure', analyzer.path, data=result,
         source_type='file', contract_version=CONTRACT_VERSION,
-        meta={'warnings': [warning] if warning else [], 'errors': []}))
+        meta={'warnings': [*(own_meta.get('warnings') or ()), *([warning] if warning else ())],
+              'errors': list(own_meta.get('errors') or ())}))
 
 
 def _render_typed_structure_output(

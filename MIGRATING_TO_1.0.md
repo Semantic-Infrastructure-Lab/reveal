@@ -705,6 +705,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `.meta.warnings[].message`, the same sentences. A filter on an old word selects nothing without an error. Text is unchanged.
 - The `keyword` of a row of `--view flow`, `--view effects --in-loops` or `--scope` is lower case too: `if`, `except`, `return`, `def`
   (`h2` for a Markdown heading) where it said `IF`, `EXCEPT`, `RETURN`, `DEF`, `H2`. `label` is unchanged.
+- `reveal FILE --typed --format json` lists each cut (`--head`, `--tail`, `--range`, `--max-items`, or the 10 children shown of an XML
+  root) in `meta.warnings` as `truncated`, as the plain outline does. The list was empty for a cut answer.
 - In text and `--format grep`, and in messages on stderr, a file's name that holds a control character or a byte that is not UTF-8 is
   printed as git prints it: `"a\nb.py":3:text`. It was printed raw, so a newline split the row. JSON is unchanged; other names too.
 
