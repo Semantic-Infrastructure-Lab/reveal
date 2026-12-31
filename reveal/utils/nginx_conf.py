@@ -14,6 +14,7 @@ text. (An unquoted ``{`` in a regex location is not valid nginx; the config must
 The body of an OpenResty ``*_by_lua_block`` is Lua, with strings and comments of its own.
 """
 import re
+from bisect import bisect_left
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
 
@@ -27,6 +28,9 @@ class ConfBlock(NamedTuple):
     line: int        # of the block's name
     body_line: int   # of its ``{``, where the body starts
     body_start: int  # offset of the body in that text
+    name: str
+    end_line: int    # of its ``}``; the last line of the text when it is never closed
+    closed: bool
 
 
 class ConfDirective(NamedTuple):
@@ -136,38 +140,46 @@ def block_header(line: str, name: str) -> Optional[str]:
     return None
 
 
+def conf_blocks(text: str) -> List[ConfBlock]:
+    """Every ``name ... { ... }`` block of *text* at any depth, in the order they open."""
+    newlines = [i for i, ch in enumerate(text) if ch == '\n']
+    opened: List[Tuple[int, str, str, int]] = []  # (body start, name, header, lines from name to {)
+    found: List[ConfBlock] = []
+    stmt_start = 0       # start of the current statement
+
+    def close(end: int, closed: bool) -> None:
+        body_start, name, header, lines_after = opened.pop()
+        body_line = bisect_left(newlines, body_start) + 1
+        found.append(ConfBlock(header, text[body_start:end], body_line - lines_after, body_line, body_start, name,
+                               bisect_left(newlines, end) + 1, closed))
+
+    for i, ch, state in _scan(text):
+        if state != CODE or ch not in '{};':
+            continue
+        if ch == '{':
+            code = strip_comments(text[stmt_start:i])
+            words = code.split(None, 1) or ['']
+            # Counted from the end: a comment before the name may hold the same word.
+            opened.append((i + 1, words[0], ''.join(words[1:]).strip(), code[code.index(words[0]):].count('\n')))
+        elif ch == '}' and opened:
+            close(i, True)
+        stmt_start = i + 1
+    while opened:
+        close(len(text.rstrip()), False)
+    return sorted(found, key=lambda block: block.body_start)
+
+
 def iter_blocks(text: str, name: str) -> List[ConfBlock]:
     """Every outermost ``name ... { ... }`` block in *text*, in order. Blocks nested in another ``name``
     block are part of that block's body; a ``name`` block inside a different block (a ``location`` in a ``server``)
     is found. A block that is never closed is not one."""
     found: List[ConfBlock] = []
-    depth = 0
-    stmt_start = 0       # start of the current statement at the current depth
-    opened: Optional[Tuple[int, str, int, int]] = None  # (body start, header, lines from name to {, depth)
-    for i, ch, state in _scan(text):
-        if state != CODE:
-            continue
-        if ch == ';':
-            stmt_start = i + 1
-        elif ch == '{':
-            code = strip_comments(text[stmt_start:i])
-            words = code.split(None, 1)
-            if words and words[0] == name and not opened:
-                # Counted from the end: a comment before the name may hold the same word.
-                lines_after = code[code.index(name):].count('\n')
-                opened = (i + 1, words[1].strip() if len(words) > 1 else '', lines_after, depth)
-            depth += 1
-            stmt_start = i + 1
-        elif ch == '}':
-            depth -= 1
-            if opened and opened[3] == depth:
-                body_start, header, lines_after, _ = opened
-                opened = None
-                body_line = text.count('\n', 0, body_start) + 1
-                found.append(ConfBlock(header, text[body_start:i], body_line - lines_after, body_line,
-                                       body_start))
-            stmt_start = i + 1
-    return found
+    end = 0
+    for block in conf_blocks(text):
+        if block.name == name and block.body_start >= end:
+            end = block.body_start + len(block.body) if block.closed else len(text) + 1
+            found.append(block)
+    return [block for block in found if block.closed]
 
 
 def find_blocks(text: str, name: str) -> List[Tuple[str, str]]:
@@ -229,6 +241,12 @@ def read_listen(args: str, line: int = 0) -> NginxListen:
     """The ``listen`` directive whose arguments are *args*."""
     address, *options = args.split() or ['']
     return NginxListen(args, line, listen_port(address), [word.lower() for word in options])
+
+
+def nginx_listens(block: ConfBlock) -> List[NginxListen]:
+    """The server's `listen` directives."""
+    return [read_listen(directive.args, block.body_line + directive.line) for directive in directives(block.body)
+            if directive.name == 'listen' and not directive.depth and directive.args]
 
 
 def _statement_events(code: str) -> Iterator[Tuple[str, str]]:
