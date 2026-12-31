@@ -358,6 +358,9 @@ PRODUCTION_CASES = {
     'param:metrics.max_complexity': lambda f: [f'metrics://{f}?max_complexity=100'],
     'param:metrics.no_churn': lambda f: ['metrics', f, '--view', 'hotspots', '--no-churn'],
     'param:metrics.no_merges': lambda f: [f'metrics://{f}?view=hotspots&no_merges=true'],
+    'param:metrics.quality.check_issues': lambda f: ['metrics', f, '--where', 'quality.check_issues>0'],
+    'param:metrics.quality.long_functions': lambda f: ['metrics', f, '--where', 'quality.long_functions>0'],
+    'param:metrics.quality.deep_nesting': lambda f: ['metrics', f, '--where', 'quality.deep_nesting>0'],
     'param:metrics.summary_only': lambda f: [f'metrics://{f}?summary_only=true'],
     # Phase 2 slice S5 (BACK-1054): ?modules answers from imports ?importers; tests/test_calls_modules_shim_back1054.py
     # pins its edges, shape and exit codes. ?external is spelled with callers here, where it never applied, so the

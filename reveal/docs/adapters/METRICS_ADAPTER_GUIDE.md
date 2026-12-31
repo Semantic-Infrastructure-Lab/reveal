@@ -664,8 +664,8 @@ files): 160 files change score (142 `.rs`, 17 `Cargo.toml`, 1 `.md`), the files 
 fall from 171 to 144 (27 cross up, none cross down), the average rises from 80.9 to 82.6,
 mostly because `I002` reported the module tree as import cycles. TypeScript
 `src/vs/platform`: 18 files change, 5 Markdown files cross 70 upward. The old
-`quality.check_issues` is gone; a filter or `--sort` on `quality.check_issues` is still
-answered and carries a `deprecated_field` warning.
+`quality.check_issues` is gone; a filter or `--sort` on it exits 2 and names the new field, as one on
+`quality.long_functions` or `quality.deep_nesting` does (now `..._count`).
 
 A file-local rule that cannot run differs from a cap: it stays in `check_rules_failed`. Score
 formulas and measurements remain available either way. File, directory and element text views

@@ -17,11 +17,11 @@ from typing import Any, Dict, List, Optional
 COUNTING_RULE = 'file-local rules only'
 COUNT_FIELD = 'local_check_issues'
 
-# Field names that were renamed; the old spelling in a filter or ?sort= still works and says so.
-DEPRECATED_FIELDS = {'quality.check_issues': f'quality.{COUNT_FIELD}',
-                     'quality.long_functions': 'quality.long_functions_count',  # the lists are in issues (BACK-3390)
-                     'quality.deep_nesting': 'quality.deep_nesting_count'}
-# The penalty key in stats-quality.yaml, renamed the same way.
+# Field names that were renamed: --where and --sort refuse the old one with its RETIREMENTS row's text (BACK-3543).
+RENAMED_FIELDS = (('quality.check_issues', f'quality.{COUNT_FIELD}'),
+                  ('quality.long_functions', 'quality.long_functions_count'),  # the lists are in issues (BACK-3390)
+                  ('quality.deep_nesting', 'quality.deep_nesting_count'))
+# The penalty key in stats-quality.yaml, renamed with the first of them; it is still read, with a warning.
 DEPRECATED_PENALTY_KEY = 'check_issues'
 
 
@@ -69,8 +69,3 @@ def issue_count_line(result: Any) -> Optional[str]:
         return None
     return (f"Issue count ({basis['field']}): {basis['rule']} -- {basis['rule_count']} rules, "
             f"set {basis['rule_set_id']}; cross-file rules run under reveal check")
-
-
-def renamed_field(field: Optional[str]) -> Optional[str]:
-    """The current name of a renamed filter or sort field, or None when it was not renamed."""
-    return DEPRECATED_FIELDS.get(field) if field else None

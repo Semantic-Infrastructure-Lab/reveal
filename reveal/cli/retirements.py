@@ -15,7 +15,7 @@ from typing import Dict, Optional, Tuple
 # cannot collide, and ``depends://?root=`` stays apart from ``calls://?root=``:
 #   subcommand:<name>            reveal trace ...
 #   scheme:<name>                trace://...
-#   param:<scheme>.<param>       calls://...?root=
+#   param:<scheme>.<param>       calls://...?root=, or a field of the noun's rows that --where refuses
 #   value:<scheme>.<param>=<v>   ast://...?show=calls
 #   flag:<--flag>                --search
 #   flag:<noun>.<--flag>         reveal ast ... --head (a main-parser flag a declared noun keeps, LEGACY_CLI_MODIFIERS; check's discovery flags)
@@ -30,7 +30,7 @@ STAGES = ('note', 'phase7', 'error')
 RETIREMENT_KEY = re.compile(
     r'^(?:subcommand:[a-z][a-z0-9-]*'
     r'|scheme:[a-z][a-z0-9+.-]*'
-    r'|param:[a-z][a-z0-9+.-]*\.[^.=\s]+'
+    r'|param:[a-z][a-z0-9+-]*\.[^=\s]+'  # the name may be a field with a dotted path (metrics.quality.check_issues)
     r'|value:[a-z][a-z0-9+.-]*\.[^.=\s]+=.*'
     r'|flag:--[a-z][a-z0-9-]*(?:=[a-z]+)?'  # a flag, or one value of it
     r'|flag:[a-z][a-z0-9-]*\.--[a-z][a-z0-9-]*'
@@ -413,6 +413,13 @@ RETIREMENTS: Dict[str, Retirement] = {
                                                "--where 'avg_complexity>=N', the file average"),
     'param:metrics.max_complexity': Retirement('metrics ?max_complexity=N (--max-complexity N)',
                                                "--where 'avg_complexity<=N', the file average"),
+    # Fields of the row, renamed: a term on one is refused with its row, a sort on one in the same words (BACK-3543).
+    'param:metrics.quality.check_issues': Retirement('metrics field quality.check_issues',
+                                                     "--where 'quality.local_check_issues OP N', the same count"),
+    'param:metrics.quality.long_functions': Retirement('metrics field quality.long_functions',
+                                                       "--where 'quality.long_functions_count OP N', the same count"),
+    'param:metrics.quality.deep_nesting': Retirement('metrics field quality.deep_nesting',
+                                                     "--where 'quality.deep_nesting_count OP N', the same count"),
     'param:metrics.no_churn': Retirement('metrics --no-churn', '--churn off'),
     'param:metrics.no_merges': Retirement('metrics ?no_merges (--no-merges)', '--merges off'),
     'param:metrics.summary_only': Retirement('metrics ?summary_only (--summary-only)', '--detail summary'),

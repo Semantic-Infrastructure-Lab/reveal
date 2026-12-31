@@ -1736,6 +1736,8 @@ def _legacy_names(spec):
 def _declared_once(noun, key, specs):
     legacy = key.partition('.')[2]
     owners = [spec.name for spec in specs if legacy in spec.aliases or legacy in _legacy_names(spec)]
+    # A field --where refuses is declared on where (BACK-3543); AST's type and depth are a control's legacy word as well.
+    owners = owners or [spec.name for spec in specs if legacy in spec.retired_fields]
     own = [spec.name for spec in specs if spec.name == legacy]
     return Case(f'{key} declared', len(owners) == 1 and not own,
                 f'{legacy}: declared on {owners or "no control"}'

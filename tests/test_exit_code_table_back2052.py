@@ -53,6 +53,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
     --format typed value. BACK-2871 adds Pack's since (--against). BACK-2872 adds the MCP tools reveal_run replaces.
     BACK-2874 adds check's --rules and --explain. BACK-2963 adds reveal://'s --head, --tail and --range (--max-items N).
     BACK-3502 adds Claude's tokens, timeline and digest (--view NAME).
+    BACK-3543 adds the three renamed fields of the metrics row that --where and --sort refuse.
     """
     generated = [f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags]  # BACK-2673
     assert sorted(RETIREMENTS) == sorted(generated + discovery_retirement_keys() + ['flag:--format=typed', 'flag:--output=typed',
@@ -74,6 +75,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'param:metrics.hotspots', 'param:metrics.max_complexity', 'param:metrics.max_lines',
                                    'param:metrics.min_complexity', 'param:metrics.min_functions', 'param:metrics.min_lines',
                                    'param:metrics.no_churn', 'param:metrics.no_merges', 'param:metrics.summary_only',
+                                   'param:metrics.quality.check_issues', 'param:metrics.quality.long_functions', 'param:metrics.quality.deep_nesting',
                                    'param:metrics.top', 'param:overview.no_imports', 'param:overview.top', 'param:overview.verbose', 'param:pack.since', 'param:pack.verbose',
                                    'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace', 'flag:check.--config', 'flag:check.--explain', 'flag:check.--rules',
                                    'scheme:architecture', 'scheme:classify', 'scheme:depends', 'scheme:deps', 'scheme:hotspots', 'scheme:python', 'scheme:stats', 'scheme:testability', 'scheme:trace', 'subcommand:architecture', 'subcommand:deps', 'subcommand:hotspots', 'subcommand:review', 'subcommand:scaffold', 'subcommand:testability',

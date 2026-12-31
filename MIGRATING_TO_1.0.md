@@ -175,6 +175,9 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `metrics ?min_functions=N (--min-functions N)` | `--where 'functions>=N'` | error |
 | `metrics ?min_complexity=N (--min-complexity N)` | `--where 'avg_complexity>=N', the file average` | error |
 | `metrics ?max_complexity=N (--max-complexity N)` | `--where 'avg_complexity<=N', the file average` | error |
+| `metrics field quality.check_issues` | `--where 'quality.local_check_issues OP N', the same count` | error |
+| `metrics field quality.long_functions` | `--where 'quality.long_functions_count OP N', the same count` | error |
+| `metrics field quality.deep_nesting` | `--where 'quality.deep_nesting_count OP N', the same count` | error |
 | `metrics --no-churn` | `--churn off` | error |
 | `metrics ?no_merges (--no-merges)` | `--merges off` | error |
 | `metrics ?summary_only (--summary-only)` | `--detail summary` | error |
@@ -565,7 +568,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   place in the tree) and of a `calls` walk keep their name.
 - In `reveal metrics --format json`, the numbers `quality.long_functions` and `quality.deep_nesting` are
   `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
-  still take them, with a warning), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
+  exit 2 and name the new one, for `quality.check_issues` too, now `quality.local_check_issues`), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
   which was `start_line`.
 - `reveal ast --format json` has no `show_mode`; it was always null.
 - `reveal check --format json` has one shape for a file, a directory and a list on stdin: read `.files[].detections` and

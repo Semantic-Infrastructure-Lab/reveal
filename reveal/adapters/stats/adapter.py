@@ -19,7 +19,7 @@ from ...utils.query import (
     parse_result_control,
     unknown_sort_field_warning,
 )
-from ...utils.query_control import sort_rows
+from ...utils.query_control import current_sort_field, sort_rows
 from ...utils.query_eval import ABSENT, find_unknown_filter_fields, unknown_filter_field_warning
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
@@ -39,7 +39,7 @@ from ...utils.parallel import pool_worker_count, submit_each
 # Import modular functions
 from .renderer import StatsRenderer
 from .analysis import find_analyzable_files, analyze_file, get_file_display_path, is_failure
-from .issue_count import note_issue_count_basis, renamed_field
+from .issue_count import RENAMED_FIELDS, note_issue_count_basis
 from .metrics import calculate_file_stats
 from .queries import SORT_FIELDS, get_quality_config, field_value, matches_filters
 from .aggregation import FINDINGS_RULE, aggregate_stats, has_findings, identify_hotspots
@@ -173,7 +173,8 @@ _WHERE = where_param('Keep the files whose field matches: FIELD OP VALUE (lines>
                              _threshold('min_complexity', 'avg_complexity>=', _number('min_complexity'), 'a valid number'),
                              _threshold('max_complexity', 'avg_complexity<=', _number('max_complexity'), 'a valid number')),
                      # file and the alias names, and a dotted path under a record section (BACK-2654 note #15)
-                     fields=(*SORT_FIELDS, 'lines.*', 'complexity.*', 'elements.*', 'quality.*'))
+                     fields=(*SORT_FIELDS, 'lines.*', 'complexity.*', 'elements.*', 'quality.*'),
+                     retired_fields=tuple(old for old, _ in RENAMED_FIELDS), field_words=RENAMED_FIELDS)
 _WHERE = replace(_WHERE, answers=(_DIRECTORY, _FILE))
 _HOTSPOTS = ParamSpec('hotspots', 'boolean', 'Legacy: per-file rows plus the hotspot ranking, top capping it; '
                       'replaced by view=hotspots', False, boolean_value, ('--hotspots',), role='operation',
@@ -217,7 +218,7 @@ _DETAIL = ParamSpec('detail', 'string', 'normal: the per-file rows; summary: the
                     legacy=(LegacySpelling('summary_only', codec=legacy_switch('summary_only', 'summary', 'normal'),
                                            flag='--summary-only', flag_value=True),), answers=_PER_FILE_ROWS)
 _SORT = ParamSpec('sort', 'string', 'Sort the files by a field, ascending; a leading - sorts descending', None,
-                  _text('sort'), ('--sort=-lines',), role='analysis', cli=CliBinding(('--sort',), metavar='FIELD'),
+                  lambda value: current_sort_field(_text('sort')(value), _WHERE), ('--sort=-lines',), role='analysis', cli=CliBinding(('--sort',), metavar='FIELD'),
                   answers=_PER_FILE_ROWS)
 _LIMIT = ParamSpec('limit', 'integer', 'Keep at most this many rows: files (text shows 100 by default), or the ranked '
                    'files of view=hotspots (default 10 there); 0 = no cap', None, _count('limit'), ('--limit 10',), minimum=0,
@@ -643,7 +644,7 @@ class MetricsAdapter(ResourceAdapter):
                                                  (s['complexity']['max'] for s in analysed))
 
     def _disclose_issue_count(self, result: dict) -> None:
-        """Say what the issue count counts, and flag a renamed spelling the query used.
+        """Say what the issue count counts, and flag a renamed settings key.
 
         The scan-cap and discovery-loss notes of the cross-file rules are not part of the
         count's evidence any more (BACK-1884): those rules do not run here.
@@ -651,14 +652,6 @@ class MetricsAdapter(ResourceAdapter):
         note_issue_count_basis(result, self.path)
         for message in self._quality_config.get('deprecations', []):
             note_warning(result, {'type': 'deprecated_config_key', 'message': message})
-        # The per-file rows' sort only where those rows are drawn: view=hotspots leaves it unread, and says so.
-        sort = [] if self.view == 'hotspots' else [self.result_control.sort_field]
-        used = [name for name in [qf.field for qf in self.query_filters] + sort if renamed_field(name)]
-        for name in dict.fromkeys(used):
-            note_warning(result, {
-                'type': 'deprecated_field',
-                'message': f"{name} was renamed {renamed_field(name)}; the old name still answers",
-            })
 
     def _unknown_filter_field_warning(self) -> Optional[Dict[str, Any]]:
         """The ``unknown_filter_field`` warning for filter fields no analyzed file has, or None."""

@@ -30,6 +30,7 @@ def _requests(field):
             'sort-descending': ['.', f'--sort=-{field}'], 'sort-file': ['a.py', f'--sort=-{field}']}
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('form', sorted(_requests('x')))
 @pytest.mark.parametrize('old, new', sorted(RENAMED.items()))
 def test_the_old_name_exits_2_naming_the_new_one(old, new, form):
@@ -48,6 +49,7 @@ def test_sibling_the_new_name_answers_with_no_warning(new, form):
     assert json.loads(run.stdout)['meta']['warnings'] == []
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('old, new', sorted(RENAMED.items()))
 def test_the_python_api_raises_naming_the_new_name(old, new):
     for control in ({'where': [f'{old}>0']}, {'sort': f'-{old}'}):
