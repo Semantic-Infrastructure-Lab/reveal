@@ -12,7 +12,7 @@ code across 15+ adapters by centralizing the common patterns:
 - error handling
 
 Usage:
-    # Basic result (v1.0)
+    # Basic result
     result = ResultBuilder.create(
         result_type='metrics_summary',
         source=Path('/path/to/dir'),
@@ -731,7 +731,7 @@ class ResultBuilder:
         result_type: str,
         source: Union[str, Path],
         data: Optional[Dict[str, Any]] = None,
-        contract_version: str = '1.0',
+        contract_version: str = CONTRACT_VERSION,
         source_type: Optional[str] = None,
         parse_mode: Optional[str] = None,
         confidence: Optional[float] = None,
@@ -747,8 +747,8 @@ class ResultBuilder:
             result_type: Type identifier (e.g., 'metrics_summary', 'ast_query')
             source: Source path (file or directory)
             data: Adapter-specific data fields; envelope field collisions raise ValueError.
-            contract_version: Contract version ('1.0' or '1.1'). Supplying trust metadata
-                upgrades '1.0' to the current contract instead of silently dropping it.
+            contract_version: Contract version; the current one unless named. '1.0' promises no meta,
+                and trust metadata upgrades it to the current contract instead of silently dropping it.
             source_type: Explicit source-type override. When ``None`` (default)
                 it is auto-detected as ``'directory'`` / ``'file'`` from whether
                 ``source`` is a real directory. Adapters whose ``source`` is not
@@ -771,10 +771,9 @@ class ResultBuilder:
             ...     result_type='metrics_summary',
             ...     source=Path('/src'),
             ...     data={'summary': {'total_files': 10}, 'files': []},
-            ...     contract_version='1.0'
             ... )
             >>> result['contract_version']
-            '1.0'
+            '1.1'
             >>> result['type']
             'metrics_summary'
         """
@@ -868,7 +867,7 @@ class ResultBuilder:
         result_type: str,
         source: Union[str, Path],
         error: str,
-        contract_version: str = '1.0',
+        contract_version: str = CONTRACT_VERSION,
         source_type: Optional[str] = None,
         meta: Optional[Dict[str, Any]] = None,
         **extra_fields

@@ -225,11 +225,11 @@ These fields are OPTIONAL but recommended for common patterns:
 
 ### Trust Metadata Field
 
-**Current v1.1 results carry `meta`**, including explicit `warnings` and `errors`
-arrays. Legacy v1.0 results keep their qualified contract until adoption. Parse
+**Every answer of reveal's own nouns is v1.1 and carries `meta`**, a failed one too, with explicit
+`warnings` and `errors` arrays. `ResultBuilder` builds v1.1 unless its caller names `'1.0'`. Parse
 quality and confidence fields remain optional and require their own evidence.
 
-**`meta`** (optional, dict)
+**`meta`** (required in v1.1, dict)
 - **Purpose**: Parse quality, confidence, warnings, errors
 - **Added**: v1.1 (2026-02-06)
 - **Backward Compatible**: Yes (v1.0 clients ignore this field)
@@ -239,8 +239,8 @@ quality and confidence fields remain optional and require their own evidence.
 'meta': {
     'parse_mode': str,          # How parsing was performed
     'confidence': float,        # 0.0-1.0 overall confidence
-    'warnings': [dict],         # Non-fatal issues
-    'errors': [dict]            # Fatal issues (with fallback info)
+    'warnings': [dict],         # Non-fatal issues; always there, empty when there are none
+    'errors': [dict]            # Fatal issues (with fallback info); always there
 }
 ```
 
@@ -266,7 +266,7 @@ quality and confidence fields remain optional and require their own evidence.
   - `0.50-0.79` - Partial results, fallback methods used
   - `< 0.50` - Low confidence, results may be unreliable
 
-**`meta.warnings`** (optional, array of dicts)
+**`meta.warnings`** (required, array of dicts)
 - **Purpose**: Non-fatal issues encountered on this request (loss, cuts, declines about this input, unread controls),
   so a healthy answer has none. A caveat true of every answer of its kind (what call-graph analysis never resolves,
   that patch pressure is advisory: `results.STANDING_LIMIT_TYPES`) is a `meta.known_limits` sentence instead
@@ -295,7 +295,7 @@ quality and confidence fields remain optional and require their own evidence.
   ]
   ```
 
-**`meta.errors`** (optional, array of dicts)
+**`meta.errors`** (required, array of dicts)
 - **Purpose**: Fatal errors that prevented normal parsing
 - **Schema**:
   ```python
@@ -360,12 +360,8 @@ Adapters MAY include confidence/warning fields on individual result items:
 - `confidence` (float 0.0-1.0) - Confidence for this specific item
 - `parse_warnings` (array) - Item-specific warnings
 
-**When to use v1.1:**
-- ✅ Adapter uses tree-sitter or complex parsing
-- ✅ Fallback methods are available
-- ✅ Results may have varying quality
-- ✅ AI agents need to know when to trust results
-- ❌ Simple data extraction (no parsing complexity)
+**Which version an adapter builds:** v1.1, also when it only extracts simple data. `parse_mode` and `confidence`
+are for an adapter whose parsing can vary in quality. See [CONTRACT_VERSIONS.md](CONTRACT_VERSIONS.md).
 
 ---
 

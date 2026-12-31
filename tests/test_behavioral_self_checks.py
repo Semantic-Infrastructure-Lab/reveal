@@ -152,7 +152,7 @@ def test_rule_crashes_exit_nonzero_in_json(monkeypatch):
 
 def test_explicit_metadata_and_scope_are_supported_without_payload_collisions():
     result = ResultBuilder.create('probe', 'probe', meta={'estimated_tokens': 42}, scope={'files': 3})
-    assert result['meta'] == {'estimated_tokens': 42}
+    assert result['meta'] == {'estimated_tokens': 42, 'warnings': [], 'errors': []}
     assert result['scope'] == {'files': 3}
     with pytest.raises(ValueError, match='meta cannot be combined'):
         ResultBuilder.create('probe', 'probe', meta={}, confidence=1.0)

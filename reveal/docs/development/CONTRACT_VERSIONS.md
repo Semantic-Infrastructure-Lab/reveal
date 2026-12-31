@@ -27,19 +27,21 @@ to add fields without breaking consumers.
 | Version | Meaning | Fields |
 |---------|---------|--------|
 | `'1.1'` | The current contract, `CONTRACT_VERSION`. Reveal's own nouns answer it. | `contract_version`, `type`, `source`, `source_type`, `meta` with a `warnings` and an `errors` list, plus data. |
-| `'1.0'` | The first contract. `ResultBuilder.create()` still builds it for a caller that names no version and gives no trust metadata. | `contract_version`, `type`, `source`, `source_type`, plus data. `meta` is not promised. |
+| `'1.0'` | The first contract. `ResultBuilder.create()` builds it only for a caller that names it and gives no trust metadata. | `contract_version`, `type`, `source`, `source_type`, plus data. `meta` is not promised. |
 
-**Pass `contract_version=CONTRACT_VERSION` in every adapter**, also when the adapter has
-no parse uncertainty: a script that reads `.meta.warnings[]` must work on every answer.
+`ResultBuilder.create()` and `create_error()` build the current contract unless told otherwise. Do not
+name `'1.0'`: a script that reads `.meta.warnings[]` must work on every answer.
+
+**An adapter outside reveal that names no version** answered `'1.0'` with no `meta` up to reveal 0.136. It now
+answers the current contract, with `meta.warnings` and `meta.errors`, and a `meta=` it passes gains the lists it
+lacks. One that names a version, or writes the envelope itself, answers what it did.
 
 ---
 
 ## What the builder fills in
 
-With `contract_version=CONTRACT_VERSION`, `ResultBuilder.create()` always writes `meta`
-with both lists, empty when nothing was given. `parse_mode` and `confidence` are in it
-only when the adapter passes them. `parse_mode`, `confidence`, `warnings` or `errors`
-given without a version select the current contract.
+`ResultBuilder.create()` always writes `meta` with both lists, empty when nothing was given.
+`parse_mode` and `confidence` are in it only when the adapter passes them.
 
 ---
 

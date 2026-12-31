@@ -29,8 +29,8 @@ _LITERAL_CONTRACT_VERSION_EXEMPT = {'reveal/utils/results.py'}
 class TestResultBuilderCreate:
     """Test ResultBuilder.create() for standard results."""
 
-    def test_minimal_v10_result(self, tmp_path):
-        """Create minimal v1.0 result with file source."""
+    def test_minimal_result(self, tmp_path):
+        """No version named is the current contract, with both diagnostic lists (BACK-3493)."""
         test_file = tmp_path / "test.py"
         test_file.write_text("# test")
 
@@ -39,15 +39,16 @@ class TestResultBuilderCreate:
             source=test_file
         )
 
-        assert result['contract_version'] == '1.0'
+        assert result['contract_version'] == CONTRACT_VERSION
         assert result['type'] == 'ast_query'
         assert result['source'] == test_file.as_posix()  # '/' on every OS (BACK-2310)
         assert result['source_type'] == 'file'
-        assert 'meta' not in result
+        assert result['meta'] == {'warnings': [], 'errors': []}
         assert 'data' not in result
+        assert 'meta' not in ResultBuilder.create('ast_query', test_file, contract_version='1.0')
 
-    def test_v10_result_with_data(self, tmp_path):
-        """Create v1.0 result with adapter-specific data."""
+    def test_result_with_data(self, tmp_path):
+        """Create a result with adapter-specific data."""
         test_dir = tmp_path / "src"
         test_dir.mkdir()
 
@@ -60,7 +61,7 @@ class TestResultBuilderCreate:
             }
         )
 
-        assert result['contract_version'] == '1.0'
+        assert result['contract_version'] == CONTRACT_VERSION
         assert result['type'] == 'metrics_summary'
         assert result['source'] == test_dir.as_posix()
         assert result['source_type'] == 'directory'
@@ -180,7 +181,7 @@ class TestResultBuilderCreate:
 
         # Empty dict should not add any fields
         assert 'data' not in result
-        assert len(result) == 4  # version, type, source, source_type
+        assert set(result) == {'contract_version', 'type', 'source', 'source_type', 'meta'}
 
     def test_none_data_dict(self, tmp_path):
         """Handle None data (default parameter)."""
@@ -209,11 +210,12 @@ class TestResultBuilderCreateError:
             error='File not found'
         )
 
-        assert result['contract_version'] == '1.0'
+        assert result['contract_version'] == CONTRACT_VERSION
         assert result['type'] == 'ast_query'
         assert result['source'] == missing.as_posix()
         assert result['source_type'] == 'file'
         assert result['error'] == 'File not found'
+        assert result['meta'] == {'warnings': [], 'errors': []}
 
     def test_error_with_string_source(self):
         """Create error with string source path."""
