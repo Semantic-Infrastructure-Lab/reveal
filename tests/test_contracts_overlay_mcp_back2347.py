@@ -98,7 +98,7 @@ def test_contracts_budgets_losses_repair_and_siblings_through_stdio(tmp_path, pr
         assert not useful_zero.is_error and 'First' in _text(useful_zero) and 'Second' in _text(useful_zero)
         if provenance:
             answer = json.loads(_text(useful_zero))
-            assert answer['total_contracts'] == 0 and answer['impls_cap'] == 1
+            assert answer['total_contracts'] == 0 and answer['implementations_limit'] == 1
             assert [row['name'] for row in answer['implementers']] == ['First', 'Second']
         for flags in (['--abstract-only'], ['--implementations', 'off']):
             empty = await query(*flags, path=implementation_only)
@@ -113,7 +113,7 @@ def test_contracts_budgets_losses_repair_and_siblings_through_stdio(tmp_path, pr
                 expected = api.query('contracts', root.as_posix(), implementations_limit=cap, abstract_only=True)
                 assert answer['type'] == 'contracts' and answer['abstract_classes'] == expected['abstract_classes']
                 base = next(row for row in answer['abstract_classes'] if row['name'] == 'Contract')
-                assert len(base['implementations']) == 8 and answer['impls_cap'] == cap
+                assert len(base['implementations']) == 8 and answer['implementations_limit'] == cap
             else:
                 assert 'Impl0' in _text(budget)
                 assert ('Impl7' in _text(budget)) is (cap == 0)

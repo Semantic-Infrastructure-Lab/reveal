@@ -68,11 +68,11 @@ def test_false_none_and_omission_keep_the_defaults(project):
 
 
 def test_zero_none_omission_and_impls_consumption_preserve_cap_contract(project):
-    assert query(project, implementations_limit=1)['impls_cap'] == 1
-    assert query(project, implementations_limit=None)['impls_cap'] == 5
+    assert query(project, implementations_limit=1)['implementations_limit'] == 1
+    assert query(project, implementations_limit=None)['implementations_limit'] == 5
     with collect_query_keys() as keys:
         result = query(project, implementations_limit=0)
-        assert result['impls_cap'] == 0 and 'implementations_limit' in keys.used
+        assert result['implementations_limit'] == 0 and 'implementations_limit' in keys.used
     assert len(implementations(result)) == 8
     text = ContractsRenderer.render_structure(result, 'text')
     assert 'Impl7' in text and 'more' not in text
@@ -85,7 +85,7 @@ def test_zero_none_omission_and_impls_consumption_preserve_cap_contract(project)
 def test_working_constructor_and_uri_siblings(project):
     native = ContractsAdapter(str(project), params={'abstract_only': True, 'implementations': False,
                                                    'implementations_limit': 0}).get_structure()
-    assert native['total_contracts'] == 1 and implementations(native) == [] and native['impls_cap'] == 0
+    assert native['total_contracts'] == 1 and implementations(native) == [] and native['implementations_limit'] == 0
     response = _run_reveal_direct('contracts', str(project), '--abstract-only', '--implementations', 'off',
                                   '--implementations-limit', '0', '--format', 'json')
     assert response.returncode == 0

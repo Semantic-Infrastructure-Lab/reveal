@@ -29,12 +29,12 @@ CONTRACT_KINDS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses'
 # The languages one scanner reads, whose contracts have TypeScript's kinds.
 _INTERFACE_FAMILY = frozenset({'typescript', 'javascript', 'java', 'kotlin', 'csharp', 'php', 'swift'})
 
-def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, total: Callable[[str], str]) -> List[str]:
+def _render_contract_groups(mode: str, report: Dict[str, Any], implementations_limit: int, total: Callable[[str], str]) -> List[str]:
     """Render one language's contract groups under its own labels/groupings."""
     lines: List[str] = []
 
     def group(label: str, kind: str, *, show_methods: bool, show_impls: bool) -> List[str]:
-        return _render_group(label, report[kind], show_methods, show_impls, impls_cap, total=total(kind))
+        return _render_group(label, report[kind], show_methods, show_impls, implementations_limit, total=total(kind))
 
     if mode in _INTERFACE_FAMILY:
         lines += group("Abstract Classes", 'abstract_classes', show_methods=False, show_impls=True)
@@ -104,7 +104,7 @@ def _nothing_found(report: Dict[str, Any], languages: List[str]) -> List[str]:
     return ["  No contracts or seams found.", *hint, '']
 
 
-def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
+def _render_report(report: Dict[str, Any], implementations_limit: int = 5) -> List[str]:
     lines: List[str] = []
     report = rows_by_language(report)
     languages = report.get('languages') or []
@@ -134,11 +134,11 @@ def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
     if not has_rows:
         return lines if warning else lines + _nothing_found(report, languages)
     if len(languages) < 2:
-        return lines + _render_contract_groups(languages[0] if languages else 'python', report, impls_cap,
+        return lines + _render_contract_groups(languages[0] if languages else 'python', report, implementations_limit,
                                                partial(_heading_count, report, ''))
     for name, section in zip(languages, sections):  # BACK-780: each language has its own labels
         lines += [f"── {_LANGUAGE_LABELS[name]} ──", '']
-        lines += _render_contract_groups(name, section, impls_cap, partial(_heading_count, report, name))
+        lines += _render_contract_groups(name, section, implementations_limit, partial(_heading_count, report, name))
     return lines
 
 
@@ -147,7 +147,7 @@ def _render_group(
     entries: List[Dict[str, Any]],
     show_methods: bool,
     show_impls: bool,
-    impls_cap: int = 5,
+    implementations_limit: int = 5,
     *, total: str,
 ) -> List[str]:
     lines: List[str] = []
@@ -167,10 +167,10 @@ def _render_group(
         if show_impls and cls.get('implementations'):
             impls = cls['implementations']
             impl_lines = capped_section(
-                impls, impls_cap or None,
+                impls, implementations_limit or None,
                 lambda item: f"{item['name']} ({item['file']}:{item['line']})",
                 indent="    ← ", suffix=" (--implementations-limit 0 lists all, --implementations-limit N widens)")
-            footer = impl_lines.pop() if impls_cap and len(impls) > impls_cap else None
+            footer = impl_lines.pop() if implementations_limit and len(impls) > implementations_limit else None
             lines.append(f"    ← implements: {', '.join(impl_lines)}")
             if footer:
                 lines.append(footer.replace("...", "…", 1))
@@ -179,7 +179,7 @@ def _render_group(
 
 
 def contracts_text(report: Dict[str, Any]) -> str:
-    return "\n".join(_render_report(report, report.get('impls_cap', 5))) + "\n"
+    return "\n".join(_render_report(report, report.get('implementations_limit', 5))) + "\n"
 
 
 class ContractsRenderer(BaseRenderer):

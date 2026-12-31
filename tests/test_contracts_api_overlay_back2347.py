@@ -48,7 +48,7 @@ def test_implementations_changes_actual_observations(project, value, count):
 @pytest.mark.parametrize('value,cap', [(0, 0), (1, 1), (None, 5)])
 def test_impls_preserves_full_arrays_and_cap_metadata(project, value, cap):
     answer = noun(project, implementations_limit=value)
-    assert answer['impls_cap'] == cap
+    assert answer['implementations_limit'] == cap
     assert len(answer['abstract_classes'][0]['implementations']) == 8
 
 
@@ -102,7 +102,7 @@ def test_bound_carrier_and_existing_impls_read_accounting_remain(project):
         before = list(peek_query_items(adapter.query_params))
         assert not keys.used
         first = adapter.get_structure()
-        assert 'implementations_limit' in keys.used and first['impls_cap'] == 0
+        assert 'implementations_limit' in keys.used and first['implementations_limit'] == 0
         noun(project, abstract_only=False, implementations_limit=1)
         assert adapter.get_structure() == first
         assert list(peek_query_items(adapter.query_params)) == before

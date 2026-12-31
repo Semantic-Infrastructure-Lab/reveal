@@ -605,6 +605,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `path_heuristic` at the top level for any folder. With a second language in it they moved under `by_language.LANGUAGE`, so
   `.by_language` is now null: use `.interfaces[] | select(.language == "go")`. Each row names its `language`; the top-level `language`
   is `languages`, a list. `--limit N` keeps N of each kind over all languages, not N in each.
+- The cap `contracts` prints beside them is `implementations_limit`, the option's name; it was `impls_cap`.
 
 ## Python API
 

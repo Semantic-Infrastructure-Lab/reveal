@@ -48,7 +48,7 @@ def test_implementations_off_removes_the_edges_and_on_keeps_them(project):
 
 def test_implementations_limit_caps_the_text_only(project):
     code, new, _ = _cli('contracts', str(project), '--implementations-limit', '2')
-    assert code == 0 and new['impls_cap'] == 2 and len(_impls(new)) == 8  # JSON keeps every implementer
+    assert code == 0 and new['implementations_limit'] == 2 and len(_impls(new)) == 8  # JSON keeps every implementer
     assert _noted(new, 'param:contracts.impls') == []
     text = run('contracts', str(project), '--implementations-limit', '2').stdout
     assert 'and 6 more' in text and '--implementations-limit 0 lists all' in text
@@ -56,14 +56,14 @@ def test_implementations_limit_caps_the_text_only(project):
 
 def test_the_noun_form_takes_the_canonical_words_without_a_note(project):
     answer = api.query('contracts', str(project), implementations=False, implementations_limit=1)
-    assert _impls(answer) == [] and answer['impls_cap'] == 1
+    assert _impls(answer) == [] and answer['implementations_limit'] == 1
     assert answer['meta']['warnings'] == []
     with pytest.raises(RequestValidationError, match='implementations.limit'):
         api.query('contracts', str(project), implementations_limit=-1)
 
 
 def test_the_answer_names_the_cap_as_the_option_does(project):
-    """No key of the answer holds a spelling a contracts option retired (BACK-3501): the cap was ``impls_cap``."""
+    """No key of the answer holds a spelling a contracts option retired (BACK-3501): the cap was ``implementations_limit``."""
     from reveal.adapters.contracts import ContractsAdapter
     retired = {old.name for spec in ContractsAdapter.PARAM_SPECS for old in spec.legacy}
     assert 'impls' in retired

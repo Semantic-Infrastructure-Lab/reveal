@@ -53,7 +53,7 @@ def test_ordered_polyglot_implementers_and_provenance(project, cli, cap, provena
     result = run(*argv)
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
-    assert answer['type'] == 'contracts' and answer['impls_cap'] == cap
+    assert answer['type'] == 'contracts' and answer['implementations_limit'] == cap
     assert sorted(answer['languages']) == ['go', 'python']
     if provenance:
         assert answer['execution']['command'] == ' '.join(['reveal', *argv])

@@ -1671,7 +1671,7 @@ reveal contracts src/ --implementations-limit 0          # Display every impleme
 
 `contracts://` was removed in 1.0 and exits 2 naming `reveal contracts`.
 `--implementations off` maps to `implementations=off`; `--implementations-limit N` is a text cap
-(default 5, zero all) and preserves full JSON arrays and `impls_cap`. Whole decimal
+(default 5, zero all) and preserves full JSON arrays and `implementations_limit`. Whole decimal
 `3.0` means 3; booleans, fractions, negative values and scientific notation are
 invalid limits. Boolean query values are validated strictly. Complete work exits
 0, invalid requests 2, required failed/incomplete analysis or output 3. Only

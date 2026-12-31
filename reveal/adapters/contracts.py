@@ -1064,12 +1064,12 @@ class ContractsAdapter(ResourceAdapter):
         abstract_only = _ABSTRACT_ONLY.read(self.query_params)
         show_implementations = _IMPLEMENTATIONS.read(self.query_params)
 
-        impls_cap = _IMPLS.read(self.query_params)
+        implementations_limit = _IMPLS.read(self.query_params)
 
         report = _scan_contracts(Path(self.path), abstract_only=abstract_only, show_implementations=show_implementations)
         traversal_failures = report.pop('_traversal_failures', [])
         coverage_failures = report.pop('_coverage_failures', [])
-        report['impls_cap'] = impls_cap  # the text view's per-contract cap; the lists themselves are whole
+        report['implementations_limit'] = implementations_limit  # the text view's per-contract cap; the lists themselves are whole
         warnings = _discovery_warnings(report.pop('_scope_hidden', None), traversal_failures, coverage_failures,
                                        Path(self.path))
         coverage_warning = report.get('coverage', {}).get('warning', '')

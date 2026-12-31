@@ -52,7 +52,7 @@ report = api.query("contracts", "./src", abstract_only=True, implementations=Fal
 and a `TypeError`, naming the options there are.
 
 `implementations_limit` cuts only the text view (a cut says how many were left out); JSON
-keeps every implementer and records the cap as `impls_cap`. Zero shows every implementer.
+keeps every implementer and records the cap as `implementations_limit`. Zero shows every implementer.
 `implementations=False` leaves implementations out of the analysis altogether.
 
 Direct adapter calls pass the options in the constructor's `params=` and then call

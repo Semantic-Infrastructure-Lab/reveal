@@ -928,7 +928,7 @@ None follows the declaration's default policy. Typed values validate once withou
 URI serialization or decoding. Fresh bound parameters preserve normalization and
 non-consuming validation; actual reads establish use. Raw analysis leaves presentation
 controls such as Surface's top unconsumed. Contracts preserves its existing read of
-presentation impls during result assembly and records `impls_cap`; its implementation
+presentation impls during result assembly and records `implementations_limit`; its implementation
 arrays stay complete. Existing API resource splitting/decoding and host-request
 scope remain unchanged. A known typed keyword binds as its URI query key does on every declared
 noun and meets the same checks, the unread-control refusal included; pack and patches
