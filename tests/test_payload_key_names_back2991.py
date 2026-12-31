@@ -8,12 +8,24 @@ where they lived: the top-level payload, ``meta`` and the reserved ``query`` dic
 - is a word the same noun retired as a spelling of one of its options (calls ``top`` for ``--limit``, pack ``since``
   for ``--against``, patches ``query.group`` for ``--view``).
 
-Deeper rows are data-keyed (file names, symbol names) and are not field names, so they are not walked.
+Deeper rows are data-keyed (file names, symbol names) and are not field names, so their keys are not checked.
+
+The words a row's ``kind`` holds are frozen names too (BACK-3501: ``--inputs`` rows said ``dep`` for the retired
+``--deps``, ``--outputs`` rows ``mutation`` for ``--mutations``). So every ``kind`` value, at any depth, of the same
+answers, of the file reads and of every element view, is held to RETIREMENTS: it may not be the singular or plural of a
+flag that was renamed to another word.
 """
+import json
+import re
+from pathlib import Path
+
 import pytest
 
-from reveal.cli.invocation import COMMANDS
+from conftest import _run_reveal_direct
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
+from test_element_view_words_back3501 import ELEMENT_REQUESTS, SOURCE, request_words
+from test_element_views_back2627 import LANGUAGES, target
 from test_output_contract_compliance import FIXTURE_REQUESTS, _noun, _request, harness  # noqa: F401  (harness is a fixture)
 
 ENVELOPE = {'contract_version', 'type', 'source', 'source_type', 'meta', 'metadata', 'query', 'next_steps', 'status',
@@ -34,6 +46,13 @@ KNOWN_LEFTOVERS: dict = {}
 ALLOWED = {
     ('calls', 'target'): "the name the request asked about, the word imports --importers and markdown --backlinks use; "
                          "only the flag --target retired (for --callers)",
+}
+
+# A ``kind`` value that is also a retired flag's word and is the right name for what the row is, with the reason.
+ALLOWED_KINDS = {
+    'write': "a variable event of --varflow and --keys (READ, WRITE): what the line does to the variable; the flag "
+             "--writes was an alias of --outputs",
+    'return': "a site of --view exits (RETURN, RAISE, BREAK): the statement's own keyword; the flag --returns is --view exits",
 }
 
 
@@ -100,3 +119,82 @@ def test_the_check_bites_on_each_leftover_it_was_written_for(noun, payload, expe
 def test_each_allowed_word_is_still_a_retired_word():
     """An exception that no longer matches a retired word is dead: delete it."""
     assert all(word in retired_words(noun) for noun, word in ALLOWED)
+
+
+# -- the words of ``kind`` ---------------------------------------------------------------------------------------------
+
+def _singular(word):
+    return _normal(word.lower()).removesuffix('s')
+
+
+def retired_kinds(noun=None):
+    """The singular of every flag RETIREMENTS renamed to another word: the main parser's, and *noun*'s own. A row whose
+    replacement still says the word (``--effects``: ``--view effects``) retired the spelling, not the word."""
+    words = retired_words(noun)
+    for key, entry in RETIREMENTS.items():
+        spelled = re.fullmatch(rf'flag:(?:{re.escape(str(noun))}\.)?--([a-z-]+)', key)
+        if spelled and spelled[1] not in re.findall(r'[a-z][a-z-]*', entry.replacement):
+            words.add(spelled[1])
+    return {_singular(word) for word in words}
+
+
+def _kinds(value, path=''):
+    """(path, value) of every string under a ``kind`` key, at any depth."""
+    if isinstance(value, dict):
+        if isinstance(value.get('kind'), str):
+            yield f'{path}.kind'.lstrip('.'), value['kind']
+        for key, item in value.items():
+            yield from _kinds(item, f'{path}.{key}')
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _kinds(item, f'{path}[{index}]')
+
+
+def leftover_kinds(payload, noun=None):
+    """(path, value) for each ``kind`` in *payload* that is a word its command line retired."""
+    retired = retired_kinds(noun) - set(ALLOWED_KINDS)
+    return [(path, kind) for path, kind in _kinds(payload) if _singular(kind) in retired]
+
+
+def _read(*argv):
+    """The JSON document of a file read or an element view."""
+    run = _run_reveal_direct(*argv, '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    return json.loads(run.stdout)
+
+
+@pytest.mark.parametrize('label', sorted(REQUESTS))
+def test_no_kind_is_a_retired_word(harness, label):  # noqa: F811
+    argv = _request(harness, label, REQUESTS)
+    assert not leftover_kinds(harness.answer(argv)[1], _noun(argv))
+
+
+@pytest.mark.parametrize('answer', sorted(ELEMENT_REQUESTS))
+def test_no_kind_of_an_element_view_is_a_retired_word(tmp_path, answer):
+    path = tmp_path / 'store.py'
+    path.write_text(SOURCE, encoding='utf-8')
+    element, controls, _ = ELEMENT_REQUESTS[answer]
+    assert not leftover_kinds(_read(path.as_posix(), element, *request_words(controls)))
+
+
+@pytest.mark.parametrize('language', LANGUAGES)
+def test_no_kind_of_a_file_read_is_a_retired_word(language):
+    """The outline, an element, and the two row lists that said a retired word, in every fixture language."""
+    path, element, selected, _, _ = target(language)
+    path = (Path(__file__).resolve().parent.parent / path).as_posix()
+    for request in ([], [element], [element, '--inputs'], [':' + selected, '--outputs']):
+        assert not leftover_kinds(_read(path, *request)), request
+
+
+@pytest.mark.parametrize('payload,expected', [
+    ({'findings': [{'kind': 'dep'}, {'kind': 'builtin'}]}, [('findings[0].kind', 'dep')]),
+    ({'findings': [{'kind': 'mutation'}]}, [('findings[0].kind', 'mutation')]),
+    ({'structure': {'rows': [{'kind': 'Calls'}]}}, [('structure.rows[0].kind', 'Calls')]),
+    ({'findings': [{'kind': 'input'}, {'kind': 'output'}, {'kind': 'WRITE'}, {'kind': 'file'}]}, []),
+])
+def test_the_kind_check_bites_on_the_words_it_was_written_for(payload, expected):
+    assert leftover_kinds(payload) == expected
+
+
+def test_each_allowed_kind_is_still_a_retired_word():
+    assert set(ALLOWED_KINDS) <= retired_kinds()
