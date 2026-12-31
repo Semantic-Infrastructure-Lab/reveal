@@ -1,9 +1,10 @@
 """Renderer for metrics adapter results (and the provenance view classify:// shares)."""
 
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from ...utils import print_json_result
 from ...utils.warning_render import render_meta_warnings, rule_text_lines
+from .aggregation import CHURN_THRESHOLD, HOTSPOT_COMPLEXITY_ABOVE, HOTSPOT_QUALITY_BELOW
 from .provenance import PROVENANCE_RESULT_TYPE
 
 
@@ -20,6 +21,19 @@ def _print_issue_count_line(result: dict) -> None:
         print(f"\n{line}")
 
 
+def _hotspot_reasons(row: Dict[str, Any]) -> List[str]:
+    """Why the file is ranked, a phrase for each number of its row that raised the score (``_base_hotspot_score``)."""
+    details = row['details']
+    reasons = (
+        (row['quality_score'] < HOTSPOT_QUALITY_BELOW, f"Quality: {row['quality_score']:.1f}/100"),
+        (details['complexity'] > HOTSPOT_COMPLEXITY_ABOVE, f"Avg complexity: {details['complexity']:.1f}"),
+        (row['long_functions_count'], f"{row['long_functions_count']} function(s) >100 lines"),
+        (row['deep_nesting_count'], f"{row['deep_nesting_count']} function(s) depth >4"),
+        (details.get('commit_count', 0) > CHURN_THRESHOLD, f"Touched {details.get('commit_count')} times in scope"),
+    )
+    return [phrase for met, phrase in reasons if met]
+
+
 def _print_hotspots(result: Dict[str, Any]) -> None:
     """The hotspots=true ranking, each file with its provenance tag, and the findings verdict (BACK-2149)."""
     if result.get('hotspots'):
@@ -28,7 +42,7 @@ def _print_hotspots(result: Dict[str, Any]) -> None:
             tag = f"  [{h['provenance']}]" if h.get('provenance') not in (None, 'first_party') else ''
             print(f"\n{i}. {h['file']}{tag}")
             print(f"   Quality: {h['quality_score']:.1f}/100 | Score: {h['hotspot_score']:.1f}")
-            print(f"   Issues: {', '.join(h['issues'])}")
+            print(f"   Issues: {', '.join(_hotspot_reasons(h))}")
     summary = result.get('summary', {})
     if 'has_findings' in summary:
         print(f"\nFindings:   {'yes' if summary['has_findings'] else 'none'}")

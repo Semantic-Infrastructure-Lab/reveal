@@ -17,6 +17,10 @@ CHURN_WEIGHT = 0.2  # kept for backwards compatibility with callers/tests import
 CHURN_MAX_LOG = 3.0
 CHURN_MULTIPLIER_WEIGHT = 0.5
 
+# What a file is ranked for, besides its long and its deeply nested functions; the text names each one it meets.
+HOTSPOT_QUALITY_BELOW = 70
+HOTSPOT_COMPLEXITY_ABOVE = 10
+
 # The serious-hotspot predicate `--fail-on findings` gates on: a file quality below 70 or a function
 # complexity above 20. Fixed thresholds, not read from C901's config (BACK-2149, Scott 2026-11-06).
 FINDINGS_QUALITY_BELOW = 70
@@ -99,32 +103,21 @@ def _is_hotspot_code_file(stats: Dict[str, Any], code_exts: frozenset) -> bool:
     return file_extension(Path(stats['file'])).lower() in code_exts
 
 
-def _base_hotspot_score(stats: Dict[str, Any]) -> Tuple[float, List[str]]:
+def _base_hotspot_score(stats: Dict[str, Any]) -> float:
     """Quality/complexity risk score before churn amplification."""
     score = 0.0
-    issues: List[str] = []
 
     quality = stats['quality']['score']
-    if quality < 70:
-        score += (70 - quality) / 10
-        issues.append(f"Quality: {quality:.1f}/100")
+    if quality < HOTSPOT_QUALITY_BELOW:
+        score += (HOTSPOT_QUALITY_BELOW - quality) / 10
 
     complexity = stats['complexity']['average']
-    if complexity > 10:
-        score += complexity - 10
-        issues.append(f"Avg complexity: {complexity:.1f}")
+    if complexity > HOTSPOT_COMPLEXITY_ABOVE:
+        score += complexity - HOTSPOT_COMPLEXITY_ABOVE
 
-    long_funcs = stats['quality']['long_functions_count']
-    if long_funcs > 0:
-        score += long_funcs * 5
-        issues.append(f"{long_funcs} function(s) >100 lines")
-
-    deep_nest = stats['quality']['deep_nesting_count']
-    if deep_nest > 0:
-        score += deep_nest * 3
-        issues.append(f"{deep_nest} function(s) depth >4")
-
-    return score, issues
+    score += stats['quality']['long_functions_count'] * 5
+    score += stats['quality']['deep_nesting_count'] * 3
+    return score
 
 
 def _churn_multiplier(commit_count: Optional[int]) -> float:
@@ -150,14 +143,12 @@ def identify_hotspots(
     for stats in file_stats:
         if not _is_hotspot_code_file(stats, code_exts):
             continue
-        base_score, issues = _base_hotspot_score(stats)
+        base_score = _base_hotspot_score(stats)
         if base_score <= 0:
             continue
 
         commit_count = churn_counts.get(stats['file']) if churn_counts is not None else None
         hotspot_score = base_score * _churn_multiplier(commit_count)
-        if commit_count is not None and commit_count > CHURN_THRESHOLD:
-            issues.append(f"Touched {commit_count} times in scope")
 
         details: Dict[str, Any] = {
             'lines': stats['lines']['total'],
@@ -171,7 +162,8 @@ def identify_hotspots(
             'file': stats['file'],
             'hotspot_score': round(hotspot_score, 1),
             'quality_score': stats['quality']['score'],
-            'issues': issues,
+            'long_functions_count': stats['quality']['long_functions_count'],
+            'deep_nesting_count': stats['quality']['deep_nesting_count'],
             'details': details,
         })
 

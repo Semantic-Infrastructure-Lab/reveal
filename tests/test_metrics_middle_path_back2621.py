@@ -394,7 +394,7 @@ class TestProposedChanges:
             answer = api(project, view='hotspots')
         assert hotspot_rows(answer) == HOTSPOTS, answer.get('error') or answer.get('type')
         for entry in answer['hotspots']:
-            assert set(entry) >= {'file', 'hotspot_score', 'quality_score', 'issues', 'details', 'provenance'}
+            assert set(entry) >= {'file', 'hotspot_score', 'quality_score', 'long_functions_count', 'deep_nesting_count', 'details', 'provenance'}
         assert [e['provenance'] for e in answer['hotspots']] == ['first_party', 'first_party', 'first_party', 'test',
                                                                  'first_party']
         # The view keeps the summary block, its findings verdict included (established on this fixture).

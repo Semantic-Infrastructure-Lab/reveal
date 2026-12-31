@@ -555,11 +555,10 @@ and exclusion warnings say which files the scan could not analyze.
   "hotspots": [  // Only with the hotspot ranking (view=hotspots, which then has no files list)
     {
       "file": "core.py",
-      "hotspot_score": 6.4,
+      "hotspot_score": 8.4,
       "quality_score": 85.0,
-      "issues": [
-        "Touched 52 times in scope"
-      ],
+      "long_functions_count": 1,
+      "deep_nesting_count": 0,
       "details": {
         "lines": 713,
         "functions": 23,
@@ -1774,7 +1773,7 @@ cat > report.html <<EOF
     <p>Avg Quality</p>
   </div>
   <h2>Quality Hotspots</h2>
-  $(echo $STATS | jq -r '.hotspots[] | "<div class=\"hotspot\"><b>\(.file)</b> - Quality: \(.quality_score)/100<br>\(.issues | join(", "))</div>"')
+  $(echo $STATS | jq -r '.hotspots[] | "<div class=\"hotspot\"><b>\(.file)</b> - Quality: \(.quality_score)/100<br>\(.long_functions_count) long, \(.deep_nesting_count) deeply nested function(s)</div>"')
 </body>
 </html>
 EOF

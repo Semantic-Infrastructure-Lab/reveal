@@ -281,7 +281,9 @@ _SCHEMA_OUTPUT_TYPES = [
             }},
             'hotspots': {'type': 'array', 'items': {'type': 'object', 'properties': {
                 'file': {'type': 'string'}, 'quality_score': {'type': 'number'},
-                'hotspot_score': {'type': 'number'}, 'issues': {'type': 'array', 'items': {'type': 'string'}},
+                'hotspot_score': {'type': 'number'}, 'long_functions_count': {'type': 'integer'},
+                'deep_nesting_count': {'type': 'integer'},
+                'details': {'type': 'object', 'description': 'lines, functions, complexity (the average) and, with churn, commit_count'},
                 'provenance': {'type': 'string', 'enum': ['test', 'vendor', 'minified', 'first_party'],
                                'description': 'Path-only tag of the file under the scan root, spelled as view=provenance spells it'},
             }}},
@@ -295,7 +297,7 @@ _SCHEMA_OUTPUT_TYPES = [
             'summary': {'total_files': 42, 'total_lines': 8543, 'total_code_lines': 6234,
                         'total_functions': 187, 'total_classes': 34, 'avg_complexity': 4.2, 'avg_quality_score': 78.5},
             'hotspots': [{'file': 'src/core.py', 'quality_score': 45.2, 'hotspot_score': 85.3,
-                          'issues': ['High complexity', 'Long functions', 'Deep nesting']}],
+                          'long_functions_count': 3, 'deep_nesting_count': 2}],
         },
     },
     {

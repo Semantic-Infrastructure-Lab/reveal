@@ -3,6 +3,7 @@
 import pytest
 from pathlib import Path
 from reveal.adapters.stats import MetricsAdapter
+from reveal.adapters.stats.renderer import _hotspot_reasons
 from reveal.utils.results import truncations_of
 
 # BACK-1149: component-layer test -- single adapter in isolation (network/db calls mocked), no subprocess/CLI/MCP
@@ -439,7 +440,7 @@ def complex1(x):
         }]
         without_churn = identify_hotspots(stats, churn_counts=None)
         assert 'commit_count' not in without_churn[0]['details']
-        assert not any('Touched' in i for i in without_churn[0]['issues'])
+        assert not any('Touched' in i for i in _hotspot_reasons(without_churn[0]))
 
     def test_churn_below_threshold_adds_no_score_but_reports_count(self):
         identify_hotspots = self._hotspot_file_stats()
@@ -452,7 +453,7 @@ def complex1(x):
         }]
         with_churn = identify_hotspots(stats, churn_counts={'a.py': 5})
         assert with_churn[0]['details']['commit_count'] == 5
-        assert not any('Touched' in i for i in with_churn[0]['issues'])
+        assert not any('Touched' in i for i in _hotspot_reasons(with_churn[0]))
 
     def test_churn_above_threshold_increases_score_and_adds_issue(self):
         identify_hotspots = self._hotspot_file_stats()
@@ -468,7 +469,7 @@ def complex1(x):
 
         assert with_churn[0]['hotspot_score'] > without_churn[0]['hotspot_score']
         assert with_churn[0]['details']['commit_count'] == 47
-        assert any('Touched 47 times in scope' in i for i in with_churn[0]['issues'])
+        assert any('Touched 47 times in scope' in i for i in _hotspot_reasons(with_churn[0]))
 
     def test_churn_missing_entry_defaults_to_zero(self):
         """A file absent from churn_counts (e.g. added after `since`) reports 0, not an error."""
@@ -602,7 +603,7 @@ class TestMetricsAdapterChurnIntegration:
 
         core_hotspot = next(h for h in result['hotspots'] if h['file'] == 'core.py')
         assert core_hotspot['details']['commit_count'] == 26
-        assert any('Touched 26 times in scope' in i for i in core_hotspot['issues'])
+        assert any('Touched 26 times in scope' in i for i in _hotspot_reasons(core_hotspot))
 
     def test_churn_false_opts_out(self, churn_dir):
         """With churn=false, core.py keeps its base complexity/nesting score without
@@ -614,7 +615,7 @@ class TestMetricsAdapterChurnIntegration:
         h_without = next(h for h in without_churn['hotspots'] if h['file'] == 'core.py')
         assert h_with['hotspot_score'] > h_without['hotspot_score']
         assert not any('commit_count' in h['details'] for h in without_churn['hotspots'])
-        assert not any('Touched' in i for i in h_without['issues'])
+        assert not any('Touched' in i for i in _hotspot_reasons(h_without))
 
     def test_non_git_directory_falls_back_gracefully(self, tmp_path):
         """A plain (non-git) directory must not error and must omit commit_count."""

@@ -570,6 +570,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
   exit 2 and name the new one, for `quality.check_issues` too, now `quality.local_check_issues`), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
   which was `start_line`.
+- `reveal metrics --view hotspots --format json` has no `hotspots[].issues`, a list of sentences: read `long_functions_count`,
+  `deep_nesting_count`, `quality_score` and `details` (`complexity`, `commit_count`) of the same row.
 - `reveal ast --format json` has no `show_mode`; it was always null.
 - `reveal check --format json` has one shape for a file, a directory and a list on stdin: read `.files[].detections` and
   `.files[].total`. These old names now give null without an error:

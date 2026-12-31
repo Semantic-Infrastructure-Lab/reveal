@@ -163,7 +163,8 @@ def test_file_hotspots_rank_the_complex_file_with_its_reason(project):
     doc = _json(['metrics', str(project), '--view', 'hotspots'])
     ranked = doc['hotspots']
     assert [(h['file'], h['hotspot_score']) for h in ranked] == [('src/tangled.py', 5.0)]
-    assert ranked[0]['issues'] == ['Avg complexity: 15.0']
+    assert ranked[0]['details']['complexity'] == 15.0
+    assert '   Issues: Avg complexity: 15.0\n' in run('metrics', str(project), '--view', 'hotspots').stdout
     assert doc['meta']['issue_count']['rule'] == COUNTING_RULE
 
 
