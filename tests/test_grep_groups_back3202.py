@@ -118,6 +118,12 @@ def test_grep_rows_name_no_element(tmp_path, name, text):
     assert rows == [f'{path.as_posix()}:{number}:{line.strip()}' for number, line in enumerate(text.splitlines(), 1) if 'needle' in line]
 
 
+def test_grep_rows_are_in_line_order_when_a_group_has_another_inside_it(tmp_path):
+    path = write(tmp_path, 'a.py', 'class K:\n    a = needle\n    def run(self):\n        needle\n    b = needle\n')
+    rows = run(path.as_posix(), '--grep', 'needle', '--format', 'grep').stdout.splitlines()
+    assert [row.removeprefix(path.as_posix() + ':').split(':')[0] for row in rows] == ['2', '4', '5']
+
+
 @pytest.mark.parametrize('text, expected', [
     ('needle\n\n# T\n\nneedle\n', [(None, None, [1]), ('T', 'section', [5])]),
     ('# T\n\nneedle\n', [('T', 'section', [3])]),
