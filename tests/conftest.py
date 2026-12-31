@@ -616,6 +616,7 @@ def _disk_cache_marker(request, monkeypatch):
 # fixture loudly, so renames cannot silently drop a cache from the sweep.
 _MODULE_CACHES = (
     ('reveal.config', '_path_resolve_cache'),
+    ('reveal.utils.shown_names', '_noted'),
     ('reveal.utils.path_utils', '_marker_root_cache'),
     ('reveal.core.treesitter_parse', '_parse_recent'),
     ('reveal.core.disk_cache', '_ns_counts'),
