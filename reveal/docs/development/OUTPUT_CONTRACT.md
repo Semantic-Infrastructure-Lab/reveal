@@ -507,7 +507,7 @@ route (a plugin, an undeclared adapter) returns its answer as before.
 
 A spelling the surface program has retired (a flag, subcommand, URI scheme, query parameter
 or parameter value, or an MCP tool name) is listed once in `RETIREMENTS` in
-`reveal/cli/invocation.py`, with its replacement and a stage. At the `note` stage the command
+`reveal/cli/retirements.py`, with its replacement and a stage. At the `note` stage the command
 still answers as before. Its exit code and answer do not change, and the fact is said once per
 invocation, in one place. `--format json` stdout carries it as a `meta.warnings` entry, and nothing
 is printed on stderr beside it:

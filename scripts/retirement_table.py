@@ -4,7 +4,7 @@
 The cut release's CHANGELOG carries this table (plan: "Its CHANGELOG entry carries the old-to-new table generated from
 RETIREMENTS"). Three sources, each a generated list, never a hand table:
 
-  table      every row of ``RETIREMENTS`` (reveal/cli/invocation.py): its old spelling, its replacement and its stage;
+  table      every row of ``RETIREMENTS`` (reveal/cli/retirements.py): its old spelling, its replacement and its stage;
   generated  the shared-name family ``invocation.generated_retirements`` builds from the nouns' declarations;
   request    D20's request family: on every noun whose URI request says the one request note (``request_noted``), the
              analysis-only scheme itself and each declared query key, with the flag that replaces it, read by the same

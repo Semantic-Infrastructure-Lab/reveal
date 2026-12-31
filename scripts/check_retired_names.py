@@ -2,7 +2,7 @@
 """Ratchet: the first screen teaches no retired spelling (BACK-2196).
 
 Retired spellings still run and print a "replaced by" note, so the executable-docs gate cannot see a
-README that teaches them. This reads the one ``RETIREMENTS`` table (reveal/cli/invocation.py) and fails
+README that teaches them. This reads the one ``RETIREMENTS`` table (reveal/cli/retirements.py) and fails
 when a teaching surface names a retired spelling outside a sentence that says it is retired:
 
 - ``README.md`` and ``ROADMAP.md`` (minus its release history),
@@ -501,7 +501,7 @@ def shipped_docs():
 
 # The modules whose literals ARE the retired spellings: the RETIREMENTS table and the parser and routing that still
 # accept each one so it can exit 2 naming its replacement.
-CODE_EXEMPT = ('reveal/cli/invocation.py', 'reveal/cli/parser.py', 'reveal/cli/routing/', 'reveal/main.py',
+CODE_EXEMPT = ('reveal/cli/invocation.py', 'reveal/cli/retirements.py', 'reveal/cli/parser.py', 'reveal/cli/routing/', 'reveal/main.py',
                'reveal/nav_params.py')
 
 
