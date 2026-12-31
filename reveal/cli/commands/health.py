@@ -16,6 +16,7 @@ from ...utils.env_settings import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
 from ...utils.nginx_conf import directives, is_balanced, strip_comments
 from ...utils.path_utils import failure_of
+from ...utils.shown_names import names_quoted_in
 from ...utils.uri import lower_scheme
 from ...utils.request_masking import note_request, request_masking
 
@@ -501,8 +502,8 @@ def _icon(row: dict) -> str:
 
 def _render_row(r: dict) -> None:
     """One target's two lines."""
-    print(f"  {_icon(r)}  {r['target']}")
-    print(f"       {r['summary']}")
+    print(f"  {_icon(r)}  {names_quoted_in(r['target'])}")
+    print(f"       {names_quoted_in(r['summary'])}")
 
 
 def _render_results(results: list, shown: Optional[list] = None, counts: Optional[dict] = None) -> None:

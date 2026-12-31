@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 
 from reveal.utils.answer_errors import restates_warning
 from reveal.utils.results import RESULT_CONTROL_WARNINGS
+from reveal.utils.shown_names import names_quoted_in
 
 
 def collect_meta_warnings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -80,7 +81,7 @@ def meta_warning_lines(
     for warning in warnings:
         message = warning.get('message') or warning.get('code') or ''
         if message:
-            lines.append(f"  ⚠ {message}")
+            lines.append(f"  ⚠ {names_quoted_in(message)}")
     return lines
 
 

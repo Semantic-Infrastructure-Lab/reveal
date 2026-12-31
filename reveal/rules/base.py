@@ -9,6 +9,7 @@ from dataclasses import dataclass, asdict
 from enum import Enum
 from pathlib import Path
 from ..utils.path_utils import TestLayout, failure_of
+from ..utils.shown_names import names_quoted_in, quoted_name, shown_names
 from .settings import RuleSetting, settings_of
 import re
 import logging
@@ -244,17 +245,17 @@ class Detection:
         max_snippet_chars (BACK-1181): truncate the excerpt to N characters
         instead of omitting it entirely. Ignored when no_snippets is set.
         """
-        loc = f"{self.file_path}:{self.line}:{self.column}"
+        loc = f"{quoted_name(self.file_path)}:{self.line}:{self.column}"
         severity_marker = SEVERITY_MARKERS.get(self.severity, "")
 
-        result = f"{loc} {severity_marker} {self.rule_code} {self.message}"
+        result = f"{loc} {severity_marker} {self.rule_code} {names_quoted_in(self.message)}"
         if self.suggestion:
-            result += f"\n  💡 {self.suggestion}"
+            result += f"\n  💡 {names_quoted_in(self.suggestion)}"
         context = self.context
         if context and max_snippet_chars is not None and len(context) > max_snippet_chars:
             context = context[:max_snippet_chars] + '…'
         if context and not no_snippets:
-            result += f"\n  📝 {context}"
+            result += f"\n  📝 {shown_names(context)}"
         return result
 
     def __str__(self) -> str:

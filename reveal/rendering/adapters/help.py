@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from reveal.registry import FALLBACK_SUPPORT_NOTE
 from reveal.utils import print_json_result
 from reveal.utils.formatting import command_entry, shell_command
+from reveal.utils.shown_names import names_quoted_in
 from reveal.utils.warning_render import render_meta_warnings
 from reveal.adapters.base import Stability, _ADAPTER_REGISTRY
 
@@ -1134,7 +1135,7 @@ def _render_discovery_page(data: Dict[str, Any]) -> None:
     elif kind == 'help_profiles':
         render_profiles(data['profiles'])
     elif kind == 'help_capabilities':
-        print(data['explanation'])
+        print(names_quoted_in(data['explanation']))
         print("\nCapabilities as data: --format json")
     else:  # help_language, help_flags: the producer's text
         print(data['content'])

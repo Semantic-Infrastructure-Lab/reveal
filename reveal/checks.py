@@ -18,6 +18,7 @@ from .utils import get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.json_utils import (ARTIFACT_WRITE_ERRORS, attach_provenance, file_sinks,
                                      write_requested_artifact, write_text_artifact)
 from reveal.utils.lines import split_lines
+from reveal.utils.shown_names import names_quoted_in, quoted_name
 from .utils.severity import (check_exit_code, check_fail_on, check_gate_count,
                             severity_counts, filter_detections_by_severity, hidden_gate_warning)
 
@@ -395,7 +396,7 @@ def _format_detections_grep(detections: List[Any]) -> None:
         detections: List of Detection objects
     """
     for d in detections:
-        print(f"{d.file_path}:{d.line}:{d.column}:{d.rule_code}:{d.message}")
+        print(f"{quoted_name(d.file_path)}:{d.line}:{d.column}:{d.rule_code}:{names_quoted_in(d.message)}")
 
 
 def _print_run_notes(path: str, rule_errors: Optional[List[dict]], disclosures: Optional[List[str]],
@@ -407,7 +408,7 @@ def _print_run_notes(path: str, rule_errors: Optional[List[dict]], disclosures: 
     for err in rule_errors or []:
         print(f"{path}: ⚠️  rule {err['rule']} crashed and did not run — {err['error']}")
     for note in disclosures or []:
-        print(f"{path}: ⚠️  {note}")
+        print(f"{path}: ⚠️  {names_quoted_in(note)}")
     render_check_coverage(coverage, selected=coverage_selected, said=disclosures or ())
 
 
@@ -468,6 +469,7 @@ def _format_detections_text(
         found: how many findings the file has, when --max-items cut *detections*: a file whose every finding
             was cut is not clean.
     """
+    path = quoted_name(path)
     _print_run_notes(path, rule_errors, disclosures, coverage, coverage_selected)
 
     count = len(detections)
@@ -534,7 +536,7 @@ def _capture_file_check(analyzer: FileAnalyzer, path: str, fmt: str, args: Any, 
     output, errors = io.StringIO(), io.StringIO()
     with redirect_stdout(output), redirect_stderr(errors):
         if fmt == 'text' and _is_generated_file(analyzer.content):
-            print(f"{path}: ℹ️  Auto-generated file detected — results may include unfixable issues\n"
+            print(f"{quoted_name(path)}: ℹ️  Auto-generated file detected — results may include unfixable issues\n"
                   "  💡 Add '# reveal: generated' near the top to suppress in recursive checks\n")
         result = _emit_detections(path, fmt, detections, rendered, **fields)
         if fmt == 'text':

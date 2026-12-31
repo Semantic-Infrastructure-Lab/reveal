@@ -459,7 +459,7 @@ def _extract_ts_elements(structures: List[Dict[str, Any]]) -> List[Dict[str, Any
     """
     elements = []
     for file_struct in structures:
-        file_path = file_struct.get('file', '')
+        file_path = to_posix(file_struct.get('file', ''))
         if Path(file_path).suffix.lower() not in _INTERFACE_FAMILY_EXTENSIONS:
             continue
         for elem in file_struct.get('elements', []):
@@ -785,7 +785,7 @@ def _extract_all_classes(structures: List[Dict[str, Any]]) -> List[Dict[str, Any
     """
     classes = []
     for file_struct in structures:
-        file_path = file_struct.get('file', '')
+        file_path = to_posix(file_struct.get('file', ''))
         elements = file_struct.get('elements', [])
 
         # Partition into class elements and function elements for this file

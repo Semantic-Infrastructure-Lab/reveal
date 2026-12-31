@@ -9,7 +9,7 @@ from reveal.defaults import DisplayDefaults
 from reveal.utils import get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.json_utils import print_json_result
 from reveal.utils.formatting import lines_label
-from reveal.utils.path_utils import is_minified_content, is_minified_filename, to_posix
+from reveal.utils.path_utils import is_minified_content, is_minified_filename, shown_path, to_posix
 from reveal.utils.results import note_truncation, outcome_of, truncations_of
 
 from .coverage import format_coverage_warning, is_empty_code_outline, outline_coverage
@@ -307,7 +307,7 @@ def _render_typed_structure_output(
 
     if not typed.elements:
         print("No structure available")
-        print(f"  Hint: reveal \"{to_posix(file_path)}\" --grep 'pattern'  |  reveal \"{to_posix(file_path)}\" --show-ast")
+        print(f"  Hint: reveal \"{shown_path(file_path)}\" --grep 'pattern'  |  reveal \"{shown_path(file_path)}\" --show-ast")
         return
 
     # Apply category filter if specified
@@ -738,7 +738,7 @@ def _print_structureless_body(analyzer: FileAnalyzer, path: Path,
         print(f"No structure available ({lines_label(line_count)})")
         # Plain text (BACK-3027) has no syntax tree to show: offer a line range instead.
         second = ':1-50' if getattr(analyzer, 'type_name', '') == 'Text' else '--show-ast'
-        print(f"  Hint: reveal \"{to_posix(path)}\" --grep 'pattern'  |  reveal \"{to_posix(path)}\" {second}")
+        print(f"  Hint: reveal \"{shown_path(path)}\" --grep 'pattern'  |  reveal \"{shown_path(path)}\" {second}")
 
 
 def _handle_outline_mode(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]],
@@ -997,7 +997,7 @@ def _render_file_structure(analyzer: FileAnalyzer, structure, output_format, arg
         from .formatting import _format_related_flat
         paths = _format_related_flat(structure['related'])
         for p in paths:
-            print(p)
+            print(shown_path(p))
         return
     if output_format == 'json':
         document = file_structure_document(analyzer, structure, args)

@@ -30,7 +30,7 @@ from ..defaults import (
 from ..reveal_types import FailureRecord, PathFailure, WarningEntry
 from .causes import failure_cause
 from .config_root import PROJECT_CONFIG_FILES, config_file_is_root, project_config_read, selected_config_root
-from .posix import to_posix  # noqa: F401 -- the one path serializer, kept importable from here
+from .posix import shown_path, to_posix  # noqa: F401 -- the one path serializer, kept importable from here
 from .request_cache import register_request_cache
 from ..registry import _is_cpp_header_content, display_name_for_extension, file_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
 

@@ -25,6 +25,7 @@ from ...utils.invocation_log import current_log
 from ...utils.json_utils import attach_provenance, write_requested_artifact
 from ...utils.links import link_kind
 from ...utils.path_utils import to_posix
+from ...utils.shown_names import names_quoted_in
 from ...utils.uri import lower_scheme
 from ...utils.warning_render import render_meta_warnings
 from ...display.formatting import print_result_control_notes
@@ -306,7 +307,7 @@ def _render_router_result(result: Any, output_format: str,
         print_json_result(result)
         return
     if outcome_of(result) == 'not_applicable':
-        print(f"({result['type']}://) not applicable: {result['reason']}")
+        print(f"({result['type']}://) not applicable: {names_quoted_in(result['reason'])}")
         render_meta_warnings(result, skip_types=frozenset({'not_applicable'}))  # the controls it left unread (BACK-2696)
     elif detail is not None:
         detail()

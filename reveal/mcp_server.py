@@ -58,6 +58,7 @@ from .utils.path_utils import failure_of
 from .utils.request_masking import masked, request_masking
 from .utils.results import NavSourceFailure
 from .utils.secrets import mask_url_passwords
+from .utils.shown_names import names_quoted_in
 from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, NavRequestValidationError,
                      TestLayoutValidationError)
 
@@ -293,7 +294,7 @@ class _ToolFailure(str):
 
     def __new__(cls, message: str, *, public: bool = True,
                 exception: Exception | None = None):
-        result = super().__new__(cls, f"[reveal error: {message}]")
+        result = super().__new__(cls, f"[reveal error: {names_quoted_in(message)}]")
         result.public = public
         result.exception = exception
         return result

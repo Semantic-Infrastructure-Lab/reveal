@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 from ..base import BaseRenderer
 from ...analyzers.imports.service import edge_rule_disclosures
 from ...utils import print_json_result
+from ...utils.shown_names import names_quoted_in
 from ...utils.warning_render import meta_warning_lines, rule_text_lines
 
 
@@ -94,10 +95,10 @@ def overview_text(report: Dict[str, Any], top: int = 5) -> str:
     drill_down = report.get('drill_down')
     if drill_down is not None:
         for step in drill_down:
-            lines += ['  ' + step['question'], '    ' + step['command']]
+            lines += ['  ' + step['question'], '    ' + names_quoted_in(step['command'])]
     else:
         for step in report.get('next_steps', []):
-            lines += (['  ' + step['question'], '    ' + step['command']] if isinstance(step, dict) else ['  ' + step])
+            lines += (['  ' + step['question'], '    ' + names_quoted_in(step['command'])] if isinstance(step, dict) else ['  ' + step])
     return '\n'.join(lines) + '\n'
 
 

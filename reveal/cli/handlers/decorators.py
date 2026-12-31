@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Dict, List, NoReturn, Tuple
 
+from ...utils.shown_names import names_quoted_in, quoted_name
+
 
 def _collect_decorator_counts(structure: dict) -> Dict[str, int]:
     """Count all decorator occurrences in a file structure dict."""
@@ -172,7 +174,7 @@ def _scan_python_files(target_path):
 def _finish(lost) -> NoReturn:
     """Name what the counts leave out and exit: 3 when something was lost, else 0."""
     for warning in lost:
-        print(f"\n⚠ {warning['message']}")
+        print(f"\n⚠ {names_quoted_in(warning['message'])}")
     sys.exit(3 if lost else 0)
 
 
@@ -195,11 +197,11 @@ def handle_decorator_stats(path: str, args=None):
     decorator_counts, decorator_files, total_files, total_decorated, lost = _scan_python_files(target_path)
 
     if total_files == 0:
-        print(f"No Python files found in {path or '.'}")
+        print(f"No Python files found in {quoted_name(str(path or '.'))}")
         _finish(lost)
 
     # Print header
-    print(f"Decorator Usage in {target_path} ({total_files} files)\n")
+    print(f"Decorator Usage in {quoted_name(str(target_path))} ({total_files} files)\n")
 
     if not decorator_counts:
         print("No decorators found")

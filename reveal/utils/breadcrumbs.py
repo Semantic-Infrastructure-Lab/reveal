@@ -6,6 +6,7 @@ import shlex
 
 from .formatting import lines_label
 from .path_utils import to_posix
+from .shown_names import names_quoted_in
 
 # File type groupings for consistent suggestions
 _CODE_TYPES = frozenset([
@@ -652,7 +653,7 @@ def print_breadcrumbs(context, path, file_type=None, config=None, **kwargs):
     try:
         # A suggested command names the file with '/' on every OS (str(Path) is '\\' on Windows).
         # and shell-quoted: a path with a space or '&' is one word in the command it suggests (BACK-2978)
-        handler(shlex.quote(to_posix(path)) if path is not None else path, file_type, **kwargs)
+        handler(names_quoted_in(shlex.quote(to_posix(path))) if path is not None else path, file_type, **kwargs)
     finally:
         _block.reset(token)
     if any(line.strip() for line in block):

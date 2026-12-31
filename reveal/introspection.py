@@ -21,6 +21,7 @@ from .capabilities import (
     CONFORMANCE_UNTESTED, get_capability,
 )
 from .utils.path_utils import failure_of, to_posix
+from .utils.shown_names import quoted_name
 
 _CAPABILITY_METHODS = [
     ('get_functions', 'Functions'),
@@ -211,7 +212,7 @@ def show_ast(path: str, max_depth: Optional[int] = None) -> str:
 
         # Format the AST
         lines = []
-        lines.append(f"🌳 Tree-sitter AST: {path}")
+        lines.append(f"🌳 Tree-sitter AST: {quoted_name(str(path))}")
         # BACK-1129: a one-line banner up front, reusing the existing
         # node-cache-backed detection (no second tree walk) -- otherwise the
         # only signal a reader gets is spotting an inline "ERROR"/"MISSING"

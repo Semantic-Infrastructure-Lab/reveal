@@ -357,6 +357,10 @@
    "owner": "process-exempt",
    "reason": "the validated-cache registry itself"
   },
+  "reveal/utils/shown_names.py::_noted": {
+   "owner": "request",
+   "registered_in": "reveal/utils/request_masking.py"
+  },
   "reveal/utils/time_window.py::_are_bounds": {
    "owner": "pure"
   }

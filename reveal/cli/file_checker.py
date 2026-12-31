@@ -61,6 +61,7 @@ from reveal.checks import (  # noqa: E402
 # worker (BACK-1051); shared with stats://'s pool.
 from reveal.rules import CoverageTally, RuleRegistry  # noqa: E402
 from reveal.rules.profiles import requested_rules  # noqa: E402
+from ..utils.shown_names import names_quoted_in, quoted_name, shown_names  # noqa: E402
 from .check_skips import SkipTally, content_skip  # noqa: E402
 from reveal.rules.scan_caches import (  # noqa: E402
     get_scan_budgets,
@@ -200,17 +201,17 @@ def _print_grouped_detections(
     severity_icons = SEVERITY_MARKERS
 
     def _emit(d, icon: str) -> None:
-        print(f"{relative}:{d.line}:{d.column} {icon} {d.rule_code} {d.message}")
+        print(f"{relative}:{d.line}:{d.column} {icon} {d.rule_code} {names_quoted_in(d.message)}")
         if no_group or shown_guidance is None or d.rule_code not in shown_guidance:
             if shown_guidance is not None:
                 shown_guidance.add(d.rule_code)
             if d.suggestion:
-                print(f"  💡 {d.suggestion}")
+                print(f"  💡 {names_quoted_in(d.suggestion)}")
             context = d.context
             if context and max_snippet_chars is not None and len(context) > max_snippet_chars:
                 context = context[:max_snippet_chars] + '…'
             if context and not no_snippets:
-                print(f"  📝 {context}")
+                print(f"  📝 {shown_names(context)}")
 
     if no_group or len(detections) < _GROUP_THRESHOLD:
         for d in detections:
@@ -696,11 +697,11 @@ def _build_text_report(
 
 def _print_file_status(checked: CheckedFile) -> None:
     """A file that could not be checked, parsed degraded, or had a rule crash."""
-    relative = checked.relative
+    relative = quoted_name(checked.relative)
     if checked.state == "error":
-        print(f"\n{relative}: ⚠️  could not be checked — {checked.status.get('detail', 'error')}")
+        print(f"\n{relative}: ⚠️  could not be checked — {names_quoted_in(checked.status.get('detail', 'error'))}")
     elif checked.state == "warning":
-        print(f"\n{relative}: ⚠️  {checked.status.get('detail', 'file did not parse cleanly')}")
+        print(f"\n{relative}: ⚠️  {names_quoted_in(checked.status.get('detail', 'file did not parse cleanly'))}")
     for err in checked.status.get("rule_errors", []):
         print(f"{relative}: ⚠️  rule {err['rule']} crashed and did not run — {err['error']}")
 
@@ -720,7 +721,7 @@ def _print_text_report(
         _print_file_status(block.checked)
         if block.shown is None:
             continue
-        relative = block.checked.relative
+        relative = quoted_name(block.checked.relative)
         issue_count = len(block.checked.detections)
         print(f"\n{relative}: Found {issue_count} issue{'s' if issue_count != 1 else ''}\n")
         _print_grouped_detections(
@@ -778,9 +779,9 @@ def _print_grep_output(file_results: List[dict]) -> None:
     (the pre-existing single-file path) agree on output shape.
     """
     for entry in file_results:
-        file_path = entry["file"]
+        file_path = quoted_name(entry["file"])
         for d in entry["detections"]:
-            print(f"{file_path}:{d['line']}:{d['column']}:{d['rule_code']}:{d['message']}")
+            print(f"{file_path}:{d['line']}:{d['column']}:{d['rule_code']}:{names_quoted_in(d['message'])}")
 
 
 def _print_changed_scope(changed: Optional[Dict[str, object]]) -> None:
@@ -852,7 +853,7 @@ def _print_text_summary(
     if files_degraded:
         print(f"⚠️  {files_degraded} file{'s' if files_degraded != 1 else ''} did not parse cleanly — results for {'it' if files_degraded == 1 else 'them'} may be incomplete or incorrect (see warnings above)")
     for reason in (scan_disclosures or []):
-        print(f"⚠️  {reason}")
+        print(f"⚠️  {names_quoted_in(reason)}")
     _print_verdict(files_checked, files_with_issues, total_issues,
                    bool(files_errored or files_degraded or scan_incomplete), hidden is not None, bool(scan_disclosures))
     if hidden:

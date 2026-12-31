@@ -7,6 +7,7 @@ from reveal.base import FileAnalyzer
 from reveal.utils import print_breadcrumbs
 from reveal.utils.json_utils import print_json_result
 from reveal.utils.formatting import lines_label
+from reveal.utils.shown_names import quoted_name
 
 
 def _format_display_key(key: str) -> str:
@@ -27,8 +28,8 @@ def show_metadata(analyzer: FileAnalyzer, output_format: str, config=None):
             'file_metadata', analyzer.path, source_type='file', contract_version=CONTRACT_VERSION,
             data=meta))
     else:
-        print(f"File: {meta['name']}\n")
-        print(f"Path:     {meta['path']}")
+        print(f"File: {quoted_name(meta['name'])}\n")
+        print(f"Path:     {quoted_name(meta['path'])}")
         print(f"Size:     {meta['size_human']}")
 
         # Optional fields - not all file types have these
@@ -48,7 +49,7 @@ def show_metadata(analyzer: FileAnalyzer, output_format: str, config=None):
 
 def _print_file_header(path: Path, is_fallback: bool = False, fallback_lang: Optional[str] = None) -> None:
     """Print file header with size metadata and optional fallback indicator."""
-    header = f"File: {path.name}"
+    header = f"File: {quoted_name(path.name)}"
 
     # Add size info if file exists and is a regular file
     if path.exists() and path.is_file():

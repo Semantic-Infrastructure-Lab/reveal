@@ -28,7 +28,8 @@ from reveal.utils import safe_json_dumps, get_file_type_from_analyzer, print_bre
 from reveal.utils.invocation_log import json_answer_running, record_warning
 from reveal.utils.json_utils import attach_provenance, json_answer
 from reveal.utils.formatting import lines_label
-from reveal.utils.path_utils import to_posix
+from reveal.utils.path_utils import shown_path, to_posix
+from reveal.utils.shown_names import names_quoted_in
 from reveal.utils.results import ResultBuilder, note_truncation, outcome_of, slice_items, truncations_of
 from ..utils.path_utils import failure_of
 
@@ -553,11 +554,11 @@ def _output_section_outline(analyzer, result, element: str, output_format: str,
         print(safe_json_dumps(attach_provenance(element_document(analyzer, result))))
         return
     spans = ', '.join(f"{s['line_start']}-{s['line_end']}" for s in result.get('sections', [result]))
-    print(f"{to_posix(analyzer.path)}:{spans} | {element}\n")
+    print(f"{shown_path(analyzer.path)}:{spans} | {element}\n")
     print(f"Headings ({len(result['headings'])}):")
     _format_markdown_headings(result['headings'], Path(analyzer.path), output_format,
                               depth_override=depth)
-    print(f"\n      reveal {shlex.quote(to_posix(analyzer.path))} {shlex.quote(element)}  # Extract the full section")
+    print(f"\n      reveal {names_quoted_in(shlex.quote(to_posix(analyzer.path)))} {shlex.quote(element)}  # Extract the full section")
 
 
 def _extract_hierarchical_element(analyzer, element: str):
@@ -800,11 +801,11 @@ def _output_sections(analyzer, path, name: str, sections, output_format: str, co
         start, end, source = section['line_start'], section['line_end'], section['source']
         if output_format == 'grep':
             for offset, line in enumerate(source.split('\n')):
-                print(f"{to_posix(path)}:{start + offset}:{line}")
+                print(f"{shown_path(path)}:{start + offset}:{line}")
             continue
         if i:
             print()
-        print(f"{to_posix(path)}:{start}-{end} | {_header_label(section, section.get('heading') or name)}\n")
+        print(f"{shown_path(path)}:{start}-{end} | {_header_label(section, section.get('heading') or name)}\n")
         print(analyzer.format_with_lines(source, start))
     if output_format != 'grep':
         line_count = sum(s['line_end'] - s['line_start'] + 1 for s in sections)
@@ -856,7 +857,7 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
     if 'source' not in result and 'data' in result:
         row_number = result.get('row_number')
         label = f"row {row_number}" if row_number is not None else element
-        print(f"{to_posix(path)} | {label}\n")
+        print(f"{shown_path(path)} | {label}\n")
         for key, value in result['data'].items():
             print(f"  {key}: {value}")
         return
@@ -883,7 +884,7 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
         _output_sections(analyzer, path, name, sections, output_format, config)
         return
 
-    print(f"{to_posix(path)}:{line_start}-{line_end} | {_header_label(result, name)}\n")
+    print(f"{shown_path(path)}:{line_start}-{line_end} | {_header_label(result, name)}\n")
     _print_element_body(analyzer, result, name, output_format, config)
 
 
@@ -894,7 +895,7 @@ def _print_collapsed_body(analyzer, result, source: str, line_start: int, output
     path = analyzer.path
     if output_format == 'grep':
         for i, line in enumerate(source.split('\n') if source else []):
-            print(f"{to_posix(path)}:{line_start + i}:{line}")
+            print(f"{shown_path(path)}:{line_start + i}:{line}")
         return
     if source:
         print(analyzer.format_with_lines(source, line_start))
@@ -923,7 +924,7 @@ def _print_element_body(analyzer, result, name: str, output_format: str, config=
     if output_format == 'grep':
         for i, line in enumerate(source.split('\n')):
             line_num = line_start + i
-            print(f"{to_posix(path)}:{line_num}:{line}")
+            print(f"{shown_path(path)}:{line_num}:{line}")
         return
     formatted = analyzer.format_with_lines(source, line_start)
     print(formatted)

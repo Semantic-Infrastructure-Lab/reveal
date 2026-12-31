@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, TypeVar
 from reveal.utils.json_utils import print_json_result
 from reveal.utils.results import lost_evidence_messages, outcome_of
 from reveal.utils.query_control import BudgetAccounting, omitted_line
+from reveal.utils.shown_names import shown_names
 from reveal.utils.warning_render import meta_warning_lines
 
 
@@ -50,7 +51,11 @@ def emit_rendered(render, result: dict, format: str = "text", **kwargs) -> None:
     """Emit a returned text body and diagnostics; legacy print renderers still work.
 
     A renderer whose body already carries the result's warnings (in its own place and
-    under its own heading) sets RENDERS_META_WARNINGS so they are not printed twice."""
+    under its own heading) sets RENDERS_META_WARNINGS so they are not printed twice.
+
+    Every format but JSON is handed the names as they are printed (``shown_names``, BACK-3315)."""
+    if format != 'json':
+        result = shown_names(result)
     emit_body(render(result, format, **kwargs), result, render, format)
 
 

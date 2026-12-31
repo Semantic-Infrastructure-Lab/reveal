@@ -29,6 +29,7 @@ from ..defaults import _parser_defaults  # noqa: E402
 from ..invocation import retirement_note, typed_spelling  # noqa: E402
 from ...utils.json_utils import json_answer, print_json_result  # noqa: E402
 from ...utils.path_utils import to_posix  # noqa: E402
+from ...utils.shown_names import quoted_name  # noqa: E402
 from ...registry import get_markdown_extensions  # noqa: E402
 
 
@@ -140,8 +141,8 @@ def _collect_dir_stats(
 
 def _render_dir_meta_text(meta: dict) -> None:
     """Print directory metadata in human-readable text format."""
-    print(f"Directory: {meta['name']}\n")
-    print(f"Path:       {meta['path']}")
+    print(f"Directory: {quoted_name(meta['name'])}\n")
+    print(f"Path:       {quoted_name(meta['path'])}")
     print(f"Files:      {meta['total_files']:,}")
     print(f"Size:       {meta['size_human']}")
     if meta['modified']:

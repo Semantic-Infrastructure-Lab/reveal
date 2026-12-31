@@ -16,7 +16,11 @@ from contextlib import contextmanager
 from typing import Any, FrozenSet, Iterable, Iterator, Tuple
 from urllib.parse import unquote
 
+from .request_cache import register_request_cache
 from .secrets import url_logins
+from .shown_names import MessageStream, forget_names, noted_name
+
+register_request_cache('shown_names', forget_names)
 
 _spelled: FrozenSet[Tuple[str, str]] = frozenset()  # what the requests now running spell, and what is printed for it
 
@@ -60,8 +64,12 @@ def _spellings(login: str) -> Iterator[Tuple[str, str]]:
 
 
 def note_request(text: str) -> None:
-    """Mask the passwords in *text*, a request read after the run began (a line of stdin, a configured target)."""
+    """Mask the passwords in *text*, a word of the request, also one read after the run began (a line of stdin, a configured
+    target), and note the name it may be: an error prints it back before any path is made of it (``shown_names``)."""
     global _spelled
+    name = text.strip().lstrip('@')  # ``@FILE`` is a list to read
+    for part in (name, name.rpartition('@')[0]):  # and ``git://FILE@REF`` a file at a revision
+        noted_name(part)
     for login in url_logins(text):
         _spelled |= frozenset(_spellings(login))
 
@@ -103,18 +111,18 @@ def request_masking(request: Iterable[str], late: bool = False) -> Iterator[None
     """Mask the passwords *request* (a command line's words) spells in all that is written to stdout and stderr meanwhile.
 
     *late*: more of the request is still to be read, by :func:`note_request`. A request with no password in it
-    leaves the streams alone."""
+    leaves stdout alone. stderr always quotes a name that holds a control character (``MessageStream``, BACK-3315)."""
     global _spelled
     before = _spelled
     for word in request:
         note_request(word)
     streams = sys.stdout, sys.stderr
     wrap = late or _spelled != before
+    sys.stderr = MessageStream(sys.stderr)  # type: ignore[assignment]
     if wrap:
         sys.stdout, sys.stderr = _MaskedStream(sys.stdout), _MaskedStream(sys.stderr)  # type: ignore[assignment]
     try:
         yield
     finally:
-        if wrap:
-            sys.stdout, sys.stderr = streams
+        sys.stdout, sys.stderr = streams
         _spelled = before

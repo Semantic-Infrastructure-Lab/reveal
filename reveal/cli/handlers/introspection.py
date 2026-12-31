@@ -10,6 +10,7 @@ from typing import Optional, Dict, List, Any
 
 from ...utils.formatting import shell_command
 from ...utils.causes import failure_cause
+from ...utils.shown_names import names_quoted_in
 
 
 def handle_list_supported(list_supported_types_func):
@@ -141,7 +142,7 @@ def handle_explain_file(path: str, verbose: bool = False):
         print("Usage: reveal help://capabilities/PATH", file=sys.stderr)
         sys.exit(2)
     from ...introspection import explain_file
-    print(explain_file(path, verbose=verbose))
+    print(names_quoted_in(explain_file(path, verbose=verbose)))
     sys.exit(0)
 
 

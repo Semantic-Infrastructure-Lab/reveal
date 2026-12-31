@@ -11,9 +11,10 @@ from .registry import get_analyzer
 from .reveal_types import CONTRACT_VERSION
 from .utils import format_size
 from .utils.results import ResultBuilder
+from .utils.shown_names import quoted_name
 from .utils.path_utils import (
     DISPLAY, PathFailure, WalkPurpose, _walk_code_files, analysis_skipped_warning, failure_of, hidden_entries_phrase,
-    list_dir, to_posix, traversal_failed_warning, walk_filter,
+    list_dir, shown_path, to_posix, traversal_failed_warning, walk_filter,
 )
 
 Hidden = Callable[[Path, bool], Optional[str]]
@@ -162,7 +163,7 @@ def show_file_list(path: str, show_hidden: bool = False,
 
     if not files:
         ext_suffix = f" (ext: {','.join(include_extensions)})" if include_extensions else ""
-        return '\n'.join([f"No files found in {path}{ext_suffix}", *_lost_dirs_lines(lost_dirs, root_path)])
+        return '\n'.join([f"No files found in {quoted_name(str(path))}{ext_suffix}", *_lost_dirs_lines(lost_dirs, root_path)])
 
     lines = []
     for fpath, stat in files:
@@ -171,7 +172,7 @@ def show_file_list(path: str, show_hidden: bool = False,
             rel = fpath.relative_to(root_path)
         except ValueError:
             rel = fpath
-        lines.append(f"{date_str}  {to_posix(rel)}")
+        lines.append(f"{date_str}  {shown_path(rel)}")
 
     if not (max_entries <= 0) and len(files) == max_entries:
         lines.append(f"\n... showing first {max_entries} entries (use --max-entries 0 to show all)"
@@ -269,7 +270,7 @@ def show_directory_tree(path: str, options: Optional[TreeViewOptions] = None, *,
     # Count total entries first for warnings, plus tally what's suppressed (BACK-1224)
     total_entries, suppressed = _count_entries_with_suppressed(root_path, options.depth, hidden)
 
-    lines = [f"{root_path.name or root_path}/\n"]
+    lines = [f"{quoted_name(root_path.name or str(root_path))}/\n"]
 
     # Warn if directory is large and user hasn't disabled limits
     if total_entries > 500 and (options.max_entries > 0 or options.dir_limit > 0):
@@ -312,7 +313,7 @@ def show_directory_tree(path: str, options: Optional[TreeViewOptions] = None, *,
     lines.extend(_lost_dirs_lines(context['lost_dirs'], root_path))
 
     # Add navigation hint
-    lines.append(f"\nUsage: reveal {path}/<file>")
+    lines.append(f"\nUsage: reveal {quoted_name(str(path))}/<file>")
 
     return '\n'.join(lines)
 
@@ -483,10 +484,10 @@ def _process_dir_entry(entry: Path, lines: List[str], prefix: str, connector: st
     """
     loop = _symlink_loop(entry)
     if loop is not None:
-        lines.append(f"{prefix}{connector}{entry.name}/ -> {loop}  (symlink loop, not followed)")
+        lines.append(f"{prefix}{connector}{quoted_name(entry.name)}/ -> {quoted_name(loop)}  (symlink loop, not followed)")
         context['count'] += 1
         return 1
-    lines.append(f"{prefix}{connector}{entry.name}/")
+    lines.append(f"{prefix}{connector}{quoted_name(entry.name)}/")
     context['count'] += 1
     _walk_directory(entry, lines, prefix + extension, depth - 1, fast, context, hidden)
     return 1
@@ -732,7 +733,8 @@ def _get_file_info(path: Path, fast: bool = False, failures: Optional[List[Tuple
         facts = _file_facts(path, fast)
         amount = f"{facts['lines']} lines" if 'lines' in facts else format_size(facts['size'])
         language = facts.get('language')
-        return f"{path.name} ({amount}, {language})" if language else f"{path.name} ({amount})"
+        name = quoted_name(path.name)
+        return f"{name} ({amount}, {language})" if language else f"{name} ({amount})"
     except Exception as e:  # boundary-ok: broad-except -- an analyzer is arbitrary per-language code; the label falls back to the file name and the loss is recorded for the tree's warning
         _record_failure(path, e, failures)
-        return path.name
+        return quoted_name(path.name)

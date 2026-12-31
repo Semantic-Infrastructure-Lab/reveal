@@ -26,6 +26,7 @@ from ...utils.path_utils import (
     failure_of,
 )
 from ...utils.pyparse import parse_python
+from ...utils.shown_names import noted_name
 from ...reveal_types import PathFailure
 from ...config import RevealConfig, config_for_file
 
@@ -382,7 +383,7 @@ class M102(BaseRule):
                         "add to __all__ in __init__.py or rename to indicate purpose. "
                         "Otherwise, consider removing this orphaned module."
                     ),
-                    context=f"Module: {module_name}"
+                    context=noted_name(f"Module: {module_name}")  # a file's name, not its text: quoted when printed
                 ))
 
         return detections

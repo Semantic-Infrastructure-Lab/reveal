@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from reveal.utils.formatting import lines_label
-from reveal.utils.path_utils import to_posix
+from reveal.utils.path_utils import shown_path
 
 from .formatting import _build_item_metrics
 
@@ -187,7 +187,7 @@ def _print_outline_item(item: Dict[str, Any], path: Path,
 
     if is_root:
         # Root items - no tree chars, show full path
-        print(f"{display} ({to_posix(path)}:{line}{size_str})")
+        print(f"{display} ({shown_path(path)}:{line}{size_str})")
     else:
         # Child items - use tree chars
         tree_char = '└─ ' if is_last_item else '├─ '

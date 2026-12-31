@@ -30,6 +30,7 @@ from ...rendering.base import emit_body
 from ...utils.exclusions import dispatch_scope, exclusion_scope
 from ...utils.json_utils import attach_provenance, attach_invocation_warnings, safe_json_dumps
 from ...utils.path_utils import to_posix
+from ...utils.shown_names import shown_names
 from ...utils.results import add_cli_contract_fields, outcome_of
 from .ledger import FlagLedger, peek
 
@@ -118,7 +119,7 @@ def emit_subcommand_result(result: Dict[str, Any], args: Namespace, *, name: str
     if args.format == 'json':
         print(subcommand_json(result, name=name, source=source, source_type=source_type))
     else:
-        emit_body(render(result), result, render, args.format)
+        emit_body(render(shown_names(result)), result, render, args.format)
         print_result_control_notes(result, args.format)
     if outcome == 'failed':
         sys.exit(error_exit_code)

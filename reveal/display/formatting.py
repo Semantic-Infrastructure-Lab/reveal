@@ -8,7 +8,8 @@ from reveal.base import FileAnalyzer
 from reveal.core.definition_names import element_label
 from reveal.utils.formatting import lines_label
 from reveal.utils.lines import split_lines
-from reveal.utils.path_utils import to_posix
+from reveal.utils.path_utils import shown_path
+from reveal.utils.shown_names import names_quoted_in, quoted_name
 from reveal.utils.results import result_control_notes_of
 
 
@@ -237,7 +238,7 @@ def _format_single_link(
     broken = item.get('broken', False)
 
     if output_format == 'grep':
-        print(f"{to_posix(path)}:{line}:{url}")
+        print(f"{shown_path(path)}:{line}:{url}")
         return
 
     if broken:
@@ -295,7 +296,7 @@ def _format_fenced_block(
 
     if output_format == 'grep':
         first_line = source.split('\n')[0] if source else ''
-        print(f"{to_posix(path)}:{line_start}:{first_line}")
+        print(f"{shown_path(path)}:{line_start}:{first_line}")
         return
 
     print(f"    Lines {line_start}-{line_end} ({lines_label(line_count)})")
@@ -323,7 +324,7 @@ def _format_inline_code_items(
         source = item.get('source', '')
 
         if output_format == 'grep':
-            print(f"{to_posix(path)}:{line}:{source}")
+            print(f"{shown_path(path)}:{line}:{source}")
         else:
             print(f"    Line {line:<4} `{source}`")
 
@@ -383,7 +384,7 @@ def _format_related_item(
     else:
         status = "✓"
 
-    print(f"{indent}{to_posix(path)} {status}")
+    print(f"{indent}{shown_path(path)} {status}")
 
     # Show headings if available
     if headings and exists and not error:
@@ -472,14 +473,14 @@ def _format_related(
     if flat:
         paths = _format_related_flat(items)
         for p in paths:
-            print(p)
+            print(quoted_name(p))
         return
 
     if output_format == 'grep':
         for item in items:
             rel_path = item.get('path', '?')
             exists = "EXISTS" if item.get('exists', False) else "MISSING"
-            print(f"{to_posix(path)}:related:{rel_path}:{exists}")
+            print(f"{shown_path(path)}:related:{quoted_name(rel_path)}:{exists}")
         return
 
     # Show summary header for deep traversals
@@ -542,7 +543,7 @@ def _format_html_overview(structure: Dict[str, Any], path: Path) -> None:
     if template.get('type'):
         variables = template.get('variables') or []
         print(f"Template: {template['type']}" + (f" ({len(variables)} variables)" if variables else ''))
-    print(f"\nDrill down: reveal {path.name} --metadata | --semantic navigation|content|forms"
+    print(f"\nDrill down: reveal {quoted_name(path.name)} --metadata | --semantic navigation|content|forms"
           f" | --links | --scripts all | --styles all")
     print()
 
@@ -688,17 +689,17 @@ def _print_item_line(line, name: str, signature: str, content: str,
     """Print a single item in the appropriate output format."""
     if signature and name:
         if output_format == 'grep':
-            print(f"{to_posix(path)}:{line}:{name}{signature}")
+            print(f"{shown_path(path)}:{line}:{name}{signature}")
         else:
             print(f"  :{line:<6} {name}{signature}{metrics}")
     elif name:
         if output_format == 'grep':
-            print(f"{to_posix(path)}:{line}:{name}{target_suffix.replace(' → ', ':')}")
+            print(f"{shown_path(path)}:{line}:{name}{target_suffix.replace(' → ', ':')}")
         else:
             print(f"  :{line:<6} {name}{target_suffix}{metrics}")
     elif content:
         if output_format == 'grep':
-            print(f"{to_posix(path)}:{line}:{content}")
+            print(f"{shown_path(path)}:{line}:{content}")
         else:
             print(f"  :{line:<6} {content}")
 
@@ -746,7 +747,7 @@ def _print_heading_line(item: Dict[str, Any], indent: str, suffix: str, path: Pa
     line = item.get('line', '?')
     name = item.get('name', '')
     if output_format == 'grep':
-        print(f"{to_posix(path)}:{line}:{name}{suffix}")
+        print(f"{shown_path(path)}:{line}:{name}{suffix}")
     else:
         print(f"  {indent}:{line:<6} {name}{suffix}")
 
@@ -1001,7 +1002,7 @@ def print_result_control_notes(result: dict, output_format: str) -> None:
     print(file=stream)
     for entry in _one_note_per_list(notes):
         prefix = 'Truncated ' if entry['type'] == 'truncated' else ''
-        print(f"⚠ {prefix}{entry['message']}", file=stream)
+        print(f"⚠ {prefix}{names_quoted_in(entry['message'])}", file=stream)
 
 
 def _one_note_per_list(notes: list) -> list:

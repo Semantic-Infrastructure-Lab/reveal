@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 
 from reveal.utils import print_json_result
 from reveal.utils.results import uncut_total
+from reveal.utils.shown_names import names_quoted_in
 
 
 def _plural(n: int, noun: str) -> str:
@@ -45,10 +46,10 @@ def _render_flat_coverage(coverage: Dict[str, Any]) -> None:
     print(coverage["scope"])
     for entry in coverage.get("rules", []):
         if entry["status"] == "unavailable":
-            print(f"  {entry['rule']} unavailable: {entry['reason']}")
+            print(f"  {entry['rule']} unavailable: {names_quoted_in(entry['reason'])}")
         for subject in entry.get("subjects", []):
             if subject["status"] != "run" and subject["subject"]:
-                print(f"    {subject['subject']} {subject['status']}: {subject['reason']}")
+                print(f"    {names_quoted_in(subject['subject'])} {subject['status']}: {names_quoted_in(subject['reason'])}")
 
 
 def render_check_coverage(coverage: Optional[Dict[str, Any]], selected: bool = True,

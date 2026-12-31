@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from ..utils.json_utils import print_json_result
+from ..utils.path_utils import shown_path
 from ..utils.warning_render import meta_warning_lines, render_meta_warnings
 
 
@@ -46,7 +47,7 @@ def _render_rows(result: Dict[str, Any]) -> None:
     for entry in files:
         hits = [hit for group in entry.get('groups', []) for hit in group['hits']]
         for hit in sorted(hits, key=lambda hit: hit['line']):
-            print(f"{entry['path']}:{hit['line']}:{hit['text']}")
+            print(f"{shown_path(entry['path'])}:{hit['line']}:{hit['text']}")
     for line in meta_warning_lines(result):
         print(line, file=sys.stderr)
 
@@ -95,7 +96,7 @@ def _no_match_tips(result: Dict[str, Any], lines: List[str]) -> None:
         lines.append(f"  Tip: {result['hint']}")
     elif 'files' not in result and not re.search(r'[|+*?\\[\]{}()]', pattern):
         lines.append(f"  Tip: --grep searches literal/regex text. "
-                     f"For named elements use: reveal {result['path']} --name '{pattern}'")
+                     f"For named elements use: reveal {shown_path(result['path'])} --name '{pattern}'")
     print("\n".join(lines))
 
 
@@ -106,7 +107,7 @@ def _hit_word(n: int) -> str:
 def _render_file_text(result: Dict[str, Any]) -> None:
     total = result['total_hits']
     groups = result['groups']
-    print(f"Text search: {result['path']}  —  pattern: {result['pattern']}")
+    print(f"Text search: {shown_path(result['path'])}  —  pattern: {result['pattern']}")
     if not total:
         _no_match_tips(result, ["No matches found."])
         return
@@ -126,7 +127,7 @@ def _render_dir_text(result: Dict[str, Any]) -> None:
     from collections import Counter
     total = result['total_hits']
     matched = result.get('files_matched', len(result['files']))
-    print(f"Text search: {result['path']}  —  pattern: {result['pattern']}")
+    print(f"Text search: {shown_path(result['path'])}  —  pattern: {result['pattern']}")
     if not matched:
         searched = result.get('files_searched')
         lines = ["No matches found." if searched is None else
@@ -144,5 +145,5 @@ def _render_dir_text(result: Dict[str, Any]) -> None:
     for i, entry in enumerate(result['files']):
         if i:
             print()
-        print(f"File: {Path(entry['path']).relative_to(base).as_posix()}")
+        print(f"File: {shown_path(Path(entry['path']).relative_to(base))}")
         _print_groups(entry['groups'])
