@@ -41,55 +41,69 @@ def _git_output_type(type_name: str, description: str, extra_props: dict) -> dic
             'schema': {'type': 'object', 'properties': base,
                        'required': ['contract_version', 'type', 'source', 'source_type', 'meta']}}
 
+# Keys an answer has only in some requests: read ``jq '.element'`` as null without them.
+_ELEMENT = {'type': 'string', 'description': 'With --element: the name as typed'}
+_SHALLOW = {'type': 'boolean', 'description': 'true in a shallow clone, whose older history is not there; else absent'}
+_SEARCH_LOST = {'type': 'array', 'description': 'With --where content~=TEXT when the changed-line search could not run; else absent'}
+_TOTAL_MATCHES = {'type': ['integer', 'null'],
+                  'description': 'Every matching commit, when the walk counted them all and lists fewer; else null'}
+_AT_REF = {'path': {'type': 'string'}, 'ref': {'type': 'string'}}
+_AT_COMMIT = {**_AT_REF, 'commit': {'type': 'string'}, 'commit_info': {'type': 'object'}}
+_FILE_AT_COMMIT = {'source_type': {'type': 'string', 'const': 'file'}, **_AT_COMMIT,
+                   'size': {'type': 'integer'}, 'lines': {'type': 'integer'}}
+_PATH_HISTORY = {**_AT_REF, 'count': {'type': 'integer'}, 'commits': {'type': 'array'}, 'total_matches': _TOTAL_MATCHES,
+                 'shallow_clone': _SHALLOW, 'warnings': _SEARCH_LOST}
+
+# Held against real answers by tests/test_git_schema_page_back3554.py. ``error`` is on a failed answer of every type.
 _SCHEMA_OUTPUT_TYPES = [
     _git_output_type('git_repository', 'Repository overview with branches, tags, and recent commits', {
         'source_type': {'type': 'string', 'const': 'directory'},
         'path': {'type': 'string'}, 'head': {'type': 'object'},
-        'branches': {'type': 'object'}, 'tags': {'type': 'object'}, 'commits': {'type': 'object'}
+        'branches': {'type': 'object'}, 'tags': {'type': 'object'}, 'commits': {'type': 'object'},
+        'stats': {'type': 'object'}, 'warnings': _SEARCH_LOST
     }),
     _git_output_type('git_ref', 'Branch/tag/commit history', {
-        'ref': {'type': 'string'}, 'commit_info': {'type': 'object'}, 'commits': {'type': 'array'}
+        'ref': {'type': 'string'}, 'commit_info': {'type': 'object'}, 'commits': {'type': 'array'},
+        'filter_applied': {'type': 'boolean'}, 'shallow_clone': _SHALLOW, 'warnings': _SEARCH_LOST
     }),
     _git_output_type('git_file_structure', 'File structure (functions, classes, imports) at specific ref', {
-        'source_type': {'type': 'string', 'const': 'file'},
-        'path': {'type': 'string'}, 'ref': {'type': 'string'}, 'commit': {'type': 'string'},
-        'size': {'type': 'integer'}, 'lines': {'type': 'integer'}, 'analyzer': {'type': 'object'}, 'structure': {'type': 'object'}
+        **_FILE_AT_COMMIT,
+        'structure': {'type': 'object'},
+        'analyzer': {'type': 'object', 'description': 'Absent when no analyzer reads the file'},
+        'relationships': {'type': 'object', 'description': 'As in the file view; absent when the file has none'}
     }),
     _git_output_type('git_file', 'File contents at specific ref (--detail raw)', {
-        'source_type': {'type': 'string', 'const': 'file'},
-        'path': {'type': 'string'}, 'ref': {'type': 'string'}, 'commit': {'type': 'string'},
-        'size': {'type': 'integer'}, 'lines': {'type': 'integer'}, 'content': {'type': 'string'}
+        **_FILE_AT_COMMIT, 'content': {'type': 'string'}
     }),
-    _git_output_type('git_file_history', 'File commit history', {
-        'path': {'type': 'string'}, 'ref': {'type': 'string'},
-        'count': {'type': 'integer'}, 'commits': {'type': 'array'}
-    }),
-    _git_output_type('git_directory_history', 'Directory commit history', {
-        'path': {'type': 'string'}, 'ref': {'type': 'string'},
-        'count': {'type': 'integer'}, 'commits': {'type': 'array'}
-    }),
+    _git_output_type('git_file_history', 'File commit history', {**_PATH_HISTORY, 'element': _ELEMENT}),
+    _git_output_type('git_directory_history', 'Directory commit history', _PATH_HISTORY),
     _git_output_type('git_file_diff', 'Unified changed-line diff at a ref versus its parent', {
-        'path': {'type': 'string'}, 'ref': {'type': 'string'},
-        'diff_text': {'type': 'string'}, 'commit': {'type': 'string'}
+        **_AT_COMMIT, 'diff_text': {'type': 'string'}, 'element': _ELEMENT
     }),
     _git_output_type('git_timeline', 'Bucketed commit/author counts over time for a file, directory, or repo', {
         'source_type': {'type': 'string', 'enum': ['file', 'directory', 'repository']},
         'path': {'type': ['string', 'null']}, 'ref': {'type': 'string'},
         'bucket': {'type': 'string', 'enum': ['week', 'month']},
         'buckets': {'type': 'array'},
-        'commit_count': {'type': 'integer'}, 'distinct_author_count': {'type': 'integer'}
+        'commit_count': {'type': 'integer'}, 'distinct_author_count': {'type': 'integer'},
+        'element': _ELEMENT, 'shallow_clone': _SHALLOW
     }),
     _git_output_type('git_file_blame', 'File blame with author attribution', {
-        'path': {'type': 'string'}, 'ref': {'type': 'string'},
-        'lines': {'type': 'integer'}, 'element': {'type': ['string', 'null']},
-        'contributors': {'type': 'array'}, 'hunks': {'type': 'array'}
+        **_AT_REF, 'commit': _AT_COMMIT['commit'],
+        'lines': {'type': 'integer'}, 'detail': {'type': 'string', 'enum': ['normal', 'full']},
+        'hunks': {'type': 'array', 'description': 'Each with lines (start, count) and commit_info; clipped_lines with --element'},
+        'file_content': {'type': 'array', 'description': "The file's lines"},
+        'element': _ELEMENT,
+        'element_range': {'type': 'object', 'description': 'With --element: the lines it covers, line_start and line_end'},
+        'ignored': {'type': 'array', 'description': 'The commits left out (--ignore-commits, --auto-ignore); absent when none was'},
+        'shallow_clone': _SHALLOW
     }),
     _git_output_type('git_ownership', 'Commit-share ownership for a file, directory, or repository', {
         'source_type': {'type': 'string', 'enum': ['file', 'directory', 'repository']},
         'path': {'type': 'string'}, 'ref': {'type': 'string'},
         'total_commits': {'type': 'integer'}, 'contributor_count': {'type': 'integer'},
         'primary_author': {'type': ['object', 'null']}, 'last_touch': {'type': ['string', 'null']},
-        'authors': {'type': 'array'}
+        'authors': {'type': 'array'}, 'shallow_clone': _SHALLOW
     }),
 ]
 
