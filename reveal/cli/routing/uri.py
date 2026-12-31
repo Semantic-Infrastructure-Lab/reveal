@@ -1153,18 +1153,20 @@ def _element_envelope(adapter: Any, result: Any, scheme: str, resource: str) -> 
 
     `env://HOME` and other element answers were bare data: no `type`, no
     `contract_version` (BACK-1591). The adapter's own fields win; the type defaults to
-    its ELEMENT_RESULT_TYPE, else `<scheme>_element`.
+    its ELEMENT_RESULT_TYPE, else `<scheme>_element`, and its `meta` gains the diagnostic lists it lacks.
     """
     if not isinstance(result, dict) or 'contract_version' in result:
         return result
     declared = getattr(type(adapter), 'ELEMENT_RESULT_TYPE', None)
+    meta = result.get('meta', {})
     envelope = {
         'contract_version': CONTRACT_VERSION,
         'type': declared if isinstance(declared, str) else f'{scheme}_element',
         'source': f'{scheme}://{resource}',
         'source_type': 'runtime',
+        'meta': {'warnings': [], 'errors': [], **meta} if isinstance(meta, dict) else meta,
     }
-    return {**envelope, **result}
+    return {**envelope, **{key: value for key, value in result.items() if key != 'meta'}}
 
 
 def _element_answer(adapter, renderer_class: type[Any], element: Optional[str],

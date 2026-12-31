@@ -34,7 +34,8 @@ name `'1.0'`: a script that reads `.meta.warnings[]` must work on every answer.
 
 **An adapter outside reveal that names no version** answered `'1.0'` with no `meta` up to reveal 0.136. It now
 answers the current contract, with `meta.warnings` and `meta.errors`, and a `meta=` it passes gains the lists it
-lacks. One that names a version, or writes the envelope itself, answers what it did.
+lacks. One that names a version, or writes the envelope itself, answers what it did. An element answer
+(`get_element`) that is a plain dict with no `contract_version` gets the whole envelope from the router, `meta` included.
 
 ---
 

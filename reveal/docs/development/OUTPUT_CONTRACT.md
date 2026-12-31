@@ -1271,7 +1271,7 @@ reveal check reveal/adapters/ --select V023
 
 Run `reveal check reveal/adapters/ --select V023` for a live compliance report. The static table that used to live here became stale faster than it could be maintained and was removed.
 
-Element results (`help://ast`, `reveal 'reveal://<file>' <element>`) carry the envelope too: the router fills in `contract_version`, `type` (the adapter's `ELEMENT_RESULT_TYPE`, else `<scheme>_element`), `source` and `source_type` around the adapter's own fields, which win. The directory and `--files` views answer `directory_tree` / `file_list`.
+Element results (`help://ast`, `reveal 'reveal://<file>' <element>`) carry the envelope too: the router fills in `contract_version`, `type` (the adapter's `ELEMENT_RESULT_TYPE`, else `<scheme>_element`), `source`, `source_type` and `meta` around the adapter's own fields, which win; a `meta` the adapter gives gains the `warnings` or `errors` list it lacks. The directory and `--files` views answer `directory_tree` / `file_list`.
 
 ---
 
