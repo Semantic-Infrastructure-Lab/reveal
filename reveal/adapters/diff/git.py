@@ -11,7 +11,7 @@ from ...errors import MissingResourceError, RequestValidationError
 from ...registry import get_analyzer
 from ...utils.invocation_log import json_answer_running
 from ...utils.lines import normalize_newlines
-from .analysis import file_structure
+from .analysis import file_structure, no_analyzer
 from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
@@ -231,7 +231,9 @@ def resolve_git_file(git_ref: str, path: str) -> Dict[str, Any]:
     try:
         analyzer_class = get_analyzer(temp_path, allow_fallback=True)
         if not analyzer_class:
-            raise ValueError(f"No analyzer found for file: {path}")
+            if get_analyzer(path):  # by its name, which the copy has not: reveal's failure, not the request's (BACK-3548)
+                raise ValueError(f"No analyzer found for file: {path}")
+            raise no_analyzer(path)
         analyzer = analyzer_class(temp_path)
         return cast(Dict[str, Any], analyzer.get_structure())
     finally:

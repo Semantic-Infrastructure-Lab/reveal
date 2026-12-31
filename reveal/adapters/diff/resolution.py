@@ -5,7 +5,7 @@ import posixpath
 from pathlib import Path
 from typing import Dict, Any, Callable, List, Optional, Iterator, cast
 
-from .analysis import file_structure
+from .analysis import file_structure, no_analyzer
 from .git import resolve_git_ref, resolve_git_adapter, read_git_text
 from ..base import get_adapter_class
 from ...diff.structure_diff import element_categories, element_label
@@ -114,7 +114,7 @@ def _resolve_structure(uri: str) -> Dict[str, Any]:
         # Single file - use analyzer
         analyzer_class = get_analyzer(resource, allow_fallback=True)
         if not analyzer_class:
-            raise ValueError(f"No analyzer found for file: {resource}")
+            raise no_analyzer(resource)
         try:
             analyzer = analyzer_class(resource)
             return cast(Dict[str, Any], analyzer.get_structure())
@@ -220,7 +220,7 @@ def instantiate_adapter(adapter_class: type, scheme: str, resource: str):
     if scheme == 'file':
         analyzer_class = get_analyzer(resource, allow_fallback=True)
         if not analyzer_class:
-            raise ValueError(f"No analyzer found for file: {resource}")
+            raise no_analyzer(resource)
         return analyzer_class(resource)
 
     # A class that inherits object.__init__ takes no arguments (its signature reads

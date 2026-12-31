@@ -363,8 +363,8 @@ The URI `diff://LEFT:RIGHT[/ELEMENT]` names the same pair as one resource, with 
 - **RIGHT**: Second resource to compare
 - **ELEMENT** (optional): Specific element to compare (function, class, method), after the right side
 
-A side that does not exist exits 2, and so does an element neither side has (the answer lists the names both sides
-have). diff takes one option, `--exclude PATTERN`, which prunes a directory pair's walk on both sides.
+A side that does not exist exits 2, and so do a side that is a file no analyzer reads (a picture: `No analyzer found for
+file: logo.png`) and an element neither side has (the answer lists the names both sides have). diff takes one option, `--exclude PATTERN`, which prunes a directory pair's walk on both sides.
 
 ---
 
@@ -1385,7 +1385,7 @@ cat "$CACHE_FILE"
    - **Impact**: git objects are read directly, nothing is checked out; without pygit2 a `git://` side fails with `git:// support requires pygit2`
 
 3. **Binary file comparison**
-   - **Limitation**: Binary files not compared (skipped)
+   - **Limitation**: Binary files are not compared: skipped in a directory, refused (exit 2) when named as a side
    - **Impact**: Can't detect changes in images, executables
    - **Workaround**: Use traditional diff tools for binary files
 
@@ -1421,9 +1421,9 @@ cat "$CACHE_FILE"
 
 ### Common Errors and Solutions
 
-#### Error: "[Errno 2] No such file or directory: 'nope.py'"
+#### Error: "File not found: nope.py"
 
-Printed as `Error (reveal diff): [Errno 2] No such file or directory: 'nope.py'` (exit 1).
+Printed as `Error (reveal diff): File not found: nope.py` (exit 2).
 
 **Meaning**: One or both resources don't exist
 
@@ -1675,11 +1675,11 @@ def compare_files(left, right):
     fns = data['diff']['functions']
     return {
         'summary': data['summary']['functions'],
-        'added': [c for c in fns if c['type'] == 'added'],
-        'removed': [c for c in fns if c['type'] == 'removed'],
-        'modified': [c for c in fns if c['type'] == 'modified'],
+        'added': [c for c in fns if c['change'] == 'added'],
+        'removed': [c for c in fns if c['change'] == 'removed'],
+        'modified': [c for c in fns if c['change'] == 'modified'],
         'improvements': [c for c in fns
-                         if c['type'] == 'modified' and (c.get('complexity_delta') or 0) < 0]
+                         if c['change'] == 'modified' and (c.get('complexity_delta') or 0) < 0]
     }
 
 # Compare files

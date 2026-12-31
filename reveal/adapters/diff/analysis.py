@@ -1,8 +1,15 @@
-"""One file's structure for a directory side of a diff, or why it has none."""
+"""One file's structure for a side of a diff, or why it has none."""
 
 from typing import Any, Dict, Optional, Tuple, cast
 
+from ...errors import RequestValidationError
 from ...utils.results import outcome_of
+
+
+def no_analyzer(path: str) -> RequestValidationError:
+    """The refusal of a side that names a file no analyzer reads: an invalid request (exit 2), as ``reveal FILE`` is
+    (BACK-3554; it was a failed analysis, exit 3)."""
+    return RequestValidationError(f"No analyzer found for file: {path}")
 
 
 def file_structure(analyzer_class: type, path: str) -> Tuple[Dict[str, Any], Optional[str]]:
