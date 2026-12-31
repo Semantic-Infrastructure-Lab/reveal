@@ -315,8 +315,8 @@ _SCHEMA_OUTPUT_TYPES = [
                 'average': {'type': 'number'}, 'max': {'type': 'integer'},
             }},
             'quality': {'type': 'object', 'properties': {
-                'score': {'type': 'number'}, 'long_functions': {'type': 'integer'},
-                'deep_nesting': {'type': 'integer'}, 'local_check_issues': {'type': 'integer'},
+                'score': {'type': 'number'}, 'long_functions_count': {'type': 'integer'},
+                'deep_nesting_count': {'type': 'integer'}, 'local_check_issues': {'type': 'integer'},
             }},
         }},
     },

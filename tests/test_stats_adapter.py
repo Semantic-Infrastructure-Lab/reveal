@@ -435,7 +435,7 @@ def complex1(x):
             'lines': {'total': 10},
             'elements': {'functions': 1},
             'complexity': {'average': 15.0},
-            'quality': {'score': 50.0, 'long_functions': 0, 'deep_nesting': 0},
+            'quality': {'score': 50.0, 'long_functions_count': 0, 'deep_nesting_count': 0},
         }]
         without_churn = identify_hotspots(stats, churn_counts=None)
         assert 'commit_count' not in without_churn[0]['details']
@@ -448,7 +448,7 @@ def complex1(x):
             'lines': {'total': 10},
             'elements': {'functions': 1},
             'complexity': {'average': 15.0},
-            'quality': {'score': 50.0, 'long_functions': 0, 'deep_nesting': 0},
+            'quality': {'score': 50.0, 'long_functions_count': 0, 'deep_nesting_count': 0},
         }]
         with_churn = identify_hotspots(stats, churn_counts={'a.py': 5})
         assert with_churn[0]['details']['commit_count'] == 5
@@ -461,7 +461,7 @@ def complex1(x):
             'lines': {'total': 10},
             'elements': {'functions': 1},
             'complexity': {'average': 15.0},
-            'quality': {'score': 50.0, 'long_functions': 0, 'deep_nesting': 0},
+            'quality': {'score': 50.0, 'long_functions_count': 0, 'deep_nesting_count': 0},
         }]
         without_churn = identify_hotspots(base_stats, churn_counts=None)
         with_churn = identify_hotspots(base_stats, churn_counts={'a.py': 47})
@@ -478,7 +478,7 @@ def complex1(x):
             'lines': {'total': 10},
             'elements': {'functions': 1},
             'complexity': {'average': 15.0},
-            'quality': {'score': 50.0, 'long_functions': 0, 'deep_nesting': 0},
+            'quality': {'score': 50.0, 'long_functions_count': 0, 'deep_nesting_count': 0},
         }]
         result = identify_hotspots(stats, churn_counts={})
         assert result[0]['details']['commit_count'] == 0
@@ -496,7 +496,7 @@ class TestIdentifyHotspotsRanksAll:
             'lines': {'total': 10},
             'elements': {'functions': 1},
             'complexity': {'average': 15.0 + i},
-            'quality': {'score': 50.0, 'long_functions': 0, 'deep_nesting': 0},
+            'quality': {'score': 50.0, 'long_functions_count': 0, 'deep_nesting_count': 0},
         } for i in range(n)]
         return identify_hotspots, stats
 

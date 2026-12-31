@@ -8,7 +8,7 @@ def _file_stat(name, *, quality=90.0, complexity=2.0, long_funcs=0, deep_nest=0,
         'lines': {'total': lines},
         'elements': {'functions': functions},
         'complexity': {'average': complexity},
-        'quality': {'score': quality, 'long_functions': long_funcs, 'deep_nesting': deep_nest},
+        'quality': {'score': quality, 'long_functions_count': long_funcs, 'deep_nesting_count': deep_nest},
     }
 
 

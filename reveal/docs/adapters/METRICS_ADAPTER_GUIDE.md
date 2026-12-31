@@ -258,8 +258,8 @@ Default penalties:
 
 **Quality**:
 - `score` - Overall quality score (0-100)
-- `long_functions` - Count of functions >100 lines
-- `deep_nesting` - Count of functions with depth >4
+- `long_functions_count` - Count of functions >100 lines
+- `deep_nesting_count` - Count of functions that nest deeper than 4; `issues` lists them
 - `avg_function_length` - Average lines per function
 
 ---
@@ -537,17 +537,17 @@ and exclusion warnings say which files the scan could not analyze.
       "complexity": { "average": 5.2, "max": 12, "min": 1 },
       "quality": {
         "score": 82.5,
-        "long_functions": 1,
-        "deep_nesting": 0,
+        "long_functions_count": 1,
+        "deep_nesting_count": 1,
         "avg_function_length": 24.1,
         "local_check_issues": 11
       },
       "issues": {
         "long_functions": [
-          { "name": "process_data", "lines": 120, "start_line": 45 }
+          { "name": "process_data", "lines": 120, "line_start": 45 }
         ],
         "deep_nesting": [
-          { "name": "parse_rows", "nesting_depth": 5, "start_line": 210 }
+          { "name": "parse_rows", "nesting_depth": 5, "line_start": 210 }
         ]
       }
     }

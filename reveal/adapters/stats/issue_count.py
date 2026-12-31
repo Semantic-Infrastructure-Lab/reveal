@@ -18,7 +18,9 @@ COUNTING_RULE = 'file-local rules only'
 COUNT_FIELD = 'local_check_issues'
 
 # Field names that were renamed; the old spelling in a filter or ?sort= still works and says so.
-DEPRECATED_FIELDS = {'quality.check_issues': f'quality.{COUNT_FIELD}'}
+DEPRECATED_FIELDS = {'quality.check_issues': f'quality.{COUNT_FIELD}',
+                     'quality.long_functions': 'quality.long_functions_count',  # the lists are in issues (BACK-3390)
+                     'quality.deep_nesting': 'quality.deep_nesting_count'}
 # The penalty key in stats-quality.yaml, renamed the same way.
 DEPRECATED_PENALTY_KEY = 'check_issues'
 

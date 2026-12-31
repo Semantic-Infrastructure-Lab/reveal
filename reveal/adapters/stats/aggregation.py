@@ -114,12 +114,12 @@ def _base_hotspot_score(stats: Dict[str, Any]) -> Tuple[float, List[str]]:
         score += complexity - 10
         issues.append(f"Avg complexity: {complexity:.1f}")
 
-    long_funcs = stats['quality']['long_functions']
+    long_funcs = stats['quality']['long_functions_count']
     if long_funcs > 0:
         score += long_funcs * 5
         issues.append(f"{long_funcs} function(s) >100 lines")
 
-    deep_nest = stats['quality']['deep_nesting']
+    deep_nest = stats['quality']['deep_nesting_count']
     if deep_nest > 0:
         score += deep_nest * 3
         issues.append(f"{deep_nest} function(s) depth >4")

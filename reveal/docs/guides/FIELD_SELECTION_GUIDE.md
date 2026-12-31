@@ -583,7 +583,7 @@ Items of `files`:
 - `lines.total`, `lines.code`, `lines.empty`, `lines.comments`
 - `elements.functions`, `elements.classes`, `elements.imports`
 - `complexity.average`, `complexity.max`, `complexity.min`
-- `quality.score`, `quality.long_functions`, `quality.deep_nesting`
+- `quality.score`, `quality.long_functions_count`, `quality.deep_nesting_count`
 - `issues`
 
 #### Git Adapter

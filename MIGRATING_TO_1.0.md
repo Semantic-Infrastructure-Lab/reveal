@@ -557,6 +557,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and
   names the new word, as `--where 'depth>3'` does; so does `--sort=type`, which is `kind`. The `depth` of a `--typed` node (its
   place in the tree) and of a `calls` walk keep their name.
+- In `reveal metrics --format json`, the numbers `quality.long_functions` and `quality.deep_nesting` are
+  `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
+  still take them, with a warning), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
+  which was `start_line`.
 
 ## Python API
 

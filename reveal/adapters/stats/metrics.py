@@ -117,7 +117,7 @@ def extract_complexity_metrics(functions: List[StructureItem], content: str, fil
             long_functions.append({
                 'name': func.get('name', '<unknown>'),
                 'lines': func.get('line_count', 0),
-                'start_line': func.get('line', 0)
+                'line_start': func.get('line', 0)
             })
 
         # Check for deep nesting
@@ -126,7 +126,7 @@ def extract_complexity_metrics(functions: List[StructureItem], content: str, fil
             deep_nesting.append({
                 'name': func.get('name', '<unknown>'),
                 'nesting_depth': depth,
-                'start_line': func.get('line', 0)
+                'line_start': func.get('line', 0)
             })
 
     avg_complexity = sum(complexities) / len(complexities) if complexities else 0
@@ -337,8 +337,8 @@ def calculate_file_stats(
         },
         'quality': {
             'score': round(quality_score, 1),
-            'long_functions': len(metrics['long_functions']),
-            'deep_nesting': len(metrics['deep_nesting']),
+            'long_functions_count': len(metrics['long_functions']),
+            'deep_nesting_count': len(metrics['deep_nesting']),
             'avg_function_length': round(metrics['avg_func_length'], 1),
             'local_check_issues': sum(local_issue_counts.values()),
         },
