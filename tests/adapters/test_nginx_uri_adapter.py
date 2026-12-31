@@ -464,6 +464,22 @@ class TestNginxVhostNotFound:
         assert result['domain'] == 'missing.example.com'
         assert 'next_steps' in result
 
+    @pytest.mark.parametrize('address', ['missing.example.com', 'missing.example.com/ports'])
+    @pytest.mark.parametrize('configured', [False, True], ids=['no config', 'config without the server'])
+    def test_a_missing_server_is_element_not_found(self, tmp_path, monkeypatch, address, configured):
+        """A name that matches nothing is a miss, as help://nosuch is (BACK-3558); exit 1 does not move."""
+        import json
+        from conftest import _run_reveal_direct
+        monkeypatch.setattr('reveal.adapters.nginx.adapter._NGINX_SEARCH_DIRS', [str(tmp_path)])
+        if configured:
+            (tmp_path / 'missing.example.com').write_text('server { listen 80; server_name other.example.com; }\n',
+                                                          encoding='utf-8')
+        run = _run_reveal_direct(f'nginx://{address}', '--format', 'json')
+        answer = json.loads(run.stdout)
+        assert (run.returncode, answer['type']) == (1, 'nginx_vhost_not_found')
+        assert answer['meta']['errors'] == [{'code': 'element_not_found', 'message': answer['error']}]
+        assert answer['error'].startswith('No nginx ')
+
     def test_includes_searched_dirs(self):
         fake = ['/fake/sites-enabled']
         with patch('reveal.adapters.nginx.adapter._NGINX_SEARCH_DIRS', fake):
