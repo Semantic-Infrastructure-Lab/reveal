@@ -27,8 +27,9 @@ them. [Outside the freeze](#outside-the-freeze) lists the exceptions.
   output failed or was incomplete. `reveal check` gates on high severity unless `--fail-on` says otherwise.
 - **JSON:** the envelope (`contract_version`, `type`, `source`, `source_type`, `meta`), each answer's `type`, and its
   payload keys. New keys and new `source_type` values can appear, so ignore the ones you do not know. In `meta`,
-  `warnings` and `errors` (on every answer), `known_limits`, `parse_mode`, `confidence`, `capability_tier` and `view`
-  (where they apply) keep their names and meaning. See
+  `warnings` and `errors` (on every answer), `known_limits`, `parse_mode`, `confidence`, `capability_tier`,
+  `parse_recovered` (a file read through syntax errors) and `budget` (what `--max-items` cut), and in an element view
+  `view`, `mode`, `line_start` and `line_end` (each where it applies) keep their names and meaning. See
   [OUTPUT_CONTRACT.md](reveal/docs/development/OUTPUT_CONTRACT.md) (`reveal help://output`).
 - **Python API:** `analyze`, `element`, `query` and `check` from `reveal`, and their documented keywords.
 - **MCP:** the tool names and their parameters.
@@ -71,7 +72,8 @@ reports the tested tier of a language, the badge in `reveal help://` the maturit
   (`token_estimate`); in any answer, what an engine says of its own method (`edge_rule`, `walk_rule`, `test_scope`) and
   the `meta` keys the JSON promise above does not name.
 - **Python internals:** everything not named above, including the base classes an adapter, analyzer or rule plugin
-  extends. Pin a minor version if you ship a plugin.
+  extends and their hooks (`ResourceAdapter.text_layout` is one), and modules such as `reveal.cli.retirements`. Pin a
+  minor version if you ship a plugin.
 - **Anything the help or a guide calls experimental.**
 
 ---

@@ -1059,8 +1059,10 @@ The words under a row's `kind` freeze with the keys, so the second rule holds fo
 is the `keyword` of a `--view flow` or `--scope` row (`if`, `except`). An element view names itself in `meta.view` and the lines
 it covers in `meta.line_start` and `meta.line_end`.
 
-In `meta`, these keys freeze: `warnings`, `errors`, `known_limits`, `parse_mode`, `confidence`, `capability_tier` (how well each
-language is checked) and `view`. Its other keys describe one noun's scan and can change in a minor release (STABILITY.md).
+In `meta`, `warnings`, `errors`, `known_limits`, `parse_mode`, `confidence`, `capability_tier` (how well each language is
+checked), `parse_recovered` (true for a file read through syntax errors), `budget` (what `--max-items` cut) and, in an element
+view, `view`, `mode`, `line_start` and `line_end` keep their names and meaning: they are part of the freeze. Its other keys
+describe one noun's scan and can change in a minor release (STABILITY.md).
 
 `tests/test_payload_key_names_back2991.py` checks the top-level payload, `meta` and `query` of every noun's answers, and
 every `kind` value of those answers, of file reads and of element views.

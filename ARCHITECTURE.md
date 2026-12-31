@@ -120,6 +120,7 @@ The base class `ResourceAdapter` (`reveal/adapters/base.py`) enforces:
 - `get_available_elements()` — optional (for autonomous agent exploration)
 - `get_schema()` — static, machine-readable schema (for `help://schemas/<adapter>` and `--discover`)
 - `get_help()` — static, human-readable help (for `help://<adapter>`)
+- `text_layout()` — internal, not promised to plugins: where a noun's text view prints its lists (contracts groups them by language)
 
 ### Constructor Conventions
 
