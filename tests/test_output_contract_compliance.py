@@ -317,6 +317,8 @@ DAMAGED_REQUESTS = {
 
 # Invariant 11 runs every table above and these: answers no noun request gives. label -> (the --stdin lines or None, argv).
 ENVELOPE_REQUESTS = {
+    'nginx-global-audit': (None, ['conf/nginx.conf', '--global-audit']),
+    'nginx-global-audit-of-an-ini': (None, ['conf/ini.conf', '--global-audit']),
     'git-ownership': (None, ['git', '.', '--view', 'ownership']),
     'sqlite-table': (None, ['sqlite', 'proj/app.db/users']),
     **{label: (None, argv) for label, (argv, _) in DAMAGED_REQUESTS.items()},
@@ -438,6 +440,9 @@ def _build_tree(root: Path) -> None:
     except ImportError:
         pass
     _build_wide_tree(root / 'wide')
+    (root / 'conf').mkdir()
+    (root / 'conf' / 'nginx.conf').write_text('http {\n    server {\n        listen 80;\n    }\n}\n', encoding='utf-8')
+    (root / 'conf' / 'ini.conf').write_text('[section]\nkey = value\n', encoding='utf-8')
     # Two Claude sessions for the catalog's --limit 1 to cut, apart from the home's one (--base-path claude-wide).
     for n in (1, 2):
         (root / 'claude-wide' / '-wide').mkdir(parents=True, exist_ok=True)
