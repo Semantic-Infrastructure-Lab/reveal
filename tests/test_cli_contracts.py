@@ -346,6 +346,7 @@ class TestRenderReport(unittest.TestCase):
             'abstract_classes': [],
             'interfaces': [],
             'typed_dicts': [],
+            'type_aliases': [],
             'dataclasses': [],
             'implementers': [],
             'models': [],
@@ -498,8 +499,8 @@ class TestScanContractsTypeScript(unittest.TestCase):
         self.assertEqual(len(report['abstract_classes']), 1)
         self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
-    def test_type_alias_classified_as_typeddict(self):
-        """TypeScript type aliases go into the 'typed_dicts' bucket."""
+    def test_type_alias_classified_as_type_alias(self):
+        """TypeScript type aliases go into the 'type_aliases' bucket."""
         self._write_ts('types.ts', '''\
             type Config = {
               host: string;
@@ -507,8 +508,8 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['typed_dicts']), 1)
-        self.assertEqual(report['typed_dicts'][0]['name'], 'Config')
+        self.assertEqual(len(report['type_aliases']), 1)
+        self.assertEqual(report['type_aliases'][0]['name'], 'Config')
 
     def test_implementing_class_classified_as_dataclass(self):
         """Concrete class with bases goes into 'dataclasses' (implementing classes)."""
@@ -566,7 +567,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp), abstract_only=True)
-        self.assertEqual(len(report['typed_dicts']), 0)
+        self.assertEqual(len(report['type_aliases']), 0)
         self.assertEqual(len(report['interfaces']), 1)
         self.assertEqual(len(report['abstract_classes']), 1)
 

@@ -8,7 +8,7 @@ import pytest
 from reveal.rendering.adapters.contracts import _LANGUAGE_LABELS
 from tests.conftest import _run_reveal_direct as run
 
-LISTS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
+LISTS = ('abstract_classes', 'interfaces', 'typed_dicts', 'type_aliases', 'dataclasses', 'implementers', 'models', 'path_heuristic')
 SAMPLES = {
     'python': ('a.py', 'from abc import ABC, abstractmethod\nfrom typing import Protocol\nclass A(ABC):\n    @abstractmethod\n'
                        '    def m(self): ...\nclass B(A):\n    def m(self): ...\nclass P(Protocol):\n    def m(self): ...\n'),

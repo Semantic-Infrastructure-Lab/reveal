@@ -407,10 +407,10 @@ def _scan_contracts_python(
 def _classify_ts(element: Dict[str, Any]) -> str:
     """Classify a TypeScript element into a contract category.
 
-    Returns one of: 'contract', 'abstract_class', 'typed_dict', 'implementation', or ''.
+    Returns one of: 'contract', 'abstract_class', 'type_alias', 'implementation', or ''.
     - 'contract'       → interface declarations (TS's native contract form)
     - 'abstract_class' → abstract class declarations
-    - 'typed_dict'     → type alias declarations (object-shape types)
+    - 'type_alias'     → type alias declarations (object-shape types)
     - 'implementation' → concrete class that extends/implements something
     - ''               → concrete class with no bases (not a contract)
     """
@@ -421,7 +421,7 @@ def _classify_ts(element: Dict[str, Any]) -> str:
     if category == 'interfaces':
         return 'contract'
     if category == 'types':
-        return 'typed_dict'
+        return 'type_alias'
     if category == 'classes':
         # Detect abstract class by checking element name matches abstract_class_declaration
         # The node_type is embedded in the file; we detect via a naming convention or
@@ -481,7 +481,7 @@ def _scan_contracts_ts(
     # TS contract groups — mapped to the Python group names for render compatibility
     contracts: List[Dict[str, Any]] = []       # interfaces  → shown as "Protocols" slot
     abstract_classes: List[Dict[str, Any]] = [] # abstract class
-    typed_dicts: List[Dict[str, Any]] = []      # type alias
+    type_aliases: List[Dict[str, Any]] = []     # type alias
     implementations: List[Dict[str, Any]] = []  # concrete class with bases
 
     contract_names: Set[str] = set()
@@ -494,8 +494,8 @@ def _scan_contracts_ts(
         elif kind == 'abstract_class':
             abstract_classes.append(elem)
             contract_names.add(elem['name'])
-        elif kind == 'typed_dict' and not abstract_only:
-            typed_dicts.append(elem)
+        elif kind == 'type_alias' and not abstract_only:
+            type_aliases.append(elem)
             contract_names.add(elem['name'])
         elif kind == 'implementation' and not abstract_only:
             implementations.append(elem)
@@ -503,7 +503,7 @@ def _scan_contracts_ts(
     if show_implementations:
         _add_implementations(all_elements, contract_names, contracts + abstract_classes)
 
-    return _scanned(abstract_classes=abstract_classes, interfaces=contracts, typed_dicts=typed_dicts,
+    return _scanned(abstract_classes=abstract_classes, interfaces=contracts, type_aliases=type_aliases,
                     implementers=implementations)
 
 

@@ -653,6 +653,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `path_heuristic` at the top level for any folder. With a second language in it they moved under `by_language.LANGUAGE`, so
   `.by_language` is now null: use `.interfaces[] | select(.language == "go")`. Each row names its `language`; the top-level `language`
   is `languages`, a list. `--limit N` keeps N of each kind over all languages, not N in each.
+- `reveal contracts --format json` lists TypeScript, Kotlin and Swift type aliases under `type_aliases`. They were in `typed_dicts`, which
+  now holds Python TypedDicts alone, so `.typed_dicts[]` leaves them out without an error.
 - The cap `contracts` prints beside them is `implementations_limit`, the option's name; it was `impls_cap`.
 - `reveal markdown DIR --view lint` says `empty_frontmatter` for a front matter block with no fields, in JSON, text and
   `--format grep`. It said `malformed_yaml`, and nothing for `{}`.

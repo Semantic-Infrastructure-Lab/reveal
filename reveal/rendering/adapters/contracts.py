@@ -25,7 +25,8 @@ _LANGUAGE_LABELS: Dict[str, str] = {
 # The order languages are listed in, in the JSON and in the text: arbitrary but stable.
 LANGUAGE_ORDER: List[str] = list(_LANGUAGE_LABELS)
 # The kinds a report lists its contracts by.
-CONTRACT_KINDS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
+CONTRACT_KINDS = ('abstract_classes', 'interfaces', 'typed_dicts', 'type_aliases', 'dataclasses', 'implementers', 'models',
+                  'path_heuristic')
 # The languages one scanner reads, whose contracts have TypeScript's kinds.
 _INTERFACE_FAMILY = frozenset({'typescript', 'javascript', 'java', 'kotlin', 'csharp', 'php', 'swift'})
 
@@ -39,7 +40,7 @@ def _render_contract_groups(mode: str, report: Dict[str, Any], implementations_l
     if mode in _INTERFACE_FAMILY:
         lines += group("Abstract Classes", 'abstract_classes', show_methods=False, show_impls=True)
         lines += group("Interfaces", 'interfaces', show_methods=False, show_impls=True)
-        lines += group("Type Aliases", 'typed_dicts', show_methods=False, show_impls=False)
+        lines += group("Type Aliases", 'type_aliases', show_methods=False, show_impls=False)
         lines += group("Implementing Classes", 'implementers', show_methods=False, show_impls=False)
     elif mode == 'ruby':
         lines += group("Mixins (Modules)", 'interfaces', show_methods=False, show_impls=True)

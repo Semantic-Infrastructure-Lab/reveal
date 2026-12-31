@@ -89,7 +89,8 @@ language's contracts are `jq '.interfaces[] | select(.language == "go")'`:
 |---|---|
 | `abstract_classes` | Python ABCs, TypeScript abstract classes |
 | `interfaces` | Python Protocols, TypeScript/Java/C#/Go interfaces, Rust traits, Ruby mixin modules, C++ interface classes |
-| `typed_dicts` | Python TypedDicts, TypeScript type aliases |
+| `typed_dicts` | Python TypedDicts |
+| `type_aliases` | TypeScript, Kotlin and Swift type aliases |
 | `dataclasses` | Python dataclasses |
 | `implementers` | The non-Python types that implement, include or subclass an `interfaces` entry |
 | `models` | Python Pydantic BaseModels |

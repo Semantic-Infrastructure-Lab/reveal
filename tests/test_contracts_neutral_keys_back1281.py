@@ -7,7 +7,7 @@ import pytest
 
 pytestmark = pytest.mark.cli
 
-KEYS = {'abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic'}
+KEYS = {'abstract_classes', 'interfaces', 'typed_dicts', 'type_aliases', 'dataclasses', 'implementers', 'models', 'path_heuristic'}
 OLD = {'abcs', 'protocols', 'typeddicts', 'basemodels'}
 
 SOURCES = {
