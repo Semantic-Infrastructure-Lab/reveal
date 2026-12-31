@@ -537,6 +537,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 
 ## Python API
 
+- `reveal.query` takes its noun or URI and its target by position: `query("ast", "src")`, not
+  `query(uri="ast", element_name="src")`, which raises a `TypeError`.
 - `reveal.check(FILE)` returned `[]` for a file that does not parse, for a rule that crashed and for a rule code reveal
   does not have. It raises `AnalysisFailedError` (its `result` holds the CLI's JSON document, findings included) where
   `reveal check FILE` exits 3, and `RequestValidationError` (a `ValueError`) where it exits 2. `select=[]` ran every

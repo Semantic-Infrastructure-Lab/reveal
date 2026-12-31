@@ -138,7 +138,7 @@ def test_legacy_structure_element_and_check_forwarding_are_unchanged(monkeypatch
     original = base.get_adapter_class
     monkeypatch.setattr(base, 'get_adapter_class', lambda scheme: Legacy if scheme == 'overlay-legacy' else original(scheme))
     assert api.query('overlay-legacy://resource', nonsense=False) == {'received': {'nonsense': False}}
-    assert api.query('overlay-legacy://resource', element_name='entry', depth=0) == {
+    assert api.query('overlay-legacy://resource', 'entry', depth=0) == {
         'name': 'entry', 'received': {'depth': 0}}
     kwargs = _build_check_kwargs(Legacy('resource'), _default_args(select='A,B', advanced=False))
     assert kwargs['select'] == ['A', 'B'] and kwargs['advanced'] is False

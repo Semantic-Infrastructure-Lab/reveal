@@ -28,7 +28,7 @@ def database(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('call', [
     lambda db: api.query(f'sqlite://{db}', gone=True),
-    lambda db: api.query(f'sqlite://{db}', element_name='items', gone=True),  # refused before the element
+    lambda db: api.query(f'sqlite://{db}', 'items', gone=True),  # refused before the element
     lambda db: api.query('sqlite', db, gone=True),
 ])
 def test_a_removed_keyword_is_unsupported_and_says_why(database, call):

@@ -126,7 +126,7 @@ def test_custom_plugin_structure_and_element_forwarding_remain(project, monkeypa
     original = base.get_adapter_class
     monkeypatch.setattr(base, 'get_adapter_class', lambda scheme: Plugin if scheme == 'contracts-plugin' else original(scheme))
     assert api.query(f'contracts-plugin://{project.as_posix()}', nonsense=False) == {'received': {'nonsense': False}}
-    assert api.query(f'contracts-plugin://{project.as_posix()}', element_name='entry', implementations_limit=0) == {
+    assert api.query(f'contracts-plugin://{project.as_posix()}', 'entry', implementations_limit=0) == {
         'element': 'entry', 'received': {'implementations_limit': 0}}
 
 

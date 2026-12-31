@@ -913,7 +913,7 @@ noun and meets the same checks, the unread-control refusal included; pack and pa
 used to drop it or raise Python's unexpected-keyword `TypeError`. The noun's own
 request checks run too, as on the CLI: `api.query('patches', 'P', view='pressure', test_paths=('nope',))` raises the CLI's
 `Test path not found` as a `RequestValidationError`. On a declared
-noun `element_name` is refused as the CLI refuses a positional element, before the adapter is built,
+noun's URI a second positional argument is refused as the CLI refuses a positional element, before the adapter is built,
 naming the URI form. Plugins and undeclared adapters keep forwarding keywords and the
 element to their own methods.
 

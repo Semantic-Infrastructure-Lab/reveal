@@ -122,4 +122,4 @@ def test_plugin_dispatch_remains_class_local(project, monkeypatch):
     original = base.get_adapter_class
     monkeypatch.setattr(base, 'get_adapter_class', lambda scheme: Plugin if scheme == 'plugin' else original(scheme))
     assert query('plugin://x', arbitrary=False) == {'arbitrary': False}
-    assert query('plugin://x', element_name='sink', arbitrary=0) == {'name': 'sink', 'arbitrary': 0}
+    assert query('plugin://x', 'sink', arbitrary=0) == {'name': 'sink', 'arbitrary': 0}

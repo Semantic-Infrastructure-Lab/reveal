@@ -402,8 +402,9 @@ def _join_legacy_element(scheme: str, uri: str, element_name: Optional[str], leg
 
 @_api_exit
 def query(
-    uri: str,
-    element_name: Optional[str] = None,
+    noun_or_uri: str,
+    target: Optional[str] = None,
+    /,
     **kwargs: Any,
 ) -> Dict[str, Any]:
     """Ask a noun about a target, or query a resource by its URI; returns the answer as a dict.
@@ -412,14 +413,14 @@ def query(
     answer, run through the CLI's own dispatch, returned instead of printed (BACK-2717). Each keyword is the
     noun's long flag with ``-`` written as ``_`` (``test_framework=``; ``--from`` is ``**{"from": NAME}``); a
     flag that takes no value takes True. ``query("git://app.py@main", view="history", limit=5)`` names a resource by
-    its URI.
+    its URI. The noun or URI and the target are given by position only, so every keyword is the noun's own (BACK-3494).
 
     Args:
-        uri: A noun (``"calls"``, ``"imports"``, ``"ast"``, ``"metrics"``, ``"overview"``...), or the URI of a
+        noun_or_uri: A noun (``"calls"``, ``"imports"``, ``"ast"``, ``"metrics"``, ``"overview"``...), or the URI of a
             resource, ``scheme://resource``: ``"git://app.py@main"``, ``"claude://session/NAME"``,
             ``"sqlite://app.db/users"``, ``"json://data.json/key"``, ``"help://quick"``. A URI query
             (``?callers=main``) is the older spelling of the noun's keywords.
-        element_name: With a noun, its target, the CLI's positional (``"src"``; omitted, the noun's default,
+        target: With a noun, its target, the CLI's positional (``"src"``; omitted, the noun's default,
             usually ``"."``). With a URI, an element for an adapter whose ``get_element`` reads one (plugins and
             undeclared adapters); a declared noun reads no element and refuses it as an invalid request
             (``RequestValidationError``) naming the URI form, as at the CLI. A legacy element a noun retired is
@@ -467,7 +468,8 @@ def query(
             element, an unread control (``UnreadControlError``) or an unsupported keyword; with a noun or a
             declared noun's URI, every request the CLI exits 2 on (a missing path is ``PathNotFoundError``, still a
             ``FileNotFoundError``; a spelling retired at its cut says its row's text, the retirement its cause).
-        TypeError: If a declared noun gets an unsupported keyword (``UnsupportedOverrideError`` is both).
+        TypeError: If a declared noun gets an unsupported keyword (``UnsupportedOverrideError`` is both), or the target
+            is given as ``element_name=``, its keyword before 1.0.
         AnalysisFailedError: With a noun or a declared noun's URI, a failed analysis that raised no cause of its
             own (the CLI's exit 3); its ``result`` is the answer's document.
 
@@ -481,6 +483,11 @@ def query(
     from . import adapters as _adapters  # noqa: F401 — triggers adapter registrations
     from .adapters.base import _default_from_uri, get_adapter_class
 
+    if 'element_name' in kwargs:  # an adapter that ignores it would answer the whole resource for one element
+        from .errors import UnsupportedOverrideError
+        raise UnsupportedOverrideError(
+            "unsupported control 'element_name': give the target as the second positional argument, query(NOUN_OR_URI, TARGET)")
+    uri, element_name = noun_or_uri, target
     if "://" not in uri:
         return _query_noun(uri, element_name, kwargs)
 
