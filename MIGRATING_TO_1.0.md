@@ -627,7 +627,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
 - `reveal git REPO --view history --format json` (and `git REPO@REF`) has the commit it starts at under `commit_info`; it was
   `commit`, so `.commit.full_hash` is now null without an error. The same holds for each hunk of `reveal git FILE --view blame`
-  (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it.
+  (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it. For a file at a ref (`reveal git FILE@REF`)
+  `commit_info.date` is the time with its offset, `2026-01-03 04:00:00 -0800`, as everywhere else; it was the day.
 - `reveal git FILE --element NAME --format json` repeats the name as `element` on every view. In a blame that was an object: its
   lines are `element_range.line_start` and `element_range.line_end`. In a diff the key was `element_filter`, null without the
   option; `element` is absent then. A blame's `detail` is `"normal"` or `"full"`, the option's word; it was `false` or `true`, and

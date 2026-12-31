@@ -63,6 +63,16 @@ def raw_window(query: Dict[str, Any]) -> Tuple[int, Optional[int]]:
     return int(query.get('offset') or 0), limit
 
 
+def _commit_info(commit: 'pygit2.Commit') -> Dict[str, Any]:
+    """The ``commit_info`` of one file's answer: the file at a ref, and its diff."""
+    return {
+        'hash': str(commit.id)[:7],
+        'author': commit.author.name,
+        'date': commit_time_text(commit.commit_time),
+        'message': commit.message.split('\n')[0].strip(),
+    }
+
+
 def get_file_at_ref(
     repo: 'pygit2.Repository',
     ref: str,
@@ -84,12 +94,7 @@ def get_file_at_ref(
             blob = cast('pygit2.Blob', repo[entry.id])
             content, decoding_loss = _decode_blob(blob.data)
             short_hash = str(commit.id)[:7]
-            commit_info = {
-                'hash': short_hash,
-                'author': commit.author.name,
-                'date': datetime.fromtimestamp(commit.commit_time).strftime('%Y-%m-%d'),
-                'message': commit.message.split('\n')[0].strip(),
-            }
+            commit_info = _commit_info(commit)
 
             if raw:
                 offset, limit = window
@@ -251,13 +256,6 @@ def get_file_diff(
                 for revision in [commit] + list(commit.parents[:1])):
             raise RequestValidationError(_element_not_found(element, f'{subpath} at {ref} or its parent'))
 
-    commit_info = {
-        'hash': short_hash,
-        'author': commit.author.name,
-        'date': commit_time_text(commit.commit_time),
-        'message': commit.message.split('\n')[0].strip(),
-    }
-
     return ResultBuilder.create(
         result_type='git_file_diff',
         source=f"{subpath}@{ref}",
@@ -266,7 +264,7 @@ def get_file_diff(
         path=subpath,
         ref=ref,
         commit=short_hash,
-        commit_info=commit_info,
+        commit_info=_commit_info(commit),
         diff_text=diff_text,
         meta=text_evidence(decoding_loss),
     )

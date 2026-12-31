@@ -393,7 +393,7 @@ reveal git://config/settings.py@HEAD~5
 
 ```
 File: src/app.py @ main
-Commit: abc1234  2025-02-13  John Doe — "feat: Add new feature"
+Commit: abc1234  2025-02-13 09:41:07 -0800  John Doe — "feat: Add new feature"
 Size: 2,345 bytes, 89 lines
 
 Use: reveal git://src/app.py@main --detail raw for full file contents
@@ -1067,7 +1067,7 @@ History items carry no per-commit file or line statistics.
   "path": "src/app.py",
   "ref": "v1.0",
   "commit": "abc1234",
-  "commit_info": {"hash": "abc1234", "author": "John Doe", "date": "2026-10-26", "message": "feat: Add new feature"},
+  "commit_info": {"hash": "abc1234", "author": "John Doe", "date": "2026-10-26 23:55:53 -0700", "message": "feat: Add new feature"},
   "size": 11315,
   "lines": 216,
   "analyzer": {"type": "explicit", "language": "python"},
