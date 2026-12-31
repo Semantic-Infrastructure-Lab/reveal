@@ -10,7 +10,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, NoReturn, Optional, Tuple
 
-from .batch import _refuse_patch_input, _request_lines, _request_words, _unanswered
+from .batch import _refuse_patch_input, _request_lines, _unanswered, refused_as_file
 from ..check_caps import CheckCaps
 from ..routing.declared import refuse_request
 from ..routing.formats import drop_file_sinks
@@ -36,7 +36,7 @@ def check_listed_files(args: 'Namespace') -> NoReturn:
                                   gate=(getattr(args, 'severity', None) or 'medium', check_fail_on(args)))
         violations = 0
         for target in _listed(args):
-            refusal = _refusal_of(target)
+            refusal = refused_as_file(target, 'reveal check --stdin')
             if refusal:
                 run.refused.append(refusal)
                 print(f'Error: {refusal}', file=sys.stderr)
@@ -59,16 +59,6 @@ def _listed(args: 'Namespace') -> Iterable[str]:
         if not number:
             _refuse_patch_input(target)
         yield target
-
-
-def _refusal_of(target: str) -> Optional[str]:
-    """Why a line is refused, a URI or a command line; None for a path (an existing one is never refused)."""
-    words = _request_words(target)
-    if words is None or (len(words) == 1 and '://' not in target):
-        return None
-    instead = 'health-check a list of URIs with reveal health --stdin' if '://' in words[0] else \
-        'answer a list of command lines with reveal --stdin'
-    return f'{target}: reveal check --stdin checks file paths; {instead}'
 
 
 def _check_file(target: str, args: 'Namespace', run: 'CheckSinkCollection') -> int:

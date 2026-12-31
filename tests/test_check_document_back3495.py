@@ -37,7 +37,7 @@ ENTRY_BUILDERS = {
     ('checks.py', '_detections_result'): 'file, validation',
     ('checks.py', 'lose'): 'list, a file that could not be read',
     ('cli/file_checker.py', '_json_file_entries'): 'directory',
-    ('cli/handlers/batch.py', '_handle_schema_batch'): 'validation list',
+    ('cli/handlers/batch.py', '_validation_rows'): 'validation list',
 }
 
 BAD = 'import os\n\n\ndef f(x):\n    try:\n        return x()\n    except:\n        return None\n'
@@ -203,21 +203,30 @@ def test_a_front_matter_validation_has_the_same_entry(tmp_path, listed):
     assert {frozenset(finding) for finding in entry['detections']} == {frozenset(FINDING)}
     assert code == 1
     if listed:
-        assert document['summary'] == {'total': 1, 'valid': 0, 'invalid': 1, 'errors': 0}
+        assert document['summary'] == {'total': 1, 'valid': 0, 'invalid': 1, 'errors': 0, 'total_issues': 2,
+                                       'severity_counts': entry['severity_counts'], 'exit_code': 1}
     else:
         assert set(document['summary']) == SUMMARY and document['summary']['exit_code'] == 1
 
 
-def test_a_validation_row_says_why_a_file_was_not_validated(tmp_path):
-    (tmp_path / 'a.md').write_text(INVALID_POST.replace('nope', '2026-01-01'), encoding='utf-8')
-    (tmp_path / 'b.py').write_text(CLEAN, encoding='utf-8')
-    result = _run_reveal_in(tmp_path, '--stdin', '--validate-schema', 'hugo', '--format', 'json', stdin='a.md\nb.py\ngone.md\n')
+def test_a_validation_row_says_why_a_file_was_not_validated(tmp_path, monkeypatch):
+    """A line that is no Markdown file has no row (test_validation_list_follows_check_back3559)."""
+    from reveal import checks
+    validate = checks.collect_schema_detections
+
+    def unreadable(analyzer, path, schema, args):
+        if path == 'b.md':
+            raise PermissionError(13, 'Permission denied')
+        return validate(analyzer, path, schema, args)
+    monkeypatch.setattr(checks, 'collect_schema_detections', unreadable)
+    for name in ('a.md', 'b.md'):
+        (tmp_path / name).write_text(INVALID_POST.replace('nope', '2026-01-01'), encoding='utf-8')
+    result = _run_reveal_in(tmp_path, '--stdin', '--validate-schema', 'hugo', '--format', 'json', stdin='a.md\nb.md\ngone.md\n')
     document = json.loads(result.stdout)
-    valid, wrong, gone = document['results']
-    assert set(valid) == ENTRY and set(wrong) == set(gone) == ENTRY | {'status', 'detail'}
-    assert (wrong['status'], wrong['detail']) == ('error', 'Schema validation requires a Markdown file')
-    assert (gone['status'], gone['detail']) == ('error', 'Input is not a readable file')
-    assert document['summary'] == {'total': 3, 'valid': 1, 'invalid': 0, 'errors': 2}
+    valid, lost = document['results']
+    assert set(valid) == ENTRY and set(lost) == ENTRY | {'status', 'detail'}
+    assert (lost['status'], lost['detail']) == ('error', 'PermissionError: Permission denied')
+    assert [document['summary'][key] for key in ('total', 'valid', 'invalid', 'errors', 'exit_code')] == [2, 1, 0, 1, 3]
 
 
 def test_the_failure_of_the_python_check_holds_the_same_document(tmp_path, monkeypatch):

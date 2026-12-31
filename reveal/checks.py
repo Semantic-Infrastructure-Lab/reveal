@@ -804,6 +804,7 @@ def run_schema_validation(
         args: CLI arguments (for --select, --ignore)
     """
     from .registry import get_markdown_extensions
+    from .rules import RuleRegistry
 
     # Check if file is markdown (schema validation is for markdown front matter)
     if not path.lower().endswith(tuple(get_markdown_extensions())):
@@ -815,9 +816,11 @@ def run_schema_validation(
                             source_type='file', render=lambda _result: None)
 
     detections, degraded, errors = collect_schema_detections(analyzer, path, schema, args)
-    exit_code = check_exit_code(len(detections), files_errored=bool(errors), files_degraded=degraded)
-    _emit_detections(path, output_format, detections, detections,
-                     source_degraded=degraded, rule_errors=errors, exit_code=exit_code)
+    unloaded = RuleRegistry.load_failures()  # as for `reveal check FILE` (BACK-2668, BACK-3559)
+    exit_code = check_exit_code(len(detections), files_errored=bool(errors), files_degraded=degraded,
+                                scan_incomplete=bool(unloaded))
+    _emit_detections(path, output_format, detections, detections, source_degraded=degraded, rule_errors=errors,
+                     exit_code=exit_code, scan_incomplete=bool(unloaded), rule_load_failures=unloaded)
     if exit_code:
         sys.exit(exit_code)
 

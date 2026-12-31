@@ -8,7 +8,8 @@ def validation_outcome(row: dict) -> str:
     return 'invalid' if row['total'] else 'valid'
 
 
-def schema_batch_text(result: dict, format: str = 'text') -> str:
+def schema_batch_text(result: dict, format: str = 'text', rules_missing: bool = False) -> str:
+    """One block per file. *rules_missing*: a rule module did not load, so no file was validated by all its rules."""
     if result.get('error'):
         return ''  # the shared emission boundary reports the failed result
     lines = []
@@ -19,7 +20,8 @@ def schema_batch_text(result: dict, format: str = 'text') -> str:
             why = row['detail'] if row.get('status') == 'error' else 'Validation incomplete: parse or rule failure'
             lines.append(f'{path}: Error: {why}')
         elif format != 'grep':
-            verdict = 'No issues found' if outcome == 'valid' else f"Found {row['total']} issue(s)"
+            clean = 'No findings in the checked population; scan incomplete' if rules_missing else 'No issues found'
+            verdict = clean if outcome == 'valid' else f"Found {row['total']} issue(s)"
             lines.append(f"{path}: {verdict}")
         for error in row.get('rule_errors', []):
             lines.append(f"  Rule {error['rule']} failed: {error['error']}")

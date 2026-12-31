@@ -8,7 +8,7 @@ import os
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn, Iterator
+from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn, Iterator, Tuple
 from ...base import FileAnalyzer
 from ...utils.path_utils import failure_of
 
@@ -22,7 +22,7 @@ from ...utils.results import outcome_of
 
 if TYPE_CHECKING:
     from argparse import Namespace
-    from ..check_document import CheckedFile
+    from ..check_document import CheckedFile, CheckTally
 
 # What the list applies itself, so no path line has it: --stdin for every line, --ext (which lines are answered), and what
 # shapes the one JSON document.
@@ -52,6 +52,17 @@ def _request_words(target: str) -> Optional[List[str]]:
     """The words of a line that is a request of its own, a command line or a URI; None for a path line."""
     words = _command_line_of(target)
     return [target] if words is None and '://' in target else words
+
+
+def refused_as_file(target: str, form: str) -> Optional[str]:
+    """Why a line of a list *form* reads as files is refused, a URI or a command line; None for a path (an existing one is
+    never refused)."""
+    words = _request_words(target)
+    if words is None or (len(words) == 1 and '://' not in target):
+        return None
+    instead = 'health-check a list of URIs with reveal health --stdin' if '://' in words[0] else \
+        'answer a list of command lines with reveal --stdin'
+    return f'{target}: {form} checks file paths; {instead}'
 
 
 def _batch_flags(args: 'Namespace') -> List[str]:
@@ -348,46 +359,92 @@ def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional
 
 
 def _validated_file(target: str, schema: dict, args: 'Namespace') -> 'CheckedFile':
-    """One file's validation, as ``reveal check`` keeps a file's result; a missing, unreadable or failed input is an
-    ``error``."""
+    """One Markdown file's validation, as ``reveal check`` keeps a file's result; one that cannot be read is an ``error``."""
     from ..check_document import CheckedFile
     from ...checks import collect_schema_detections, parse_status
-    from ...registry import get_analyzer, get_markdown_extensions
+    from ...registry import get_analyzer
     from ...utils.path_utils import to_posix
 
     detections: List[Any] = []
-    problem = None
-    status: dict = {}
+    problem = 'No analyzer available for input'
     try:
-        path = Path(target)
-        analyzer_class = None
-        if not path.is_file():
-            problem = 'Input is not a readable file'
-        elif path.suffix.lower() not in get_markdown_extensions():
-            problem = 'Schema validation requires a Markdown file'
-        else:
-            analyzer_class = get_analyzer(target, allow_fallback=getattr(args, 'fallback', None) is not False)
-            problem = None if analyzer_class else 'No analyzer available for input'
+        analyzer_class = get_analyzer(target, allow_fallback=getattr(args, 'fallback', None) is not False)
         if analyzer_class is not None:
             detections, degraded, errors = collect_schema_detections(analyzer_class(target), target, schema, args)
-            status = parse_status(degraded, None, None, errors)
+            return CheckedFile(to_posix(target), detections, parse_status(degraded, None, None, errors))
     except (OSError, ValueError) as exc:
         problem = failure_of(exc).cause
-    if problem:
-        status = {'status': 'error', 'detail': problem}
-    return CheckedFile(to_posix(target), detections, status)
+    return CheckedFile(to_posix(target), detections, {'status': 'error', 'detail': problem})
+
+
+def _lines_to_validate(args: 'Namespace') -> Tuple[List[str], List[str], int]:
+    """(Markdown files, refusals, lines passed over) of stdin, each line taken as ``reveal check --stdin`` takes it
+    (BACK-3559): a request is refused, and a line that is gone, a directory or not Markdown is left out with a warning."""
+    from ...registry import get_markdown_extensions
+    files: List[str] = []
+    refused: List[str] = []
+    skipped = 0
+    lines = [line.strip() for line in _request_lines()]
+    targets = [line for line in lines if line]
+    if targets:
+        _refuse_patch_input(targets[0])
+    for target in targets:
+        refusal = refused_as_file(target, 'reveal --stdin --validate-schema')
+        if refusal:
+            refused.append(refusal)
+            print(f'Error: {refusal}', file=sys.stderr)
+        elif not _passes_ext_filter(target, getattr(args, 'ext', None)):
+            continue
+        elif _passed_over(target, args):
+            skipped += 1
+        elif Path(target).suffix.lower() not in get_markdown_extensions():
+            _note_skipped(f'{target} is not a Markdown file, skipping')
+            skipped += 1
+        else:
+            files.append(target)
+    return files, refused, skipped
+
+
+def _request_problems(refusals: List[str], validated: int, skipped: int, fmt: str) -> Tuple[str, List[str]]:
+    """The ``error`` of a validation list that is no valid request, or '', and its ``invalid_request`` entries. In text and
+    grep each of *refusals* is on stderr already."""
+    if not (validated or refusals or skipped):
+        unasked = 'No files selected for schema validation'
+        return unasked, [unasked]
+    if fmt != 'json' or not refusals:
+        return '', []
+    return '' if validated else f'No file was validated: {refusals[0]}', refusals
+
+
+def _validation_rows(checked: List['CheckedFile'], rules_missing: bool,
+                     refused: bool) -> Tuple['CheckTally', List[dict], Dict[str, Any]]:
+    """The tally, ``results`` and ``summary`` of a validation list. *rules_missing*: a rule module did not load, so no file was
+    validated by all its rules (3); *refused*: a line, or the whole list, is no valid request (2)."""
+    from ..check_document import CheckTally, file_entry
+    from ...rendering.schema import validation_outcome
+    from ...utils.severity import check_exit_code
+    tally = CheckTally()
+    for one in checked:
+        tally.add(one)
+    results = [file_entry(one, one.detections) for one in checked]
+    outcomes = [validation_outcome(row) for row in results]
+    scanned = check_exit_code(tally.total_issues, tally.files_errored, tally.files_degraded, scan_incomplete=rules_missing)
+    return tally, results, {
+        'total': len(results), 'valid': outcomes.count('valid'), 'invalid': outcomes.count('invalid'),
+        'errors': outcomes.count('error'), 'total_issues': tally.total_issues, 'severity_counts': tally.severity_totals,
+        'exit_code': max(scanned, 2 if refused else 0)}
 
 
 def _handle_schema_batch(args: 'Namespace') -> None:
     """Load once, collect every selected input, then emit one result and its exit: each file has the entry ``reveal check``
     gives it (BACK-3543 point 7), and ``meta.warnings`` names what was lost as it does there (BACK-3559). The options are the
     direct request's: one ``reveal FILE.md --validate-schema NAME`` does not read exits 2 before a line is read (BACK-3244)."""
-    from ..check_document import CheckTally, file_entry, note_losses
+    from ..check_document import note_losses
     from ...checks import require_schema
     from ...reveal_types import CONTRACT_VERSION
+    from ...rules import RuleRegistry
     from ...utils.results import ResultBuilder
-    from ...utils.severity import check_exit_code
-    from ...rendering.schema import schema_batch_text, validation_outcome
+    from ...rendering.schema import schema_batch_text
     from ..routing.path_reads import refusal_of
     from ..routing.subcommand import emit_subcommand_result
 
@@ -400,24 +457,18 @@ def _handle_schema_batch(args: 'Namespace') -> None:
             args, name='schema_validation_batch', source='stdin', source_type='stdin', render=lambda _result: None, error_exit_code=2)
     schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
                             source_type='stdin', render=lambda r: schema_batch_text(r, args.format))
-    tally = CheckTally()
-    results = []
-    for line in _request_lines():
-        target = line.strip()
-        if target and _passes_ext_filter(target, getattr(args, 'ext', None)):
-            checked = _validated_file(target, schema, args)
-            tally.add(checked)
-            results.append(file_entry(checked, checked.detections))
-    outcomes = [validation_outcome(row) for row in results]
-    summary = {'total': len(results), 'valid': outcomes.count('valid'), 'invalid': outcomes.count('invalid'),
-               'errors': outcomes.count('error')}
-    unasked = '' if results else 'No files selected for schema validation'
+    files, refusals, skipped = _lines_to_validate(args)
+    checked = [_validated_file(target, schema, args) for target in files]
+    unloaded = RuleRegistry.load_failures() if files else []
+    error, invalid = _request_problems(refusals, len(files), skipped, args.format)
+    tally, results, summary = _validation_rows(checked, bool(unloaded), bool(error or refusals))
     result = dict(ResultBuilder.create(
         'schema_validation_batch', 'stdin', source_type='stdin',
-        errors=[{'code': 'invalid_request', 'message': unasked}] if unasked else [],
-        data={'schema': schema_name, 'results': results, 'summary': summary, **({'error': unasked} if unasked else {})}))
+        errors=[{'code': 'invalid_request', 'message': text} for text in invalid],
+        data={'schema': schema_name, 'results': results, 'summary': summary, **({'error': error} if error else {})}))
     if args.format == 'json':  # in text and grep each file's own row says what was lost
-        note_losses(result, tally)
-    emit_subcommand_result(result, args, name='schema_validation_batch', source='stdin',
-                           source_type='stdin', render=lambda r: schema_batch_text(r, args.format), error_exit_code=2)
-    sys.exit(check_exit_code(tally.total_issues, tally.files_errored, tally.files_degraded))
+        note_losses(result, tally, unloaded, scan_incomplete=bool(unloaded))
+    emit_subcommand_result(
+        result, args, name='schema_validation_batch', source='stdin', source_type='stdin', error_exit_code=2,
+        render=lambda r: schema_batch_text(r, args.format, rules_missing=bool(unloaded)))
+    sys.exit(summary['exit_code'])

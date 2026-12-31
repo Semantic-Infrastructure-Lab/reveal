@@ -80,16 +80,13 @@ def test_a_page_that_did_not_parse_cleanly_is_named_in_meta_warnings(tmp_path, f
     assert _warned(document) == ['parse_recovered', 'analysis_incomplete']
 
 
-def test_a_validation_list_names_each_input_it_did_not_validate(tmp_path):
+def test_a_validation_list_names_each_line_it_passed_over(tmp_path):
     (tmp_path / 'good.md').write_text(VALID, encoding='utf-8')
     (tmp_path / 'code.py').write_text(CODE, encoding='utf-8')
     (tmp_path / 'folder').mkdir()
     document = _validate(tmp_path, 'gone.md', 'good.md', 'code.py', 'folder')
-    [lost] = [warning for warning in document['meta']['warnings'] if warning['type'] == 'analysis_failed']
-    for said in ('gone.md', 'code.py', 'folder', 'Input is not a readable file', 'Schema validation requires a Markdown file'):
-        assert said in lost['message']
-    assert 'good.md' not in lost['message']
-    assert _warned(document) == ['analysis_failed', 'analysis_incomplete']
+    assert _warned(document) == ['input_skipped'] * 3
+    assert [warning['message'].split()[0] for warning in document['meta']['warnings']] == ['gone.md', 'code.py', 'folder']
 
 
 @pytest.mark.skipif(sys.platform == 'win32' or not hasattr(os, 'geteuid') or os.geteuid() == 0,
@@ -108,8 +105,8 @@ def test_a_validation_list_names_a_file_it_could_not_read(tmp_path):
 def test_a_status_finds_every_file_of_a_list_that_was_not_validated(tmp_path, crashing_rules):
     (tmp_path / 'crashed.md').write_text(VALID, encoding='utf-8')
     document = _validate(tmp_path, 'crashed.md', 'gone.md')
-    assert {row['file']: row.get('status') for row in document['results']} == {'crashed.md': 'warning', 'gone.md': 'error'}
-    assert document['summary'] == {'total': 2, 'valid': 0, 'invalid': 0, 'errors': 2}
+    assert {row['file']: row.get('status') for row in document['results']} == {'crashed.md': 'warning'}
+    assert [document['summary'][key] for key in ('total', 'valid', 'invalid', 'errors')] == [1, 0, 0, 1]
 
 
 def test_a_list_validated_in_full_has_no_status_and_no_warning(tmp_path):

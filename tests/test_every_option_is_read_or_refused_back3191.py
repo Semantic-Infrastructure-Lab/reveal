@@ -34,7 +34,7 @@ ANSWERS = {
     'extract': ['n.conf', '--extract', 'domains'], 'show-ast': ['a.py', '--show-ast'], 'decorators': ['.', '--decorator-stats'], 'agent-help': ['--agent-help'],
     'reveal': ['reveal://analyzers'], 'reveal-check': ['reveal://', '--check', '--select', 'V016'],
 }
-LISTED = 'r.md\na.py\n'  # what the list form is given; no other answer reads it
+LISTED = 'r.md\nt.markdown\na.py\n'  # what the list form is given; no other answer reads it
 MODES = ('show-ast', 'decorators', 'agent-help', 'conflicts', 'extract')  # they print text only
 
 # The options that shape how an answer is printed: one with nothing to shape says so and exits 0 (BACK-2744).
@@ -75,7 +75,7 @@ def tree(tmp_path_factory):
         'b.py': '@property\ndef f2(x):\n    return x\n',
         'r.md': '---\ntitle: T\nrelated: [s.md]\n---\n# H\n\nF [a](http://x.com) [b](nope.md) `in`\n\n```python\nf = 1\n```\n\n'
                 '```bash\nls f\n```\n\n## J\nmore\n\n### L\nf\n',
-        's.md': '---\ntitle: S\nrelated: [u.md]\n---\n# S\n', 'u.md': '# U\n',
+        's.md': '---\ntitle: S\nrelated: [u.md]\n---\n# S\n', 'u.md': '# U\n', 't.markdown': '# T\n',
         'p.html': '<html><head><title>t</title><script>f()</script><style>b{}</style></head><body><nav>'
                   '<a href="http://x.com">f</a> <a href="/q">F</a></nav><h1>x</h1></body></html>',
         'n.conf': 'server { listen 443 ssl; server_name x.com; root /srv; }\nserver { listen 80; server_name y.com; }\n',

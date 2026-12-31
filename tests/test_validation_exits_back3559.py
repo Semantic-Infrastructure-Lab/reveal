@@ -37,10 +37,10 @@ def crashing_rule(monkeypatch):
 
 
 def _validate(root, fmt, *names, listed=True, options=()):
-    """The exit of a validation; a JSON answer that has ``summary.exit_code`` says the same one."""
+    """The exit of a validation; a JSON answer says the same one in ``summary.exit_code``."""
     args, stdin = (['--stdin'], ''.join(f'{name}\n' for name in names)) if listed else ([*names], None)
     result = _run_reveal_in(root, *args, '--validate-schema', 'hugo', *options, '--format', fmt, stdin=stdin)
-    if fmt == 'json' and not listed:
+    if fmt == 'json':
         assert json.loads(result.stdout)['summary']['exit_code'] == result.returncode
     return result.returncode
 
@@ -68,8 +68,8 @@ def test_a_file_that_did_not_parse_cleanly_is_lost_evidence(posts, listed, fmt, 
 
 @AS_FORMAT
 @pytest.mark.parametrize('name', ['gone.md', 'code.py', 'folder'])
-def test_a_listed_input_that_was_not_validated_is_lost_evidence(posts, name, fmt):
-    assert _validate(posts, fmt, 'good.md', 'bad.md', name) == 3
+def test_a_line_that_is_no_markdown_file_decides_nothing(posts, name, fmt):
+    assert _validate(posts, fmt, 'good.md', 'bad.md', name) == 1
 
 
 @pytest.mark.skipif(sys.platform == 'win32' or not hasattr(os, 'geteuid') or os.geteuid() == 0,
