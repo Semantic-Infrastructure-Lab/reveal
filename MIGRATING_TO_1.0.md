@@ -592,6 +592,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
   `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
   as in Markdown; it was `mailto`.
+- In `reveal json FILE --format json`, `value_type` is one JSON Schema word: `object`, `array`, `string`, `integer`, `number`,
+  `boolean` or `null`. It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
+  without an error. The sentence is `value_summary`, its item types in the new words (`Array[string]`). `--view schema`
+  writes the same words, in text too: `"string"`, not `"str"`, and `"array"`, not `"Array"`.
 
 ## Python API
 

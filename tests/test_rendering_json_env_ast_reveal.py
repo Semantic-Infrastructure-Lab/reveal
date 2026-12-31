@@ -61,7 +61,7 @@ class TestRenderJsonResult(unittest.TestCase):
             'file': '/path/to/file.json',
             'path': '$.name',
             'value': 'John Doe',
-            'value_type': 'string'
+            'value_type': 'string', 'value_summary': 'string'
         }
         output = capture_stdout(render_json_result, data, 'text')
         self.assertIn('File: /path/to/file.json', output)
@@ -76,12 +76,12 @@ class TestRenderJsonResult(unittest.TestCase):
             'file': '/path/to/file.json',
             'path': '$.user',
             'value': {'name': 'John', 'age': 30},
-            'value_type': 'object'
+            'value_type': 'object', 'value_summary': 'Object[2 keys]'
         }
         output = capture_stdout(render_json_result, data, 'text')
         self.assertIn('File: /path/to/file.json', output)
         self.assertIn('Path: $.user', output)
-        self.assertIn('Type: object', output)
+        self.assertIn('Type: Object[2 keys]', output)
         self.assertIn('"name"', output)
         self.assertIn('John', output)
 
@@ -92,10 +92,10 @@ class TestRenderJsonResult(unittest.TestCase):
             'file': '/path/to/file.json',
             'path': '$.items',
             'value': [1, 2, 3],
-            'value_type': 'array'
+            'value_type': 'array', 'value_summary': 'Array[integer]'
         }
         output = capture_stdout(render_json_result, data, 'text')
-        self.assertIn('Type: array', output)
+        self.assertIn('Type: Array[integer]', output)
         self.assertIn('[', output)
         self.assertIn('1', output)
 
@@ -144,13 +144,13 @@ class TestRenderJsonResult(unittest.TestCase):
             'type': 'json-type',
             'file': '/path/to/file.json',
             'path': '$.items',
-            'value_type': 'array',
+            'value_type': 'array', 'value_summary': 'Array[integer]',
             'length': 5
         }
         output = capture_stdout(render_json_result, data, 'text')
         self.assertIn('File: /path/to/file.json', output)
         self.assertIn('Path: $.items', output)
-        self.assertIn('Type: array', output)
+        self.assertIn('Type: Array[integer]', output)
         self.assertIn('Length: 5', output)
 
     def test_json_type_without_length(self):
@@ -159,7 +159,7 @@ class TestRenderJsonResult(unittest.TestCase):
             'type': 'json-type',
             'file': '/path/to/file.json',
             'path': '$.value',
-            'value_type': 'string'
+            'value_type': 'string', 'value_summary': 'string'
         }
         output = capture_stdout(render_json_result, data, 'text')
         self.assertIn('Type: string', output)
@@ -201,13 +201,13 @@ class TestRenderJsonResult(unittest.TestCase):
             'type': 'json-length',
             'file': '/path/to/file.json',
             'path': '$.items',
-            'value_type': 'array',
+            'value_type': 'array', 'value_summary': 'Array[integer]',
             'length': 42
         }
         output = capture_stdout(render_json_result, data, 'text')
         self.assertIn('File: /path/to/file.json', output)
         self.assertIn('Path: $.items', output)
-        self.assertIn('Type: array', output)
+        self.assertIn('Type: Array[integer]', output)
         self.assertIn('Length: 42', output)
 
     def test_unknown_type_fallback(self):
@@ -226,7 +226,7 @@ class TestRenderJsonResult(unittest.TestCase):
         data = {
             'type': 'json-value',
             'value': 'test',
-            'value_type': 'string'
+            'value_type': 'string', 'value_summary': 'string'
         }
         output = capture_stdout(render_json_result, data, 'text')
         self.assertIn('Path: (root)', output)

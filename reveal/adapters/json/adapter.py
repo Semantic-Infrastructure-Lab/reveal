@@ -24,7 +24,8 @@ from .queries import (
     slash_spelling,
 )
 from .introspection import (
-    get_type_str,
+    type_fields,
+    type_word,
     get_schema_result,
     get_flatten_result,
     get_type_info_result,
@@ -187,7 +188,7 @@ class JsonAdapter(ResourceAdapter):
             return {
                 'name': element_name,
                 'value': self.data[element_name],
-                'type': get_type_str(self.data[element_name])
+                'type': type_word(self.data[element_name])
             }
         return None
 
@@ -201,7 +202,7 @@ class JsonAdapter(ResourceAdapter):
             'file': to_posix(self.file_path),
             'exists': self.file_path.exists(),
             'size': self.file_path.stat().st_size if self.file_path.exists() else 0,
-            'root_type': get_type_str(self.data)
+            'root_type': type_word(self.data)
         }
 
     # Private helper methods
@@ -240,7 +241,7 @@ class JsonAdapter(ResourceAdapter):
             data={
                 'file': to_posix(self.file_path),
                 'path': self._display_path(),
-                'value_type': get_type_str(value),
+                **type_fields(value),
                 'value': value,
             }
         )

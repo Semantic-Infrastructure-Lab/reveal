@@ -72,7 +72,7 @@ class TestJsonAdapter(unittest.TestCase):
 
         self.assertEqual(result['type'], 'json_value')
         self.assertEqual(result['value'], 'test')
-        self.assertEqual(result['value_type'], 'str')
+        self.assertEqual(result['value_type'], 'string')
 
     def test_path_navigation_nested(self):
         """Should navigate to nested keys."""
@@ -118,9 +118,9 @@ class TestJsonAdapter(unittest.TestCase):
 
         self.assertEqual(result['type'], 'json_schema')
         self.assertIn('schema', result)
-        self.assertEqual(result['schema']['name'], 'str')
-        self.assertEqual(result['schema']['count'], 'int')
-        self.assertEqual(result['schema']['enabled'], 'bool')
+        self.assertEqual(result['schema']['name'], 'string')
+        self.assertEqual(result['schema']['count'], 'integer')
+        self.assertEqual(result['schema']['enabled'], 'boolean')
 
     def test_query_flatten(self):
         """Should return flattened output for ?flatten query."""
@@ -145,7 +145,7 @@ class TestJsonAdapter(unittest.TestCase):
         result = adapter.get_structure()
 
         self.assertEqual(result['type'], 'json_type')
-        self.assertIn('Array', result['value_type'])
+        self.assertEqual(result['value_type'], 'array')
         self.assertEqual(result['length'], 3)
 
     def test_query_keys_object(self):
@@ -218,15 +218,15 @@ class TestJsonAdapter(unittest.TestCase):
 
         self.assertTrue(metadata['exists'])
         self.assertGreater(metadata['size'], 0)
-        self.assertIn('Object', metadata['root_type'])
+        self.assertEqual(metadata['root_type'], 'object')
 
     def test_type_inference_array(self):
         """Should correctly infer array element types."""
         adapter = JsonAdapter(f'{self.simple_json}/tags', 'type')
         result = adapter.get_structure()
 
-        self.assertIn('Array', result['value_type'])
-        self.assertIn('str', result['value_type'])
+        self.assertEqual(result['value_type'], 'array')
+        self.assertEqual(result['value_summary'], 'Array[string]')
 
 
 class TestJsonAdapterEdgeCases(unittest.TestCase):
@@ -275,7 +275,7 @@ class TestJsonAdapterEdgeCases(unittest.TestCase):
         result = adapter.get_structure()
 
         self.assertEqual(result['value'], {})
-        self.assertIn('0 keys', result['value_type'])
+        self.assertEqual((result['value_type'], result['value_summary']), ('object', 'Object[0 keys]'))
 
     def test_empty_array(self):
         """Should handle empty array."""
@@ -283,7 +283,7 @@ class TestJsonAdapterEdgeCases(unittest.TestCase):
         result = adapter.get_structure()
 
         self.assertEqual(result['value'], [])
-        self.assertIn('empty', result['value_type'])
+        self.assertEqual((result['value_type'], result['value_summary']), ('array', 'Array[empty]'))
 
     def test_null_value(self):
         """Should handle null values."""

@@ -10,39 +10,36 @@ from ...utils.results import ResultBuilder
 from ...utils.path_utils import to_posix
 
 
-def get_type_str(value: Any) -> str:
-    """Get human-readable type string for a value.
+# The one list of type words, JSON Schema's own: value_type, root_type, an element's type and --view schema.
+_TYPE_WORDS = {dict: 'object', list: 'array', str: 'string', int: 'integer', float: 'number', bool: 'boolean',
+               type(None): 'null'}
+TYPE_WORDS = tuple(_TYPE_WORDS.values())
 
-    Args:
-        value: JSON value to analyze
 
-    Returns:
-        Human-readable type string
-    """
-    if value is None:
-        return 'null'
-    elif isinstance(value, bool):
-        return 'bool'
-    elif isinstance(value, int):
-        return 'int'
-    elif isinstance(value, float):
-        return 'float'
-    elif isinstance(value, str):
-        return 'str'
-    elif isinstance(value, list):
-        if not value:
-            return 'Array[empty]'
-        # Infer element type from first few elements
-        types = set(get_type_str(v) for v in value[:5])
-        if len(types) == 1:
-            return f'Array[{types.pop()}]'
-        return f'Array[mixed: {", ".join(sorted(types))}]'
-    elif isinstance(value, dict):
+def type_word(value: Any) -> str:
+    """The JSON Schema word for a value ``json.load`` gave. A number written with a fraction or an exponent (``1.0``,
+    ``1e3``) is a ``number`` whatever its value, so the word follows the file."""
+    return _TYPE_WORDS[type(value)]
+
+
+def type_summary(value: Any) -> str:
+    """The type as a sentence for a reader: a container's word with its size or its items' types, else the word."""
+    if isinstance(value, dict):
         return f'Object[{len(value)} keys]'
-    return type(value).__name__
+    if not isinstance(value, list):
+        return type_word(value)
+    if not value:
+        return 'Array[empty]'
+    # Infer element type from first few elements
+    types = {type_summary(v) for v in value[:5]}
+    if len(types) == 1:
+        return f'Array[{types.pop()}]'
+    return f'Array[mixed: {", ".join(sorted(types))}]'
 
 
-_SCALAR_SCHEMAS = {type(None): 'null', bool: 'bool', int: 'int', float: 'float', str: 'str'}
+def type_fields(value: Any) -> Dict[str, str]:
+    """What every answer about one value says of its type."""
+    return {'value_type': type_word(value), 'value_summary': type_summary(value)}
 
 
 def infer_schema(value: Any, max_depth: int = 4, depth: int = 0) -> Any:
@@ -59,22 +56,19 @@ def infer_schema(value: Any, max_depth: int = 4, depth: int = 0) -> Any:
     if depth > max_depth:
         return '...'
 
-    scalar = _SCALAR_SCHEMAS.get(type(value))
-    if scalar is not None:
-        return scalar
-    if isinstance(value, list):
-        if not value:
-            return 'Array[empty]'
-        # Sample first few elements to infer schema
-        sample = value[:3]
-        schemas = [infer_schema(v, max_depth, depth + 1) for v in sample]
-        # Check if all same type
-        if all(s == schemas[0] for s in schemas):
-            return f'Array[{schemas[0]}]' if isinstance(schemas[0], str) else {'Array': schemas[0]}
-        return {'Array': schemas[0]}  # Use first as representative
-    elif isinstance(value, dict):
+    if isinstance(value, dict):
         return {k: infer_schema(v, max_depth, depth + 1) for k, v in value.items()}
-    return type(value).__name__
+    if not isinstance(value, list):
+        return type_word(value)
+    if not value:
+        return 'array[empty]'
+    # Sample first few elements to infer schema
+    sample = value[:3]
+    schemas = [infer_schema(v, max_depth, depth + 1) for v in sample]
+    # Check if all same type
+    if all(s == schemas[0] for s in schemas):
+        return f'array[{schemas[0]}]' if isinstance(schemas[0], str) else {'array': schemas[0]}
+    return {'array': schemas[0]}  # Use first as representative
 
 
 def flatten_value(value: Any, base_path: str = 'json') -> List[str]:
@@ -203,7 +197,7 @@ def get_type_info_result(value: Any, file_path: Path, json_path: List[str | int]
         data={
             'file': to_posix(file_path),
             'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
-            'value_type': get_type_str(value),
+            **type_fields(value),
             'is_container': isinstance(value, (dict, list)),
             'length': len(value) if isinstance(value, (dict, list, str)) else None,
         }
@@ -277,7 +271,7 @@ def get_length_result(value: Any, file_path: Path, json_path: List[str | int]) -
                 'file': to_posix(file_path),
                 'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
                 'length': len(value),
-                'value_type': get_type_str(value),
+                **type_fields(value),
             }
         )
     else:

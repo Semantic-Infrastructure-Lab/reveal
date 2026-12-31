@@ -191,31 +191,33 @@ Path: (root)
 Schema:
 {
   "users": {
-    "Array": {
-      "id": "int",
-      "name": "str",
-      "email": "str",
-      "age": "int",
-      "active": "bool",
-      "status": "str",
+    "array": {
+      "id": "integer",
+      "name": "string",
+      "email": "string",
+      "age": "integer",
+      "active": "boolean",
+      "status": "string",
       "metadata": {
-        "created": "str",
-        "verified": "bool"
+        "created": "string",
+        "verified": "boolean"
       }
     }
   },
   "products": {
-    "Array": {
-      "price": "int",
-      "stock": "int",
-      "category": "str"
+    "array": {
+      "price": "integer",
+      "stock": "integer",
+      "category": "string"
     }
   }
 }
 ```
 
-Types are Python type names (`int`, `str`, `bool`, `float`, ...); arrays show their item
-schema under `"Array"`, with no item count (use `--view length`) and no date detection.
+Every type is one of JSON Schema's seven words: `object`, `array`, `string`, `integer`, `number`, `boolean`, `null`. A
+number written with a fraction or an exponent (`1.5`, `1.0`, `1e3`) is a `number`, any other an `integer`. An array of
+objects, or of items of different types, shows the first item's schema under `"array"`; an array of one plain type is
+`array[string]`, an empty one `array[empty]`. There is no item count (use `--view length`) and no date detection.
 
 **Use cases:**
 - Explore unknown JSON files
@@ -278,8 +280,11 @@ reveal json data.json/users --view type
 
 # Type of value
 reveal json config.json/database/port --view type
-# Output: Type: int
+# Output: Type: integer
 ```
+
+With `--format json` the word alone is `value_type` (`object`, `array`, `integer`) and the text line's description is
+`value_summary` (`Object[2 keys]`), so a script compares `value_type` and never reads the sentence.
 
 ### 6. **Key Listing**
 
@@ -622,7 +627,8 @@ reveal json://config.json/database --format=json
   "source_type": "file",
   "file": "config.json",
   "path": "database",
-  "value_type": "Object[3 keys]",
+  "value_type": "object",
+  "value_summary": "Object[3 keys]",
   "value": {
     "host": "localhost",
     "port": 5432,
@@ -633,12 +639,12 @@ reveal json://config.json/database --format=json
 
 **Output types:**
 
-- `json_value` - Value at path (`value`, `value_type`); an array that `--limit` or `--offset` cut adds `displayed_results` and `total_matches` (a filter alone adds neither: count `value`). Warnings (`unknown_filter_field`, `unknown_sort_field`, `sort_failed`, `sort_mixed`, `truncated`) are entries of `meta.warnings` (earlier versions put the first three in a top-level `warnings` list)
+- `json_value` - Value at path (`value`, `value_type`, `value_summary`); an array that `--limit` or `--offset` cut adds `displayed_results` and `total_matches` (a filter alone adds neither: count `value`). Warnings (`unknown_filter_field`, `unknown_sort_field`, `sort_failed`, `sort_mixed`, `truncated`) are entries of `meta.warnings` (earlier versions put the first three in a top-level `warnings` list)
 - `json_schema` - Schema inference result (`--view schema`; `schema`)
 - `json_flatten` - Flattened output (`--view flatten`; `lines`, `line_count`)
 - `json_keys` - Key listing (`--view keys`; `keys` and `count` for an object, `indices` and `count` for an array)
-- `json_type` - Type at path (`--view type`; `value_type`, `length`, `is_container`)
-- `json_length` - Length at path (`--view length`; `value_type`, `length`)
+- `json_type` - Type at path (`--view type`; `value_type`, `value_summary`, `length`, `is_container`)
+- `json_length` - Length at path (`--view length`; `value_type`, `value_summary`, `length`)
 
 ---
 
@@ -755,8 +761,8 @@ reveal json response.json --view schema > actual_schema.txt
 reveal json response.json/data/users/0 --view keys
 
 # Step 4: Validate field types
-reveal json response.json/data/users/0/id --view type      # Should be int
-reveal json response.json/data/users/0/email --view type   # Should be str
+reveal json response.json/data/users/0/id --view type      # Should be integer
+reveal json response.json/data/users/0/email --view type   # Should be string
 
 # Step 5: Check array lengths
 reveal json response.json/data/users --view length

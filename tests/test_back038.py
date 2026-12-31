@@ -114,12 +114,12 @@ class TestRenderJsonTypeNormalization:
             'type': 'json_type',
             'file': '/path/x.json',
             'path': '(root)',
-            'value_type': 'Object',
+            'value_type': 'object', 'value_summary': 'Object[2 keys]',
         }
         out = _capture(render_json_result, data, 'text')
-        assert 'Object' in out
+        assert 'Type: Object[2 keys]' in out
         # Should not fall through to raw JSON (which would include 'source_type')
-        # The dedicated renderer prints value_type without wrapping
+        # The dedicated renderer prints value_summary without wrapping
 
 
 # ─── Renderer: data-only flatten ─────────────────────────────────────────────

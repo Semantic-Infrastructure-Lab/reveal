@@ -22,7 +22,7 @@ def _render_json_error(data: Dict[str, Any]) -> None:
 def _render_json_value(data: Dict[str, Any], file_path: str, json_path: str) -> None:
     value = data.get('value')
     _print_header(file_path, json_path)
-    print(f"Type: {data.get('value_type', '')}")
+    print(f"Type: {data.get('value_summary', '')}")
     print()
     if isinstance(value, (dict, list)):
         print(json.dumps(value, indent=2))
@@ -48,7 +48,7 @@ def _render_json_flatten(data: Dict[str, Any], file_path: str, json_path: str) -
 
 def _render_json_type(data: Dict[str, Any], file_path: str, json_path: str) -> None:
     _print_header(file_path, json_path)
-    print(f"Type: {data.get('value_type', 'unknown')}")
+    print(f"Type: {data.get('value_summary', 'unknown')}")
     if data.get('length') is not None:
         print(f"Length: {data['length']}")
 
@@ -66,7 +66,7 @@ def _render_json_keys(data: Dict[str, Any], file_path: str, json_path: str) -> N
 
 def _render_json_length(data: Dict[str, Any], file_path: str, json_path: str) -> None:
     _print_header(file_path, json_path)
-    print(f"Type: {data.get('value_type', 'unknown')}")
+    print(f"Type: {data.get('value_summary', 'unknown')}")
     print(f"Length: {data.get('length', 0)}")
 
 

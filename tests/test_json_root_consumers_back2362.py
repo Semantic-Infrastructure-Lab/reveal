@@ -209,7 +209,7 @@ def test_element_and_stdin_answer_like_the_request(tmp_path):
     uri = f'json://{path.as_posix()}'
     # The element is named in the URI; api.query's element_name is refused on a declared noun (BACK-2687).
     keyed = api.query(f'{uri}/answer')
-    assert (keyed['type'], keyed['path'], keyed['value_type'], keyed['value']) == ('json_value', 'answer', 'int', 42)
+    assert (keyed['type'], keyed['path'], keyed['value_type'], keyed['value']) == ('json_value', 'answer', 'integer', 42)
     path.write_text('{INVALID', encoding='utf-8')
     # A positional element on json:// was never read; it is refused before the file is (BACK-2522).
     assert run(uri, 'answer', '--format', 'json').returncode == 2

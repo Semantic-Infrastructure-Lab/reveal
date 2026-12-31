@@ -810,14 +810,14 @@ reveal json config.json --view schema
 # Schema:
 # {
 #   "database": {
-#     "host": "str",
-#     "port": "int",
+#     "host": "string",
+#     "port": "integer",
 #     "credentials": {
-#       "username": "str",
-#       "password": "str"
+#       "username": "string",
+#       "password": "string"
 #     }
 #   },
-#   "features": "Array[str]"
+#   "features": "array[string]"
 # }
 ```
 

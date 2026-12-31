@@ -2,6 +2,8 @@
 
 from typing import Dict, List, Any
 
+from .introspection import TYPE_WORDS
+
 _SCHEMA_QUERY_PARAMS = {
     'schema': {'type': 'flag', 'description': 'Show type structure of data'},
     'flatten': {'type': 'flag', 'description': 'Flatten to grep-able lines (gron-style output)'},
@@ -12,6 +14,11 @@ _SCHEMA_QUERY_PARAMS = {
     'sort': {'type': 'string', 'description': 'Sort filtered array results by field (prefix - for descending)', 'examples': ['sort=name', 'sort=-date']},
     'limit': {'type': 'integer', 'description': 'Limit number of results from a filtered array', 'examples': ['limit=10', 'limit=50']},
     'offset': {'type': 'integer', 'description': 'Skip first N results from a filtered array', 'examples': ['offset=20', 'offset=100']},
+}
+
+_TYPE_PROPERTIES = {
+    'value_type': {'type': 'string', 'enum': list(TYPE_WORDS)},
+    'value_summary': {'type': 'string', 'description': 'The type for a reader: Object[2 keys], Array[string]'},
 }
 
 def _json_output_type(type_name: str, description: str, extra_props: dict) -> dict:
@@ -28,9 +35,9 @@ def _json_output_type(type_name: str, description: str, extra_props: dict) -> di
 
 _SCHEMA_OUTPUT_TYPES = [
     _json_output_type('json_value', 'JSON value or failed ordinary query', {
-        'value_type': {'type': 'string'}, 'value': {}, 'error': {'type': 'string'}
+        **_TYPE_PROPERTIES, 'value': {}, 'error': {'type': 'string'}
     }),
-    _json_output_type('json_schema', 'Type structure inferred from data', {'schema': {}}),
+    _json_output_type('json_schema', 'Type structure inferred from data, in the words of value_type', {'schema': {}}),
     _json_output_type('json_flatten', 'Gron-style flattened output for grep', {
         'lines': {'type': 'array', 'items': {'type': 'string'}}, 'line_count': {'type': 'integer'}
     }),
@@ -38,10 +45,10 @@ _SCHEMA_OUTPUT_TYPES = [
         'keys': {'type': 'array', 'items': {'type': 'string'}}, 'count': {'type': 'integer'}
     }),
     _json_output_type('json_type', 'Type at the path (--view type)', {
-        'value_type': {'type': 'string'}, 'length': {'type': 'integer'}, 'is_container': {'type': 'boolean'}
+        **_TYPE_PROPERTIES, 'length': {'type': 'integer'}, 'is_container': {'type': 'boolean'}
     }),
     _json_output_type('json_length', 'Length of the array, string or object at the path (--view length)', {
-        'value_type': {'type': 'string'}, 'length': {'type': 'integer'}
+        **_TYPE_PROPERTIES, 'length': {'type': 'integer'}
     }),
 ]
 
@@ -113,7 +120,7 @@ def get_examples() -> List[Dict[str, str]]:
         {'uri': 'reveal json config.json --view schema', 'description': 'Show type structure of entire file'},
         {'uri': 'json://data.json/users --view schema', 'description': 'Show schema of users array'},
         {'uri': 'reveal json config.json --view flatten', 'description': 'Flatten to grep-able format (also: --view gron)'},
-        {'uri': 'json://data.json/users --view type', 'description': 'Get type at path (e.g., Array[Object])'},
+        {'uri': 'json://data.json/users --view type', 'description': 'Get type at path (e.g., Array[Object[2 keys]])'},
         {'uri': 'json://package.json/dependencies --view keys', 'description': 'List all dependency names'},
         # Filtering examples
         {'uri': "json://data.json/users --where 'age>25'", 'description': 'Filter users older than 25'},

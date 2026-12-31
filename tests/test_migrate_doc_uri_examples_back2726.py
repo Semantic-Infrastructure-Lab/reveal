@@ -92,8 +92,8 @@ _HISTORY = ['fix bug in parser', 'Initial commit']
 FORM_ANSWERS = {
     'reveal json config.json --view schema': (0, {
         'type': 'json_schema', 'path': '(root)',
-        'schema': {'database': {'host': 'str', 'port': 'int', 'password': 'str'},
-                   'api': {'endpoints': {'users': {'url': 'str'}}}, 'services': {'api': {'url': 'str'}}}}),
+        'schema': {'database': {'host': 'string', 'port': 'integer', 'password': 'string'},
+                   'api': {'endpoints': {'users': {'url': 'string'}}}, 'services': {'api': {'url': 'string'}}}}),
     'reveal json config.json --view keys --limit 2': (2, {
         'type': 'json_keys', 'error': "control 'limit' is not read by this answer (json_keys, view, view=keys)"}),
     'reveal json://config.json/database --view keys': (0, {

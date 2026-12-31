@@ -91,8 +91,8 @@ def test_sort_failed_is_a_result_control_note():
 
 def test_renderer_prints_meta_warnings_but_leaves_result_control_notes(capsys):
     result = {
-        'type': 'json_value', 'file': 'f.json', 'path': '(root)', 'value_type': 'Array[empty]',
-        'value': [],
+        'type': 'json_value', 'file': 'f.json', 'path': '(root)', 'value_type': 'array',
+        'value_summary': 'Array[empty]', 'value': [],
         'meta': {'warnings': [
             {'type': 'unknown_filter_field', 'message': 'filter note'},
             {'type': 'sort_failed', 'message': 'sort note'},
