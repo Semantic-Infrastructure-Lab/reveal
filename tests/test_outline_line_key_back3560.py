@@ -22,6 +22,8 @@ FILES = {
     't.ini': '[one]\na = 1\nb = 2\n\n[two]\nc = 3\n',
     't.proto': ('syntax = "proto3";\npackage p.q;\nservice S {\n  rpc Get (Req) returns (Req);\n}\nmessage Req {\n  string a = 1;\n}\n'
                 'enum E {\n  Z = 0;\n}\n'),
+    'nginx.conf': ('http {\n  map $http_upgrade $conn {\n    default upgrade;\n    "" close;\n  }\n  upstream app {\n    server a:1;\n  }\n'
+                   '  server {\n    listen 80;\n    server_name a.com;\n    location / {\n      root /srv;\n    }\n  }\n}\n'),
 }
 # Each list of the outline: (name or content, line, line_end; None where the row gives no end).
 ROWS = {
@@ -34,6 +36,8 @@ ROWS = {
     't.ini': {'sections': [('one', 1, 3), ('two', 5, 6)]},
     't.proto': {'package': [('p.q', 2, 2)], 'services': [('S', 3, 5)], 'rpcs': [('Get', 4, 4)], 'messages': [('Req', 6, 8)],
                 'enums': [('E', 9, 11)]},
+    'nginx.conf': {'servers': [('a.com', 9, 15)], 'locations': [('/', 12, 14)], 'upstreams': [('app', 6, 8)],
+                   'maps': [('$http_upgrade → $conn', 2, 5)], 'comments': []},
 }
 OTHER_NAMES = {'line_start', 'start_line', 'end_line', 'line_number', 'lineno'}
 
