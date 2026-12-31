@@ -9,7 +9,7 @@ Test Structure:
     - TestV023FileDetection: Adapter/analyzer file detection logic
     - TestV023RequiredFields: Required field validation
     - TestV023TypeNaming: Type field snake_case validation
-    - TestV023LineFields: Deprecated line field detection
+    - test_a_row_that_says_*: the line key of an outline row
     - TestV023Integration: End-to-end contract compliance scenarios
 """
 
@@ -549,103 +549,37 @@ class TestAdapter(ResourceAdapter):
         self.assertEqual(type_issues[0].severity, Severity.HIGH)
 
 
-class TestV023LineFields(unittest.TestCase):
-    """Test deprecated line field detection."""
-
-    def setUp(self):
-        self.rule = V023()
-
-    def test_line_start_line_end_valid(self):
-        """line_start and line_end fields should be valid."""
-        content = """
-class TestAdapter(ResourceAdapter):
-    def get_structure(self, path, config):
-        return {
-            'contract_version': '1.0',
-            'type': 'test',
-            'source': self.source_path,
+def _line_issues(row):
+    """What V023 says of the line key of an outline that lists *row*."""
+    content = f"""
+class TestAnalyzer(FileAnalyzer):
+    def get_structure(self, **kwargs):
+        return {{
+            'contract_version': '1.1',
+            'type': 'test_structure',
+            'source': self.path,
             'source_type': 'file',
-            'elements': [
-                {'line_start': 1, 'line_end': 10}
-            ]
-        }
-"""
-        detections = self.rule._check_output_code_patterns(
-            file_path="/adapters/test.py",
-            content=content,
-            method_name="get_structure"
-        )
-        line_issues = [d for d in detections if "'line'" in d.message.lower()]
-        self.assertEqual(len(line_issues), 0)
+            'elements': [{row}]
+        }}
 
-    def test_deprecated_line_field_detected(self):
-        """Deprecated 'line' field should trigger detection."""
-        content = """
-class TestAdapter(ResourceAdapter):
-    def get_structure(self, path, config):
-        return {
-            'contract_version': '1.0',
-            'type': 'test',
-            'source': self.source_path,
-            'source_type': 'file',
-            'elements': [
-                {'line': 5}
-            ]
-        }
+    def extract_element(self, element_type, name):
+        return {{'name': name, 'line_start': 1, 'line_end': 10, 'source': ''}}
 """
-        detections = self.rule._check_output_code_patterns(
-            file_path="/adapters/test.py",
-            content=content,
-            method_name="get_structure"
-        )
-        line_issues = [d for d in detections if "deprecated" in d.message.lower() and "'line'" in d.message]
-        self.assertGreater(len(line_issues), 0)
+    return [found for found in V023()._check_output_code_patterns('/analyzers/test.py', content, 'get_structure')
+            if "'line'" in found.message]
 
-    def test_line_field_suggestion_includes_replacement(self):
-        """Detection should suggest line_start/line_end replacement."""
-        content = """
-class TestAdapter(ResourceAdapter):
-    def get_structure(self, path, config):
-        return {
-            'contract_version': '1.0',
-            'type': 'test',
-            'source': self.source_path,
-            'source_type': 'file',
-            'elements': [{'line': 5}]
-        }
-"""
-        detections = self.rule._check_output_code_patterns(
-            file_path="/adapters/test.py",
-            content=content,
-            method_name="get_structure"
-        )
-        line_issues = [d for d in detections if "deprecated" in d.message.lower() and "'line'" in d.message]
-        self.assertGreater(len(line_issues), 0)
-        self.assertIn("line_start", line_issues[0].suggestion)
-        self.assertIn("line_end", line_issues[0].suggestion)
 
-    def test_line_field_severity_medium(self):
-        """Line field deprecation should be HIGH severity."""
-        content = """
-class TestAdapter(ResourceAdapter):
-    def get_structure(self, path, config):
-        return {
-            'contract_version': '1.0',
-            'type': 'test',
-            'source': self.source_path,
-            'source_type': 'file',
-            'elements': [{'line': 5}]
-        }
-"""
-        detections = self.rule._check_output_code_patterns(
-            file_path="/adapters/test.py",
-            content=content,
-            method_name="get_structure"
-        )
-        line_issues = [d for d in detections if "deprecated" in d.message.lower() and "'line'" in d.message]
-        self.assertGreater(len(line_issues), 0)
-        from reveal.rules.base import Severity
-        self.assertEqual(line_issues[0].severity, Severity.HIGH)
+@pytest.mark.parametrize('row', ["{'line': 1, 'line_end': 10}", '{"line": 5}', "{'name': 'no place'}"])
+def test_a_row_that_says_line_passes(row):
+    """``line`` is the key every outline row of reveal has, and an element read beside it keeps ``line_start`` (BACK-3560)."""
+    assert _line_issues(row) == []
+
+
+@pytest.mark.parametrize('row', ["{'line_start': 1, 'line_end': 10}", '{"line_start": 5}', "{'line': 1}, {'line_start': 2}"])
+def test_a_row_that_says_line_start_is_a_finding_that_names_line(row):
+    [found] = _line_issues(row)
+    assert found.severity.name == 'HIGH'
+    assert "'line': start_line" in found.suggestion and "'line_start':" not in found.suggestion
 
 
 class TestV023SchemeExtraction(unittest.TestCase):
