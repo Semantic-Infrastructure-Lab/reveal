@@ -773,6 +773,7 @@ def require_schema(schema_name: str, args: Any, *, result_type: str, source: str
     if schema and not problem:
         return schema
     result = dict(ResultBuilder.create_error(result_type, source, problem, source_type=source_type,
+                                             errors=[{'code': 'invalid_request', 'message': problem}],
                                              schema=schema_name, results=[]))
     emit_subcommand_result(result, args, name=result_type, source=source, source_type=source_type,
                            render=render, error_exit_code=2)

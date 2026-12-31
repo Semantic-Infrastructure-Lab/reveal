@@ -402,11 +402,11 @@ def _handle_schema_batch(args: 'Namespace') -> None:
     outcomes = [validation_outcome(row) for row in results]
     summary = {'total': len(results), 'valid': outcomes.count('valid'), 'invalid': outcomes.count('invalid'),
                'errors': outcomes.count('error')}
+    unasked = '' if results else 'No files selected for schema validation'
     result = dict(ResultBuilder.create(
         'schema_validation_batch', 'stdin', source_type='runtime',
-        data={'schema': schema_name, 'results': results, 'summary': summary}))
-    if not results:
-        result['error'] = 'No files selected for schema validation'
+        errors=[{'code': 'invalid_request', 'message': unasked}] if unasked else [],
+        data={'schema': schema_name, 'results': results, 'summary': summary, **({'error': unasked} if unasked else {})}))
     emit_subcommand_result(result, args, name='schema_validation_batch', source='stdin',
                            source_type='runtime', render=lambda r: schema_batch_text(r, args.format))
     sys.exit(1 if summary['invalid'] or summary['errors'] else 0)
