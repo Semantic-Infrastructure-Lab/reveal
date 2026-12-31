@@ -391,11 +391,11 @@ def _handle_schema_batch(args: 'Namespace') -> None:
     refused = refusal_of(Path('FILE.md'), 'FILE.md', _line_args('FILE.md', args))
     if refused:
         emit_subcommand_result(dict(ResultBuilder.create(
-            'schema_validation_batch', 'stdin', source_type='runtime', contract_version=CONTRACT_VERSION,
+            'schema_validation_batch', 'stdin', source_type='stdin', contract_version=CONTRACT_VERSION,
             errors=[{'code': 'invalid_request', 'message': refused}], error=refused, schema=schema_name, results=[])),
-            args, name='schema_validation_batch', source='stdin', source_type='runtime', render=lambda _result: None, error_exit_code=2)
+            args, name='schema_validation_batch', source='stdin', source_type='stdin', render=lambda _result: None, error_exit_code=2)
     schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
-                            source_type='runtime', render=lambda r: schema_batch_text(r, args.format))
+                            source_type='stdin', render=lambda r: schema_batch_text(r, args.format))
     results = [_schema_batch_entry(target, schema, args)
                for line in _request_lines() if (target := line.strip())
                and _passes_ext_filter(target, getattr(args, 'ext', None))]
@@ -404,9 +404,9 @@ def _handle_schema_batch(args: 'Namespace') -> None:
                'errors': outcomes.count('error')}
     unasked = '' if results else 'No files selected for schema validation'
     result = dict(ResultBuilder.create(
-        'schema_validation_batch', 'stdin', source_type='runtime',
+        'schema_validation_batch', 'stdin', source_type='stdin',
         errors=[{'code': 'invalid_request', 'message': unasked}] if unasked else [],
         data={'schema': schema_name, 'results': results, 'summary': summary, **({'error': unasked} if unasked else {})}))
     emit_subcommand_result(result, args, name='schema_validation_batch', source='stdin',
-                           source_type='runtime', render=lambda r: schema_batch_text(r, args.format))
+                           source_type='stdin', render=lambda r: schema_batch_text(r, args.format))
     sys.exit(1 if summary['invalid'] or summary['errors'] else 0)

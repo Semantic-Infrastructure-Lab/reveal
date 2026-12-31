@@ -96,7 +96,7 @@ def test_batch_json_is_one_document_with_per_file_outcomes(docs):
     assert proc.returncode == 1
     result = json.loads(proc.stdout)
     assert result['type'] == 'schema_validation_batch'
-    assert result['source_type'] == 'runtime'
+    assert result['source_type'] == 'stdin'
     assert [row['file'] for row in result['results']] == ['bad.md', 'good.md', 'missing.md', 'bad2.md']
     assert [row.get('status') for row in result['results']] == [None, None, 'error', None]
     assert result['summary'] == {'total': 4, 'valid': 1, 'invalid': 2, 'errors': 1}

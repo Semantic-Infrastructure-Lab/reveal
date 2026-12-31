@@ -164,7 +164,7 @@ Every adapter/analyzer output MUST include these fields:
   - `"repository"` - a whole git repository, in `git --view ownership` and a `--bucket` timeline (its other answers say `directory`)
   - `"database"` - a database
   - `"table"` - one table or view of a database (`sqlite DB/TABLE`)
-  - `"stdin"` - a list read from standard input (`reveal --stdin`, `reveal check --stdin`)
+  - `"stdin"` - a list read from standard input (`reveal --stdin`, with `--validate-schema` too, and `reveal check --stdin`)
   - `"runtime"` - state that is no file: the environment, a comparison, reveal's own help
   - `"network"` - a remote resource
   - `"unknown"` - a failed answer whose source is not an existing file or directory

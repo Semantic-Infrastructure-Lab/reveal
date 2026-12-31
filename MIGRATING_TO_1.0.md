@@ -575,7 +575,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal check DIR` lists a file whose only trouble is a crashed rule, and `check --stdin` lists a file it could not read.
 - `reveal FILE.md --validate-schema NAME --format json` follows that shape, and so does each of `.results[]` with `--stdin`: `source` is
   `file`; `status` is there only when the file could not be validated (`error` is `status` `error` with `detail`), so an invalid file is
-  `select(.total > 0)`, not `select(.status == "invalid")`.
+  `select(.total > 0)`, not `select(.status == "invalid")`. The `--stdin` document's `source_type` is `stdin`; it was `runtime`. A schema that
+  cannot run is an `invalid_request` in `meta.errors`, which was empty.
 
 ## Python API
 
