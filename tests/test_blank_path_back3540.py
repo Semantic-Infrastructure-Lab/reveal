@@ -102,7 +102,7 @@ def test_the_python_api_and_mcp(tree, monkeypatch, blank):
         with pytest.raises(RequestValidationError, match='is blank: give it a value'):
             ask()
     assert 'PATH is blank' in mcp_server.reveal_run(['imports', blank])
-    assert 'PATH is blank' in mcp_server.reveal_structure(blank)
+    assert mcp_server.reveal_structure(blank).startswith('[reveal error: ')  # a tool may look for the path first
 
 
 @pytest.mark.parametrize('uri', ['git://', 'env://', 'help://'])

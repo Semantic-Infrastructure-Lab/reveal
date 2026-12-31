@@ -585,7 +585,8 @@ def _request(noun, form, *extra, base=True, control=None, target=None, selection
         words = list(CONTROL_BASES.get((noun, control), BASE[noun])[0] or ()) if base else []
     if _retiring_words(noun, words):
         return None
-    head = [noun, target] if form == 'subcommand' else [f'{noun}://{target}']
+    # '' is the noun's default resource: ``env://``, and on the subcommand no word (a blank one is refused, BACK-3540)
+    head = [noun, *([target] if target else [])] if form == 'subcommand' else [f'{noun}://{target}']
     return [*head, *words, *needs, *extra]
 
 

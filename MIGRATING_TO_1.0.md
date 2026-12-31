@@ -492,6 +492,10 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
 - An empty `--ignore` exits 2, as an empty `--select` does: leave the option out.
 - A blank value exits 2 on every command: `check . --changed "$RANGE"` with RANGE unset checked the whole tree, and
   `reveal a.py --grep "$TERM"` printed the outline. So does `--sort="-$FIELD"` with FIELD unset, which sorted nothing.
+- A blank target exits 2 too: `reveal imports "$DIR"` with DIR unset read the current folder, and `reveal env "$NAME"` listed
+  every variable. Leave the target out for the default. So does a blank `xlsx --powerquery`, `--powerpivot`, `--names` or
+  `--connections`, which read as the bare option. In Python, `query("imports", "")` and `analyze("")` raise
+  `RequestValidationError`; `""` was the current folder.
 - One setting given two values exits 2 naming both: `check --profile security --profile maintenance` kept the last.
   A repeated `--select` or `--ignore` adds up; the last one won.
 - `reveal PATH` and `reveal://` refuse what they do not read too: `reveal a.py --select B001` printed the outline; it is

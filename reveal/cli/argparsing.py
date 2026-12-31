@@ -34,7 +34,8 @@ class RevealArgumentParser(argparse.ArgumentParser):
     An option that takes a value is a setting: given twice with different values it is an invalid request naming both, not
     last-wins (COMMAND_MODEL "Conflicting values", BACK-2654); a repeatable option declares ``append`` or
     ``AppendListAction``. A blank value (``--changed "$RANGE"`` with RANGE unset) is an invalid request, not an option
-    left out (BACK-3246)."""
+    left out (BACK-3246), and so is a blank positional: ``reveal imports "$DIR"`` scanned the current folder, and a lone
+    space names it on Windows (BACK-3540)."""
 
     def __init__(self, *args, **kwargs):
         kwargs['allow_abbrev'] = False
@@ -43,17 +44,20 @@ class RevealArgumentParser(argparse.ArgumentParser):
         self.register('action', 'store', ScalarOnceAction)
 
     def judges_blank(self, action: argparse.Action) -> bool:
-        """Whether this parser refuses a blank value of *action*; a declared noun's binder judges its own controls."""
-        return bool(action.option_strings)
+        """Whether this parser refuses a blank value of *action*; a declared noun's binder judges its own controls, and
+        a positional says so itself when a blank is an answer there (``accept_blank``)."""
+        return not getattr(action, 'accepts_blank', False)
 
     def _get_values(self, action, arg_strings):
         """argparse's one conversion of what an option was given. An option with its own words for a blank (a level, a
         number, a choice) has refused it here already."""
         values = super()._get_values(action, arg_strings)
-        if self.judges_blank(action):
+        if self.judges_blank(action) and any(_is_blank(action, value) for value in arg_strings):
+            word = action.metavar or action.dest.upper()
+            if not action.option_strings:
+                raise argparse.ArgumentError(None, f'{word} is blank: give it a value')
             option = next((name for name in action.option_strings if name.startswith('--')), action.option_strings[0])
-            if any(_is_blank(action, value) for value in arg_strings):
-                raise argparse.ArgumentError(None, f'{option} needs a value: {option} {action.metavar or action.dest.upper()}')
+            raise argparse.ArgumentError(None, f'{option} needs a value: {option} {word}')
         return values
 
     def _print_message(self, message, file=None):

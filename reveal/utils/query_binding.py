@@ -1510,6 +1510,11 @@ def add_declared_arguments(parser: argparse.ArgumentParser, specs: Iterable[Para
         _add_legacy_flag_arguments(parser, spec)
 
 
+def accept_blank(action: argparse.Action) -> None:
+    """Mark a positional whose blank is an answer; every other one is refused (``RevealArgumentParser``, BACK-3540)."""
+    setattr(action, 'accepts_blank', True)
+
+
 def _add_resource_arguments(parser: argparse.ArgumentParser, resource: ResourceSpec, joined: bool) -> None:
     """The resource's positionals: one per word of ``resource.parts`` (the first required as the resource is), or the
     one named ``resource.name`` (no parts, or *joined*: a URI request's parser)."""
@@ -1520,7 +1525,9 @@ def _add_resource_arguments(parser: argparse.ArgumentParser, resource: ResourceS
         for part in rest:
             parser.add_argument(part, nargs='?', default=None, metavar=part.upper())
         return
-    parser.add_argument(resource.name, nargs=nargs, default=resource.cli_default)
+    action = parser.add_argument(resource.name, nargs=nargs, default=resource.cli_default)
+    if joined:
+        accept_blank(action)  # ``env://`` names no resource, which is its default; a subcommand's blank word is refused
 
 
 class SpelledParts(str):

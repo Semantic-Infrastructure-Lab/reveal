@@ -100,8 +100,9 @@ def run_stats(args: Namespace) -> None:
 Build the parser with `RevealArgumentParser` (`reveal/cli/argparsing.py`), never `argparse.ArgumentParser`: it
 refuses an abbreviated long option as an unknown option (BACK-2705), and
 `tests/test_flag_abbreviation_back2705.py` fails on a parser built any other way. It also refuses a value option given
-twice with different values (declare a repeatable one with `action='append'`) and a blank value, so a command writes no
-check of its own (`tests/test_option_values_back3241.py` tries every option of every command).
+twice with different values (declare a repeatable one with `action='append'`) and a blank value or target, so a command writes no
+check of its own (`tests/test_option_values_back3241.py` tries every option of every command,
+`tests/test_blank_path_back3540.py` every target).
 
 Take `--format`, `--copy`, `--provenance` and the other global options from
 `_build_global_options_parser()`; never re-declare them. If the command walks a tree, also
