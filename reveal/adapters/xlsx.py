@@ -950,7 +950,7 @@ class XlsxAdapter(ResourceAdapter):
     def _sheet_row(sheet: Dict[str, Any]) -> Dict[str, Any]:
         """A sheet as the overview lists it, from the analyzer's facts: its label was parsed back before, so a name
         with '(' in it, as Excel gives a copied sheet, lost its size (BACK-3299)."""
-        return {'name': sheet['name'], 'line': sheet['line_start'], **sheet_size(sheet)}
+        return {'name': sheet['name'], 'line': sheet['line'], **sheet_size(sheet)}
 
     def _get_workbook_overview(self) -> Dict[str, Any]:
         """Get overview of all sheets in workbook."""

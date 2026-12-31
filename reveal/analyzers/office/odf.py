@@ -11,7 +11,6 @@ All are ZIP archives containing XML files following the OASIS ODF standard.
 import xml.etree.ElementTree as ET
 from typing import Dict, Any, List, Optional
 from ...registry import register
-from ...utils import format_size
 from ...utils.results import ResultBuilder
 from .base import ZipXMLAnalyzer
 from reveal.reveal_types import CONTRACT_VERSION
@@ -125,7 +124,7 @@ class OdtAnalyzer(OdfAnalyzer):
             rows, cols = self._get_table_dimensions(elem)
             name = elem.get(f'{{{table_ns}}}name', f'Table {len(tables) + 1}')
             tables.append({
-                'name': f'{name} ({rows}×{cols})',
+                'name': name,
                 'rows': rows,
                 'cols': cols,
                 'line': idx + 1,
@@ -154,19 +153,12 @@ class OdtAnalyzer(OdfAnalyzer):
         if tables:
             result['tables'] = tables
 
-        # Add overview as first item
-        result['overview'] = [{
-            'name': f'{para_count} paragraphs, {word_count} words',
-            'line': 1,
-        }]
+        result['overview'] = [{'name': 'overview', 'paragraphs': para_count, 'words': word_count, 'line': 1}]
 
         # Embedded media
-        media = self._get_embedded_media()
+        media = self._media_rows()
         if media:
-            result['media'] = [{
-                'name': f"{m['name']} ({m['type']}, {format_size(m['size'])})",
-                'line': idx + 1,
-            } for idx, m in enumerate(media)]
+            result['media'] = media
 
         return result
 
@@ -432,6 +424,8 @@ class OdsAnalyzer(OdfAnalyzer):
 class OdpAnalyzer(OdfAnalyzer):
     """Analyzer for LibreOffice/OpenOffice Impress presentations (.odp)."""
 
+    SHAPE_WORD = 'frames'  # what the text views call a slide's shapes
+
     def get_structure(self, **kwargs) -> Dict[str, Any]:
         """Extract presentation structure: slides with titles."""
         if self.parse_error:
@@ -462,23 +456,12 @@ class OdpAnalyzer(OdfAnalyzer):
         data: Dict[str, Any] = {}
 
         if slides:
-            # Format slides with details
-            formatted_slides = []
-            for s in slides:
-                frames_info = f", {s['frames']} frames" if s.get('frames') else ''
-                formatted_slides.append({
-                    'name': f"[{s['slide_num']}] {s['name']}{frames_info}",
-                    'line': s['line'],
-                })
-            data['slides'] = formatted_slides
+            data['slides'] = [{'name': s['name'], 'number': s['slide_num'], 'shapes': s['frames'], 'line': s['line']} for s in slides]
 
         # Media
-        media = self._get_embedded_media()
+        media = self._media_rows()
         if media:
-            data['media'] = [{
-                'name': f"{m['name']} ({m['type']}, {format_size(m['size'])})",
-                'line': idx + 1,
-            } for idx, m in enumerate(media)]
+            data['media'] = media
 
         return ResultBuilder.create(
             result_type='odp_structure',

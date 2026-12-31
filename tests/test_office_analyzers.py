@@ -332,7 +332,7 @@ class TestDocxAnalyzer:
 
         # Should find 1 table
         assert len(structure['tables']) == 1
-        assert '2×2' in structure['tables'][0]['name']
+        assert (structure['tables'][0]['rows'], structure['tables'][0]['cols']) == (2, 2)
 
     def test_metadata(self, minimal_docx):
         """Test metadata extraction from docx."""

@@ -12,7 +12,6 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Dict, Any, List, Optional, Tuple
 from ...registry import register
-from ...utils import format_size
 from ...utils.path_utils import to_posix
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, ResultBuilder,
                               merge_execution_facts)
@@ -85,19 +84,12 @@ class DocxAnalyzer(ZipXMLAnalyzer):
         if tables:
             data['tables'] = tables
 
-        # Add overview as first item (formatted for standard renderer)
-        data['overview'] = [{
-            'name': f'{para_count} paragraphs, {word_count} words',
-            'line_start': 1,
-        }]
+        data['overview'] = [{'name': 'overview', 'paragraphs': para_count, 'words': word_count, 'line': 1}]
 
         # Add embedded media
-        media = self._get_embedded_media()
+        media = self._media_rows()
         if media:
-            data['media'] = [{
-                'name': f"{m['name']} ({m['type']}, {format_size(m['size'])})",
-                'line_start': idx + 1,
-            } for idx, m in enumerate(media)]
+            data['media'] = media
 
         return ResultBuilder.create(
             result_type='docx_structure',
@@ -127,15 +119,15 @@ class DocxAnalyzer(ZipXMLAnalyzer):
                         'name': heading_name,
                         'level': level,
                         'style': style,
-                        'line_start': idx + 1,
+                        'line': idx + 1,
                     })
             elif tag == 'tbl':
                 rows, cols = self._get_table_dimensions(elem)
                 tables.append({
-                    'name': f'Table ({rows}×{cols})',
+                    'name': 'Table',
                     'rows': rows,
                     'cols': cols,
-                    'line_start': idx + 1,
+                    'line': idx + 1,
                 })
         return sections, tables, para_count, word_count
 
@@ -301,7 +293,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
             # Try to get sheet details
             sheet_path = f'xl/worksheets/sheet{sheet_id}.xml'
             sheet_info = self._analyze_sheet(sheet_path, sheet_name)
-            sheet_info['line_start'] = idx + 1
+            sheet_info['line'] = idx + 1
             sheets.append(sheet_info)
 
         data: Dict[str, Any] = {}
@@ -323,7 +315,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
                             f"empty, it's unreadable."
                         ),
                     })
-            data['sheets'] = [{'name': s['name'], 'line_start': s['line_start'], **sheet_size(s)} for s in sheets]
+            data['sheets'] = [{'name': s['name'], 'line': s['line'], **sheet_size(s)} for s in sheets]
 
         return ResultBuilder.create(
             result_type='xlsx_structure',
@@ -662,23 +654,12 @@ class PptxAnalyzer(ZipXMLAnalyzer):
         data: Dict[str, Any] = {}
 
         if slides:
-            # Format slides with details
-            formatted_slides = []
-            for s in slides:
-                shapes_info = f", {s['shapes']} shapes" if s.get('shapes') else ''
-                formatted_slides.append({
-                    'name': f"[{s['slide_num']}] {s['name']}{shapes_info}",
-                    'line_start': s['line_start'],
-                })
-            data['slides'] = formatted_slides
+            data['slides'] = [{'name': s['name'], 'number': s['slide_num'], 'shapes': s['shapes'], 'line': s['line']} for s in slides]
 
         # Media
-        media = self._get_embedded_media()
+        media = self._media_rows()
         if media:
-            data['media'] = [{
-                'name': f"{m['name']} ({m['type']}, {format_size(m['size'])})",
-                'line_start': idx + 1,
-            } for idx, m in enumerate(media)]
+            data['media'] = media
 
         return ResultBuilder.create(
             result_type='pptx_structure',
@@ -733,7 +714,7 @@ class PptxAnalyzer(ZipXMLAnalyzer):
             'slide_num': slide_num,
             'shapes': shapes_count,
             'text_elements': text_count,
-            'line_start': slide_num,
+            'line': slide_num,
         }
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:

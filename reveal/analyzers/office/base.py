@@ -248,6 +248,11 @@ class ZipXMLAnalyzer(FileAnalyzer):
                     logging.warning(f"Failed to extract media info for {part}: {e}")
         return media
 
+    def _media_rows(self) -> List[Dict[str, Any]]:
+        """The outline's rows of the embedded media files; ``size`` is in bytes."""
+        return [{'name': media['name'], 'format': media['type'], 'size': media['size'], 'line': index}
+                for index, media in enumerate(self._get_embedded_media(), 1)]
+
     def get_metadata(self) -> Dict[str, Any]:
         """Return file metadata including document-specific info."""
         import os

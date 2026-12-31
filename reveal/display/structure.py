@@ -17,7 +17,7 @@ from .element import parse_recovered
 from .outline_envelope import analyzer_block, outline_meta, split_envelope
 from .outline_items import listed_item_line
 from .metadata import _print_file_header
-from .sheet_rows import with_sheet_labels
+from .office_rows import with_row_labels
 from .outline import build_hierarchy, build_heading_hierarchy, render_outline
 from .formatting import (
     _format_frontmatter,
@@ -1002,7 +1002,7 @@ def _render_structure_view(analyzer: FileAnalyzer, structure: Dict[str, Any], ou
     is_fallback = getattr(analyzer, 'is_fallback', False)
     fallback_lang = cast(Optional[str], getattr(analyzer, 'fallback_language', None))
     if output_format != 'json':
-        structure = with_sheet_labels(structure)
+        structure = with_row_labels(structure, getattr(analyzer, 'SHAPE_WORD', 'shapes'))
 
     # Handle --typed flag (new Type-First Architecture)
     if args and getattr(args, 'typed', False):
