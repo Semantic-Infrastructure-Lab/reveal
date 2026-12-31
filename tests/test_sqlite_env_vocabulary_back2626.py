@@ -292,11 +292,9 @@ def test_env_typed_api_refuses_show_secrets_naming_the_redaction_rule(variables)
     so every API form refuses it as an undeclared keyword whose message says secrets are redacted on every output and
     the control was removed (the generic list of supported controls would hide that)."""
     from reveal.errors import UnsupportedOverrideError
-    for args, keywords in (
-            (('env://',), {}), (('env://',), {'element_name': TOKEN}), ((f'env://{TOKEN}',), {}),
-            (('env', TOKEN), {})):
+    for args in (('env://',), ('env://', TOKEN), (f'env://{TOKEN}',), ('env', TOKEN)):
         with pytest.raises(UnsupportedOverrideError) as raised:
-            api.query(*args, show_secrets=True, **keywords)
+            api.query(*args, show_secrets=True)
         message = str(raised.value)
         assert all(word in message for word in REMOVED), (args, message)
         assert 'fixture-secret-value' not in message
