@@ -200,7 +200,11 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
         # GitAdapter will parse the resource (handles path@REF format)
         adapter = GitAdapter(resource=resource)
         # A file's result carries its analyzed structure (git_file_structure); a repository or ref view is itself.
-        return adapter.get_structure()
+        structure = adapter.get_structure()
+        read = structure.get('meta', {}).get('blob_analysis', {}).get('available', True)
+        if not read and get_analyzer(adapter.subpath) is None:  # one it has by its name or as a fallback: BACK-3548
+            raise no_analyzer(adapter.subpath)
+        return structure
 
     except RequestValidationError:
         # An unknown ref or a path not at the ref is the request's fault, exit 2, as git:// says it (BACK-2824).
