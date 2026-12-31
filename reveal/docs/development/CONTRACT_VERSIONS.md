@@ -17,38 +17,29 @@ Reveal adapters return results conforming to the **Output Contract** — a stabl
 shape (`contract_version`, `type`, `source`, `source_type`, plus adapter-specific
 data) that AI agents and downstream tools can rely on.
 
-This document explains when to use `'1.0'` vs `'1.1'` and how to add fields
-without breaking consumers.
+This document explains what each version means, which one an adapter passes, and how
+to add fields without breaking consumers.
 
 ---
 
 ## Versions in use
 
-| Version | When to use | Fields |
-|---------|-------------|--------|
-| `'1.0'` | Adapter has no parse uncertainty: deterministic queries (json, env, ssl cert read, mysql DDL). | `contract_version`, `type`, `source`, `source_type`, plus data. |
-| `'1.1'` | Adapter uses parsing or heuristics where confidence < 1.0, or wants to report `warnings`/`errors` to agents. | All of `'1.0'` plus `meta: {parse_mode, confidence, warnings, errors}`. |
+| Version | Meaning | Fields |
+|---------|---------|--------|
+| `'1.1'` | The current contract, `CONTRACT_VERSION`. Reveal's own nouns answer it. | `contract_version`, `type`, `source`, `source_type`, `meta` with a `warnings` and an `errors` list, plus data. |
+| `'1.0'` | The first contract. `ResultBuilder.create()` still builds it for a caller that names no version and gives no trust metadata. | `contract_version`, `type`, `source`, `source_type`, plus data. `meta` is not promised. |
 
-**Choose `'1.1'` if any of the following is true:**
-- The adapter uses tree-sitter, regex, or pattern matching to extract structure.
-- The result is approximate (e.g. call graphs that miss dynamic dispatch).
-- The adapter wants to surface per-file warnings or errors to agents.
-- The adapter wants to report a `confidence` score so agents can decide whether
-  to trust the result.
-
-Otherwise use `'1.0'`. There is no benefit to `'1.1'` without populated `meta`.
+**Pass `contract_version=CONTRACT_VERSION` in every adapter**, also when the adapter has
+no parse uncertainty: a script that reads `.meta.warnings[]` must work on every answer.
 
 ---
 
-## How `'1.1'` is auto-populated
+## What the builder fills in
 
-`ResultBuilder.create(contract_version='1.1', parse_mode=..., confidence=...)`
-automatically adds `meta` only when at least one of `parse_mode`, `confidence`,
-`warnings`, or `errors` is non-empty. Passing `'1.1'` with no meta data is the
-same as passing `'1.0'` (the `meta` field is omitted).
-
-This means **adapters can safely upgrade to `'1.1'`** without filling in meta
-on every code path — the contract degrades gracefully.
+With `contract_version=CONTRACT_VERSION`, `ResultBuilder.create()` always writes `meta`
+with both lists, empty when nothing was given. `parse_mode` and `confidence` are in it
+only when the adapter passes them. `parse_mode`, `confidence`, `warnings` or `errors`
+given without a version select the current contract.
 
 ---
 
@@ -87,7 +78,7 @@ adapter's schema in the same commit.
 
 ## `meta` field reference
 
-When `contract_version='1.1'` and meta is populated:
+With `contract_version='1.1'`:
 
 ```python
 {
@@ -158,17 +149,8 @@ return ResultBuilder.create(
 
 Import `CONTRACT_VERSION` from `reveal.reveal_types` rather than hardcoding
 `'1.1'` — it's the single source of truth for the current contract version
-(BACK-910). `'1.0'` stays a literal: it's `ResultBuilder.create()`'s own
-baseline default, not the value this constant tracks.
+(BACK-910).
 
 For approximate analysis (call graphs, type narrowing, side-effect classification),
 set `confidence` honestly — agents use this to decide whether to act on the result
 or ask the user to verify.
-
----
-
-## When not to use `'1.1'`
-
-- Stable, deterministic adapters (env vars, JSON read, SQL DDL). They have nothing
-  to express in `meta` and `'1.0'` is the clearer signal.
-- One-shot health checks that already include their own diagnostic shape.

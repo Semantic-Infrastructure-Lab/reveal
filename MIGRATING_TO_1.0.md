@@ -529,6 +529,12 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   language's interfaces. Use `--kind interface` for those.
 - `--sort` on a field that holds numbers and text warns `sort_mixed`, not `sort_failed`: the rows are sorted.
 
+## JSON answers
+
+- `reveal metrics DIR --view provenance --format json` and an element diff (`reveal diff a.py b.py/NAME --format json`)
+  carry `meta` with a `warnings` and an `errors` list, as the other nouns' answers do; they had none when nothing was lost. The
+  provenance view's `contract_version` is `1.1`, not `1.0`.
+
 ## Python API
 
 - `reveal.check(FILE)` returned `[]` for a file that does not parse, for a rule that crashed and for a rule code reveal

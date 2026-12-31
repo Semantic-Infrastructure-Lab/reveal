@@ -30,7 +30,7 @@ from ...utils.path_utils import (
 )
 from ...utils.results import ResultBuilder
 from .analysis import find_analyzable_files, get_file_display_path
-from ...reveal_types import PathFailure
+from ...reveal_types import CONTRACT_VERSION, PathFailure
 
 PROVENANCE_RESULT_TYPE = 'metrics_provenance'
 
@@ -160,6 +160,7 @@ def provenance_report(path: Path, respect_gitignore: Optional[bool] = None) -> D
         result_type=PROVENANCE_RESULT_TYPE,
         source=str(path),
         data=data,
+        contract_version=CONTRACT_VERSION,
         warnings=[warning] if warning else None,
     ))
 

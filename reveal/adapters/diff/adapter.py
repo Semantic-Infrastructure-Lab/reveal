@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 from reveal.errors import ElementNotFoundError, RequestValidationError
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, Any, Optional, Tuple, cast
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.path_utils import failure_records, hidden_entries_warning, traversal_failed_warning
 
@@ -219,10 +219,7 @@ class DiffAdapter(ResourceAdapter):
             element = self.get_element(self.embedded_element)
             if element is None:
                 raise ElementNotFoundError(self.embedded_element)
-            # The element envelope the generic URI route gave it (``_element_envelope``): reveal diff and diff:// answer
-            # through the declared route, which requires a complete answer (BACK-2214).
-            return {'contract_version': CONTRACT_VERSION, 'type': self.ELEMENT_RESULT_TYPE,
-                    'source': f'diff://{self.resource}', 'source_type': 'runtime', **element}
+            return element
 
         # Resolve both URIs using existing adapter infrastructure
         left_struct = resolve_uri(self.left_uri)
@@ -401,10 +398,10 @@ class DiffAdapter(ResourceAdapter):
         # incomplete (BACK-2910, BACK-3161).
         lost = (self._skipped_warnings(left_struct, right_struct) + self._recovered_warnings(left_struct, right_struct)
                 + self._unlisted_warnings(left_struct, right_struct))
-        if lost:
-            meta = result.setdefault('meta', {})
-            meta['warnings'] = [*meta.get('warnings', []), *lost]
-        return result
+        # The whole answer, envelope included: a bare one had no ``meta`` when nothing was lost (BACK-3493).
+        return cast(Dict[str, Any], ResultBuilder.create(
+            result_type=result.pop('type'), source=f'diff://{self.resource}', source_type='runtime',
+            contract_version=CONTRACT_VERSION, warnings=lost or None, data=result))
 
     def list_elements(self) -> list:
         """Element names on either side, left first: what a not-found lookup offers instead."""

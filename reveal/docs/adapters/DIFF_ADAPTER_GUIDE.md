@@ -1083,7 +1083,7 @@ reveal diff app.py old.py --format json
 
 An **element diff** (`reveal diff app.py old.py/process --format json`) has `type`
 `diff_element`; the verdict is `change` (`added`, `removed`, `modified` or `unchanged`). An
-element on neither side is a failed lookup: an `error` with `available_elements`, exit 1.
+element on neither side is a failed lookup: an `error` with `available_elements`, exit 2.
 `modified` carries `changes` (`{field: {old, new}}`, including `body` when
 only the source text differs) plus `left`/`right`; `added`/`removed` carry `element`:
 ```json
@@ -1092,6 +1092,7 @@ only the source text differs) plus `left`/`right`; `added`/`removed` carry `elem
   "type": "diff_element",
   "source": "diff://app.py:old.py/process",
   "source_type": "runtime",
+  "meta": {"warnings": [], "errors": []},
   "change": "modified",
   "name": "process",
   "changes": {"complexity": {"old": 8, "new": 4}},

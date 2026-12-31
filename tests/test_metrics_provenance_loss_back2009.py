@@ -9,6 +9,7 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.adapters.stats.provenance import classify_directory as _classify_directory
+from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.exclusions import exclusion_scope
 
 
@@ -147,8 +148,8 @@ def test_clean_and_intentionally_excluded_siblings_are_exactly_unchanged(tmp_pat
         assert MetricsAdapter(str(root), 'view=provenance').get_structure() == excluded
         assert attempts == []
     assert MetricsAdapter(str(sibling), 'view=provenance').get_structure() == baseline
-    assert 'meta' not in baseline
-    assert baseline['contract_version'] == '1.0'
+    assert baseline['meta'] == {'warnings': [], 'errors': []}
+    assert baseline['contract_version'] == CONTRACT_VERSION
 
 
 def test_unsupported_files_remain_policy_exclusions_not_operational_loss(tmp_path):
@@ -157,7 +158,7 @@ def test_unsupported_files_remain_policy_exclusions_not_operational_loss(tmp_pat
     assert result['files'] == []
     assert result['summary']['excluded'] == 1
     assert result['summary']['excluded_by_extension'] == {'.css':1}
-    assert 'meta' not in result
+    assert result['meta'] == {'warnings': [], 'errors': []}
 
 
 def test_private_helper_still_returns_existing_pair_and_clean_order(tmp_path):
