@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
-from ..utils.nginx_conf import (ConfBlock, block_header, block_statements, brace_delta, conf_blocks, is_balanced, line_statements, nginx_listens, strip_comments,
-                                without_lua)
+from ..utils.nginx_conf import (
+    ConfBlock, block_header, block_statements, brace_delta, conf_blocks, directives, is_balanced, line_statements, nginx_listens,
+    strip_comments, without_lua)
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -126,53 +127,28 @@ class NginxAnalyzer(FileAnalyzer):
         """The file's blocks by name and first line; of two of one name on a line, the first."""
         return {(block.name, block.line): block for block in reversed(conf_blocks('\n'.join(self._conf_lines)))}
 
-    def _apply_server_block_line(self, line: str, info: Dict[str, Any]) -> None:
-        """Apply one line's directives to server_info in-place."""
-        if line.startswith('server_name '):
-            m = re.match(r'server_name\s+(.*?);', line)
-            if m:
-                domains = [d.strip() for d in m.group(1).split() if d.strip()]
-                info['domains'] = domains
-                info['name'] = domains[0] if domains else 'unknown'
-        elif line.startswith('ssl_certificate_key '):
-            m = re.match(r'ssl_certificate_key\s+(.*?);', line)
-            if m:
-                info['key_path'] = m.group(1).strip()
-        elif line.startswith('ssl_certificate '):
-            m = re.match(r'ssl_certificate\s+(.*?);', line)
-            if m:
-                info['cert_path'] = m.group(1).strip()
-
     def _parse_server_block(self, line_num: int) -> Dict[str, Any]:
-        """Parse server block starting at line_num."""
-        server_info = {
-            'line': line_num,
-            'name': 'unknown',
-            'port': None,
-            'ports': [],
-            'domains': [],
-            'is_ssl': False,
-            'cert_path': None,
-            'key_path': None,
-        }
-        for j in range(line_num, min(line_num + 30, len(self._conf_lines) + 1)):
-            next_line = self._conf_lines[j-1].strip()
-            self._apply_server_block_line(next_line, server_info)
-            if next_line == '}' and j > line_num:
-                break
-        self._apply_listens(line_num, server_info)
-        return server_info
-
-    def _apply_listens(self, line_num: int, info: Dict[str, Any]) -> None:
-        """The server's ``listen`` directives: ``ports`` is the number of each that has one, ``port`` the first of them, and
-        ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``). The text label is the first one's address as written."""
+        """The server whose block starts at *line_num*, read from that block's own directives. ``ports`` is the number of each
+        ``listen`` that has one, ``port`` the first of them, and ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``).
+        The text label is the first one's address as written."""
         block = self._blocks.get(('server', line_num))
+        own = [directive for directive in directives(block.body) if not directive.depth] if block else []
         listens = nginx_listens(block) if block else []
-        info['ports'] = [listen.port for listen in listens if listen.port is not None]
-        info['port'] = next(iter(info['ports']), None)
-        info['is_ssl'] = any(listen.tls for listen in listens)
+        ports = [listen.port for listen in listens if listen.port is not None]
+        domains = [name for directive in own if directive.name == 'server_name' for name in directive.args.split()]
+        paths = {directive.name: directive.args for directive in own}
         label = listens[0].args.split()[0] if listens else 'unknown'
-        info['signature'] = f" [{label}{' (SSL)' if label == '443' else ''}]"
+        return {
+            'line': line_num,
+            'name': domains[0] if domains else 'unknown',
+            'port': ports[0] if ports else None,
+            'ports': ports,
+            'domains': domains,
+            'is_ssl': any(listen.tls for listen in listens),
+            'cert_path': paths.get('ssl_certificate'),
+            'key_path': paths.get('ssl_certificate_key'),
+            'signature': f" [{label}{' (SSL)' if label == '443' else ''}]",
+        }
 
     def _parse_location_block(self, line_num: int, path: str, current_server: Optional[Dict]) -> Dict[str, Any]:
         """Parse location block starting at line_num."""
