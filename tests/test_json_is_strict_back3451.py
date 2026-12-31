@@ -126,6 +126,12 @@ def test_check_writes_a_rules_values_as_every_other_answer(tmp_path, argv):
     assert document['files'][0]['detections'][0]['context'] == {'limit': None, 'names': ['a', 'b'], 'since': '2024-01-01'}
 
 
+def test_a_set_with_nothing_beside_it_is_a_list_too(tmp_path):
+    """The encoder's fallback for an object it does not know is asked last: a set it got first came out as Python text."""
+    document = _check(tmp_path, "{'names': {'b', 'a'}}", 'src/odd.py', '--format', 'json')
+    assert document['files'][0]['detections'][0]['context'] == {'names': ['a', 'b']}
+
+
 # --- controls ----------------------------------------------------------------------------------------------------
 
 def test_values_json_has_are_written_as_before(docs):

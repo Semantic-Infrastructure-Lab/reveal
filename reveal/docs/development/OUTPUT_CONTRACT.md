@@ -57,11 +57,13 @@ errors, and `parse_mode` and `confidence` when it gives them) is in the top-leve
 inside its own answer.
 Navigation keeps its selection in `meta` and its results in `findings`.
 Check JSON has one shape for a named file, a directory and a list on stdin: `files[]`, `summary` and `coverage`, and `scope` for a
-directory alone. A file entry has `file`, `total` (the findings `--severity` lists, those `--max-items` cut included), `detections`
+directory alone (a directory with nothing to check has neither `coverage` nor `scope`). A file entry has `file`, `total` (the findings `--severity` lists, those `--max-items` cut included), `detections`
 and `severity_counts` (every finding); one that was not fully checked adds `status` (`warning`, `error` or `skipped`) with `detail`, and
 `rule_errors` for the rules that crashed (`status` is then `warning` at least, with no `detail` if that is all). A finding has `line`, `column`, `rule_code`, `message`, `severity`, `suggestion` and `context`
-(absent with `--snippets off`). `summary` has the same keys in each. A named file is always listed; a directory lists the files
-with findings or a loss. `reveal FILE.md --validate-schema NAME` answers in the same shape, and `results[]` of its `--stdin`
+(absent with `--snippets off`). `summary` has the same keys in each. A named file that was checked is listed, clean or not; a directory lists the files
+with findings or a loss. A file named alone that cannot be read is a failed answer, `error` with no `files` and no `summary` (exit 3); in a
+list it is an entry with `status` `error`. A line of the list that is missing, a directory or no file reveal reads has no entry, only an
+`input_skipped` warning. `reveal FILE.md --validate-schema NAME` answers in the same shape without `coverage`, and `results[]` of its `--stdin`
 document (`schema_validation_batch`) holds the same entries. Imports keeps analysis counts and trust diagnostics together in `meta`;
 its `metadata` alias of that object was removed before 1.0 froze payload keys:
 read `meta`. These shape changes do not establish analysis completeness:

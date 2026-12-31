@@ -240,6 +240,7 @@ class CheckSinkCollection:
     rules: Tuple[Optional[List[str]], Optional[List[str]]] = (None, None)
     incomplete: bool = False
     refused: List[str] = field(default_factory=list)
+    _scanned: List[dict] = field(default_factory=list, repr=False)  # *budgets* with each root as the scan has it
     _json: Optional[str] = field(default=None, repr=False)
 
     def shows(self, detections: List[Any], incomplete: bool) -> Optional[List[Any]]:
@@ -265,7 +266,10 @@ class CheckSinkCollection:
         self.paths.append(check.path)
         self.scans.extend(note for note in check.scan_notes if note not in self.scans)
         self.scopes.extend(note for note in check.scope_notes if note not in self.scopes)
-        self.budgets.extend(budget for budget in check.scan_budgets if budget not in self.budgets)
+        for scanned, spelled in zip(check.scan_budgets, check.spelled_budgets()):
+            if scanned not in self._scanned:  # compared before the file's own spelling of the root is in it (BACK-3559)
+                self._scanned.append(scanned)
+                self.budgets.append(spelled)
         self.incomplete = self.incomplete or check.incomplete
         self.tally.add(CheckedFile(to_posix(check.path), detections, check.status(), check.counts))
 
@@ -608,7 +612,7 @@ class FileCheck:
     scan_notes: List[str]  # what a project-wide scan lost
     language_notes: List[str]  # rules that do not read the file's language
     scope_notes: List[str]  # rules that read a whole project, so not one file
-    scan_budgets: List[dict]
+    scan_budgets: List[dict]  # each root as the scan has it
     lost: List[str]  # those that lost part of one, and the configured rule modules that did not load
     scan_lost: bool
     unloaded: List[Dict[str, Any]]
@@ -622,12 +626,17 @@ class FileCheck:
     def status(self) -> dict:
         return parse_status(self.source_degraded, self.parse_error_at, self.parse_error_reason, self.rule_errors)
 
+    def spelled_budgets(self) -> List[dict]:
+        """*scan_budgets* with each root written as the user wrote *path*."""
+        from .utils.path_utils import as_spelled
+        return [{**row, 'root': as_spelled(row['root'], self.path)} for row in self.scan_budgets]
+
     def result_fields(self) -> Dict[str, Any]:
         """The keywords of ``_detections_result`` this run decides."""
         return {'source_degraded': self.source_degraded, 'rule_errors': self.rule_errors, 'parse_error_at': self.parse_error_at,
                 'parse_error_reason': self.parse_error_reason, 'coverage': self.coverage, 'severity_totals': self.counts,
                 'scan_disclosures': [*self.scan_notes, *self.language_notes, *self.scope_notes],
-                'scan_budgets': self.scan_budgets, 'scan_incomplete': self.scan_lost, 'rule_load_failures': self.unloaded}
+                'scan_budgets': self.spelled_budgets(), 'scan_incomplete': self.scan_lost, 'rule_load_failures': self.unloaded}
 
     def why_incomplete(self) -> str:
         """Each reason, in the words the text report says it."""
@@ -641,7 +650,6 @@ def check_source(analyzer: FileAnalyzer, path: str, select: Optional[List[str]],
     from .cli.check_document import unloaded_rules_warning
     from .rules import CoverageTally, RuleRegistry
     from .rules.scan_caches import get_scan_budgets, get_scan_disclosures
-    from .utils.path_utils import as_spelled
     structure = analyzer.get_structure()
     effective_ignore, scope_ledger, scope_disclosures = _single_file_i002_scope(path, select, ignore)
     rule_errors: List[dict] = []
@@ -666,8 +674,7 @@ def check_source(analyzer: FileAnalyzer, path: str, select: Optional[List[str]],
         parse_error_reason=cast(Optional[str], structure.get('error')),
         scan_notes=scan_disclosures, language_notes=capability_disclosures([path], select, effective_ignore),
         scope_notes=scope_disclosures,
-        scan_budgets=[{**row, 'root': as_spelled(row['root'], path)}
-                      for row in get_scan_budgets([Path(path)], select, effective_ignore)],
+        scan_budgets=get_scan_budgets([Path(path)], select, effective_ignore),
         lost=lost, scan_lost=bool(lost) or outcomes.lost(), unloaded=unloaded,
         coverage=outcomes.report(len(rule_errors)))
 
