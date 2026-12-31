@@ -82,7 +82,8 @@ def fault(monkeypatch):
     return state
 
 
-def source_warning(result):
+def source_warning(result, printed=False):
+    """*printed*: *result* is a finished answer, whose ``meta.errors`` restates the loss (BACK-3558); else it is the adapter's own."""
     warnings = [w for w in result['meta']['warnings'] if w.get('unit') == 'directories'
                 and 'type' in w.get('message', '').lower() and 'source' in w.get('message', '').lower()]
     assert len(warnings) == 1, result['meta']
@@ -91,7 +92,8 @@ def source_warning(result):
     assert 'missing file population is unknown' in warning['message']
     assert 'confidence' not in result['meta']
     assert result['meta']['parse_mode'] == 'tree_sitter_full'
-    assert result['meta']['errors'] in ([], [{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories', 'message': warning['message']}])  # the owner's result, or the finished answer (BACK-3558)
+    assert result['meta']['errors'] == ([{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories',
+                                          'message': warning['message']}] if printed else [])
     assert not result.get('error')
     return warning
 
@@ -153,7 +155,7 @@ def test_actual_source_loss_public_outputs_qualify_display_and_preserve_data_cha
     elif view == 'projection':
         result = json.loads(response.stdout)
         assert result['results'] == [] and result['total_results'] == 1
-        assert result['execution']; source_warning(result)
+        assert result['execution']; source_warning(result, printed=True)
     else:
         text = response.stdout.lower()
         assert 'no occurrences found' not in text and '0 occurrence(s) found' not in text
@@ -162,7 +164,7 @@ def test_actual_source_loss_public_outputs_qualify_display_and_preserve_data_cha
         if view == 'artifact':
             result = json.loads(artifact.read_text(encoding='utf-8'))
             assert result['results'] == [] and result['total_results'] == 1
-            source_warning(result)
+            source_warning(result, printed=True)
 
 
 def test_same_directory_source_and_advisory_hint_losses_remain_distinct_populations(tmp_path, fault):

@@ -89,12 +89,14 @@ def _owner(root):
     return AstAdapter(str(root), 'reveal_type=cfg')
 
 
-def _warning(result):
+def _warning(result, printed=False):
+    """*printed*: *result* is a finished answer, whose ``meta.errors`` restates the loss (BACK-3558); else it is the adapter's own."""
     warnings = [note for note in result['meta']['warnings'] if note.get('unit') == 'directories']
     assert len(warnings) == 1, result['meta']
     assert 'confidence' not in result['meta']
     assert result['meta']['parse_mode'] == 'tree_sitter_full'
-    assert result['meta']['errors'] in ([], [{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories', 'message': warnings[0]['message']}])  # the owner's result, or the finished answer (BACK-3558)
+    assert result['meta']['errors'] == ([{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories',
+                                          'message': warnings[0]['message']}] if printed else [])
     note = warnings[0]
     assert note['type'] == 'analysis_incomplete'
     assert 'missing file population is unknown' in note['message']
@@ -151,7 +153,7 @@ def test_positive_uncapped_native_evidence_cut_zero_keeps_honest_text_and_sideca
     output = response.stdout + response.stderr
     assert 'displayed' in output.lower() and 'analyzed portion' in output.lower()
     assert 'no occurrences found' not in output and '0 occurrence(s) found' not in output
-    _warning(saved)
+    _warning(saved, printed=True)
 
 
 @pytest.mark.parametrize('visible', [False, True])
@@ -182,7 +184,7 @@ def test_json_projection_provenance_and_same_adapter_persistent_repair_sibling(t
     data = json.loads(response.stdout)
     assert response.returncode == 3 and data['total_results'] == 1
     assert data['execution']['command'].startswith('reveal ast ')
-    _warning(data)
+    _warning(data, printed=True)
     fault['denied'] = set()
     assert owner.get_structure() == baseline and sibling_owner.get_structure() == unaffected
 
@@ -196,7 +198,7 @@ def test_decorated_mcp_keeps_useful_partial_and_source_attribution(tmp_path, fau
     assert type(answer) is str and not isinstance(answer, _ToolFailure)
     data = json.loads(answer)
     assert data['total_results'] == 0 and fault['hints'] == [{'python': 2}]
-    _warning(data)
+    _warning(data, printed=True)
 
 
 def test_hint_only_loss_keeps_prior_and_original_empty_text_footer(tmp_path, fault):

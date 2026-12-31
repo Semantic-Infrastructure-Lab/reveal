@@ -84,12 +84,14 @@ def fault(monkeypatch):
     return state
 
 
-def _warning(result):
+def _warning(result, printed=False):
+    """*printed*: *result* is a finished answer, whose ``meta.errors`` restates the loss (BACK-3558); else it is the adapter's own."""
     warnings = [entry for entry in result['meta']['warnings'] if entry.get('unit') == 'directories']
     assert len(warnings) == 1, result['meta']
     assert 'confidence' not in result['meta']
     assert result['meta']['parse_mode'] == 'python_ast'
-    assert result['meta']['errors'] in ([], [{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories', 'message': warnings[0]['message']}])  # the owner's result, or the finished answer (BACK-3558)
+    assert result['meta']['errors'] == ([{'code': 'analysis', 'type': 'analysis_incomplete', 'unit': 'directories',
+                                          'message': warnings[0]['message']}] if printed else [])
     return warnings[0]
 
 
@@ -142,14 +144,14 @@ def test_source_facts_survive_json_projection_provenance_and_text_artifact(tmp_p
     assert response.returncode == 3
     data = json.loads(response.stdout)
     assert data['total_results'] == 1
-    _warning(data)
+    _warning(data, printed=True)
     assert data['execution']['command'].startswith('reveal ast ')
     artifact = tmp_path / 'answer.json'
     text = run(*request, '--output', f'json={artifact}')
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert saved['total_results'] == 1
-    _warning(saved)
+    _warning(saved, printed=True)
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
 
 
@@ -178,7 +180,7 @@ def test_decorated_mcp_remains_ordinary_with_attributed_source_loss(tmp_path, fa
     raw = reveal_run(['ast', tmp_path.as_posix(), '--view', mode, '--format', 'json', '--provenance'])
     assert type(raw) is str and not isinstance(raw, _ToolFailure)
     result = json.loads(raw)
-    _warning(result)
+    _warning(result, printed=True)
     assert result['total_results'] == (1 if mode == 'dict-heatmap' else 0)
 
 
