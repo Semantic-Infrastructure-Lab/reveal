@@ -7,6 +7,7 @@ from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, legacy_slices, where_param,
                                    whole_number, required_value)
+from .filtering import KNOWN_FIELDS
 from .queries import ALL_OP, echoed_query, field_condition, format_query, parse_query, validate_filter_values
 
 # The element listing (the default answer, and the retired calls view of it): the answer the row controls read. The
@@ -26,13 +27,16 @@ def _legacy_depth(value: object) -> str:
 # Retired fields note their row (Q2): calls/callee_of retired to the calls noun (BACK-2066); type is kind and depth is
 # nesting_depth, the same filter (Q5, Q10) and the element's JSON key (BACK-3498).
 _FIELD_WORDS = (('type', 'kind'), ('depth', 'nesting_depth'))
+_RETIRED_FIELDS = ('calls', 'callee_of', 'type', 'depth')
+# The fields --where and --sort take, as every hint and message lists them.
+WHERE_FIELDS = tuple(sorted(KNOWN_FIELDS - set(_RETIRED_FIELDS)))
 WHERE = replace(where_param('Filter expressions, ANDed; repeat --where for multiple bounds',
                             ("--where 'lines>10'", "--where 'complexity>=5'"),
                             legacy=(LegacySpelling('depth', codec=_legacy_depth),),
                             open_fields='any element key the analyzer emits (name, complexity, line_count, ...), plus '
                                         'kind, lines, nesting_depth, decorator, param_type, return_type, has_annotations, '
                                         'callers',
-                            retired_fields=('calls', 'callee_of', 'type', 'depth'),
+                            retired_fields=_RETIRED_FIELDS,
                             field_words=_FIELD_WORDS),
                 answers=_LISTING)
 KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struct, import, interface, ...)',

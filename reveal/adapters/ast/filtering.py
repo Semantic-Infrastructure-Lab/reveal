@@ -2,7 +2,7 @@
 
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast, get_type_hints
 from ...conventions import decorator_attributes, decorator_name
 from ...registry import file_extension, get_analyzer_for_extension
 from ...reveal_types import ASTElement
@@ -127,6 +127,20 @@ _FIELD_READERS: Dict[str, Callable[[ASTElement], Any]] = {
 
 # The filter keys ast names itself: one of them on no scanned element (complexity, among classes) is no misspelling.
 NAMED_FILTER_KEYS = _FIELD_READERS.keys() | NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS
+# Every key a row can hold when the filter and the sort read it, and every word ast adds: what both controls know.
+KNOWN_FIELDS = get_type_hints(ASTElement).keys() | NAMED_FILTER_KEYS | {'kind'}
+
+
+def sort_value(element: ASTElement, field: str) -> Any:
+    """What ``--sort FIELD`` compares: the value ``--where FIELD`` reads, a list by its first item. None, which sorts last,
+    for no value, an empty list and a field no row holds."""
+    if field not in KNOWN_FIELDS:
+        return None
+    read = _FIELD_READERS.get('type' if field == 'kind' else field)
+    value = read(element) if read else cast(Dict[str, Any], element).get(field)
+    if isinstance(value, list):
+        return value[0] if value else None
+    return value
 
 
 def _meets(element: ASTElement, key: str, condition: Dict[str, Any]) -> bool:

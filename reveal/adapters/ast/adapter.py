@@ -14,7 +14,7 @@ from .analysis import (
     StructureList, try_add_file_structure,
 )
 from .filtering import (apply_filters, compare_value, KIND_CATEGORIES, kind_terms, kinds, matches_decorator, NAMED_FILTER_KEYS,
-                        outline_plan)
+                        outline_plan, sort_value)
 from .help import get_help as _get_help, get_schema as _get_schema
 from .renderer import AstRenderer
 from ..base import ResourceAdapter, Stability, register_adapter, register_renderer
@@ -32,11 +32,9 @@ from ...errors import RequestValidationError
 from ...utils.path_utils import failure_of
 from ...utils.query_parser import ResourceSpec, param_cli_flags, param_schema, respect_gitignore_flag
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
-from ...utils.query_control import declared_result_control as result_control
-from .params import PARAM_SPECS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, canonical_query_dict
+from ...utils.query_control import declared_result_control as result_control, sort_rows
+from .params import PARAM_SPECS, WHERE_FIELDS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, canonical_query_dict
 
-# Filter aliases that name a differently-named element field (see filtering.py).
-_SORT_FIELD_ALIASES = {'lines': 'line_count'}
 # An unfiltered query returns at most this many results unless ?limit= is set.
 DEFAULT_RESULT_CAP = 200
 
@@ -288,7 +286,7 @@ def _query_warnings(structures: List[Dict[str, Any]], filtered: List[Dict[str, A
     result records it with note_truncation, and the router prints it (BACK-1059)."""
     warnings = [
         _degraded_conformance_warning(controlled),
-        unknown_sort_field_warning(control.sort_field, filtered),  # BACK-1423
+        unknown_sort_field_warning(control.sort_field, filtered, sort_value, WHERE_FIELDS),  # BACK-1423
         _unknown_filter_key_warning(structures, query),
         _unknown_type_value_warning(structures, filtered, query),  # BACK-2531
         _decorator_not_extracted_warning(structures, filtered, query),  # BACK-2265
@@ -537,13 +535,12 @@ class AstAdapter(ResourceAdapter):
 
         filtered = apply_filters(structures, self.query)
 
-        # Apply result control (sort, limit, offset). `lines` is the filter
-        # alias for line_count; as a sort key it matched no field and the
-        # results came back unsorted (BACK-1423).
+        # A sort field is read as the filter reads it: `lines` is a row's line_count (BACK-1423, BACK-3498).
         control = self.result_control
-        if control.sort_field in _SORT_FIELD_ALIASES:
-            control = replace(control, sort_field=_SORT_FIELD_ALIASES[control.sort_field])
-        controlled = apply_result_control(filtered, control)
+        field = control.sort_field
+        ordered = sort_rows(filtered, lambda element: sort_value(element, field), field,
+                            control.sort_descending)[0] if field else filtered
+        controlled = apply_result_control(ordered, replace(control, sort_field=None))
 
         # Auto-cap large unfiltered result sets to prevent accidental token floods.
         # Applies only when no explicit limit was set by the user.

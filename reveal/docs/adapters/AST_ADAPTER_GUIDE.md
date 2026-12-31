@@ -294,7 +294,7 @@ Declared controls (CLI flags use the same names):
 | `view` | string | `dict-heatmap`, `dict-schemas`, or the legacy `calls` view |
 | `builtins` | boolean | Include builtin calls in the legacy calls view |
 | `reveal-type` | string | Python type evidence for a named variable |
-| `sort` | string | Field, prefixed with `-` for descending |
+| `sort` | string | Any field `where` takes, prefixed with `-` for descending |
 | `limit` | integer | Page size; `0` = no cap (every result); omitted keeps the automatic 200-result cap |
 | `offset` | integer | Rows to skip after sorting |
 
@@ -797,7 +797,7 @@ locations for the observed readers.
 
 ### Sort Results
 
-Sort output by any field:
+Sort by any field `--where` takes:
 
 ```bash
 # Sort by complexity (ascending)
@@ -821,6 +821,11 @@ reveal ast ./src --sort name
 - `lines` - Line count
 - `name` - Function/class name
 - `line` - Line number in file
+- `nesting_depth`, `callers`, `kind`, `owner`, `has_annotations`, `method`: a number by size, text as text, no before yes
+- `decorator`, `param_type`, `bases` and other lists: by their first item
+
+A row without a value (a class has no `complexity`) comes last in either direction. A field no result has a value for
+leaves the rows unsorted, and an `unknown_sort_field` warning says so.
 
 ### Limit Results
 

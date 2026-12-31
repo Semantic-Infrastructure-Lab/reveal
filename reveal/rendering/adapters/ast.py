@@ -23,11 +23,6 @@ _FILTER_SHORTHANDS = {
     'imports': '--kind import',
 }
 
-# All keys that ast:// actually understands (the echo prints the canonical fields kind and nesting_depth)
-_KNOWN_FILTER_KEYS = {'type', 'kind', 'method', 'name', 'complexity', 'size', 'lines', 'depth', 'nesting_depth', 'decorator', 'calls', 'callee_of', 'callers', 'has_annotations', 'param_type', 'return_type', 'reveal_type'}
-# The keys the hint teaches: legacy spellings are refused with their own text, so the list names their replacements
-# (type is kind; calls/callee_of are the calls noun; depth is nesting_depth) and never the old words (BACK-2654).
-_TAUGHT_FILTER_KEYS = sorted((_KNOWN_FILTER_KEYS - {'type', 'calls', 'callee_of', 'depth'}) | {'kind'})
 # Caveats true of every answer they appear on (any complexity filter, any row in a below-tier1 language): text prints
 # them as one pointer line, request-specific warnings stay in the warning block (BACK-2599, BACK-2613 Q9).
 _STANDING_RULE_TYPES = frozenset({'complexity_is_unweighted', 'degraded_language_conformance'})
@@ -395,10 +390,12 @@ def _suggest_filter_correction(query: str) -> None:
             print(f"  reveal ast PATH {correction}")
             return
 
-    # Check for unknown keys not in any known set
-    unknown = [f for f in fields if f.lower() not in _KNOWN_FILTER_KEYS and f.lower() not in _FILTER_SHORTHANDS]
+    # The list never teaches a retired word (type is kind): it is refused with its own text (BACK-2654).
+    from ...adapters.ast.filtering import KNOWN_FIELDS
+    from ...adapters.ast.params import WHERE_FIELDS
+    unknown = [f for f in fields if f.lower() not in KNOWN_FIELDS and f.lower() not in _FILTER_SHORTHANDS]
     if unknown:
-        valid = ', '.join(_TAUGHT_FILTER_KEYS)
+        valid = ', '.join(WHERE_FIELDS)
         print()
         for key in unknown:
             print(f"Hint: '{key}' is not a recognized filter key.")
