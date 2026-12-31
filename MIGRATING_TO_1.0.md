@@ -675,6 +675,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   and the nouns built from others said `E_CONTRACTS_ANALYSIS`, `E_CONTRACTS_DISCOVERY`, `E_CONTRACTS_COVERAGE`,
   `E_SURFACE_DISCOVERY`, `E_OVERVIEW_ANALYSIS`, `E_ARCHITECTURE_ANALYSIS` or `E_COMPOSE`: those words are gone. Exit codes are
   unchanged; an entry with a `file` is about that file, and a top-level `error` says nothing could be analyzed.
+- `reveal overview DIR --against REF` exits 2 (`invalid_request`) when REF has no such folder, as when there is no such REF; it exited 3.
 - Every JSON answer with an `error` has an entry in `meta.errors`, and so has an incomplete one (exit 3) that could not read a file or
   a folder. The list was empty for `ast`, `imports`, `metrics`, `surface`, `overview`, `pack`, `calls`, `check DIR` and others on an
   unreadable file, for `reveal codex` with no database (`invalid_request`), and for a `help://` page that does not exist

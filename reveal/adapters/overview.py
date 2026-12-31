@@ -572,11 +572,10 @@ class OverviewAdapter(ResourceAdapter):
         return result_execution_facts(result, completeness=state)
 
     def _comparison(self, path: Path, against: str, population: int) -> RevealResult:
-        from ..diff.architecture_diff import _open_repo, _resolve_commit, run_architecture_diff
+        from ..diff.architecture_diff import require_base, run_architecture_diff
         from ..utils.results import FailureCause
         try:
-            repo = _open_repo(path)
-            _resolve_commit(repo, against)
+            require_base(path, against)
         except ImportError:
             return ResultBuilder.create(
                 'overview_diff', as_spelled(path, path), contract_version=CONTRACT_VERSION,

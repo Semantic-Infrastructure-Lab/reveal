@@ -191,6 +191,25 @@ def _resolve_commit(repo, ref: str):
     return obj
 
 
+def _folder_at(repo, commit, ref: str, subpath: str):
+    """The tree of the folder *subpath* in *commit*, which *ref* names; a ValueError when *ref* has no such folder."""
+    if subpath in ('', '.'):
+        return commit.tree
+    try:
+        entry = commit.tree[subpath]
+    except KeyError:
+        raise ValueError(f"Path '{subpath}' not found at ref '{ref}'")
+    if entry.type_str != 'tree':
+        raise ValueError(f"Path '{subpath}' at ref '{ref}' is not a directory")
+    return repo[entry.id]
+
+
+def require_base(path: Path, ref: str) -> None:
+    """A ValueError when the request names no base to compare *path* with: no repository, no such *ref*, or no such folder in it."""
+    repo = _open_repo(path)
+    _folder_at(repo, _resolve_commit(repo, ref), ref, _repo_relpath(repo, path))
+
+
 def _subtree_oid(tree, subpath: str) -> Optional[str]:
     """OID of the tree/blob entry at `subpath` within `tree`, or None if absent."""
     if not subpath or subpath == '.':
@@ -279,17 +298,7 @@ def materialize_ref(repo, ref: str, subpath: str, cache: Optional[StructureCache
     commit = _resolve_commit(repo, ref)
     tree = commit.tree
     parts = [p for p in subpath.split('/') if p and p != '.']
-
-    if not parts:
-        scoped_tree = tree
-    else:
-        try:
-            entry = tree[subpath]
-        except KeyError:
-            raise ValueError(f"Path '{subpath}' not found at ref '{ref}'")
-        if entry.type_str != 'tree':
-            raise ValueError(f"Path '{subpath}' at ref '{ref}' is not a directory")
-        scoped_tree = repo[entry.id]
+    scoped_tree = _folder_at(repo, commit, ref, subpath)
 
     with tempfile.TemporaryDirectory(prefix='reveal-archdiff-') as tmp:
         # Resolved: the resolvers climb and compare resolved paths, and the temp dir is a symlink on macOS

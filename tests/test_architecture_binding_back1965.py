@@ -41,8 +41,7 @@ def test_diff_population_preserves_existing_multiplier(tmp_path, monkeypatch, to
     from reveal.diff import architecture_diff
     from reveal.utils.results import ResultBuilder
     # Request validation is covered with actual repositories by the CLI harness.
-    monkeypatch.setattr(architecture_diff, '_open_repo', lambda path: object())
-    monkeypatch.setattr(architecture_diff, '_resolve_commit', lambda repo, ref: object())
+    monkeypatch.setattr(architecture_diff, 'require_base', lambda path, ref: None)
     seen = []
     def compare(path, ref, *, head_ref, top_n):
         assert head_ref == 'working tree'
