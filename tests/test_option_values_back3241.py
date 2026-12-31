@@ -9,10 +9,17 @@ Every value option of every parser is tried, from the parser's own actions, so a
 being listed.
 A rule selection is not a setting: ``--select`` and ``--ignore`` given again add to it, as ``--exclude`` does (R1).
 """
+import contextlib
 import json
+import sqlite3
 import sys
 
 import pytest
+
+try:
+    import openpyxl
+except ImportError:  # the refusal needs no workbook to read; the control does
+    openpyxl = None
 
 from conftest import _run_reveal_in
 from option_cells import options, samples, takes_value
@@ -25,6 +32,9 @@ pytestmark = [pytest.mark.cli, pytest.mark.expects_refusal]  # a retired option'
 # What each command is given to read, one request per kind of file the main parser's options are for.
 TARGETS = {'main': [['a.py'], ['r.md'], ['n.conf'], ['.']], 'check': [['check', '.']], 'health': [['health', 'n.conf']]}
 NOUNS = sorted(name for name, spec in COMMANDS.items() if spec.declared_adapter and name not in ('diff', 'help'))
+# A noun that reads one file refuses the folder every other noun reads, whatever its options say: give it its file, or the
+# four xlsx views that took a blank value stay unseen (BACK-3540).
+FILES = {'json': 'd.json', 'sqlite': 'd.db', 'xlsx': 'book.xlsx'}
 # They write files or download, so their parsers are read and not run.
 NOT_RUN = sorted(name for name, spec in COMMANDS.items() if not spec.declared_adapter and name not in TARGETS)
 
@@ -57,6 +67,12 @@ def tree(tmp_path_factory):
     (root / 'a.py').write_text('def f(x):\n    try:\n        return x\n    except:\n        return None\n', encoding='utf-8')
     (root / 'r.md').write_text('---\ntitle: T\n---\n# H\n\n[a](http://x.com)\n', encoding='utf-8')
     (root / 'n.conf').write_text('server { listen 80; server_name x.com; }\n', encoding='utf-8')
+    (root / 'd.json').write_text('{"a": [1]}', encoding='utf-8')
+    with contextlib.closing(sqlite3.connect(root / 'd.db')) as db:
+        db.execute('CREATE TABLE t (a)')
+        db.commit()
+    if openpyxl is not None:
+        openpyxl.Workbook().save(root / 'book.xlsx')
     if sys.platform != 'win32':  # Windows reads ' ' as the current folder: a folder of that name makes it name one here too
         (root / ' ').mkdir()
     return root
@@ -71,8 +87,17 @@ def test_a_blank_or_second_value_is_refused(tree, command, option, given, words)
 @pytest.mark.parametrize('command,option,given,words', _params(NOUNS))
 def test_a_declared_noun_refuses_it_too(tree, command, option, given, words):
     """The nouns' binder refused all but one of these before, in its own words: the rule is the same on every command."""
-    run = _run_reveal_in(tree, command, '.', *words)
+    run = _run_reveal_in(tree, command, FILES.get(command, '.'), *words)
     assert run.returncode == 2, (run.returncode, run.stdout[:200])
+
+
+@pytest.mark.parametrize('command', sorted(FILES))
+def test_control_the_file_nouns_read_their_file(tree, command):
+    """The refusals above are the option's, not the target's."""
+    if command == 'xlsx' and openpyxl is None:
+        pytest.skip('openpyxl writes the workbook')
+    run = _run_reveal_in(tree, command, FILES[command])
+    assert run.returncode == 0, run.stderr[:200]
 
 
 @pytest.mark.parametrize('command', NOT_RUN)

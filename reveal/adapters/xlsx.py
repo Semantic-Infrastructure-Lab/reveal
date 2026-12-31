@@ -513,16 +513,17 @@ def _match_terms(value: Any) -> List[str]:
     return [_match_term(item) for item in value] if isinstance(value, (list, tuple)) else [_match_term(value)]
 
 
-def _mode_value(bare: str) -> Callable[[Any], str]:
-    """A view's mode: the bare (or empty) key is ``bare``, by name; the spec's choices check the rest.
-    Bare ``?powerquery`` and ``?connections`` reported ``mode: true`` (BACK-2525)."""
+def _mode_value(name: str, bare: str) -> Callable[[Any], str]:
+    """The *name* view's mode: the bare option is ``bare``, by name; the spec's choices check the rest.
+    Bare ``?powerquery`` and ``?connections`` reported ``mode: true`` (BACK-2525). A blank is refused, not read as the
+    bare option: ``--powerquery "$Q"`` with Q unset listed the queries (BACK-3540)."""
     def convert(value: Any) -> str:
-        if value is True or value == '':
+        if value is True:
             return bare
         if not isinstance(value, str):
             raise TypeError(value)
         return value
-    return convert
+    return required_value(name, f'--{name} MODE', convert)
 
 
 def _limit_value(value: Any) -> int:
@@ -575,18 +576,19 @@ _FORMULAS = ParamSpec('formulas', 'boolean', 'Sheet view: on shows formulas inst
 _PARAM_SPECS: Tuple[ParamSpec, ...] = (
     _SHEET, _CELLS, _MATCH, _FORMAT, _LIMIT, _FORMULAS,
     ParamSpec('powerpivot', 'string', 'Extract the Power Pivot model; bare means schema', None,
-              _mode_value('schema'), ('--powerpivot schema', '--powerpivot dax', '--powerpivot tables',
-                                      '--powerpivot measures'), choices=_POWERPIVOT_MODES, role='operation',
+              _mode_value('powerpivot', 'schema'),
+              ('--powerpivot schema', '--powerpivot dax', '--powerpivot tables', '--powerpivot measures'),
+              choices=_POWERPIVOT_MODES, role='operation',
               cli=_mode_flag('powerpivot')),
     ParamSpec('powerquery', 'string', 'Extract Power Query M code: list (bare), show (all M code) or one '
               'query by name (case-insensitive; a name that matches nothing exits 2)', None,
-              required_value('powerquery', '--powerquery MODE', _mode_value('list')), ('--powerquery list', '--powerquery show', '--powerquery SalesData'), role='operation',
+              _mode_value('powerquery', 'list'), ('--powerquery list', '--powerquery show', '--powerquery SalesData'), role='operation',
               cli=_mode_flag('powerquery')),
     ParamSpec('names', 'string', 'List named ranges defined in the workbook: list (bare)', None,
-              _mode_value('list'), ('--names list', '--names'), choices=('list',), role='operation',
+              _mode_value('names', 'list'), ('--names list', '--names'), choices=('list',), role='operation',
               cli=_mode_flag('names')),
     ParamSpec('connections', 'string', 'List external data connections: list (bare) or show (full '
-              'connection strings and commands)', None, _mode_value('list'),
+              'connection strings and commands)', None, _mode_value('connections', 'list'),
               ('--connections list', '--connections'), choices=('list', 'show'), role='operation',
               cli=_mode_flag('connections')),
 )

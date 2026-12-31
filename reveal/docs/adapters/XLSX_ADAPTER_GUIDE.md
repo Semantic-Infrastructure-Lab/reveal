@@ -172,8 +172,8 @@ The six views (`--sheet`, `--match`, `--powerpivot`, `--powerquery`, `--names`, 
 each: two in one request exit 2. An option the selected view does not read (`--cells` on the overview), an unknown
 option, or a setting given twice with different values exits 2 naming what the view takes.
 A value an option cannot apply exits 2 and names what it accepts: an unknown mode, a `--limit` that is
-not a whole number or is negative, a `--formulas` that is not on or off, an empty `--match`, `--sheet` or
-`--cells`, and a `--powerquery NAME` that matches no query (the message lists the queries).
+not a whole number or is negative, a `--formulas` that is not on or off, an empty value of any option
+(`--powerquery "$Q"` with `Q` unset: the bare `--powerquery` is the list), and a `--powerquery NAME` that matches no query (the message lists the queries).
 Each was read as its default before.
 
 **Parameter combinations:**
