@@ -48,6 +48,8 @@ CASES = {
     'none': ('root /srv/a;', None, [], False),
     'a comment is no listen': ('# listen 81;\n    listen 80; # listen 82;', 80, [80], False),
     'two on one line': ('listen 80; listen 81;', 80, [80, 81], False),
+    'on the next line': ('listen\n      8443 ssl;', 8443, [8443], True),
+    'options on the next line': ('listen 8443\n      ssl;', 8443, [8443], True),
     'after a location': ('location / {\n        return 200;\n    }\n    listen 81;', 81, [81], False),
     'far down the block': ('# note\n' * 40 + '    listen 81;', 81, [81], False),
 }
