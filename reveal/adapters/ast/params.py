@@ -6,8 +6,8 @@ from typing import Tuple
 from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
 from ...utils.query_control import current_sort_field
-from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, legacy_slices, where_param, whole_number,
-                                   required_value)
+from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, legacy_slices, where_param,
+                                   whole_number, required_value)
 from .filtering import KNOWN_FIELDS
 from .queries import ALL_OP, echoed_query, field_condition, format_query, parse_query, validate_filter_values
 
@@ -46,8 +46,12 @@ KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struc
 
 
 def _sort_field(value: object) -> str:
-    """``--sort``'s field, in the words ``--where`` takes (``depth`` and ``type`` are refused in both)."""
-    return current_sort_field(string_value(value), WHERE)
+    """``--sort``'s field, in the words ``--where`` takes: ``depth``, ``type`` and ``callee_of`` are refused in both.
+    ``calls`` is retired as a filter alone: the rows hold that list, and sort by it."""
+    field = current_sort_field(string_value(value), WHERE)
+    if field.removeprefix('-') == 'callee_of':
+        raise ParamValueError("sort field 'callee_of' was removed; use reveal calls <path> --callees NAME")
+    return field
 
 
 # calls is a retired value (the within-file call graph retired to the calls noun), declared by its value-keyed entry:

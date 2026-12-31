@@ -192,7 +192,7 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'kind': {
         'type': 'string',
-        'description': ('Element kind (also --kind; type is its noted legacy word). function matches every function, methods included; '
+        'description': ('Element kind (also --kind; its old name type exits 2). function matches every function, methods included; '
                         'method only members of a class, struct, impl, trait or interface (not a mod/namespace or nested function); '
                         'also struct, import, interface, trait, module, namespace, test, and any other category an analyzer reports, '
                         'by its singular or its plural (enum or enums, union, type)'),
@@ -233,8 +233,8 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'nesting_depth': {
         'type': 'integer',
-        'description': ('Maximum nesting depth within the function (same metric as C905 rule; depth is its noted legacy '
-                        'word). nesting_depth>4 is the C905 threshold; nesting_depth>6 is severe.'),
+        'description': ('Maximum nesting depth within the function (same metric as C905 rule; its old name depth '
+                        'exits 2). nesting_depth>4 is the C905 threshold; nesting_depth>6 is severe.'),
         'operators': ['>', '<', '>=', '<=', '=='],
         'examples': ['nesting_depth>4', 'nesting_depth>6', 'nesting_depth<=2']
     },
@@ -542,14 +542,14 @@ def get_help() -> Dict[str, Any]:
             'kind': ('Element kind, also --kind: function (methods included), method (members of a type), class, struct, '
                      "import, interface, module, namespace, test; any other category by its singular or plural (enum, enums). "
                      "OR with | or , (--kind function, --kind 'class|function'); "
-                     'type is its noted legacy word'),
+                     'its old name type exits 2'),
             'name': "Element name pattern with wildcards or regex (e.g., --where 'name=test_*', --where 'name~=^test_')",
             'decorator': ('Decorator, annotation or attribute name - find decorated functions/classes '
                           '(e.g., --where decorator=property, decorator=HttpGet for C# [HttpGet], decorator=derive '
                           "for Rust #[derive(Debug)], --where 'decorator!=property')"),
             'param_type': 'Find functions where any param has this type annotation (e.g., --where param_type=dict)',
             'return_type': 'Find functions with this return annotation (e.g., --where return_type=bool)',
-            'nesting_depth': "Maximum nesting depth (e.g., --where 'nesting_depth>4'); depth is its noted legacy word",
+            'nesting_depth': "Maximum nesting depth (e.g., --where 'nesting_depth>4'); its old name depth exits 2",
             'has_annotations': 'Annotation presence (e.g., --where has_annotations=false)',
             'callers': "Inbound callers in the same file (e.g., --where 'callers>5')",
         },

@@ -309,7 +309,7 @@ Expression fields for `where`:
 | `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_`, `name=AuthService.login` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
 | `calls` | string | Retired (exits 2): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
-| `callee_of` | string | Retired (exits 2): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
+| `callee_of` | string | Retired (exits 2, in `--sort` too): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
 | `callers` | integer | Number of inbound callers in the same file (length of `called_by`). For project-wide counts use `reveal calls '<path>' --callers NAME`. High values find high-coupling functions | `callers>5`, `callers>3&complexity>10`, `callers==0` |
 | `param_type` | string | Find functions where any parameter has a given type annotation (parses the signature string; glob supported; bare type name matches generics too; written as in the source) | `param_type=dict`, `param_type=Dict*`, `param_type=Dict[str, int]` |
 | `return_type` | string | Find functions with a given return type annotation (parses the `-> TYPE` suffix; glob supported; written as in the source) | `return_type=bool`, `return_type=List*`, `return_type=Dict[str, int]` |

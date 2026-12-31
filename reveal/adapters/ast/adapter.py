@@ -399,7 +399,7 @@ class AstAdapter(ResourceAdapter):
         Returns JSON schema for AI agent integration.
         """
         schema = _get_schema()
-        # The where fields under their canonical names: kind and nesting_depth (type and depth are their noted legacy
+        # The where fields under their canonical names: kind and nesting_depth (type and depth are their retired
         # words, Q5/Q10); the retired calls/callee_of are not offered (B11).
         return {**schema, 'filter_fields': schema['query_params'],
                 'query_params': param_schema(PARAM_SPECS),
