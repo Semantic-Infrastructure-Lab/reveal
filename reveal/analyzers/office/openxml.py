@@ -17,7 +17,7 @@ from ...utils.path_utils import to_posix
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, ResultBuilder,
                               merge_execution_facts)
 from .base import ZipXMLAnalyzer, heading_name
-from reveal.reveal_types import CONTRACT_VERSION
+from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 
 
 # Common OpenXML namespaces
@@ -645,8 +645,13 @@ class PptxAnalyzer(ZipXMLAnalyzer):
         if self.parse_error:
             return self._error_result('pptx_structure', self.parse_error)
 
-        # Find all slide files
-        slide_paths = self._slide_paths()
+        slide_paths, in_order = self._slide_paths()
+        warnings: List[WarningEntry] = []
+        if slide_paths and not in_order:
+            warnings.append({
+                'type': 'slide_order_unresolved', 'code': 'slide_order_unresolved',
+                'message': "The deck's slide order could not be read, so its slides are listed in part-name order: "
+                           "a number may not be the slide's place, and a slide may be one the deck does not show."})
 
         slides: List[Dict[str, Any]] = []
 
@@ -669,18 +674,20 @@ class PptxAnalyzer(ZipXMLAnalyzer):
             source=self.path,
             data=data,
             contract_version=CONTRACT_VERSION,
-            confidence=1.0,
+            confidence=None if warnings else 1.0,
+            warnings=warnings or None,
         )
 
-    def _slide_paths(self) -> List[str]:
+    def _slide_paths(self) -> Tuple[List[str], bool]:
         """The slide parts in the deck's order, ``sldIdLst`` (BACK-3284): a moved slide keeps its part's name, and a part the
-        list leaves out is no slide. A deck without a list that resolves is read by part number (``slide10.xml`` is tenth)."""
+        list leaves out is no slide. A deck without a list that resolves is read by part number (``slide10.xml`` is tenth);
+        whether the order is the deck's comes second."""
         listed = self._listed_slide_paths()
         if listed:
-            return listed
+            return listed, True
         numbered = [(int(match.group(1)), part) for part in self.parts
                     if (match := re.fullmatch(r'ppt/slides/slide(\d+)\.xml', part))]
-        return [part for _, part in sorted(numbered)]
+        return [part for _, part in sorted(numbered)], False
 
     def _listed_slide_paths(self) -> List[str]:
         """The parts ``sldIdLst`` names, in its order; none when any of them cannot be found."""
@@ -749,7 +756,7 @@ class PptxAnalyzer(ZipXMLAnalyzer):
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Extract a slide by number or title match."""
-        slide_paths = self._slide_paths()
+        slide_paths, _ = self._slide_paths()
 
         # Try to parse as slide number
         try:

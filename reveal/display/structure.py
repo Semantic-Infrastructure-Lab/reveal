@@ -684,13 +684,13 @@ def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Di
     errors (BACK-1084's `_has_errors`, already disclosed by `check`), or it covers
     only a small part of a code file (BACK-1113). A parse that failed outright says
     so as its error instead (BACK-1590): nothing was recovered."""
+    said = cast(Dict[str, Any], structure.get('meta') or {}).get('warnings') or []
     if parse_recovered(structure):
         print()
         # An analyzer that knows what it could not read says that, not the tree-sitter notice.
-        own = [w['message'] for w in cast(Dict[str, Any], structure.get('meta') or {}).get('warnings') or []
-               if w.get('type') == 'unbalanced_braces']
+        own = [w['message'] for w in said if w.get('type') == 'unbalanced_braces']
         print(f"⚠️  {own[0]}." if own else PARSE_RECOVERY_NOTICE)
-    for warning in _imports_failed_warnings(structure):
+    for warning in [*_imports_failed_warnings(structure), *(w for w in said if w.get('type') == 'slide_order_unresolved')]:
         print()
         print(f"⚠️  {warning['message']}")
     for limit in (_OUTLINE_LIMITS.get(analyzer.__class__.__name__, ()) if Path(str(analyzer.path)).suffix.lower() in _HEADER_SUFFIXES else ()):
