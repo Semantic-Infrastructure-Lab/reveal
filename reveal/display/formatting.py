@@ -260,19 +260,19 @@ _LINK_TYPE_ORDER = ('external', 'internal', 'relative', 'anchor', 'email', 'tel'
 def _format_links(
     items: List[Dict[str, Any]], path: Path, output_format: str
 ) -> None:
-    """Format and display link items grouped by type."""
+    """Format and display link items grouped by type; grep has the rows alone, in the same order (BACK-3554)."""
     # Group by type
     by_type: Dict[str, List[Dict[str, Any]]] = {}
     for item in items:
-        link_type = item.get('type', 'unknown')
-        by_type.setdefault(link_type, []).append(item)
+        by_type.setdefault(item.get('type', 'unknown'), []).append(item)
 
     # Display each type present: the usual ones first, then any other type the
     # analyzer emits (HTML: empty) in first-seen order.
     known = [t for t in _LINK_TYPE_ORDER if t in by_type]
     for link_type in known + [t for t in by_type if t not in _LINK_TYPE_ORDER]:
         type_items = by_type[link_type]
-        print(f"\n  {link_type.capitalize()} ({len(type_items)}):")
+        if output_format != 'grep':
+            print(f"\n  {link_type.capitalize()} ({len(type_items)}):")
 
         for item in type_items:
             _format_single_link(item, link_type, path, output_format)

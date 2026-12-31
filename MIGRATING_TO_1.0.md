@@ -505,6 +505,8 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
 - `--show-ast`, `--decorator-stats`, `--agent-help` and the nginx reports `--extract`, `--check-conflicts`, `--check-acl`,
   `--diagnose` and `--cpanel-certs` print text only: `--format json` exits 2; they printed text. A `REVEAL_FORMAT=json` is
   noted, not refused.
+- `reveal FILE --links --format grep` prints only its `path:line:url` rows, in the order it had: the heading of each kind of link
+  (`  External (1):`) and the blank line before it are gone.
 - `--meta` prints text or JSON: `--format grep` exits 2, and so does `reveal DIR --meta --output json=PATH`, which wrote no file.
 - `reveal DIR --type LANGUAGE --ext E` exits 2: give one of them. `--type typescript` lists `.mts` and `.cts` too, and every
   language reveal reads has a name (`--type cpp`). An element kind wins over an extension of the same name: `--type service`
