@@ -80,10 +80,18 @@ def test_a_conf_that_is_not_nginx_is_an_invalid_request(audit):
     assert document['error'] == message
 
 
+@pytest.mark.parametrize('argv', [(), ('--format', 'json'), ('--only-failures',)], ids=['text', 'json', 'only-failures'])
+@pytest.mark.parametrize('text', [GAPS + '}\n', CLEAN + '}\n', CLEAN + 'server {\n'], ids=['gaps', 'no gap', 'unterminated'])
+def test_a_config_that_does_not_balance_is_not_audited_in_full(audit, text, argv):
+    """Incomplete beats findings (D6): the directives it found, and those it did not, may be wrong."""
+    assert audit(text, *argv).returncode == 3
+
+
 def test_a_config_that_does_not_balance_says_so(audit):
     broken = GAPS + '}\n'
     document = json.loads(audit(broken, '--format', 'json').stdout)
-    assert [warning['code'] for warning in document['meta']['warnings']] == ['unbalanced_braces']
+    assert [warning['type'] for warning in document['meta']['warnings']] == ['unbalanced_braces', 'analysis_incomplete']
+    assert document['meta']['errors'] == [] and document['has_failures'] is True
     assert 'Braces do not balance' in audit(broken).stderr
     assert 'Braces do not balance' not in audit(GAPS).stderr
 
