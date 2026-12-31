@@ -558,7 +558,6 @@ class AstAdapter(ResourceAdapter):
             data={
                 'path': self.path,
                 'query': canonical_query_dict(self.query),
-                'show_mode': self.show_mode,
                 'total_files': structures.scanned,
                 'total_results': len(filtered),
                 'displayed_results': len(controlled),

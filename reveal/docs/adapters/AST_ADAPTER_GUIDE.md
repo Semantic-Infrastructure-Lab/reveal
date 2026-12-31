@@ -291,21 +291,21 @@ Declared controls (CLI flags use the same names):
 |-----------|------|-------------|
 | `where` | repeated expression | AND constraints using the fields below |
 | `kind` | string | Element kind, including `function`, `method`, `class` and `struct` |
-| `view` | string | `dict-heatmap`, `dict-schemas`, or the legacy `calls` view |
-| `builtins` | boolean | Include builtin calls in the legacy calls view |
+| `view` | string | `dict-heatmap` or `dict-schemas` (Python only) |
+| `builtins` | boolean | Include builtin calls in each row's `calls` |
 | `reveal-type` | string | Python type evidence for a named variable |
 | `sort` | string | Any field `where` takes, prefixed with `-` for descending |
 | `limit` | integer | Page size; `0` = no cap (every result); omitted keeps the automatic 200-result cap |
 | `offset` | integer | Rows to skip after sorting |
 
-Expression fields for `where` (legacy inline expressions remain accepted):
+Expression fields for `where`:
 
 | Field | Type | Description | Examples |
 |-----------|------|-------------|----------|
 | `lines` | integer | Number of lines in function/class | `lines>50`, `lines=10..100` |
 | `complexity` | integer | McCabe cyclomatic complexity (>10 needs refactoring, >20 high risk) | `complexity>10`, `complexity<5` |
 | `nesting_depth` | integer | How deep the code in a function nests, the number C905 checks. Its old name `depth` exits 2, in `--where` and in `--sort` | `nesting_depth>4` |
-| `type` | string | Element type: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `type=function`, `type=method`, `type=class\|function` |
+| `kind` | string | Element kind: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `kind=function`, `kind=method`, `kind=class\|function` |
 | `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
 | `calls` | string | Retired (exits 2): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
@@ -445,7 +445,6 @@ reveal ast ./src --where 'complexity>10' --format=json
   "source_type": "directory",
   "path": "./src",
   "query": "complexity>10",
-  "show_mode": null,
   "total_files": 15,
   "total_results": 8,
   "displayed_results": 8,

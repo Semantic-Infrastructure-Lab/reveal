@@ -133,13 +133,6 @@ def render_ast_structure(data: Dict[str, Any], output_format: str) -> None:
         _render_meta_warnings(data)
         return
 
-    # show=calls → call graph view
-    show_mode = data.get('show_mode')
-    if show_mode == 'calls':
-        _render_call_graph(data)
-        _render_meta_warnings(data)
-        return
-
     _render_rows(results)
     _render_meta_warnings(data)
 
@@ -205,44 +198,6 @@ def _render_ast_element(elem: ASTElement, *, with_file: bool = False) -> None:
         print(f"           calls:     {', '.join(calls)}")
     if called_by:
         print(f"           called by: {', '.join(called_by)}")
-
-
-def _render_call_graph(data: Dict[str, Any]) -> None:
-    """Render compact call graph view (show=calls)."""
-    results = data.get('results', [])
-
-    # Only show functions and methods — imports, classes, etc. have no call data
-    callable_results = [
-        e for e in results
-        if e.get('category') in ('functions', 'methods')
-    ]
-
-    if not callable_results:
-        print("No functions or methods found.")
-        return
-
-    # Group by file
-    by_file: Dict[str, List[Dict[str, Any]]] = {}
-    for elem in callable_results:
-        fp = elem.get('file', '')
-        by_file.setdefault(fp, []).append(elem)
-
-    for file_path, elements in sorted(by_file.items()):
-        print(f"Call Graph: {file_path}")
-        print()
-        for elem in elements:
-            name = _row_name(elem)
-            calls = elem.get('calls', [])
-            called_by = elem.get('called_by', [])
-            print(f"{name}")
-            if calls:
-                print(f"  └─calls──▶ {', '.join(calls)}")
-            if called_by:
-                print(f"  ◀─called─  {', '.join(called_by)}")
-            if not calls and not called_by:
-                print(f"  (no calls or callers within this file)")
-            print()
-        print()
 
 
 def _print_capability_warnings(data: Dict[str, Any], output_format: str = 'text') -> None:

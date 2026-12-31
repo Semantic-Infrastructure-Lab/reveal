@@ -82,7 +82,7 @@ def _api(tree, *args, **controls):
 def test_default_listing_json_on_every_form(tree):
     code, sub, _ = doc(tree, 'ast', 'pkg')
     assert code == 0
-    assert sub['type'] == 'ast_query' and sub['query'] == {} and sub['show_mode'] is None
+    assert sub['type'] == 'ast_query' and sub['query'] == {} and 'show_mode' not in sub
     assert (sub['total_files'], sub['total_results'], sub['displayed_results']) == (2, 7, 7)
     assert names(sub) == ALL_NAMES
     assert notes(sub) == []

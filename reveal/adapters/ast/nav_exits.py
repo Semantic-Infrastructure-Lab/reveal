@@ -654,7 +654,7 @@ def render_deps(
             if d['first_write_line'] is not None
             else '  (never written in range)'
         )
-        # A candidate undefined read (JSON kind 'dep'), not necessarily a parameter: a module or a function is one
+        # A candidate undefined read (JSON kind 'input'), not necessarily a parameter: a module or a function is one
         # too, so the label says INPUT as boundary's INPUTS section does (BACK-2627 E16).
         label = 'BUILTIN' if d.get('classification') == 'builtin' else 'INPUT'
         lines.append(

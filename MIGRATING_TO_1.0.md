@@ -561,6 +561,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
   still take them, with a warning), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
   which was `start_line`.
+- `reveal ast --format json` has no `show_mode`; it was always null.
 
 ## Python API
 
