@@ -16,7 +16,7 @@ from .params import (PARAM_SPECS, VIEW, WHERE, DETAIL, result_type, uri_result_t
 # Import modular functions
 from .renderer import JsonRenderer
 from .help import get_help, get_schema
-from .parsing import parse_path, split_path, load_json
+from .parsing import parse_path, split_path, load_json, nesting_refused
 from ...utils.query_eval import ABSENT, find_unknown_filter_fields, unknown_filter_field_warning, value_at
 from .queries import (
     filter_array,
@@ -154,6 +154,10 @@ class JsonAdapter(ResourceAdapter):
         Returns:
             Dict containing JSON data or query result
         """
+        with nesting_refused(self.file_path):
+            return self._answer()
+
+    def _answer(self) -> Dict[str, Any]:
         # Navigate to requested path
         try:
             value = navigate_to_path(self.data, self.json_path, self.slice_spec)

@@ -3,8 +3,9 @@
 import json
 import os
 import re
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, List, Optional, Tuple, cast
+from typing import Any, Iterator, List, Optional, Tuple, cast
 
 from ...errors import InputParseError, RequestValidationError
 
@@ -98,6 +99,15 @@ def parse_json_path(nav_path: str) -> Tuple[List[str | int], Optional[Tuple[Opti
     return json_path, slice_spec
 
 
+@contextmanager
+def nesting_refused(file_path: Path) -> Iterator[None]:
+    """A walk of the file's own nesting, by the parser or by a view, that ran out of depth is the input's fault (BACK-3558)."""
+    try:
+        yield
+    except RecursionError as e:
+        raise InputParseError(f"{file_path.name} is nested too deep to read: it is past Python's depth limit.") from e
+
+
 def load_json(file_path: Path) -> Any:
     """Load and parse JSON file.
 
@@ -109,7 +119,7 @@ def load_json(file_path: Path) -> Any:
 
     Raises:
         FileNotFoundError: If file doesn't exist
-        InputParseError: If file is not valid JSON (reveal's own sentence, public on MCP: D23)
+        InputParseError: If file is not valid JSON, or is nested too deep to read (reveal's own sentence, public on MCP: D23)
     """
     if not file_path.exists():
         raise FileNotFoundError(f"JSON file not found: {file_path}")
@@ -119,7 +129,7 @@ def load_json(file_path: Path) -> Any:
                          f"e.g. reveal json://package.json")
 
     try:
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, 'r', encoding='utf-8') as f, nesting_refused(file_path):
             return json.load(f)
     except json.JSONDecodeError as e:
         # Detect file type and provide helpful error message
