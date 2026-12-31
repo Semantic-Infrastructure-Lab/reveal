@@ -160,7 +160,7 @@ def test_named_argument_label_is_not_a_read(tmp_path, ext):
     assert {'order', 'url'} <= deps, (ext, deps)
     # The value is still read on the call line, once.
     total = _nav(tmp_path, ext, source, '--varflow', 'total')
-    assert [e['line'] for e in total if e['kind'] == 'READ'].count(call_line) == 1, (ext, total)
+    assert [e['line'] for e in total if e['kind'] == 'read'].count(call_line) == 1, (ext, total)
     # A label spelled like a parameter does not read it.
     order = _nav(tmp_path, ext, source, '--varflow', 'order')
     assert collide_line not in [e['line'] for e in order], (ext, order)

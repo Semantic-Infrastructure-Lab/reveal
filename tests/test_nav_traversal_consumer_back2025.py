@@ -49,7 +49,7 @@ def _cli(entry, flag, fmt='json', *extra):
 
 
 def _directory_note(value, fmt):
-    notes = value['warnings'] if fmt == 'json' else value.splitlines()
+    notes = [entry['message'] for entry in value['meta']['warnings']] if fmt == 'json' else value.splitlines()
     matching = [note for note in notes if 'directory enumeration(s) failed' in note]
     assert len(matching) == 1, value
     return matching[0]

@@ -122,7 +122,7 @@ def _digest(value) -> str:
 
 def _row(finding) -> str:
     tag = next((str(finding[key]) for key in ('kind', 'keyword', 'key', 'function', 'callee') if key in finding), 'line')
-    line = next((finding[key] for key in ('line', 'line_start', 'from_line') if key in finding), '?')
+    line = next((finding[key] for key in ('line', 'line_start') if key in finding), '?')
     return f'{tag}:{line}'
 
 
@@ -296,25 +296,25 @@ def test_narrow_on_an_annotated_variable(source):
     assert answer['meta']['view'] == 'narrow' and answer['meta']['var'] == 'value'
     assert answer['meta']['warnings'] == []
     assert answer['findings'] == [
-        {'kind': 'ENTRY', 'line': 1, 'type_set': ['None', 'int', 'str'], 'depth': 0},
-        {'kind': 'IF', 'line': 4, 'type_set': ['None'], 'depth': 0},
-        {'kind': 'NARROW', 'line': 6, 'type_set': ['int', 'str'], 'depth': 0},
-        {'kind': 'IF', 'line': 6, 'type_set': ['str'], 'depth': 0},
-        {'kind': 'NARROW', 'line': 8, 'type_set': ['int'], 'depth': 0},
+        {'kind': 'entry', 'line': 1, 'type_set': ['None', 'int', 'str'], 'depth': 0},
+        {'kind': 'if', 'line': 4, 'type_set': ['None'], 'depth': 0},
+        {'kind': 'narrow', 'line': 6, 'type_set': ['int', 'str'], 'depth': 0},
+        {'kind': 'if', 'line': 6, 'type_set': ['str'], 'depth': 0},
+        {'kind': 'narrow', 'line': 8, 'type_set': ['int'], 'depth': 0},
     ]
 
 
 def test_keys_varflow_and_cross_calls_answers(source):
     keys = _json(source, 'handle', '--keys', 'config')
     assert keys['meta']['view'] == 'keys'
-    assert keys['findings'] == [{'key': 'k', 'kind': 'READ', 'line': 5, 'access': 'subscript'},
-                                {'key': 'k', 'kind': 'READ', 'line': 7, 'access': 'call'}]  # the literal's key is no access
+    assert keys['findings'] == [{'key': 'k', 'kind': 'read', 'line': 5, 'access': 'subscript'},
+                                {'key': 'k', 'kind': 'read', 'line': 7, 'access': 'call'}]  # the literal's key is no access
     flow = _json(source, 'handle', '--varflow', 'total')
-    events = [{'kind': 'WRITE', 'line': 2}, {'kind': 'READ', 'line': 3}, {'kind': 'READ', 'line': 8}]
+    events = [{'kind': 'write', 'line': 2}, {'kind': 'read', 'line': 3}, {'kind': 'read', 'line': 8}]
     assert flow['meta']['view'] == 'varflow' and flow['findings'] == events
     frames = _json(source, 'handle', '--varflow', 'total', '--cross-calls')
     assert (frames['meta']['view'], frames['meta']['mode']) == ('varflow', 'cross_calls')
-    assert frames['findings'] == [{'depth': 0, 'function': 'handle', 'var': 'total', 'from_line': 1, 'to_line': 8,
+    assert frames['findings'] == [{'depth': 0, 'function': 'handle', 'var': 'total', 'line_start': 1, 'line_end': 8,
                                    'events': events, 'callouts': []}]
 
 
@@ -331,7 +331,7 @@ def test_callsites_and_outputs_answers(source):
     calls = _json(source, 'handle', '--callsites')
     assert calls['meta']['view'] == 'callsites' and calls['findings'] == sites
     ranged = _json(source, 'handle', '--callsites', '7-7')
-    assert (ranged['meta']['from_line'], ranged['meta']['to_line']) == (7, 7)
+    assert (ranged['meta']['line_start'], ranged['meta']['line_end']) == (7, 7)
     assert ranged['findings'] == sites[2:]
     assert _json(source, 'handle', '--outputs')['findings'] == []  # empty over a whole function, by design
     assert _json(source, ':2-3', '--outputs')['findings'] == [
@@ -508,7 +508,7 @@ def test_callsites_garbage_range_exits_2_naming_it(copies, spelling):
 def test_sibling_callsites_range_selects_lines(copies):
     path, element = _python(copies)
     answer = json.loads(run(path, element, '--callsites', '13-14', '--format', 'json').stdout)
-    assert (answer['meta']['from_line'], answer['meta']['to_line']) == (13, 14)
+    assert (answer['meta']['line_start'], answer['meta']['line_end']) == (13, 14)
 
 
 def test_callsites_garbage_range_is_a_tool_error_on_mcp(copies):

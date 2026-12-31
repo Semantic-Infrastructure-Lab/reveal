@@ -17,7 +17,7 @@ def source(tmp_path):
 
 
 FLOW = [('if_statement', 2), ('return_statement', 3), ('return_statement', 4)]
-EXITS = [('RETURN', 3), ('RETURN', 4)]
+EXITS = [('return', 3), ('return', 4)]
 # The current spelling of each view, with the answer it gives on `source`, established by running it.
 CURRENT = {'flow': ('--view flow', 'flow', FLOW), 'if': ('--view flow --kind if', 'flow', FLOW[:1]),
            'loop': ('--view flow --kind loop', 'flow', []), 'try': ('--view flow --kind try', 'flow', []),

@@ -606,6 +606,12 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `.by_language` is now null: use `.interfaces[] | select(.language == "go")`. Each row names its `language`; the top-level `language`
   is `languages`, a list. `--limit N` keeps N of each kind over all languages, not N in each.
 - The cap `contracts` prints beside them is `implementations_limit`, the option's name; it was `impls_cap`.
+- An element view's JSON (`reveal FILE NAME --view exits --format json`, `--inputs`, `--varflow VAR`) names its view in `meta.view`,
+  which was `meta.flag`; `--varflow VAR --cross-calls` is `varflow` with `meta.mode` `cross_calls`, not `cross_varflow`. The lines
+  it covers are `meta.line_start` and `meta.line_end` (also in a `--cross-calls` frame), which were `from_line` and `to_line`.
+  Every `kind` is lower case: `return`, `raise`, `write`, `read/cond` where it said `RETURN`, `RAISE`, `WRITE`, `READ/COND`; an
+  `--inputs` row is `input` (was `dep`) and an `--outputs` row `output` (was `mutation`). The top-level `warnings` list is gone: read
+  `.meta.warnings[].message`, the same sentences. A filter on an old word selects nothing without an error. Text is unchanged.
 
 ## Python API
 

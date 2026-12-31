@@ -41,7 +41,7 @@ def test_a_view_by_name_selects_the_span_the_element_read_prints(module, view, n
     answer = run(str(module), name, '--view', view, '--format', 'json')
     assert answer.returncode == 0, answer.stderr
     meta = json.loads(answer.stdout)['meta']
-    assert (meta['from_line'], meta['to_line']) == span
+    assert (meta['line_start'], meta['line_end']) == span
     assert 'navigation_untested' in [warning.get('code') for warning in meta['warnings']]  # the tier is still named
 
 

@@ -451,10 +451,10 @@ class TestNavJsonOutput(unittest.TestCase):
     def _assert_envelope(self, result, expected_flag):
         self.assertIn('meta', result)
         self.assertIn('findings', result)
-        self.assertIn('warnings', result)
+        self.assertNotIn('warnings', result)  # in meta alone (BACK-3390)
         self.assertEqual(result['meta']['view'], expected_flag)
         self.assertIsInstance(result['findings'], list)
-        self.assertIsInstance(result['warnings'], list)
+        self.assertIsInstance(result['meta']['warnings'], list)
 
     def test_deps_json_envelope(self):
         result = self._run('collect_deps', {'deps': True})
@@ -554,10 +554,10 @@ class TestNavJsonOutput(unittest.TestCase):
         meta = result['meta']
         self.assertIn('file', meta)
         self.assertIn('element', meta)
-        self.assertIn('from_line', meta)
-        self.assertIn('to_line', meta)
-        self.assertIsInstance(meta['from_line'], int)
-        self.assertIsInstance(meta['to_line'], int)
+        self.assertIn('line_start', meta)
+        self.assertIn('line_end', meta)
+        self.assertIsInstance(meta['line_start'], int)
+        self.assertIsInstance(meta['line_end'], int)
 
     def test_file_is_string_not_path(self):
         result = self._run('collect_deps', {'deps': True})

@@ -53,7 +53,7 @@ def test_conformance_navigation_remains_supported(language):
             Path(__file__).parent / 'fixtures' / 'smoke' / 'tsx' / 'sample.tsx')
     entry = EXPECTED[language]['entry_function'] if language != 'tsx' else 'processOrder'
     expected = EXPECTED[language]['exits'] if language != 'tsx' else [
-        {'kind': 'RETURN', 'line': 16}, {'kind': 'RETURN', 'line': 18}]
+        {'kind': 'return', 'line': 16}, {'kind': 'return', 'line': 18}]
     result = _run_reveal_direct(path, entry, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert [{'kind': row['kind'], 'line': row['line']}

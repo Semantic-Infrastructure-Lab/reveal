@@ -88,7 +88,7 @@ def test_handler_branch_context_and_sibling_exits(tmp_path, language, source, ex
     path.write_text(source, encoding='utf-8')
     result = _run_reveal_direct(path, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['findings'] == findings
+    assert json.loads(result.stdout)['findings'] == [{**f, 'kind': f['kind'].lower()} for f in findings]
 
 
 def test_zig_loop_taxonomy_fanout_and_ordinary_binary_control():

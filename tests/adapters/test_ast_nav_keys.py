@@ -234,7 +234,7 @@ def normalize(config):
         result = json.loads(out.stdout)
         self.assertIn('meta', result)
         self.assertIn('findings', result)
-        self.assertIn('warnings', result)
+        self.assertNotIn('warnings', result)  # in meta alone (BACK-3390)
         self.assertEqual(result['meta']['view'], 'keys')
         self.assertEqual(result['meta']['var'], 'config')
         for f in result['findings']:

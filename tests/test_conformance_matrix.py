@@ -547,9 +547,9 @@ def test_cpp_for_range_loop_classifies_declarator_as_write():
     data = json.loads(out)
     findings = [{"kind": f["kind"], "line": f["line"]} for f in data["findings"]]
     assert findings == [
-        {"kind": "WRITE", "line": 42},
-        {"kind": "READ", "line": 43},
-        {"kind": "READ", "line": 44},
+        {"kind": "write", "line": 42},
+        {"kind": "read", "line": 43},
+        {"kind": "read", "line": 44},
     ], f"cpp: for_range_loop varflow mismatch\n{out}"
 
 
@@ -569,8 +569,8 @@ def test_kotlin_throw_is_detected_by_exits():
     data = json.loads(out)
     findings = [{"kind": f["kind"], "line": f["line"]} for f in data["findings"]]
     assert findings == [
-        {"kind": "THROW", "line": 6},
-        {"kind": "RETURN", "line": 8},
+        {"kind": "throw", "line": 6},
+        {"kind": "return", "line": 8},
     ], f"kotlin: validate exits mismatch (throw at L6 must be detected)\n{out}"
 
 
@@ -590,8 +590,8 @@ def test_swift_throw_is_detected_by_exits():
     data = json.loads(out)
     findings = [{"kind": f["kind"], "line": f["line"]} for f in data["findings"]]
     assert findings == [
-        {"kind": "THROW", "line": 6},
-        {"kind": "RETURN", "line": 8},
+        {"kind": "throw", "line": 6},
+        {"kind": "return", "line": 8},
     ], f"swift: validate exits mismatch (guard-else throw at L6 must be detected)\n{out}"
 
 
@@ -605,7 +605,7 @@ def test_kotlin_throw_text_is_full_expression():
     rendering the parent jump_expression's text for this one bare kind."""
     out = _run(str(_sample_path("kotlin")), "validate", "--view", "exits", "--format", "json")
     data = json.loads(out)
-    throw = next(f for f in data["findings"] if f["kind"] == "THROW")
+    throw = next(f for f in data["findings"] if f["kind"] == "throw")
     assert throw["text"] == 'throw IllegalArgumentException("empty order")', out
 
 
@@ -614,7 +614,7 @@ def test_swift_throw_text_is_full_expression():
     throw_keyword (child of control_transfer_statement)."""
     out = _run(str(_sample_path("swift")), "validate", "--view", "exits", "--format", "json")
     data = json.loads(out)
-    throw = next(f for f in data["findings"] if f["kind"] == "THROW")
+    throw = next(f for f in data["findings"] if f["kind"] == "throw")
     assert throw["text"] == "throw ValidationError.empty", out
 
 
@@ -661,7 +661,7 @@ def test_ruby_raise_is_an_exit():
     data = json.loads(out)
     findings = [{"kind": f["kind"], "line": f["line"]} for f in data["findings"]]
     # BACK-1482: the method's last expression (`order`, line 6) is its implicit RETURN.
-    assert findings == [{"kind": "EXIT", "line": 5}, {"kind": "RETURN", "line": 6}], (
+    assert findings == [{"kind": "exit", "line": 5}, {"kind": "return", "line": 6}], (
         f"ruby: raise must be detected as an exit\n{out}"
     )
 
@@ -713,13 +713,13 @@ def test_rust_varflow_classifies_expression_loop_conditions_as_cond():
     out = _run(str(_sample_path("rust")), "count_down", "--varflow", "n", "--format", "json")
     data = json.loads(out)
     events = [(f["kind"], f["line"]) for f in data["findings"]]
-    assert ("READ/COND", 31) in events, f"rust: count_down `while n > 0` not READ/COND\n{out}"
-    assert ("READ", 37) in events, f"rust: count_down `match n` scrutinee not READ\n{out}"
+    assert ("read/cond", 31) in events, f"rust: count_down `while n > 0` not READ/COND\n{out}"
+    assert ("read", 37) in events, f"rust: count_down `match n` scrutinee not READ\n{out}"
 
     out_i = _run(str(_sample_path("rust")), "count_down", "--varflow", "i", "--format", "json")
     data_i = json.loads(out_i)
     events_i = [(f["kind"], f["line"]) for f in data_i["findings"]]
-    assert ("WRITE", 34) in events_i, f"rust: count_down `for i in 0..3` binding not WRITE\n{out_i}"
+    assert ("write", 34) in events_i, f"rust: count_down `for i in 0..3` binding not WRITE\n{out_i}"
 
 
 # ───────────────────────── check/hotspots bounded-scan guard ──────────────────
@@ -856,7 +856,7 @@ def test_gdscript_direct_call_varflow_control(tmp_path, cross_calls):
     if cross_calls:
         findings = findings[0]['events']
     assert [{'kind': f['kind'], 'line': f['line']} for f in findings] == [
-        {'kind': 'WRITE', 'line': 2}, {'kind': 'READ', 'line': 3}, {'kind': 'READ', 'line': 4}]
+        {'kind': 'write', 'line': 2}, {'kind': 'read', 'line': 3}, {'kind': 'read', 'line': 4}]
 
 
 def test_zig_struct_method_is_addressable():
@@ -913,4 +913,4 @@ def test_zig_declaration_and_call_read_varflow_control(cross_calls):
     if cross_calls:
         findings = findings[0]['events']
     assert [{'kind': f['kind'], 'line': f['line']} for f in findings] == [
-        {'kind': 'WRITE', 'line': 13}, {'kind': 'READ', 'line': 20}]
+        {'kind': 'write', 'line': 13}, {'kind': 'read', 'line': 20}]

@@ -64,7 +64,7 @@ def test_outputs_are_range_hazards_and_callsites_keep_optional_range(source):
     calls = run(source, 'extract', '--callsites', '3-3', '--format', 'json')
     assert calls.returncode == 0
     result = json.loads(calls.stdout)
-    assert (result['meta']['from_line'], result['meta']['to_line']) == (3, 3)
+    assert (result['meta']['line_start'], result['meta']['line_end']) == (3, 3)
     assert len(result['findings']) == 1 and result['findings'][0]['line'] == 3
 
 
@@ -86,7 +86,7 @@ def test_callsites_equals_range(source):
     current = run(source, 'extract', '--callsites=3-3', '--format', 'json')
     assert current.returncode == 0
     answer = json.loads(current.stdout)
-    assert (answer['meta']['from_line'], answer['meta']['to_line']) == (3, 3)
+    assert (answer['meta']['line_start'], answer['meta']['line_end']) == (3, 3)
     assert len(answer['findings']) == 1 and answer['findings'][0]['line'] == 3
 
 

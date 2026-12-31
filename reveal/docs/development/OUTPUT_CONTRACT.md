@@ -1026,7 +1026,8 @@ removing one waits for 2.0. So a key is named for what it holds in the current v
   ref is `against`, not `since`), and the reserved `query` dict names each control by its current name.
 
 The words under a row's `kind` freeze with the keys, so the second rule holds for them too: an `--inputs` row is `input`, not
-`dep` for the retired `--deps`. An element view names itself in `meta.view`.
+`dep` for the retired `--deps`. A `kind` is lower case (`return`, `write`, `read/cond`), also where the text prints capitals. An
+element view names itself in `meta.view` and the lines it covers in `meta.line_start` and `meta.line_end`.
 
 In `meta`, these keys freeze: `warnings`, `errors`, `known_limits`, `parse_mode`, `confidence`, `capability_tier` (how well each
 language is checked) and `view`. Its other keys describe one noun's scan and can change in a minor release (STABILITY.md).

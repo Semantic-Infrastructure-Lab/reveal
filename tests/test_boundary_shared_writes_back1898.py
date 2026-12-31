@@ -93,7 +93,7 @@ def helper(key):
     assert [(f['kind'], f['line'], f['callee'], f['hop'], f['chain']) for f in assignments] == [
         ('global', 3, 'state[key]', 0, ['root'])]
     assert any(f['kind'] == 'log' and f['hop'] == 1 for f in data['findings'])
-    assert any('assignments only in the entry function' in w for w in data['warnings'])
+    assert any('assignments only in the entry function' in w for w in [entry['message'] for entry in data['meta']['warnings']])
     rendered = _run_reveal_direct(str(path), 'root', '--view', 'boundary', '--transitive').stdout
     # Text points at the JSON field that keeps the standing coverage note (BACK-2627, BACK-2599).
     assert 'Rules: --format json (meta.warnings)' in rendered

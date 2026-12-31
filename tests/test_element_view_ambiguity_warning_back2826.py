@@ -34,7 +34,7 @@ def _assert_names_both(document):
     assert warning['type'] == 'navigation_warning'
     assert warning['message'].startswith("'run' matches 2 definitions; showing run (line 1)")
     assert [(c['address'], c['selected']) for c in warning['candidates']] == [(':1-2', True), (':5-6', False)]
-    assert (document['meta']['from_line'], document['meta']['to_line']) == (1, 2)  # the one it names as shown
+    assert (document['meta']['line_start'], document['meta']['line_end']) == (1, 2)  # the one it names as shown
 
 
 @pytest.mark.parametrize('view', VIEWS)

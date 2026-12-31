@@ -82,7 +82,7 @@ def test_element_views_have_envelope_and_keep_selection(tree, flags):
     answer = json.loads(result.stdout)
     envelope(answer, 'a.py')
     assert answer['meta']['element'] == 'add'
-    assert answer['meta']['from_line'] == 1
+    assert answer['meta']['line_start'] == 1
     assert answer['findings'] is not None
 
 

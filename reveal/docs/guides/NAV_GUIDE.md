@@ -85,7 +85,9 @@ element flags `--boundary`, `--effects`, `--flow[=SEL]` and `--exits` (replaced 
 `--mutations`/`--writes` and `--calls` (replaced by `--inputs`, `--outputs`, `--callsites`).
 `--depth` is the transitive depth of `--view boundary` and `--view effects`, 1–5 (a value outside it exits 2); the structural depth of `--view flow` is `--nesting-depth`. JSON `meta.view` names the view or operation
 (`flow`, `exits`, `boundary`, `effects` with `meta.mode` `ordinary`, `loops` or `state`, `inputs`, ...; `varflow` with
-`--cross-calls` has `meta.mode` `cross_calls`). `meta.flow_selectors` records the
+`--cross-calls` has `meta.mode` `cross_calls`), `meta.line_start` and `meta.line_end` the lines it covers, and
+`meta.warnings` what limits it. A row's `kind` is lower case in JSON (`return`, `raise`, `write`, `read`, `read/cond`)
+where the text prints capitals. `meta.flow_selectors` records the
 normalized `--kind` union (empty for bare flow). `--view exits` reports static sites and
 recorded gates rather than the retired `--flowto` reachability verdict.
 

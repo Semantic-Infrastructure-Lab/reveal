@@ -50,9 +50,9 @@ ALLOWED = {
 
 # A ``kind`` value that is also a retired flag's word and is the right name for what the row is, with the reason.
 ALLOWED_KINDS = {
-    'write': "a variable event of --varflow and --keys (READ, WRITE): what the line does to the variable; the flag "
+    'write': "a variable event of --varflow and --keys (read, write): what the line does to the variable; the flag "
              "--writes was an alias of --outputs",
-    'return': "a site of --view exits (RETURN, RAISE, BREAK): the statement's own keyword; the flag --returns is --view exits",
+    'return': "a site of --view exits (return, raise, break): the statement's own keyword; the flag --returns is --view exits",
 }
 
 
@@ -169,6 +169,13 @@ def test_no_kind_is_a_retired_word(harness, label):  # noqa: F811
     assert not leftover_kinds(harness.answer(argv)[1], _noun(argv))
 
 
+@pytest.mark.parametrize('label', sorted(REQUESTS))
+def test_every_kind_is_lower_case(harness, label):  # noqa: F811
+    """One case for a word that scripts compare (BACK-3390); the element views have their own test."""
+    kinds = {kind for _, kind in _kinds(harness.answer(_request(harness, label, REQUESTS))[1])}
+    assert kinds == {kind.lower() for kind in kinds}
+
+
 @pytest.mark.parametrize('answer', sorted(ELEMENT_REQUESTS))
 def test_no_kind_of_an_element_view_is_a_retired_word(tmp_path, answer):
     path = tmp_path / 'store.py'
@@ -190,7 +197,7 @@ def test_no_kind_of_a_file_read_is_a_retired_word(language):
     ({'findings': [{'kind': 'dep'}, {'kind': 'builtin'}]}, [('findings[0].kind', 'dep')]),
     ({'findings': [{'kind': 'mutation'}]}, [('findings[0].kind', 'mutation')]),
     ({'structure': {'rows': [{'kind': 'Calls'}]}}, [('structure.rows[0].kind', 'Calls')]),
-    ({'findings': [{'kind': 'input'}, {'kind': 'output'}, {'kind': 'WRITE'}, {'kind': 'file'}]}, []),
+    ({'findings': [{'kind': 'input'}, {'kind': 'output'}, {'kind': 'write'}, {'kind': 'file'}]}, []),
 ])
 def test_the_kind_check_bites_on_the_words_it_was_written_for(payload, expected):
     assert leftover_kinds(payload) == expected

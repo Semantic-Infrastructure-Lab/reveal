@@ -26,16 +26,16 @@ python:
   - {caller_def_line: 12, call_lines: [13], function: process_order}
   imports_unused: [sys]
   varflow_result:
-  - {kind: WRITE, line: 13}
-  - {kind: READ, line: 17}
-  - {kind: WRITE, line: 20}
-  - {kind: READ, line: 20}
-  - {kind: READ, line: 21}
+  - {kind: write, line: 13}
+  - {kind: read, line: 17}
+  - {kind: write, line: 20}
+  - {kind: read, line: 20}
+  - {kind: read, line: 21}
   sideeffects:
   - {line: 16, kind: file}
   exits:
-  - {kind: RETURN, line: 19}
-  - {kind: RETURN, line: 21}
+  - {kind: return, line: 19}
+  - {kind: return, line: 21}
   ifmap:
     not_supported: true  # entry_function uses try/except, no bare if
   catchmap:
@@ -67,19 +67,19 @@ c:
   imports_unused:
     not_supported: true  # C generic import analyzer doesn't do unused-#include detection
   varflow_result:
-  - {kind: WRITE, line: 13}
-  - {kind: "READ/COND", line: 14}     # variable used as a branch condition
-  - {kind: READ, line: 21}
-  - {kind: WRITE, line: 23}
-  - {kind: READ, line: 23}
-  - {kind: READ, line: 24}
+  - {kind: write, line: 13}
+  - {kind: "read/cond", line: 14}     # variable used as a branch condition
+  - {kind: read, line: 21}
+  - {kind: write, line: 23}
+  - {kind: read, line: 23}
+  - {kind: read, line: 24}
   sideeffects:
   - {line: 17, kind: file}
   - {line: 22, kind: file}
   exits:
-  - {kind: RETURN, line: 15}
-  - {kind: RETURN, line: 19}
-  - {kind: RETURN, line: 24}
+  - {kind: return, line: 15}
+  - {kind: return, line: 19}
+  - {kind: return, line: 24}
   ifmap:
   - {keyword: IF, line_start: 14}
   - {keyword: IF, line_start: 18}
@@ -111,13 +111,13 @@ cpp:
   imports_unused:
     not_supported: true  # C/C++ generic import analyzer doesn't do unused-#include detection
   varflow_result:
-  - {kind: WRITE, line: 16}
-  - {kind: "READ/COND", line: 17}
-  - {kind: READ, line: 20}     # inside CHECK_OR_RETURN(...) macro invocation (BACK-421 part 3)
-  - {kind: READ, line: 25}
-  - {kind: WRITE, line: 27}
-  - {kind: READ, line: 27}
-  - {kind: READ, line: 28}
+  - {kind: write, line: 16}
+  - {kind: "read/cond", line: 17}
+  - {kind: read, line: 20}     # inside CHECK_OR_RETURN(...) macro invocation (BACK-421 part 3)
+  - {kind: read, line: 25}
+  - {kind: write, line: 27}
+  - {kind: read, line: 27}
+  - {kind: read, line: 28}
   sideeffects:
   - {line: 21, kind: file}
   - {line: 26, kind: file}
@@ -130,10 +130,10 @@ cpp:
   # error-macro names/prefixes (CHECK_OR_RETURN, ERR_FAIL_*) are treated as
   # an EXIT the same way die/exit/raise/fail already were for other languages.
   exits:
-  - {kind: RETURN, line: 18}
-  - {kind: EXIT, line: 20}
-  - {kind: RETURN, line: 23}
-  - {kind: RETURN, line: 28}
+  - {kind: return, line: 18}
+  - {kind: exit, line: 20}
+  - {kind: return, line: 23}
+  - {kind: return, line: 28}
   ifmap:
   - {keyword: IF, line_start: 17}
   - {keyword: IF, line_start: 22}
@@ -169,16 +169,16 @@ csharp:
   imports_unused:
     not_supported: true  # generic import extractor intentionally skips unused-detection (BACK-398)
   varflow_result:
-  - {kind: WRITE, line: 21}
-  - {kind: READ, line: 24}
-  - {kind: WRITE, line: 30}
-  - {kind: READ, line: 30}
-  - {kind: READ, line: 31}
+  - {kind: write, line: 21}
+  - {kind: read, line: 24}
+  - {kind: write, line: 30}
+  - {kind: read, line: 30}
+  - {kind: read, line: 31}
   sideeffects:
   - {line: 24, kind: file}
   exits:
-  - {kind: RETURN, line: 28}
-  - {kind: RETURN, line: 31}
+  - {kind: return, line: 28}
+  - {kind: return, line: 31}
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
@@ -207,11 +207,11 @@ java:
   imports_unused:
     not_supported: true  # generic import extractor intentionally skips unused-detection (BACK-398)
   varflow_result:
-  - {kind: WRITE, line: 18}
-  - {kind: READ, line: 20}
-  - {kind: WRITE, line: 24}
-  - {kind: READ, line: 24}
-  - {kind: READ, line: 25}
+  - {kind: write, line: 18}
+  - {kind: read, line: 20}
+  - {kind: write, line: 24}
+  - {kind: read, line: 24}
+  - {kind: read, line: 25}
   sideeffects:
   # BACK-637: was 2 findings at line 20 (Files.write + the nested
   # Paths.get("/tmp/orders.log") argument call). The second was a byproduct
@@ -222,8 +222,8 @@ java:
   # Path(...) constructor is (BACK-416 precedent). One finding is correct.
   - {line: 20, kind: file}
   exits:
-  - {kind: RETURN, line: 22}
-  - {kind: RETURN, line: 25}
+  - {kind: return, line: 22}
+  - {kind: return, line: 25}
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
@@ -251,16 +251,16 @@ javascript:
   - {caller_def_line: 13, call_lines: [14], function: processOrder}
   imports_unused: [util]
   varflow_result:
-  - {kind: WRITE, line: 14}
-  - {kind: READ, line: 16}
-  - {kind: WRITE, line: 20}
-  - {kind: READ, line: 20}
-  - {kind: READ, line: 21}
+  - {kind: write, line: 14}
+  - {kind: read, line: 16}
+  - {kind: write, line: 20}
+  - {kind: read, line: 20}
+  - {kind: read, line: 21}
   sideeffects:
   - {line: 16, kind: file}
   exits:
-  - {kind: RETURN, line: 18}
-  - {kind: RETURN, line: 21}
+  - {kind: return, line: 18}
+  - {kind: return, line: 21}
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
@@ -290,11 +290,11 @@ rust:
   - {caller_def_line: 13, call_lines: [14], function: process_order}
   imports_unused: ["std::collections::HashMap"]
   varflow_result:
-  - {kind: WRITE, line: 14}
-  - {kind: "READ/COND", line: 15}    # inside `if let Err(e) = ...` condition (BACK-427)
-  - {kind: WRITE, line: 18}
-  - {kind: READ, line: 18}
-  - {kind: READ, line: 19}
+  - {kind: write, line: 14}
+  - {kind: "read/cond", line: 15}    # inside `if let Err(e) = ...` condition (BACK-427)
+  - {kind: write, line: 18}
+  - {kind: read, line: 18}
+  - {kind: read, line: 19}
   sideeffects:
   - {line: 15, kind: file}
   # BACK-428 (RESOLVED): --exits now also finds Rust's two implicit exit
@@ -310,9 +310,9 @@ rust:
   # positionally (last non-brace child of a `function_item`'s own `block`,
   # when not wrapped in a statement kind like `expression_statement`).
   exits:
-  - {kind: RETURN, line: 14}
-  - {kind: RETURN, line: 16}
-  - {kind: RETURN, line: 19}
+  - {kind: return, line: 14}
+  - {kind: return, line: 16}
+  - {kind: return, line: 19}
   ifmap:
   - {keyword: IF, line_start: 15}
   catchmap:
@@ -341,16 +341,16 @@ typescript:
   - {caller_def_line: 13, call_lines: [14], function: processOrder}
   imports_unused: [util]
   varflow_result:
-  - {kind: WRITE, line: 14}
-  - {kind: READ, line: 16}
-  - {kind: WRITE, line: 20}
-  - {kind: READ, line: 20}
-  - {kind: READ, line: 21}
+  - {kind: write, line: 14}
+  - {kind: read, line: 16}
+  - {kind: write, line: 20}
+  - {kind: read, line: 20}
+  - {kind: read, line: 21}
   sideeffects:
   - {line: 16, kind: file}
   exits:
-  - {kind: RETURN, line: 18}
-  - {kind: RETURN, line: 21}
+  - {kind: return, line: 18}
+  - {kind: return, line: 21}
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
@@ -378,17 +378,17 @@ go:
   - {caller_def_line: 19, call_lines: [20], function: processOrder}
   imports_unused: [strconv]
   varflow_result:
-  - {kind: WRITE, line: 20}
-  - {kind: READ, line: 29}
-  - {kind: WRITE, line: 30}
-  - {kind: READ, line: 30}
-  - {kind: READ, line: 31}
+  - {kind: write, line: 20}
+  - {kind: read, line: 29}
+  - {kind: write, line: 30}
+  - {kind: read, line: 30}
+  - {kind: read, line: 31}
   sideeffects:
   - {line: 24, kind: file}
   exits:
-  - {kind: RETURN, line: 22}
-  - {kind: RETURN, line: 26}
-  - {kind: RETURN, line: 31}
+  - {kind: return, line: 22}
+  - {kind: return, line: 26}
+  - {kind: return, line: 31}
   ifmap:
   - {keyword: IF, line_start: 21}
   - {keyword: IF, line_start: 25}
@@ -423,14 +423,14 @@ kotlin:
   imports_unused:
     not_supported: true  # no import extractor registered for .kt/.kts (BACK-431 Issue G)
   varflow_result:
-  - {kind: WRITE, line: 12}
-  - {kind: READ, line: 15}
-  - {kind: READ, line: 19}
+  - {kind: write, line: 12}
+  - {kind: read, line: 15}
+  - {kind: read, line: 19}
   sideeffects:
   - {line: 15, kind: file}
   exits:
-  - {kind: RETURN, line: 19}
-  - {kind: RETURN, line: 21}
+  - {kind: return, line: 19}
+  - {kind: return, line: 21}
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
@@ -459,16 +459,16 @@ swift:
   imports_unused:
     not_supported: true  # no import extractor registered (BACK-431 Issue G)
   varflow_result:
-  - {kind: WRITE, line: 13}
-  - {kind: READ, line: 14}
-  - {kind: WRITE, line: 19}
-  - {kind: READ, line: 19}
-  - {kind: READ, line: 20}
+  - {kind: write, line: 13}
+  - {kind: read, line: 14}
+  - {kind: write, line: 19}
+  - {kind: read, line: 19}
+  - {kind: read, line: 20}
   sideeffects:
   - {line: 14, kind: file}
   exits:
-  - {kind: RETURN, line: 20}
-  - {kind: RETURN, line: 22}
+  - {kind: return, line: 20}
+  - {kind: return, line: 22}
   ifmap:
     not_supported: true  # entry_function uses do/catch, no bare if
   catchmap:  # do/catch: the do block is the TRY (BACK-1541; was a lone CATCH)
@@ -497,8 +497,8 @@ ruby:
   imports_unused:
     not_supported: true  # extractor exists (require/require_relative) but unused-detection not claimed (skip_unused always set)
   varflow_result:
-  - {kind: WRITE, line: 10}
-  - {kind: READ, line: 17}
+  - {kind: write, line: 10}
+  - {kind: read, line: 17}
   sideeffects:
   - {line: 13, kind: file}  # File.open (common taxonomy 'open('); f.write's own
                             # 'file' hit was a false positive from ruby lacking
@@ -510,8 +510,8 @@ ruby:
                             # unclassified now, matching the existing conservative
                             # philosophy (ActiveRecord CRUD verbs excluded too).
   exits:
-  - {kind: RETURN, line: 17}
-  - {kind: RETURN, line: 19}
+  - {kind: return, line: 17}
+  - {kind: return, line: 19}
   ifmap:
     not_supported: true  # entry_function uses begin/rescue, no bare if
   catchmap:
@@ -543,14 +543,14 @@ php:
   varflow_var: "$result"  # PHP variables are always $-sigil-spelled; bare 'result' is a correct non-match, not a bug
   deps_var: "$order"  # same sigil rule applies to --deps' parameter-name check
   varflow_result:
-  - {kind: WRITE, line: 14}
-  - {kind: READ, line: 16}
-  - {kind: READ, line: 20}
+  - {kind: write, line: 14}
+  - {kind: read, line: 16}
+  - {kind: read, line: 20}
   sideeffects:
   - {line: 16, kind: file}
   exits:
-  - {kind: RETURN, line: 20}
-  - {kind: RETURN, line: 22}
+  - {kind: return, line: 20}
+  - {kind: return, line: 22}
   ifmap:
     not_supported: true  # entry_function uses try/catch, no bare if
   catchmap:
@@ -580,18 +580,18 @@ lua:
   imports_unused:
     not_supported: true  # require extraction exists; unused detection is not supported
   varflow_result:
-  - {kind: WRITE, line: 12}
-  - {kind: "READ/COND", line: 13}
-  - {kind: READ, line: 17}
-  - {kind: WRITE, line: 18}
-  - {kind: READ, line: 18}
-  - {kind: READ, line: 19}
+  - {kind: write, line: 12}
+  - {kind: "read/cond", line: 13}
+  - {kind: read, line: 17}
+  - {kind: write, line: 18}
+  - {kind: read, line: 18}
+  - {kind: read, line: 19}
   sideeffects:
   - {line: 16, kind: file}
   - {line: 17, kind: file}
   exits:
-  - {kind: RETURN, line: 14}
-  - {kind: RETURN, line: 19}
+  - {kind: return, line: 14}
+  - {kind: return, line: 19}
   ifmap:
   - {keyword: IF, line_start: 13}
   catchmap:
@@ -620,16 +620,16 @@ dart:
   imports_unused:
     not_supported: true  # generic Dart import extraction has no unused-name analysis
   varflow_result:
-  - {kind: WRITE, line: 13}
-  - {kind: READ, line: 16}
-  - {kind: WRITE, line: 20}
-  - {kind: READ, line: 20}
-  - {kind: READ, line: 21}
+  - {kind: write, line: 13}
+  - {kind: read, line: 16}
+  - {kind: write, line: 20}
+  - {kind: read, line: 20}
+  - {kind: read, line: 21}
   sideeffects:
   - {line: 16, kind: file}  # File construction at 15 is deliberately declined by the taxonomy
   exits:
-  - {kind: RETURN, line: 18}
-  - {kind: RETURN, line: 21}
+  - {kind: return, line: 18}
+  - {kind: return, line: 21}
   ifmap:
     not_supported: true  # processOrder uses try/catch, no bare if
   catchmap:
@@ -659,16 +659,16 @@ scala:
   imports_unused:
     not_supported: true  # Scala import extraction has no unused-name analysis
   varflow_result:
-  - {kind: WRITE, line: 14}
-  - {kind: READ, line: 17}
-  - {kind: WRITE, line: 22}
-  - {kind: READ, line: 22}
-  - {kind: READ, line: 23}
+  - {kind: write, line: 14}
+  - {kind: read, line: 17}
+  - {kind: write, line: 22}
+  - {kind: read, line: 22}
+  - {kind: read, line: 23}
   sideeffects:
   - {line: 16, kind: file}  # explicit new FileWriter taxonomy; untyped write/close are unclassified
   exits:
-  - {kind: RETURN, line: 20}
-  - {kind: RETURN, line: 23}
+  - {kind: return, line: 20}
+  - {kind: return, line: 23}
   ifmap:
   - {keyword: CASE, line_start: 20}  # Scala catch handlers are pattern-matching branches
   catchmap:
@@ -698,18 +698,18 @@ gdscript:
   imports_unused:
     not_supported: true  # preload extraction exists; no unused-name analysis
   varflow_result:
-  - {kind: WRITE, line: 13}
-  - {kind: "READ/COND", line: 14}
-  - {kind: READ, line: 17}
-  - {kind: WRITE, line: 18}
-  - {kind: READ, line: 18}
-  - {kind: READ, line: 19}
+  - {kind: write, line: 13}
+  - {kind: "read/cond", line: 14}
+  - {kind: read, line: 17}
+  - {kind: write, line: 18}
+  - {kind: read, line: 18}
+  - {kind: read, line: 19}
   sideeffects:
   - {line: 16, kind: file}
   - {line: 17, kind: file}
   exits:
-  - {kind: RETURN, line: 15}
-  - {kind: RETURN, line: 19}
+  - {kind: return, line: 15}
+  - {kind: return, line: 19}
   ifmap:
   - {keyword: IF, line_start: 14}
   catchmap:
@@ -738,18 +738,18 @@ zig:
   imports_unused:
     not_supported: true  # @import extraction exists; no unused-name analysis
   varflow_result:
-  - {kind: WRITE, line: 13}
-  - {kind: READ, line: 20}
-  - {kind: WRITE, line: 23}
-  - {kind: READ, line: 23}
-  - {kind: READ, line: 24}
+  - {kind: write, line: 13}
+  - {kind: read, line: 20}
+  - {kind: write, line: 23}
+  - {kind: read, line: 23}
+  - {kind: read, line: 24}
   sideeffects:
   - {line: 16, kind: file}  # openFile is classified; untyped writeAll/close are not
   exits:
-  - {kind: RETURN, line: 14}
-  - {kind: RETURN, line: 17}
-  - {kind: RETURN, line: 21}
-  - {kind: RETURN, line: 24}
+  - {kind: return, line: 14}
+  - {kind: return, line: 17}
+  - {kind: return, line: 21}
+  - {kind: return, line: 24}
   ifmap:
     not_supported: true  # processOrder handles errors with catch, no bare if
   catchmap:

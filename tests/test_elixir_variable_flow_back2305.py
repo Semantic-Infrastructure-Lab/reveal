@@ -51,9 +51,9 @@ def test_inputs_are_the_names_the_body_does_not_bind(tmp_path, element, needed):
 
 def test_a_match_writes_its_pattern_and_reads_its_value(tmp_path):
     rows = [(row['kind'], row['line']) for row in _answer(tmp_path, 'run', '--varflow=z')]
-    assert rows == [('WRITE', 4), ('READ', 6)]
+    assert rows == [('write', 4), ('read', 6)]
 
 
 def test_a_clause_binding_stays_in_its_clause(tmp_path):
     rows = [(row['kind'], row['line']) for row in _answer(tmp_path, 'run', '--varflow=w')]
-    assert rows == [('WRITE', 7), ('READ', 7), ('READ', 7)]
+    assert rows == [('write', 7), ('read', 7), ('read', 7)]

@@ -40,7 +40,7 @@ def test_branch_polarity_json_and_repeated_calls(language):
     assert collect_gate_chains(fresh_root, 1, 999, fresh_text) == cold
     result = _run_reveal_direct(path, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['findings'] == cold
+    assert json.loads(result.stdout)['findings'] == [{**f, 'kind': f['kind'].lower()} for f in cold]
 
 
 @pytest.mark.parametrize('language,source', [
@@ -90,8 +90,8 @@ def test_sibling_exits_and_positive_branch_controls(language):
     result = _run_reveal_direct(path, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)['findings']
-    assert answer == findings
-    assert [{k: v for k, v in f.items() if k != 'gates'} for f in answer] == collect_exits(root, 1, 999, text)
+    assert answer == [{**f, 'kind': f['kind'].lower()} for f in findings]
+    assert [{k: v for k, v in f.items() if k != 'gates'} for f in findings] == collect_exits(root, 1, 999, text)
     assert [f['line'] for f in collect_exits(root, 1, 999, text)] == expected['lines']
 
 
@@ -108,7 +108,7 @@ def test_shared_elif_taxonomy_outline_and_condition_reads(language, variable):
     ]
     flow = _run_reveal_direct(path, '--varflow', variable, '--format', 'json')
     assert flow.returncode == 0, flow.stderr
-    assert {'kind': 'READ/COND', 'line': expected['gates'][1][1]['line']} in json.loads(flow.stdout)['findings']
+    assert {'kind': 'read/cond', 'line': expected['gates'][1][1]['line']} in json.loads(flow.stdout)['findings']
 
 
 def test_ruby_rescue_modifier_only_gates_handler_expression():

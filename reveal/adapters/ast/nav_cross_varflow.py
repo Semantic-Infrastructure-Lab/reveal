@@ -9,8 +9,8 @@ Output: list of frame dicts
         'depth': int,            # 0 = root function
         'function': str,         # function name
         'var': str,              # variable name at this level
-        'from_line': int,
-        'to_line': int,
+        'line_start': int,
+        'line_end': int,
         'events': List[Dict],    # var_flow events
         'callouts': List[Dict],  # {callee: str, var: str, line: int} — where we followed
     }
@@ -80,8 +80,8 @@ def _collect_frames(
         'depth': depth,
         'function': func_name,
         'var': var_name,
-        'from_line': from_line,
-        'to_line': to_line,
+        'line_start': from_line,
+        'line_end': to_line,
         'events': events,
         'callouts': callouts,
     })

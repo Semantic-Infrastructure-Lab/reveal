@@ -54,7 +54,7 @@ def test_partial_overlap_names_the_lines_analyzed(module, view):
     run = reveal(module, 'last', *view, '--format', 'json')
     assert run.returncode == 0, run.stderr
     document = json.loads(run.stdout)
-    assert (document['meta']['from_line'], document['meta']['to_line']) == (14, 15)
+    assert (document['meta']['line_start'], document['meta']['line_end']) == (14, 15)
     assert 'selection_clipped' in codes(document)
     assert 'only lines 14-15' in reveal(module, 'last', *view).stderr
 
@@ -80,7 +80,7 @@ def test_every_address_of_a_definition_gives_the_same_view(module, element, view
     run = reveal(module, element, *view, '--format', 'json')
     assert run.returncode == 0, run.stderr
     document = json.loads(run.stdout)
-    assert (document['meta']['from_line'], document['meta']['to_line']) == (10, 11)
+    assert (document['meta']['line_start'], document['meta']['line_end']) == (10, 11)
     assert codes(document) == []
     assert document['findings'] == json.loads(reveal(module, 'second', *view, '--format', 'json').stdout)['findings'] != []
 

@@ -24,8 +24,12 @@ def _run(path, element, *flags):
     return _run_reveal_direct(path, *([element] if element else []), *flags)
 
 
+def _notes(answer):
+    return [entry['message'] for entry in answer['meta']['warnings']]
+
+
 def _facts(path, element, new, extra=()):
-    """(from_line, to_line, rows) of the current spelling's JSON answer, after both formats exit 0."""
+    """(line_start, line_end, rows) of the current spelling's JSON answer, after both formats exit 0."""
     argv = ('--view', 'effects', *new, *extra)
     assert _run(path, element, *argv).returncode == 0
     result = _run(path, element, *argv, '--format', 'json')
@@ -33,7 +37,7 @@ def _facts(path, element, new, extra=()):
     answer = json.loads(result.stdout)
     rows = [(row['line_start'], [(e['kind'], e['line']) for e in row['effects']]) if 'effects' in row
             else (row['kind'], row['line']) for row in answer['findings']]
-    return answer['meta']['from_line'], answer['meta']['to_line'], rows
+    return answer['meta']['line_start'], answer['meta']['line_end'], rows
 
 
 @pytest.mark.parametrize('language', LANGUAGES)
@@ -142,7 +146,7 @@ def test_new_transitive_keeps_discovery_loss_warning(project, discovery_fault):
     (blocked / 'hidden.py').write_text('def hidden():\n    return 1\n', encoding='utf-8')
     discovery_fault['denied'][blocked] = blocked
     result = _run(project, 'entry', '--view', 'effects', '--transitive', '--format', 'json')
-    assert any('directory enumeration(s) failed' in note for note in json.loads(result.stdout)['warnings'])
+    assert any('directory enumeration(s) failed' in note for note in _notes(json.loads(result.stdout)))
 
 
 def _tsx(tmp_path):
@@ -162,7 +166,7 @@ def test_new_transitive_keeps_ambiguity_with_no_guessed_effects(twins):
     path = twins / 'root_amb.py'
     data = json.loads(_run(path, 'run_amb', '--view', 'effects', '--transitive', '--format', 'json').stdout)
     assert data['findings'] == []
-    assert any('ambiguous' in note for note in data['warnings'])
+    assert any('ambiguous' in note for note in _notes(data))
 
 
 def test_new_transitive_keeps_file_analysis_loss(project, fault):
@@ -170,7 +174,7 @@ def test_new_transitive_keeps_file_analysis_loss(project, fault):
     unreadable.write_text('def unrelated():\n    return 1\n', encoding='utf-8')
     fault['unreadable'] = unreadable.resolve()
     data = json.loads(_run(project, 'entry', '--view', 'effects', '--transitive', '--format', 'json').stdout)
-    assert any('could not be analyzed' in note for note in data['warnings'])
+    assert any('could not be analyzed' in note for note in _notes(data))
 
 
 @pytest.mark.parametrize('extra', [('--meta',), ('--check',), ('--head', '1'), ('--tail', '0'),

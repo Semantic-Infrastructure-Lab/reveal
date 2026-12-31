@@ -43,7 +43,7 @@ def test_text_names_the_skipped_file(tree, view):
 @pytest.mark.parametrize('view', ['effects', 'boundary'])
 def test_json_warns_about_the_skipped_file(tree, view):
     data = json.loads(_nav(tree, view, '--format', 'json').stdout)
-    (warning,) = [w for w in data['warnings'] if 'could not be analyzed' in w]
+    (warning,) = [w for w in [entry['message'] for entry in data['meta']['warnings']] if 'could not be analyzed' in w]
     assert 'bad.py' in warning and 'ValueError' in warning
 
 
@@ -51,7 +51,7 @@ def test_json_warns_about_the_skipped_file(tree, view):
 def test_nothing_skipped_adds_no_warning(tmp_path, view):
     (tmp_path / 'ok.py').write_text('def a():\n    return b()\n\n\ndef b():\n    return 1\n', encoding='utf-8')
     result = _run_reveal_direct(str(tmp_path / 'ok.py'), 'a', '--view', view, '--transitive', '--format', 'json')
-    warnings = json.loads(result.stdout)['warnings']
+    warnings = [entry['message'] for entry in json.loads(result.stdout)['meta']['warnings']]
     assert not any('could not be analyzed' in w for w in warnings)
     if view == 'effects':
         assert warnings == []

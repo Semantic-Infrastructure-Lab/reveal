@@ -59,7 +59,7 @@ def test_other_nav_flags_still_take_a_range(path):
     # Negative control on the sibling path: --inputs reads the whole range.
     result = _run_reveal_direct(path, ':2-4', '--inputs', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['meta']['to_line'] == 4
+    assert json.loads(result.stdout)['meta']['line_end'] == 4
 
 
 def test_mcp_reveal_nav_reports_the_rejection(path):

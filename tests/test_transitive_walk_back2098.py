@@ -63,7 +63,7 @@ def test_an_ambiguous_hop_is_declined_with_a_note_not_guessed(twins, view):
     assert 'wa.py' in text and 'wb.py' in text
     data = json.loads(_run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', '--view', view, '--transitive',
                                          '--format', 'json').stdout)
-    assert any('ambiguous' in w and 'helper' in w for w in data['warnings'])
+    assert any('ambiguous' in w and 'helper' in w for w in [entry['message'] for entry in data['meta']['warnings']])
 
 
 # Negative control: unique names. These outputs were captured from master before the change.

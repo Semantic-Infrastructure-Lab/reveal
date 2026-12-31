@@ -138,16 +138,23 @@ def _require_variable(ctx: '_NavCtx', var_name: str, from_line: int, to_line: in
         f'{to_posix(ctx.analyzer.path)}; check the name, or widen the element or range.')
 
 
+def _lower_kind(row: Dict[str, Any]) -> Dict[str, Any]:
+    """*row* with its ``kind`` in lower case, and its events' (a ``--cross-calls`` frame). The collectors and the text
+    say ``RETURN`` and ``WRITE``; a JSON ``kind`` is lower case on every answer (BACK-3390)."""
+    row = {**row, 'kind': row['kind'].lower()} if isinstance(row.get('kind'), str) else row
+    return {**row, 'events': [_lower_kind(event) for event in row['events']]} if 'events' in row else row
+
+
 def _nav_json(view: str, path: str, element: str, from_line: int, to_line: int,
               findings, extra_meta: Optional[dict] = None,
               warnings: Optional[List[str]] = None) -> Dict[str, Any]:
     """Nav findings as their JSON envelope: the answer the route (``file_handler._dispatch_nav``) prints, or hands to
     the path read's answer consumer (the Python API, BACK-2627 note #10). *view* is the view or operation that
-    answered, ``meta.view`` as on every other answer (BACK-3501)."""
+    answered, ``meta.view`` as on every other answer (BACK-3501); *warnings* are its sentences for ``meta.warnings``."""
     from .utils.results import ResultBuilder
     from .reveal_types import CONTRACT_VERSION
     meta: Dict[str, Any] = {'view': view, 'file': to_posix(path), 'element': element,
-            'from_line': from_line, 'to_line': to_line}
+            'line_start': from_line, 'line_end': to_line}
     if extra_meta:
         meta.update(extra_meta)
     extra_warnings = [warning if isinstance(warning, dict) else
@@ -156,7 +163,7 @@ def _nav_json(view: str, path: str, element: str, from_line: int, to_line: int,
     meta['warnings'] = [*meta.get('warnings', []), *extra_warnings]
     return cast(Dict[str, Any], ResultBuilder.create(
         'element_view', to_posix(path), source_type='file', contract_version=CONTRACT_VERSION,
-        meta=meta, data={'findings': findings, 'warnings': warnings or []}))
+        meta=meta, data={'findings': [_lower_kind(row) for row in findings]}))
 
 
 def _varflow_trust_warning(analyzer) -> Optional[str]:
@@ -529,7 +536,7 @@ def _boundary_effect_finding(effect: Dict[str, Any], transitive: bool) -> Dict[s
 
 
 def _boundary_warnings(boundary: Dict[str, Any], transitive: bool) -> List[str]:
-    """The --boundary JSON `warnings`: what a --transitive walk skipped, lost or declined, then the coverage note."""
+    """The --boundary JSON `meta.warnings`: what a --transitive walk skipped, lost or declined, then the coverage note."""
     from .adapters.ast.nav_effects import ambiguous_hops_note, skipped_files_note, _traversal_note  # noqa: I006
     note = skipped_files_note(boundary.get('skipped') or []) if transitive else None
     notes = (note, _traversal_note(boundary.get('traversal_failures') or []),
@@ -674,7 +681,7 @@ def _scope_answer(analyzer, element: str, line_no: int, chain: List[Dict[str, An
 def _nav_around(analyzer, element: str, as_json: bool, n: int) -> Optional[Dict[str, Any]]:
     """Handle --around N: show N lines of context around a line reference."""
     from .errors import NavRequestValidationError
-    if n < 0:  # used to print nothing, exit 0, with from_line after to_line (BACK-2627 E10)
+    if n < 0:  # used to print nothing, exit 0, with its first line after its last (BACK-2627 E10)
         raise NavRequestValidationError(f'--around takes 0 or more context lines; got {n}.')
     line_no = _single_line_ref(element, '--around')
     content_lines = split_lines(analyzer.content)

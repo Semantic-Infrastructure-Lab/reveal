@@ -101,7 +101,7 @@ def test_actual_directory_loss_disclosed_and_empty_claim_scoped(tmp_path, fault,
     lost = _cli(entry, flag, fmt)
     assert fault['attempts'] and fault['records'][-1].traversal_failures
     if fmt == 'json':
-        notes = _directory_notes(lost['warnings'])
+        notes = _directory_notes([entry['message'] for entry in lost['meta']['warnings']])
         assert len(notes) == 1, lost
         assert 'missing' in notes[0]
         if case in ('surviving', 'root'):
@@ -142,12 +142,12 @@ def test_real_file_read_note_preserved_once_with_independent_directory_loss(tmp_
     unreadable.write_text('def unrelated():\n    return 1\n', encoding='utf-8')
     fault['unreadable'] = unreadable.resolve()
     file_only = _cli(entry, flag, fmt)
-    old_notes = file_only['warnings'] if fmt == 'json' else file_only.splitlines()
+    old_notes = [entry['message'] for entry in file_only['meta']['warnings']] if fmt == 'json' else file_only.splitlines()
     old_file_note = next(note for note in old_notes if 'could not be analyzed' in note)
     assert not _directory_notes(old_notes)
     fault['deny'] = (tmp_path / 'included_child').resolve()
     mixed = _cli(entry, flag, fmt)
-    notes = mixed['warnings'] if fmt == 'json' else mixed.splitlines()
+    notes = [entry['message'] for entry in mixed['meta']['warnings']] if fmt == 'json' else mixed.splitlines()
     assert notes.count(old_file_note) == 1
     assert len(_directory_notes(notes)) == 1, mixed
     assert fault['records'][-1].skipped and fault['records'][-1].traversal_failures

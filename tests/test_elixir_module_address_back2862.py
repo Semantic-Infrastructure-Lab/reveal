@@ -51,8 +51,8 @@ def _span(module, *argv):
     assert result.returncode == 0, result.stderr
     document = json.loads(result.stdout)
     meta = document.get('meta') or {}
-    source = meta if 'from_line' in meta else document
-    return source.get('from_line', source.get('line_start')), source.get('to_line', source.get('line_end'))
+    source = meta if 'line_start' in meta else document
+    return source.get('line_start'), source.get('line_end')
 
 
 @pytest.mark.parametrize('address,span', [
