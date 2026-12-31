@@ -162,7 +162,7 @@ def _get_structural_elements(path: str) -> List[Dict[str, Any]]:
 def _outline_elements(structure: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Every row of the outline a line can be inside: one with a name, a first line and a last one.
 
-    A heading's text runs to the next heading. A row that does not say where it ends (a YAML key, an nginx server) can
+    A heading's text runs to the next heading. A row that does not say where it ends (a YAML key) can
     hold no hit, so a hit there has no element. An import names another file's definition.
     """
     elements: List[Dict[str, Any]] = []

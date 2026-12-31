@@ -267,7 +267,8 @@ The analyzer covers two modes:
   (in `--format json` a server's `port` is the number of its first `listen` and `ports` the number of each, a range such as
   `8443-8450` by its first; a unix socket and a template's placeholder (`@PORT@`) have no number, so they are in neither, and
   `port` is null when no `listen` has one. `is_ssl` is true when a `listen` has the `ssl` option or is on port 443, the rule the
-  N rules use)
+  N rules use. A row of `servers`, `locations`, `upstreams` and `maps` has the `line` its block starts on and the `line_end` of its
+  `}`, so a `--grep` hit is under the innermost block that holds it, and `reveal nginx.conf server:1` reads the whole block)
 - **Operator commands** — `--check`, `--check-acl`, `--validate-nginx-acme`, `--cpanel-certs`, `--diagnose`, and more
 
 ---

@@ -101,3 +101,12 @@ def test_a_read_of_a_row_is_the_whole_block(tmp_path, element, first, last):
     document = answer(write(tmp_path, CONF), element)
     assert (document['line_start'], document['line_end']) == (first, last)
     assert document['content'].split('\n') == CONF.split('\n')[first - 1:last]
+
+
+@pytest.mark.parametrize('text, element, first, last', [
+    ('location /static {\n    root /srv/a;\n}\nlocation / {\n    return 200;\n}\n', '/', 4, 6),
+    ('server {\n    location /a { return 200; } location /b {\n        return 201;\n    }\n}\n', '/b', 2, 4),
+], ids=['no server around it', 'the second on its line'])
+def test_a_location_the_outline_does_not_list_is_still_read_by_its_path(tmp_path, text, element, first, last):
+    document = answer(write(tmp_path, text), element)
+    assert (document['line_start'], document['line_end']) == (first, last)

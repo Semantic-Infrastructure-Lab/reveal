@@ -606,6 +606,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   option or is on port 443; it was also true for `listen 4430`, for a socket with `ssl` in its path and for a server that only names
   an `ssl_certificate`, and `--extract domains` listed those servers.
   The label in text and `--format grep` (`name [8081]`) is the first `listen` too; it said `[80]` for any port that starts with 80.
+  A `servers`, `locations`, `upstreams` or `maps` row has `line_end`, the line of its `}`; a `maps` row's first line is `line`, as in
+  the others, where it was `line_start`. A server's `name` and `domains` are its own block's; one on a single line, or without a
+  `server_name`, was given the next server's.
 - `reveal FILE.md --links --format json`: a `tel:`, `ftp:`, `javascript:` or other scheme's link has `type` `other` and no `broken`; it was
   `internal` and broken. `//host/path` is `external`, in HTML too, where it was `internal`. An HTML `mailto:` link's `type` is `email`,
   as in Markdown; it was `mailto`.

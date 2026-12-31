@@ -123,23 +123,36 @@ class NginxAnalyzer(FileAnalyzer):
         return without_lua('\n'.join(self.lines)).split('\n')
 
     @cached_property
-    def _blocks(self) -> Dict[Tuple[str, int], ConfBlock]:
+    def _blocks(self) -> List[ConfBlock]:
+        return conf_blocks('\n'.join(self._conf_lines))
+
+    @cached_property
+    def _block_at(self) -> Dict[Tuple[str, int], ConfBlock]:
         """The file's blocks by name and first line; of two of one name on a line, the first."""
-        return {(block.name, block.line): block for block in reversed(conf_blocks('\n'.join(self._conf_lines)))}
+        return {(block.name, block.line): block for block in reversed(self._blocks)}
+
+    @staticmethod
+    def _server_names(block: ConfBlock) -> List[str]:
+        return [name for directive in directives(block.body) if directive.name == 'server_name' and not directive.depth
+                for name in directive.args.split()]
+
+    def _span(self, name: str, line_num: int) -> Dict[str, int]:
+        """Where the ``name`` block that starts at *line_num* starts and ends, as an outline row says it."""
+        block = self._block_at.get((name, line_num))
+        return {'line': line_num, 'line_end': block.end_line if block else line_num}
 
     def _parse_server_block(self, line_num: int) -> Dict[str, Any]:
         """The server whose block starts at *line_num*, read from that block's own directives. ``ports`` is the number of each
         ``listen`` that has one, ``port`` the first of them, and ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``).
         The text label is the first one's address as written."""
-        block = self._blocks.get(('server', line_num))
-        own = [directive for directive in directives(block.body) if not directive.depth] if block else []
+        block = self._block_at.get(('server', line_num))
+        paths = {directive.name: directive.args for directive in directives(block.body) if not directive.depth} if block else {}
         listens = nginx_listens(block) if block else []
         ports = [listen.port for listen in listens if listen.port is not None]
-        domains = [name for directive in own if directive.name == 'server_name' for name in directive.args.split()]
-        paths = {directive.name: directive.args for directive in own}
+        domains = self._server_names(block) if block else []
         label = listens[0].args.split()[0] if listens else 'unknown'
         return {
-            'line': line_num,
+            **self._span('server', line_num),
             'name': domains[0] if domains else 'unknown',
             'port': ports[0] if ports else None,
             'ports': ports,
@@ -152,8 +165,8 @@ class NginxAnalyzer(FileAnalyzer):
 
     def _parse_location_block(self, line_num: int, path: str, current_server: Optional[Dict]) -> Dict[str, Any]:
         """Parse location block starting at line_num."""
-        loc_info = {
-            'line': line_num,
+        loc_info: Dict[str, Any] = {
+            **self._span('location', line_num),
             'name': path,
             'path': path,
             'server': current_server['name'] if current_server else 'unknown'
@@ -409,8 +422,7 @@ class NginxAnalyzer(FileAnalyzer):
         map_info = self._try_parse_map_block(stripped)
         if map_info:
             maps.append({
-                'line_start': line_num,
-                'line_end': line_num,
+                **self._span('map', line_num),
                 'name': f"{map_info['source']} → {map_info['target']}",
                 'source_var': map_info['source'],
                 'target_var': map_info['target'],
@@ -430,7 +442,7 @@ class NginxAnalyzer(FileAnalyzer):
                 else:
                     sig = ''
                 upstreams.append({
-                    'line': line_num,
+                    **self._span('upstream', line_num),
                     'name': upstream_name,
                     'servers': servers,
                     'settings': settings,
@@ -876,32 +888,6 @@ class NginxAnalyzer(FileAnalyzer):
 
         return conflicts
 
-    def _find_server_line(self, name: str) -> Optional[int]:
-        """Find line number of server block with given server_name."""
-        for i, line in enumerate(self._conf_lines, 1):
-            if 'server {' in line or line.strip().startswith('server {'):
-                block = self._conf_lines[i-1:min(i + 19, len(self._conf_lines))]
-                if any(f'server_name {name}' in ln for ln in block):
-                    return i
-        return None
-
-    def _find_block_line(self, pattern: str) -> Optional[int]:
-        """Find line number matching given regex pattern."""
-        for i, line in enumerate(self._conf_lines, 1):
-            if re.search(pattern, line):
-                return i
-        return None
-
-    def _find_closing_brace(self, start_line: int) -> int:
-        """Find matching closing brace for block starting at start_line."""
-        brace_depth = 0
-        for i in range(start_line - 1, len(self._conf_lines)):
-            line = self._conf_lines[i]
-            brace_depth += line.count('{') - line.count('}')
-            if brace_depth == 0 and i >= start_line:
-                return i + 1
-        return start_line
-
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Extract a server or location block.
 
@@ -912,21 +898,12 @@ class NginxAnalyzer(FileAnalyzer):
         Returns:
             Dict with block content
         """
-        start_line = None
-
-        if element_type == 'server':
-            start_line = self._find_server_line(name)
-        elif element_type == 'location':
-            pattern = rf'location\s+{re.escape(name)}\s*\{{'
-            start_line = self._find_block_line(pattern)
-        elif element_type == 'upstream':
-            pattern = rf'upstream\s+{re.escape(name)}\s*\{{'
-            start_line = self._find_block_line(pattern)
-
-        if not start_line:
+        named = [block for block in self._blocks if block.name == element_type and element_type in ('server', 'location', 'upstream')
+                 and name == (next(iter(self._server_names(block)), None) if element_type == 'server' else block.header)]
+        if not named:
             return super().extract_element(element_type, name)
 
-        end_line = self._find_closing_brace(start_line)
+        start_line, end_line = named[0].line, named[0].end_line
         source = '\n'.join(self.lines[start_line-1:end_line])
 
         return {
