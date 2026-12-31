@@ -146,15 +146,21 @@ Every adapter/analyzer output MUST include these fields:
   registered adapter and subcommand on a relative path and fails on any absolute one.
 
 **`source_type`** (required)
-- **Type**: String (enum)
-- **Values**: `"file"` | `"directory"` | `"database"` | `"runtime"` | `"network"` | `"unknown"` (a failed result the router built for a source that isn't an existing file or directory)
+- **Type**: String
+- **Values**:
+  - `"file"` - one file
+  - `"directory"` - a directory
+  - `"repository"` - a whole git repository, in `git --view ownership` and a `--bucket` timeline (its other answers say `directory`)
+  - `"database"` - a database
+  - `"table"` - one table or view of a database (`sqlite DB/TABLE`)
+  - `"stdin"` - a list read from standard input (`reveal --stdin`, `reveal check --stdin`)
+  - `"runtime"` - state that is no file: the environment, a comparison, reveal's own help
+  - `"network"` - a remote resource
+  - `"unknown"` - a failed answer whose source is not an existing file or directory
 - **Purpose**: Categorizes the source for filtering/processing
-- **Examples**:
-  - `"file"` - Single file path
-  - `"directory"` - Directory path
-  - `"database"` - Database connection
-  - `"runtime"` - Runtime/environment state
-  - `"network"` - Remote resource
+- **The list can grow** in a minor release, as payload keys can: treat a value you do not know as some other kind of source.
+  The hosting-operations nouns have values of their own (`nginx_config`, `cpanel_account`, ...), which are outside the freeze
+  with those nouns.
 
 ---
 
@@ -247,7 +253,8 @@ quality and confidence fields remain optional and require their own evidence.
 **Field Details:**
 
 **`meta.parse_mode`** (optional, string)
-- **Values**: `"tree_sitter_full"` | `"tree_sitter_partial"` | `"fallback"` | `"regex"` | `"heuristic"`
+- **Values**: `"tree_sitter_full"` | `"tree_sitter_partial"` | `"fallback"` | `"regex"` | `"heuristic"`, and for the nouns that
+  read Python with its own parser `"python_ast"` | `"python_ast+tree_sitter"` | `"ast+tree_sitter"`
 - **Purpose**: Indicates how the data was parsed
 - **Examples**:
   - `"tree_sitter_full"` - Full tree-sitter AST parsing (high confidence)
@@ -1010,6 +1017,9 @@ removing one waits for 2.0. So a key is named for what it holds in the current v
 The words under a row's `kind` freeze with the keys, so the second rule holds for them too: an `--inputs` row is `input`, not
 `dep` for the retired `--deps`. An element view names itself in `meta.view`.
 
+In `meta`, these keys freeze: `warnings`, `errors`, `known_limits`, `parse_mode`, `confidence`, `capability_tier` (how well each
+language is checked) and `view`. Its other keys describe one noun's scan and can change in a minor release (STABILITY.md).
+
 `tests/test_payload_key_names_back2991.py` checks the top-level payload, `meta` and `query` of every noun's answers, and
 every `kind` value of those answers, of file reads and of element views.
 
@@ -1193,7 +1203,7 @@ def test_output_contract_compliance(self):
     assert re.match(r'^[a-z][a-z0-9_]*$', result['type'])
 
     # Source type
-    assert result['source_type'] in ['file', 'directory', 'database', 'runtime', 'network']
+    assert result['source_type'] in ['file', 'directory', 'repository', 'database', 'table', 'stdin', 'runtime', 'network']
 ```
 
 ---

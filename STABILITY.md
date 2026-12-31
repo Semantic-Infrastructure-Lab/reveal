@@ -26,7 +26,9 @@ them. [Outside the freeze](#outside-the-freeze) lists the exceptions.
 - **Exit codes:** 0 completed, 1 completed with findings when a findings gate is on, 2 invalid request, 3 analysis or
   output failed or was incomplete. `reveal check` gates on high severity unless `--fail-on` says otherwise.
 - **JSON:** the envelope (`contract_version`, `type`, `source`, `source_type`, `meta`), each answer's `type`, and its
-  payload keys. New keys can appear, so ignore the ones you do not know. See
+  payload keys. New keys and new `source_type` values can appear, so ignore the ones you do not know. In `meta`,
+  `warnings` and `errors` (on every answer), `known_limits`, `parse_mode`, `confidence`, `capability_tier` and `view`
+  (where they apply) keep their names and meaning. See
   [OUTPUT_CONTRACT.md](reveal/docs/development/OUTPUT_CONTRACT.md) (`reveal help://output`).
 - **Python API:** `analyze`, `element`, `query` and `check` from `reveal`, and their documented keywords.
 - **MCP:** the tool names and their parameters.
@@ -64,6 +66,10 @@ reports the tested tier of a language, the badge in `reveal help://` the maturit
   does, and the CHANGELOG says so.
 - **Internal checks:** the V rules and `reveal://`, which inspect reveal's own source
   (`reveal help://rules --where internal=true` lists the rules).
+- **Help internals and engine descriptions:** in `help://` answers, how an option is wired (`dest`, `nargs`,
+  `uri_codec`), Python class names (`class`), ticket ids (`fixed_tickets`, `open_tickets`) and size estimates
+  (`token_estimate`); in any answer, what an engine says of its own method (`edge_rule`, `walk_rule`, `test_scope`) and
+  the `meta` keys the JSON promise above does not name.
 - **Python internals:** everything not named above, including the base classes an adapter, analyzer or rule plugin
   extends. Pin a minor version if you ship a plugin.
 - **Anything the help or a guide calls experimental.**
