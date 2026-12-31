@@ -47,15 +47,11 @@ def test_no_number_has_the_name_of_a_list_beside_it(project):
             {name: len(rows) for name, rows in row['issues'].items()}
 
 
-@pytest.mark.parametrize('old, new', sorted(RENAMED.items()))
-def test_the_counts_filter_and_sort_and_the_old_name_says_it_was_renamed(project, old, new):
+@pytest.mark.parametrize('new', sorted(RENAMED.values()))
+def test_the_counts_filter_and_sort(project, new):
     current = _metrics('.', '--where', f'quality.{new}>0')
     assert [row['file'] for row in current['files']] == ['bad.py'] and current['meta']['warnings'] == []
     assert [row['file'] for row in _metrics('.', f'--sort=-quality.{new}')['files']] == ['bad.py', 'good.py']
-    former = _metrics('.', '--where', f'quality.{old}>0')
-    assert [row['file'] for row in former['files']] == ['bad.py']
-    assert [w['type'] for w in former['meta']['warnings']] == ['deprecated_field']
-    assert f'quality.{new}' in former['meta']['warnings'][0]['message']
 
 
 def test_control_the_text_prints_the_same_counts(project, capsys):

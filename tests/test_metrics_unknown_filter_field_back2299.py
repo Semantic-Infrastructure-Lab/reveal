@@ -59,7 +59,7 @@ REAL_FIELDS = [
     ('lines>9999', 0),
     ('lines.total>9999', 0),      # a dotted path
     ('max_complexity>50', 0),     # an alias
-    ('quality.check_issues>99', 0),  # a renamed field still answers (BACK-1884)
+    ('quality.local_check_issues>99', 0),
 ]
 
 

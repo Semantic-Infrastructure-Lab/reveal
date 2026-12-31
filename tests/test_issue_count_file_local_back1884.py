@@ -339,15 +339,10 @@ def test_the_new_penalty_key_wins_over_the_old_one(tmp_path):
     assert risky_score(both) == risky_score(project(tmp_path / 'default'))
 
 
-def test_a_filter_on_the_old_field_name_is_honoured_and_says_it_is_deprecated(tmp_path):
-    """A renamed field must not turn an existing filter into a silent empty answer."""
-    root = project(tmp_path)
-    new = MetricsAdapter(str(root), 'quality.local_check_issues>0').get_structure()
-    old = MetricsAdapter(str(root), 'quality.check_issues>0').get_structure()
-    assert [r['file'] for r in new['files']] == ['pkg/risky.py']
-    assert [r['file'] for r in old['files']] == ['pkg/risky.py']
-    assert 'deprecated_field' in warning_types(old)
-    assert 'deprecated_field' not in warning_types(new)
+def test_a_filter_reads_the_count_by_its_name(tmp_path):
+    """The old name, ``quality.check_issues``, is refused (test_metrics_retired_field_words_back3543.py)."""
+    counted = MetricsAdapter(str(project(tmp_path)), 'quality.local_check_issues>0').get_structure()
+    assert [r['file'] for r in counted['files']] == ['pkg/risky.py']
 
 
 def run_with_every_rule(monkeypatch):
