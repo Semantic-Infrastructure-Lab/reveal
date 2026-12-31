@@ -87,6 +87,11 @@ def test_a_config_that_does_not_balance_is_not_audited_in_full(audit, text, argv
     assert audit(text, *argv).returncode == 3
 
 
+def test_text_does_not_call_an_unbalanced_config_clean(audit):
+    assert '✅ No missing directives.' in audit(CLEAN, '--only-failures').stdout
+    assert audit(CLEAN + '}\n', '--only-failures').stdout.splitlines()[-1] == '⚠️  No missing directives found; audit incomplete'
+
+
 def test_a_config_that_does_not_balance_says_so(audit):
     broken = GAPS + '}\n'
     document = json.loads(audit(broken, '--format', 'json').stdout)

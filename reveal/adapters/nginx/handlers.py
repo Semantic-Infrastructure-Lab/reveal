@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 from reveal.utils.json_utils import safe_json_dumps
 from reveal.utils.lines import split_lines
-from reveal.utils.results import FailureCause, ResultBuilder
+from reveal.utils.results import AnalysisCompleteness, ExecutionFacts, FailureCause, ResultBuilder, note_completeness
 
 if TYPE_CHECKING:
     pass
@@ -47,10 +47,10 @@ class FlagOutput:
     def line(self, text: str = '') -> None:
         self.out.append(text)
 
-    def exit_if(self, failed: bool, code: int = 2) -> 'FlagOutput':
-        """Exit *code* when the audit found failures: 2, but for the audit that is in the 1.0 freeze."""
+    def exit_if(self, failed: bool) -> 'FlagOutput':
+        """Exit 2 when the audit found failures. --global-audit, the one in the 1.0 freeze, sets its own code."""
         if failed:
-            self.code = code
+            self.code = 2
         return self
 
     @property
@@ -62,9 +62,12 @@ class FlagOutput:
         return ''.join(f"{text}\n" for text in self.err)
 
 
-def _document(analyzer, result_type: str, data: dict, **envelope) -> str:
-    """An audit's JSON answer."""
-    return safe_json_dumps(ResultBuilder.create(result_type, analyzer.path, data, **envelope), default=str)
+def _document(analyzer, result_type: str, data: dict, incomplete: bool = False, **envelope) -> str:
+    """An audit's JSON answer. *incomplete*: it was built from a config reveal could not read in full."""
+    document = ResultBuilder.create(result_type, analyzer.path, data, **envelope)
+    if incomplete:
+        note_completeness(document, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
+    return safe_json_dumps(document, default=str)
 
 
 def _error(*lines: str) -> FlagOutput:
@@ -318,31 +321,7 @@ def _not_an_nginx_config(analyzer, output_format: str) -> FlagOutput:
     return result
 
 
-def _handle_global_audit(analyzer, args=None) -> FlagOutput:
-    """Audit http{} block + main context for security/operational directives (--global-audit): exit 1 for a missing one."""
-    output_format = getattr(args, 'format', 'text')
-    if not hasattr(analyzer, 'audit_global_directives'):
-        return _not_an_nginx_config(analyzer, output_format)
-
-    only_failures = getattr(args, 'only_failures', False)
-
-    findings = analyzer.audit_global_directives()
-    findings.sort(key=lambda f: (_SEVERITY_ORDER.get(f['severity'], 99), f['label']))
-
-    has_failures = any(not f['present'] for f in findings)
-    warnings = analyzer.balance_warnings()
-    result = FlagOutput()
-
-    if output_format == 'json':
-        output = [f for f in findings if not only_failures or not f['present']]
-        result.line(_document(analyzer, 'nginx_global_audit', {
-            'has_failures': has_failures,
-            'only_failures': only_failures,
-            'findings': output,
-        }, warnings=warnings))
-        return result.exit_if(has_failures, code=1)
-
-    result.err.extend(f"⚠️  {warning['message']}" for warning in warnings)
+def _global_audit_table(findings: List[dict], only_failures: bool, result: FlagOutput) -> None:
     col_label = max(len(f['label']) for f in findings)
     header = f"  {'directive':<{col_label}}  severity  context  status"
     result.line(header)
@@ -358,8 +337,37 @@ def _handle_global_audit(analyzer, args=None) -> FlagOutput:
         printed += 1
 
     if only_failures and printed == 0:
-        result.line("✅ No missing directives.")
-    return result.exit_if(has_failures, code=1)
+        result.line("⚠️  No missing directives found; audit incomplete" if result.code == 3 else "✅ No missing directives.")
+
+
+def _handle_global_audit(analyzer, args=None) -> FlagOutput:
+    """Audit http{} block + main context for security/operational directives (--global-audit): exit 1 for a missing one, 3 when
+    the braces do not balance, for then what is in which block is a guess (incomplete beats findings, BACK-3557)."""
+    output_format = getattr(args, 'format', 'text')
+    if not hasattr(analyzer, 'audit_global_directives'):
+        return _not_an_nginx_config(analyzer, output_format)
+
+    only_failures = getattr(args, 'only_failures', False)
+
+    findings = analyzer.audit_global_directives()
+    findings.sort(key=lambda f: (_SEVERITY_ORDER.get(f['severity'], 99), f['label']))
+
+    has_failures = any(not f['present'] for f in findings)
+    warnings = analyzer.balance_warnings()
+    result = FlagOutput(code=3 if warnings else int(has_failures))
+
+    if output_format == 'json':
+        output = [f for f in findings if not only_failures or not f['present']]
+        result.line(_document(analyzer, 'nginx_global_audit', {
+            'has_failures': has_failures,
+            'only_failures': only_failures,
+            'findings': output,
+        }, incomplete=bool(warnings), warnings=warnings))
+        return result
+
+    result.err.extend(f"⚠️  {warning['message']}" for warning in warnings)
+    _global_audit_table(findings, only_failures, result)
+    return result
 
 
 def _conflict_lines(c: dict) -> List[str]:

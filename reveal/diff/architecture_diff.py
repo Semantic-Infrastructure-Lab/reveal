@@ -1,6 +1,6 @@
 """Architectural diff (BACK-441): compare two structural snapshots of a tree.
 
-``reveal architecture <path> --against <ref>``
+``reveal overview <path> --against <ref>``
 
 Answers "what became structurally different between revision A and revision
 B" — fan-in/fan-out shifts, introduced/resolved circular-import groups,
@@ -22,19 +22,11 @@ reuse this engine and its snapshot evidence.
 Divergences from the design doc's stated ideal, and why (see also the
 module's own docstrings below):
 
-* **OID memoization** (design doc "performance nuance" section) asks to
-  memoize per-file parse/structure extraction by blob OID so a file whose
-  content is unchanged between the two refs isn't re-parsed. That saving can
-  only be realized by hooking into ``ImportsAdapter``/``AstAdapter``'s own
-  per-file walk — which the design doc itself rules out ("Zero changes to
-  ImportsAdapter / AstAdapter"). ``StructureCache`` below implements the
-  memoization contract correctly and is unit-tested in isolation, but it is
-  *not* wired into the hot path of the reused adapters, so it does not
-  actually save a repeat parse in the default `--against` flow today. It is
-  used for the one legitimate saving available without touching those
-  adapters: dedup within a single tree walk when the same blob OID recurs at
-  multiple paths (e.g. duplicate boilerplate files). Full cross-ref reuse
-  needs BACK-486's virtual file-map (already scoped as separate, later work).
+* **OID memoization**: a file unchanged between the two refs is parsed twice.
+  Saving that parse needs a hook in ``ImportsAdapter``/``AstAdapter``'s own
+  per-file walk, which the design doc rules out. ``StructureCache`` below is
+  used only within one tree walk, when the same blob OID recurs at several
+  paths. Reuse across refs needs BACK-486's virtual file-map.
 * **Fast-exit on unchanged subtree OID** is only attempted for the common
   "working tree exactly matches HEAD, and HEAD's subtree OID for the target
   path equals the base ref's" case (via ``repo.status()`` — cheap and
