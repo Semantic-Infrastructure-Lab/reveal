@@ -234,7 +234,7 @@ def test_two_views_exit_2_naming_both(copies, argv, names):
 def test_sibling_one_view_given_twice_is_one_view_and_effects_already_refuses_a_second(copies):
     path, element = _python(copies)
     twice = run(path, element, '--view', 'boundary', '--view', 'boundary', '--format', 'json')
-    assert twice.returncode == 0 and json.loads(twice.stdout)['meta']['flag'] == 'boundary'
+    assert twice.returncode == 0 and json.loads(twice.stdout)['meta']['view'] == 'boundary'
     assert run(path, element, '--view', 'effects', '--view', 'boundary', '--format', 'json').returncode == 2
 
 

@@ -235,7 +235,7 @@ def normalize(config):
         self.assertIn('meta', result)
         self.assertIn('findings', result)
         self.assertIn('warnings', result)
-        self.assertEqual(result['meta']['flag'], 'keys')
+        self.assertEqual(result['meta']['view'], 'keys')
         self.assertEqual(result['meta']['var'], 'config')
         for f in result['findings']:
             self.assertIn('key', f)

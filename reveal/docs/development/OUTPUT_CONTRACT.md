@@ -1010,7 +1010,11 @@ removing one waits for 2.0. So a key is named for what it holds in the current v
 - not a word the same noun retired as an option spelling (a count of the rows shown is `shown`, not `top`; pack's
   ref is `against`, not `since`), and the reserved `query` dict names each control by its current name.
 
-`tests/test_payload_key_names_back2991.py` checks the top-level payload, `meta` and `query` of every noun's answers.
+The words under a row's `kind` freeze with the keys, so the second rule holds for them too: an `--inputs` row is `input`, not
+`dep` for the retired `--deps`. An element view names itself in `meta.view`.
+
+`tests/test_payload_key_names_back2991.py` checks the top-level payload, `meta` and `query` of every noun's answers, and
+every `kind` value of those answers, of file reads and of element views.
 
 ### Line Number Fields
 

@@ -69,7 +69,7 @@ def test_python_dict_key_variable_inside_keyword_value_is_still_a_read(tmp_path)
     assert 'x' not in all_var_flow(scope, 1, 100, text)
 
 
-@pytest.mark.parametrize('flag, kind', [(('--inputs',), 'dep'), (('--view', 'boundary'), 'input')])
+@pytest.mark.parametrize('flag, kind', [(('--inputs',), 'input'), (('--view', 'boundary'), 'input')])
 def test_cli_inputs_and_boundary_omit_keyword_labels(tmp_path, flag, kind):
     path = tmp_path / 'app.py'
     path.write_text(PYTHON, encoding='utf-8')

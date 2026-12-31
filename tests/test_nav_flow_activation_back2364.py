@@ -35,7 +35,7 @@ def test_bare_flow_retains_source_reviewed_full_records(language, depth):
     path, element = _fixture(language)
     answer = _json(path, element, '--view', 'flow', '--nesting-depth', str(depth))
     assert answer['findings'] == _expected(language, depth)
-    assert answer['meta']['flag'] == 'flow'
+    assert answer['meta']['view'] == 'flow'
     assert answer['meta']['depth'] == depth
 
 
@@ -76,7 +76,7 @@ def test_file_only_flow_uses_literal_source_scope_and_preserves_file_outline(tmp
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert [(r['keyword'], r['line_start']) for r in answer['findings']] == [('IF', 1)]
-    assert answer['meta']['flag'] == 'flow'
+    assert answer['meta']['view'] == 'flow'
     outline = _run_reveal_direct(path, '--outline', '--format', 'json')
     assert 'findings' not in json.loads(outline.stdout)
 
@@ -259,7 +259,7 @@ def test_cli_keeps_its_format_environment(monkeypatch):
     monkeypatch.setenv('REVEAL_FORMAT', 'json')
     result = _run_reveal_direct(_sample_path('python'), 'process_order', '--view', 'flow')
     assert result.returncode == 0
-    assert json.loads(result.stdout)['meta']['flag'] == 'flow'
+    assert json.loads(result.stdout)['meta']['view'] == 'flow'
 
 
 @pytest.mark.parametrize('value,kind', [('function', 'function'), ('functions', 'function'), ('classes', 'class'),

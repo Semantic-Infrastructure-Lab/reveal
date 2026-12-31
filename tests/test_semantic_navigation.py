@@ -452,7 +452,7 @@ class TestNavJsonOutput(unittest.TestCase):
         self.assertIn('meta', result)
         self.assertIn('findings', result)
         self.assertIn('warnings', result)
-        self.assertEqual(result['meta']['flag'], expected_flag)
+        self.assertEqual(result['meta']['view'], expected_flag)
         self.assertIsInstance(result['findings'], list)
         self.assertIsInstance(result['warnings'], list)
 
@@ -463,7 +463,7 @@ class TestNavJsonOutput(unittest.TestCase):
     def test_deps_findings_have_kind_var_line(self):
         result = self._run('collect_deps', {'deps': True})
         for f in result['findings']:
-            self.assertIn(f['kind'], {'dep', 'builtin'})
+            self.assertIn(f['kind'], {'input', 'builtin'})
             self.assertIn('var', f)
             self.assertIn('line', f)
             self.assertIn('first_write_line', f)
@@ -475,7 +475,7 @@ class TestNavJsonOutput(unittest.TestCase):
     def test_mutations_findings_have_kind(self):
         result = self._run('collect_mutations', {'mutations': True})
         for f in result['findings']:
-            self.assertEqual(f['kind'], 'mutation')
+            self.assertEqual(f['kind'], 'output')
             self.assertIn('var', f)
             self.assertIn('line', f)
             self.assertIn('next_read_line', f)

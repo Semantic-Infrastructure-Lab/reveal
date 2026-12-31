@@ -138,14 +138,15 @@ def _require_variable(ctx: '_NavCtx', var_name: str, from_line: int, to_line: in
         f'{to_posix(ctx.analyzer.path)}; check the name, or widen the element or range.')
 
 
-def _nav_json(flag: str, path: str, element: str, from_line: int, to_line: int,
+def _nav_json(view: str, path: str, element: str, from_line: int, to_line: int,
               findings, extra_meta: Optional[dict] = None,
               warnings: Optional[List[str]] = None) -> Dict[str, Any]:
     """Nav findings as their JSON envelope: the answer the route (``file_handler._dispatch_nav``) prints, or hands to
-    the path read's answer consumer (the Python API, BACK-2627 note #10)."""
+    the path read's answer consumer (the Python API, BACK-2627 note #10). *view* is the view or operation that
+    answered, ``meta.view`` as on every other answer (BACK-3501)."""
     from .utils.results import ResultBuilder
     from .reveal_types import CONTRACT_VERSION
-    meta: Dict[str, Any] = {'flag': flag, 'file': to_posix(path), 'element': element,
+    meta: Dict[str, Any] = {'view': view, 'file': to_posix(path), 'element': element,
             'from_line': from_line, 'to_line': to_line}
     if extra_meta:
         meta.update(extra_meta)
@@ -383,7 +384,7 @@ def _nav_deps(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
                         language=getattr(ctx.analyzer, 'language', None))
     if ctx.as_json:
         findings = [
-            {'kind': 'builtin' if d.get('classification') == 'builtin' else 'dep',
+            {'kind': 'builtin' if d.get('classification') == 'builtin' else 'input',
              'var': d['var'], 'line': d['first_read_line'],
              'first_write_line': d['first_write_line']}
             for d in deps
@@ -400,7 +401,7 @@ def _nav_mutations(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
     mutations = collect_mutations(ctx.func_node, from_line, to_line, ctx.get_text)
     if ctx.as_json:
         findings = [
-            {'kind': 'mutation', 'var': m['var'], 'line': m['last_write_line'],
+            {'kind': 'output', 'var': m['var'], 'line': m['last_write_line'],
              'next_read_line': m['next_read_line']}
             for m in mutations
         ]

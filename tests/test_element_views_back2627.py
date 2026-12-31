@@ -227,18 +227,18 @@ def _inputs_and_boundary(path, positionals):
 @pytest.mark.parametrize('language', LANGUAGES)
 def test_inputs_differs_from_boundary_inputs_exactly_so(copies, language, mode):
     """The difference a ``--view boundary`` note for ``--inputs`` would have to erase (X8; ruled at S3b): the same
-    variables, but ``meta.flag`` inputs, ``kind`` dep for boundary's input, a ``first_write_line`` key on builtins
+    variables, but ``meta.view`` inputs, a ``first_write_line`` key on builtins
     that boundary omits, every row in line order where boundary lists inputs before builtins, and none of
     boundary's effect rows."""
     inputs, boundary = _inputs_and_boundary(copies[language], [target(language)[1]] if mode == 'named' else [])
-    assert (inputs['meta']['flag'], boundary['meta']['flag']) == ('inputs', 'boundary')
-    assert {f['kind'] for f in inputs['findings']} <= {'dep', 'builtin'}
+    assert (inputs['meta']['view'], boundary['meta']['view']) == ('inputs', 'boundary')
+    assert {f['kind'] for f in inputs['findings']} <= {'input', 'builtin'}
     assert all('first_write_line' in f for f in inputs['findings'])
     reads = [f for f in boundary['findings'] if f['kind'] in ('input', 'builtin', 'superglobal')]
     assert all('first_write_line' not in f for f in reads if f['kind'] == 'builtin')
 
     def as_boundary(finding):
-        finding = {**finding, 'kind': 'input' if finding['kind'] == 'dep' else finding['kind']}
+        finding = dict(finding)
         if finding['kind'] == 'builtin':
             finding.pop('first_write_line')
         return finding
@@ -293,7 +293,7 @@ def _json(*argv):
 
 def test_narrow_on_an_annotated_variable(source):
     answer = _json(source, 'handle', '--narrow', 'value')
-    assert answer['meta']['flag'] == 'narrow' and answer['meta']['var'] == 'value'
+    assert answer['meta']['view'] == 'narrow' and answer['meta']['var'] == 'value'
     assert answer['meta']['warnings'] == []
     assert answer['findings'] == [
         {'kind': 'ENTRY', 'line': 1, 'type_set': ['None', 'int', 'str'], 'depth': 0},
@@ -306,14 +306,14 @@ def test_narrow_on_an_annotated_variable(source):
 
 def test_keys_varflow_and_cross_calls_answers(source):
     keys = _json(source, 'handle', '--keys', 'config')
-    assert keys['meta']['flag'] == 'keys'
+    assert keys['meta']['view'] == 'keys'
     assert keys['findings'] == [{'key': 'k', 'kind': 'READ', 'line': 5, 'access': 'subscript'},
                                 {'key': 'k', 'kind': 'READ', 'line': 7, 'access': 'call'}]  # the literal's key is no access
     flow = _json(source, 'handle', '--varflow', 'total')
     events = [{'kind': 'WRITE', 'line': 2}, {'kind': 'READ', 'line': 3}, {'kind': 'READ', 'line': 8}]
-    assert flow['meta']['flag'] == 'varflow' and flow['findings'] == events
+    assert flow['meta']['view'] == 'varflow' and flow['findings'] == events
     frames = _json(source, 'handle', '--varflow', 'total', '--cross-calls')
-    assert frames['meta']['flag'] == 'cross_varflow'
+    assert frames['meta']['view'] == 'cross_varflow'
     assert frames['findings'] == [{'depth': 0, 'function': 'handle', 'var': 'total', 'from_line': 1, 'to_line': 8,
                                    'events': events, 'callouts': []}]
 
@@ -329,14 +329,14 @@ def test_callsites_and_outputs_answers(source):
              {'line': 7, 'callee': 'send', 'first_arg': 'value', 'has_more_args': True},
              {'line': 7, 'callee': 'config.get', 'first_arg': '"k"', 'has_more_args': False}]
     calls = _json(source, 'handle', '--callsites')
-    assert calls['meta']['flag'] == 'callsites' and calls['findings'] == sites
+    assert calls['meta']['view'] == 'callsites' and calls['findings'] == sites
     ranged = _json(source, 'handle', '--callsites', '7-7')
     assert (ranged['meta']['from_line'], ranged['meta']['to_line']) == (7, 7)
     assert ranged['findings'] == sites[2:]
     assert _json(source, 'handle', '--outputs')['findings'] == []  # empty over a whole function, by design
     assert _json(source, ':2-3', '--outputs')['findings'] == [
-        {'kind': 'mutation', 'var': 'total', 'line': 2, 'next_read_line': 8},
-        {'kind': 'mutation', 'var': 'config', 'line': 3, 'next_read_line': 5}]
+        {'kind': 'output', 'var': 'total', 'line': 2, 'next_read_line': 8},
+        {'kind': 'output', 'var': 'config', 'line': 3, 'next_read_line': 5}]
 
 
 # =================================================================================================================
@@ -708,11 +708,11 @@ def test_inputs_text_does_not_call_a_function_or_module_a_parameter(copies):
     assert labels['validate'] != 'PARAM' and labels['os'] != 'PARAM', labels
 
 
-def test_sibling_inputs_text_labels_builtins_and_json_says_dep(copies):
+def test_sibling_inputs_text_labels_builtins_and_json_says_input(copies):
     path, element = _python(copies)
     assert _labels(path, element)['open'] == 'BUILTIN'
     findings = json.loads(run(path, element, '--inputs', '--format', 'json').stdout)['findings']
-    assert {f['var']: f['kind'] for f in findings}['validate'] == 'dep'
+    assert {f['var']: f['kind'] for f in findings}['validate'] == 'input'
 
 
 # -- shared owner (cli/parser.py validate_navigation_args): a bad --head/--tail/--range exits 2 on every path read ---

@@ -34,7 +34,7 @@ def test_current_navigation_answers_its_view(source, view):
     run = _run_reveal_direct(source, 'work', *spelling.split(), '--format', 'json')
     assert run.returncode == 0, run.stderr
     answer = json.loads(run.stdout)
-    assert (answer['meta']['flag'], _findings(answer)) == (flag, expected)
+    assert (answer['meta']['view'], _findings(answer)) == (flag, expected)
     assert [w for w in answer['meta']['warnings'] if w['type'] == 'retired_spelling'] == []
 
 
@@ -118,7 +118,7 @@ def test_inline_file_line_binding_answers_the_flow_view(source):
     result = _run_reveal_direct(str(source) + ':2', '--view', 'flow', '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
-    assert (answer['meta']['flag'], _findings(answer)) == ('flow', FLOW)
+    assert (answer['meta']['view'], _findings(answer)) == ('flow', FLOW)
 
 
 def test_registered_mcp_contextual_error_names_replacement(source, tmp_path):

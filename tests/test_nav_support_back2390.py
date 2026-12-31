@@ -106,7 +106,7 @@ def test_default_structural_depth_is_still_three(python_file):
 def test_structure_only_line_navigation_is_not_an_analysis_denial(flag):
     result = _run_reveal_direct(SQL, ':3', flag, '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['meta']['flag'] == flag.removeprefix('--')
+    assert json.loads(result.stdout)['meta']['view'] == flag.removeprefix('--')
 
 
 def test_file_and_markdown_outline_keep_their_depth_policy(tmp_path, python_file):

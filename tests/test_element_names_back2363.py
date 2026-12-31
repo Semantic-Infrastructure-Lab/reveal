@@ -34,7 +34,7 @@ def test_current_names_answer_every_mode_with_no_note(path, new, positionals, ex
     canonical = run(path.as_posix(), *positionals, '--' + new, *extra, '--format', 'json')
     assert canonical.returncode == 0, canonical.stderr
     answer = json.loads(canonical.stdout)
-    assert answer['meta']['flag'] == new
+    assert answer['meta']['view'] == new
     assert not answer['meta'].get('warnings') and 'deprecated' not in canonical.stderr
 
 
@@ -51,7 +51,7 @@ def test_inputs_keep_candidate_and_builtin_distinction(source):
     assert response.returncode == 0
     findings = json.loads(response.stdout)['findings']
     assert {'kind': 'builtin', 'var': 'len', 'line': 2, 'first_write_line': None} in findings
-    assert {'kind': 'dep', 'var': 'outside', 'line': 3, 'first_write_line': None} in findings
+    assert {'kind': 'input', 'var': 'outside', 'line': 3, 'first_write_line': None} in findings
 
 
 def test_outputs_are_range_hazards_and_callsites_keep_optional_range(source):
@@ -60,7 +60,7 @@ def test_outputs_are_range_hazards_and_callsites_keep_optional_range(source):
     ranged = run(source, ':2-2', '--outputs', '--format', 'json')
     assert ranged.returncode == 0
     assert json.loads(ranged.stdout)['findings'] == [
-        {'kind': 'mutation', 'var': 'total', 'line': 2, 'next_read_line': 3}]
+        {'kind': 'output', 'var': 'total', 'line': 2, 'next_read_line': 3}]
     calls = run(source, 'extract', '--callsites', '3-3', '--format', 'json')
     assert calls.returncode == 0
     result = json.loads(calls.stdout)

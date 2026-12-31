@@ -491,7 +491,7 @@ def process(x: Optional[str]) -> None:
         import json
         out = _run_reveal_direct(self.path, 'process', '--narrow', 'x', '--format', 'json')
         data = json.loads(out.stdout)
-        self.assertEqual(data['meta']['flag'], 'narrow')
+        self.assertEqual(data['meta']['view'], 'narrow')
 
     def test_cli_json_findings_structure(self):
         import json
