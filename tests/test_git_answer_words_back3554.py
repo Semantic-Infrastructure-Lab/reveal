@@ -4,6 +4,7 @@
 diff), and not at all in a timeline.
 """
 import json
+from datetime import datetime
 
 import pytest
 
@@ -71,6 +72,28 @@ def test_the_lines_blame_read_are_element_range(proj, element, lines):
 def test_an_answer_not_asked_for_an_element_names_none(proj, view):
     doc = _answer(FILE, *ELEMENT_VIEWS[view][0])
     assert {'element', 'element_filter', 'element_range'} & set(doc) == set()
+
+
+def _infos(value):
+    """Every ``commit_info`` of an answer, at any depth."""
+    if isinstance(value, dict):
+        yield from ([value['commit_info']] if 'commit_info' in value else [])
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            yield from _infos(item)
+
+
+@pytest.mark.parametrize('argv,kind', [(('proj/app.py@HEAD~1',), 'git_file_structure'),
+                                       (('proj/app.py@HEAD~1', '--detail', 'raw'), 'git_file'),
+                                       (('proj/app.py@HEAD~1', *DIFF), 'git_file_diff'), (('proj@HEAD~1',), 'git_ref'),
+                                       (('proj/app.py@HEAD~1', *BLAME, '--element', 'L4-L4'), 'git_file_blame')])
+def test_the_date_of_a_commit_info_is_the_whole_time(proj, argv, kind):
+    """A file at a ref gave the day alone, in no zone; the others the time with its offset."""
+    doc = _answer(*argv)
+    infos = list(_infos(doc))
+    assert doc['type'] == kind and infos
+    assert [datetime.strptime(info['date'], '%Y-%m-%d %H:%M:%S %z').timestamp() for info in infos] == [START + 86400]
 
 
 @pytest.mark.parametrize('option,word', [((), 'normal'), (('--detail', 'normal'), 'normal'), (('--detail', 'full'), 'full')])
