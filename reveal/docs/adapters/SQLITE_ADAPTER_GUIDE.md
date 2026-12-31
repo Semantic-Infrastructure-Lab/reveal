@@ -785,7 +785,7 @@ Shows WAL mode, but not WAL file details:
 ### Common errors and solutions:
 
 Each error prints `Error (reveal sqlite): ...` once (`Error (sqlite://)` for the URI form). A wrong target (a missing file, a file that is not
-a database, a table that does not exist) exits 2; a database that could not be read (locked,
+a database, a table that does not exist) exits 2, under `--view health` too; a database that could not be read (locked,
 unreadable, corrupt) exits 3, `--view health` included. `--view health` gates on its findings by default: 0 clean,
 1 when the integrity check fails or a foreign-key violation is found; `--fail-on none` reports them with exit 0.
 

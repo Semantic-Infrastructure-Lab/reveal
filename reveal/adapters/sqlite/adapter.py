@@ -62,7 +62,7 @@ def _health_word(raw: Any) -> Optional[str]:
 # integrity check before, is the legacy word of --view health (ruling Q4): the same answer and exit, with its note. The
 # seam has no flag-only legacy entry, so the word is also the URI key ?check, which answers and notes alike.
 _VIEW = ParamSpec('view', 'string', 'health: the integrity check (PRAGMA integrity_check and foreign_key_check) of the '
-                  'whole database, in place of the database or table answer', None, str, examples=('--view health',),
+                  'whole database, in place of the database or table answer (a table must exist)', None, str, examples=('--view health',),
                   choices=('health',), role='operation', cli=CliBinding(('--view',), metavar='VIEW'),
                   legacy=(LegacySpelling('check', codec=_health_word, flag='--check', flag_value=True),))
 PARAM_SPECS = (_VIEW,)
@@ -539,7 +539,7 @@ class SQLiteAdapter(ResourceAdapter):
             element_data = self.get_element(self.table)
             if element_data:
                 return element_data
-            raise RequestValidationError(f"Table not found: {self.table}")  # plan rule 9: exit 2, not a zero
+            raise self._table_not_found(self.table)
 
         # Validate connection first (checks file existence, permissions, and validity)
         self._get_connection()
@@ -617,6 +617,8 @@ class SQLiteAdapter(ResourceAdapter):
         self._get_connection()
         if not self.db_path:
             raise ValueError("No database path available after connection")
+        if self.table and not self._master_row(self.table):  # the answer is the whole database's, for a table it has
+            raise self._table_not_found(self.table)
 
         detections: List[Dict[str, Any]] = []
         messages = [row['integrity_check'] for row in self._execute_query("PRAGMA integrity_check")]
@@ -646,6 +648,17 @@ class SQLiteAdapter(ResourceAdapter):
             },
         )
 
+    def _master_row(self, name: str) -> Optional[Dict[str, Any]]:
+        """The type and SQL of the table or view *name*, or None when the database has none (bound parameter — BACK-897,
+        see _quote_identifier)."""
+        return self._execute_single(
+            "SELECT type, sql FROM sqlite_master WHERE type IN ('table', 'view') AND name=?", (name,))
+
+    @staticmethod
+    def _table_not_found(name: str) -> RequestValidationError:
+        """Every view refuses a table the database does not have (plan rule 9: exit 2, not a zero; BACK-3545)."""
+        return RequestValidationError(f"Table not found: {name}")
+
     def get_element(self, element_name: str, **kwargs) -> Optional[Dict[str, Any]]:
         """Get details about a specific table or view.
 
@@ -655,11 +668,7 @@ class SQLiteAdapter(ResourceAdapter):
         Returns:
             Dict containing table structure details; ``kind`` is ``table`` or ``view``
         """
-        # Verify it exists (bound parameter — BACK-897, see _quote_identifier)
-        master = self._execute_single(
-            "SELECT type, sql FROM sqlite_master WHERE type IN ('table', 'view') AND name=?",
-            (element_name,)
-        )
+        master = self._master_row(element_name)
         if not master:
             return None
 
