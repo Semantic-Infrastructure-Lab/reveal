@@ -120,7 +120,8 @@ class _Answered(Exception):
 
 
 # What a reader or an analysis raises when it could not do its work: git, a config file, a source, a grammar. Its JSON
-# error code is ``analysis`` on every noun; any other exception is reveal's own fault, ``adapter_error`` (BACK-3510).
+# error code is ``analysis``; an exception not listed is one reveal did not expect, ``adapter_error`` (BACK-3510). Any
+# ``OSError`` reads as ``analysis``, one from a fault of reveal's own included: the class does not say whose file it was.
 _FAILED_ANALYSIS = (AnalysisFailedError, ConfigLoadError, InputParseError, GrammarUnavailable, OSError, UnicodeDecodeError)
 
 

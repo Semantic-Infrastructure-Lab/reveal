@@ -317,25 +317,37 @@ quality and confidence fields remain optional and require their own evidence.
   ```
 
 **`meta.errors`** (required, array of dicts)
-- **Purpose**: Fatal errors that prevented normal parsing
+- **Purpose**: Why the answer failed, or which inputs it could not read. An answer with a top-level `error` has at
+  least one entry. An answer that is incomplete (exit 3) because a file or a folder could not be read has one too, and
+  no `error`.
 - **Schema**:
   ```python
   {
-      'code': str,         # Error code (e.g., 'E002')
+      'code': str,         # What failed, one lower-case word from the table below
       'message': str,      # Human-readable error
-      'file': str,         # Affected file
-      'line': int,         # (optional) Error location
-      'fallback': str      # What fallback method was used
+      'file': str,         # (optional) The one file or folder it is about
+      'type': str          # (optional) The `type` of the `meta.warnings` entry it restates
   }
   ```
+- **Codes**:
+
+  | `code` | What failed |
+  |---|---|
+  | `invalid_request` | The request: an unknown option, a path that is not there, a file of the wrong kind (exit 2) |
+  | `element_not_found` | A name in the resource, or a `help://` name, that matches nothing (exit 2) |
+  | `analysis` | A read or an analysis: an unreadable file or folder, a source, setting or grammar that did not load, git, a sub-scan of a composite answer (exit 3) |
+  | `adapter_error` | An exception reveal did not expect (exit 3) |
+  | `invalid_adapter_answer`, `invalid_adapter_warning` | An adapter's answer that breaks this contract (exit 3) |
+
+  Hosting-operations nouns use the same codes and exit 1 on some of them. Not every exit 3 has an entry: syntax reveal
+  recovered from and a scan that stopped at its cap are warnings only (`parse_recovered`, `scan_capped`).
 - **Examples**:
   ```python
   'errors': [
       {
-          'code': 'E002',
-          'message': 'Parse failed: malformed syntax',
-          'file': 'src/broken.py',
-          'fallback': 'Used regex fallback'
+          'code': 'analysis',
+          'file': 'src/locked.py',
+          'message': 'PermissionError: Permission denied'
       }
   ]
   ```
@@ -699,8 +711,10 @@ apply after this legacy outcome handling:
   result has `type` = the scheme,
   `source_type` `unknown` unless the source is an existing file or directory, and one
   `meta.errors` entry whose `code` says what failed: `invalid_request` or `element_not_found` for the request,
-  `analysis` for an input, a setting or git that could not be read, on every noun, and `adapter_error` for an exception
-  reveal did not expect. A `NotApplicableError` becomes a `not_applicable` result the same way.
+  `analysis` for an input, a setting or git that could not be read, and `adapter_error` for an exception reveal did not
+  expect. An answer an adapter returns has the same codes: an adapter that sets `error` and names no code gets
+  `invalid_request` or `analysis` from its execution facts (`results.note_completeness`), or `analysis` without them.
+  Any `OSError` reads as `analysis`, so one from a fault of reveal's own does too. A `NotApplicableError` becomes a `not_applicable` result the same way.
 - **Record a raw-list cut; don't print it.** `note_truncation` is the spelling of a raw-list cut
   (`cause`: `limit`, `auto_cap`, `max_items`, `head`, `tail`, `range`). The router records
   its own `--max-items`/`--head` cuts the same way and prints every cut once, after the

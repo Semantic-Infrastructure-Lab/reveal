@@ -931,6 +931,17 @@ def test_a_failed_answer_has_the_right_code(harness, label):
     assert [entry['code'] for entry in payload['meta']['errors']] == [expected]
 
 
+def test_every_error_code_is_documented(harness):
+    """Every code of every request here is a row of OUTPUT_CONTRACT.md's ``meta.errors`` table."""
+    field = _CONTRACT_DOC.read_text(encoding='utf-8').partition('**`meta.errors`** (required')[2]
+    documented = {word for row in re.findall(r'^  \| (`.+?) \|', field.partition('**Examples**')[0], re.M)
+                  for word in re.findall(r'`(\w+)`', row)}
+    requests = [argv for argv in _ENVELOPE_ROWS.values() if not _unrunnable(harness, argv)]
+    seen = {entry['code'] for argv in [*requests, *(argv for argv, _ in FAILED_REQUESTS.values())]
+            for entry in harness.answer(argv)[1]['meta']['errors']}
+    assert {'invalid_request', 'element_not_found', 'analysis'} <= seen <= documented, (seen, documented)
+
+
 def test_the_error_code_invariant_bites(harness):
     payload = harness.answer(FAILED_REQUESTS['help-topic'][0])[1]
     assert _code_faults(payload) == []
