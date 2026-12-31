@@ -8,6 +8,7 @@ Supports:
 All are ZIP archives containing XML files following the ECMA-376 standard.
 """
 
+import posixpath
 import re
 import xml.etree.ElementTree as ET
 from typing import Dict, Any, List, Optional, Tuple
@@ -673,10 +674,31 @@ class PptxAnalyzer(ZipXMLAnalyzer):
         )
 
     def _slide_paths(self) -> List[str]:
-        """The slide parts by number: ``slide10.xml`` is the tenth, not the second."""
+        """The slide parts in the deck's order, ``sldIdLst`` (BACK-3284): a moved slide keeps its part's name, and a part the
+        list leaves out is no slide. A deck without a list that resolves is read by part number (``slide10.xml`` is tenth)."""
+        listed = self._listed_slide_paths()
+        if listed:
+            return listed
         numbered = [(int(match.group(1)), part) for part in self.parts
                     if (match := re.fullmatch(r'ppt/slides/slide(\d+)\.xml', part))]
         return [part for _, part in sorted(numbered)]
+
+    def _listed_slide_paths(self) -> List[str]:
+        """The parts ``sldIdLst`` names, in its order; none when any of them cannot be found."""
+        if self.content_tree is None:
+            return []
+        targets = self._related_parts(self.CONTENT_PATH)
+        ids = self.content_tree.findall(f"{{{self.NAMESPACES['p']}}}sldIdLst/{{{self.NAMESPACES['p']}}}sldId")
+        paths = [targets.get(slide.get(f"{{{self.NAMESPACES['r']}}}id", ''), '') for slide in ids]
+        return paths if all(path in self.parts for path in paths) else []
+
+    def _related_parts(self, part: str) -> Dict[str, str]:
+        """Relationship id -> the part it names, from *part*'s ``.rels``; a target is relative to *part*'s folder."""
+        folder, name = posixpath.split(part)
+        links = self._read_xml(f'{folder}/_rels/{name}.rels')
+        if links is None:
+            return {}
+        return {link.get('Id', ''): posixpath.normpath(posixpath.join('/', folder, link.get('Target', '')))[1:] for link in links}
 
     def _extract_shape_title(self, shape, ns_a: str, ns_p: str) -> Optional[str]:
         """Return the title text from a title/ctrTitle placeholder shape, or None."""
@@ -728,18 +750,17 @@ class PptxAnalyzer(ZipXMLAnalyzer):
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Extract a slide by number or title match."""
+        slide_paths = self._slide_paths()
+
         # Try to parse as slide number
         try:
             slide_num = int(name)
-            slide_path = f'ppt/slides/slide{slide_num}.xml'
-            if slide_path in self.parts:
-                return self._extract_slide_content(slide_path, slide_num)
+            if 1 <= slide_num <= len(slide_paths):
+                return self._extract_slide_content(slide_paths[slide_num - 1], slide_num)
         except ValueError:
             pass
 
         # Search by title
-        slide_paths = self._slide_paths()
-
         for idx, slide_path in enumerate(slide_paths):
             slide_info = self._analyze_slide(slide_path, idx + 1)
             if name.lower() in slide_info['name'].lower():
