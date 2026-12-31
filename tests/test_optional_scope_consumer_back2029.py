@@ -63,7 +63,8 @@ def _fault(monkeypatch, module):
 
 
 def _compose(result):
-    return [error for error in result.get('meta', {}).get('errors', []) if error.get('code') == 'E_COMPOSE']
+    """The failed children: an entry about the one ``file`` a child was asked for, not a lost folder restated."""
+    return [error for error in result.get('meta', {}).get('errors', []) if error.get('code') == 'analysis' and error.get('file')]
 
 
 def _directories(result):
@@ -97,8 +98,7 @@ def _assert_scope_events_survive_cuts(tmp_path, monkeypatch, module, adapter_cla
     assert result['scope']['total_code_files'] == (2 if positive else 0)
     assert not _compose(result)
     assert adapter_class.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
-    assert not any(error.get('code') in ('E_ARCHITECTURE_ANALYSIS', 'E_OVERVIEW_ANALYSIS')
-                   for error in result['meta']['errors'])
+    assert result['meta']['errors'] == []
     warning, = _directories(result)
     assert warning['count'] == (0 if unknown else 7)
     assert len(warning['directories']) == (0 if unknown else 5)
@@ -156,8 +156,7 @@ def test_required_nonwalk_oserror_fails_without_directory_claim(
     assert result['meta']['confidence'] == 0.0 and len(_compose(result)) == 1
     assert not _directories(result)
     assert adapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert not any(error.get('code') in ('E_ARCHITECTURE_ANALYSIS', 'E_OVERVIEW_ANALYSIS')
-                   for error in result['meta']['errors'])
+    assert result['meta']['errors'] == _compose(result)
     state['exception'] = None
     repaired = adapter.get_structure()
     assert not _compose(repaired) and adapter.composed_meta() is None

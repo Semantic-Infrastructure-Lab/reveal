@@ -27,7 +27,7 @@ def builder_violations():
     result = ResultBuilder.create('probe', 'probe', warnings=[warning])
     if warning not in result.get('meta', {}).get('warnings', []):
         failures.append('ResultBuilder silently loses supplied warnings')
-    error: ErrorEntry = {'code': 'E_PROBE', 'message': 'recorded builder error'}
+    error: ErrorEntry = {'code': 'probe', 'message': 'recorded builder error'}
     result = ResultBuilder.create('probe', 'probe', errors=[error], confidence=0.0, parse_mode='regex')
     for key, value in (('errors', [error]), ('confidence', 0.0), ('parse_mode', 'regex')):
         if result.get('meta', {}).get(key) != value:
@@ -124,7 +124,7 @@ def _renderer_violations(renderer):
         'file': 'probe', 'execution': {'command': 'recorded renderer probe'}},
         contract_version=CONTRACT_VERSION,
         warnings=[{'type': 'probe_warning', 'code': 'W_PROBE', 'message': 'recorded renderer warning'}],
-        errors=[{'code': 'E_PROBE', 'message': 'recorded partial error'}])
+        errors=[{'code': 'probe', 'message': 'recorded partial error'}])
     note_truncation(result, 'files', 1, 2, '--all')
     failures = []
     text, err = StringIO(), StringIO()

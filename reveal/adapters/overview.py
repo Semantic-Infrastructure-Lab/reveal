@@ -168,7 +168,7 @@ def _run_imports_analysis(adapter: 'OverviewAdapter', path: Path, top: int, *, s
         usable = _observed_relationships(fan_in['entries'], entries['entries'],
                                         components['components'], circular['cycles'])
         if directory_loss and not usable and not scope_usable:
-            adapter.fold_meta({'errors': [{'code': 'E_OVERVIEW_ANALYSIS',
+            adapter.fold_meta({'errors': [{'code': 'analysis',
                 'message': 'Required import discovery failed and no relationship observations survived.'}]})
             return facts, 'failed'
         incomplete = (bool(metadata['files_failed_count']) or bool(metadata['files_lost_count'])
@@ -510,8 +510,10 @@ class OverviewAdapter(ResourceAdapter):
             return comparison_answer_requirement_error(result, prior_facts)
         if result.get('error'):
             return None
-        if (prior_facts is None and result.get('map_status') == 'failed'
-                and result.get('meta', {}).get('errors')):
+        # A map that failed when it was built stays failed after post-processing; one that turns so there is a lost answer.
+        from ..utils.results import AnalysisCompleteness
+        failed = prior_facts is None or prior_facts.completeness is AnalysisCompleteness.FAILED
+        if failed and result.get('map_status') == 'failed' and result.get('meta', {}).get('errors'):
             return None
         try:
             _validate_scope(result.get('scope'))
@@ -561,7 +563,7 @@ class OverviewAdapter(ResourceAdapter):
         errors = (result.get('meta') or {}).get('errors', [])
         no_scope_observation = (status == 'not_requested' and not scope.get('complete')
                                 and not scope.get('total_code_files'))
-        if status == 'failed' or not scope or no_scope_observation or any(e.get('code') == 'E_OVERVIEW_ANALYSIS' for e in errors):
+        if status == 'failed' or not scope or no_scope_observation:
             state = AnalysisCompleteness.FAILED
         elif status == 'incomplete' or not scope.get('complete') or errors:
             state = AnalysisCompleteness.INCOMPLETE
@@ -578,7 +580,7 @@ class OverviewAdapter(ResourceAdapter):
         except ImportError:
             return ResultBuilder.create(
                 'overview_diff', as_spelled(path, path), contract_version=CONTRACT_VERSION,
-                errors=[{'code': 'E_ARCHITECTURE_ANALYSIS', 'message': _GIT_REQUIRED}], error=_GIT_REQUIRED)
+                errors=[{'code': 'analysis', 'message': _GIT_REQUIRED}], error=_GIT_REQUIRED)
         except ValueError as exc:
             return ResultBuilder.create(
                 'overview_diff', as_spelled(path, path), contract_version=CONTRACT_VERSION,

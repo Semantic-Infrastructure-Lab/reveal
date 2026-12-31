@@ -217,7 +217,7 @@ def test_malformed_actual_scanner_row_dominates_valid_row_without_output_failure
     result = contracts.ContractsAdapter(str(root)).get_structure()
     assert result.get('error')
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert any(entry.get('code') == 'E_CONTRACTS_DISCOVERY' for entry in result['meta']['errors'])
+    assert any(entry.get('code') == 'analysis' and not entry.get('file') for entry in result['meta']['errors'])
     response = run('contracts', str(root))
     assert response.returncode == 3
     assert 'Requested output failed' not in response.stderr

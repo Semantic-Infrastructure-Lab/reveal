@@ -17,6 +17,7 @@ from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..errors import NotApplicableError
+from ..utils.answer_errors import fails_whole_answer
 from ..utils.results import TEXT_ROWS
 from ..rendering.adapters.surface import (  # noqa: F401 -- _SURFACE_LABELS and the notes are re-exported
     SurfaceRenderer,
@@ -317,7 +318,7 @@ def _discovery_errors(report: Dict[str, Any]) -> List[Dict[str, Any]]:
         return []
     if not discovery_error.endswith(_NOTHING_ANALYZED_SUFFIX):
         report['error'] = discovery_error
-    return [{'code': 'E_SURFACE_DISCOVERY', 'message': discovery_error}]
+    return [{'code': 'analysis', 'message': discovery_error}]
 
 
 def _surface_traversal_warnings(
@@ -565,7 +566,7 @@ class SurfaceAdapter(ResourceAdapter):
             any(w.get('type') == 'analysis_incomplete' and w.get('unit') == 'directories'
                 for w in meta.get('warnings', [])))
         # The scan owner records 'nothing analyzed' as its discovery error (COMMAND_MODEL 'Total loss', BACK-3019).
-        total = any(e.get('code') == 'E_SURFACE_DISCOVERY' for e in meta.get('errors', []))
+        total = fails_whole_answer(meta.get('errors'))
         return result_execution_facts(result, completeness=loss_completeness(lost or total, 0 if total else 1))
 
     @staticmethod

@@ -310,6 +310,6 @@ def test_a_failed_imports_build_names_the_directory_with_slashes(fx2, monkeypatc
     monkeypatch.setattr(CallsAdapter, '_directory', lambda self: PureWindowsPath('C:\\proj\\src'))
     result = CallsAdapter(str(fx2), 'modules').get_structure()
     (error,) = result['meta']['errors']
-    assert error['code'] == 'E_COMPOSE' and error['file'] == 'C:/proj/src', error
+    assert error['code'] == 'analysis' and error['file'] == 'C:/proj/src', error
     assert result['path'] == 'C:/proj/src' and result['edges'] == []
     assert CallsAdapter.execution_facts(result).completeness.value == 'failed'

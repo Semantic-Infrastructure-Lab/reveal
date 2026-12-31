@@ -37,7 +37,7 @@ def test_overview_accepts_complete_core_only_map():
 
 
 def test_overview_rejects_old_missing_pygit2_failure():
-    result = _overview(code=3, errors=[{'code': 'E_COMPOSE', 'message': 'git_root failed'}])
+    result = _overview(code=3, errors=[{'code': 'analysis', 'message': 'git_root failed'}])
     with pytest.raises(SmokeFailure, match='overview.*exit 3'):
         validate_overview(result)
 
@@ -47,7 +47,7 @@ def test_overview_rejects_old_missing_pygit2_failure():
     ({'scope': {'complete': False, 'total_code_files': 4}}, 'code scope'),
     ({'map': None}, 'import map'),
     ({'map_status': 'incomplete'}, 'import map'),
-    ({'errors': [{'code': 'E_COMPOSE', 'message': 'failed'}]}, 'analysis errors'),
+    ({'errors': [{'code': 'analysis', 'message': 'failed'}]}, 'analysis errors'),
 ])
 def test_overview_does_not_accept_silent_or_incomplete_answers(overrides, reason):
     with pytest.raises(SmokeFailure, match=reason):

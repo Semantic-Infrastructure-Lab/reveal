@@ -20,7 +20,7 @@ def test_exception_before_alias_finalization_does_not_contaminate_reuse(tmp_path
     adapter = OverviewAdapter(str(tmp_path))
 
     def fail_finalization(result, top):
-        assert any(error['code'] == 'E_COMPOSE' for error in result['meta']['errors'])
+        assert any(error['code'] == 'analysis' for error in result['meta']['errors'])
         raise ValueError('map finalization failed')
 
     def fail_analysis(*args, **kwargs):

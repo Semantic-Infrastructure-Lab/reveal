@@ -99,7 +99,7 @@ def test_later_usage_error_cannot_excuse_dropped_prior_proof(identity, prior):
 
 @pytest.mark.parametrize('identity', IDENTITIES)
 @pytest.mark.parametrize('code,expected', [('child_failure', State.INCOMPLETE),
-                                        ('E_ARCHITECTURE_ANALYSIS', State.FAILED)])
+                                        ('analysis', State.FAILED)])
 def test_required_errors_preserve_failure_classification(identity, code, expected):
     result = _result(identity, {'analysis': {'complete': True}},
                      errors=[{'code': code, 'message': 'required child failure'}])

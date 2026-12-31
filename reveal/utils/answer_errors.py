@@ -22,6 +22,13 @@ def _lost_input(entry: Dict[str, Any]) -> bool:
     return entry.get('type') in _FAILED_READS or entry.get('type') == 'analysis_incomplete' and entry.get('unit') == 'directories'
 
 
+def fails_whole_answer(errors: Any) -> bool:
+    """Whether *errors* hold a failed analysis of the answer itself: not of one ``file``, and not a restated warning. A
+    scan's owner records so that nothing could be analyzed (COMMAND_MODEL 'Total loss')."""
+    return any(isinstance(entry, dict) and entry.get('code') == ANALYSIS and not entry.get('file') and not _lost_input(entry)
+               for entry in errors or ())
+
+
 def restates_warning(entry: Dict[str, Any]) -> bool:
     """Whether a ``meta.errors`` *entry* is a loss warning's own sentence, which text has printed as the warning."""
     return entry.get('code') == ANALYSIS and _lost_input(entry)

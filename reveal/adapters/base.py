@@ -502,7 +502,7 @@ class ResourceAdapter(ABC):
         ``compose()`` for BACK-984, for the sites that can't use it directly.
         """
         self.__dict__.setdefault('_composed_errors', []).append({
-            'code': 'E_COMPOSE',
+            'code': 'analysis',
             'message': f"{source_name}({resource!r}) failed: {failure_message(exc)}",
             'file': str(resource),
         })

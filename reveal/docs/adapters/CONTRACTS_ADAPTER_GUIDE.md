@@ -122,8 +122,8 @@ scan for contracts (listed under `unsupported_language`), is a complete answer.
 A directory that cannot be listed makes the answer incomplete: the warning names the directory
 and its cause, the contracts that were found are still shown, and `meta.confidence` is left
 out because the number of files missed is unknown. When nothing could be analyzed at all, the
-answer fails instead, with an `E_CONTRACTS_DISCOVERY` (the scan) or `E_CONTRACTS_COVERAGE`
-(the language census) error. The text output prints each warning once; over MCP, a partial
+answer fails instead: a top-level `error`, and a `meta.errors` entry with no `file` that says
+whether the scan or the language census was lost. Every entry's `code` is `analysis`. The text output prints each warning once; over MCP, a partial
 answer keeps its rows and warning, and a failed one is a tool error.
 
 Exit codes: 0 when the work completed, 2 for an invalid option or a missing path, 3 when

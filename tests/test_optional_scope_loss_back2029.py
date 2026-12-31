@@ -69,7 +69,7 @@ def directory_warnings(result):
 def required_exception(kind, result):
     assert result['scope'] == {}
     meta = result['meta']
-    errors = [e for e in meta['errors'] if e.get('code') == 'E_COMPOSE']
+    errors = [e for e in meta['errors'] if e.get('code') == 'analysis']
     assert len(errors) == 1
     assert 'scope_dict_for_path' in errors[0]['message']
     assert meta['confidence'] == 0.0
@@ -209,7 +209,7 @@ def test_real_required_source_failure_remains_failed_with_census_loss(tmp_path, 
     result = owner(kind, root).get_structure()
     assert {stage for stage, _ in state['events']} == {'analysis', 'scope'}
     assert OWNERS[kind][1].execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert any(e.get('code') == 'E_OVERVIEW_ANALYSIS'
+    assert any(e.get('code') == 'analysis'
                for e in result['meta']['errors'])
     assert result['scope']['complete'] is False
 

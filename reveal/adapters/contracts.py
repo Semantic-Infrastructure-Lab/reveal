@@ -19,6 +19,7 @@ from .ast.surface_matrix import RECOVERED_KEY, UNPARSED_KEY
 from ..capabilities import capability_tiers_summary
 from ..conventions import decorator_attributes, decorator_name
 from ..registry import JS_TS_LANGUAGES, _is_cpp_header_content, extensions_for_languages
+from ..utils.answer_errors import fails_whole_answer
 from ..utils.path_utils import (
     HiddenTally,
     _language_for_path,
@@ -1000,10 +1001,10 @@ class ContractsAdapter(ResourceAdapter):
             result.get('recovered_files') or result.get('unparsed_files') or
             any(w.get('type') == 'analysis_incomplete' and w.get('unit') == 'directories'
                 for w in (result.get('meta') or {}).get('warnings', [])) or
-            any(error.get('code') == 'E_CONTRACTS_ANALYSIS' for error in errors))
+            any(error.get('code') == 'analysis' and error.get('file') for error in errors))
         # The scan owner records a failed discovery (nothing analyzed, or an invalid report that also sets ``error``)
-        # as its discovery error (COMMAND_MODEL 'Total loss', BACK-3019).
-        total = any(error.get('code') in ('E_CONTRACTS_DISCOVERY', 'E_CONTRACTS_COVERAGE') for error in errors)
+        # as an entry about no one file (COMMAND_MODEL 'Total loss', BACK-3019).
+        total = fails_whole_answer(errors)
         return result_execution_facts(result, completeness=loss_completeness(incomplete or total, 0 if total else 1))
 
     @staticmethod
@@ -1098,7 +1099,7 @@ class ContractsAdapter(ResourceAdapter):
             warnings.append({'type': PARSE_RECOVERED, 'count': len(recovered), 'files': recovered,
                              'message': f"{len(recovered)} file(s) contain recovered syntax; their contracts may be incomplete: {', '.join(recovered)}"})
         errors: List[ErrorEntry] = [
-            {'code': 'E_CONTRACTS_ANALYSIS', 'file': file, 'message': cause}
+            {'code': 'analysis', 'file': file, 'message': cause}
             for file, cause in skipped]
 
         # Files a scanner read and analyzed: read, less those it could not parse or analyze.
@@ -1111,8 +1112,7 @@ class ContractsAdapter(ResourceAdapter):
             # ``error`` sentence the shared seam writes (COMMAND_MODEL 'Total loss', BACK-3019).
             if not discovery_error.endswith(_NOTHING_ANALYZED_SUFFIX):
                 report['error'] = discovery_error
-            errors.append({'code': 'E_CONTRACTS_DISCOVERY' if traversal_failures else 'E_CONTRACTS_COVERAGE',
-                           'message': discovery_error})
+            errors.append({'code': 'analysis', 'message': discovery_error})
 
         result = ResultBuilder.create(
             result_type=self.RESULT_TYPE,

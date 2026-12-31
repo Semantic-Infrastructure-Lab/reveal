@@ -39,7 +39,7 @@ def test_history_of_target_from_parent_cwd(parent, monkeypatch, spelling, target
 def test_overview_counts_target_from_parent_cwd(parent, monkeypatch):
     monkeypatch.chdir(parent)
     result = OverviewAdapter('repo/src').get_structure()
-    errors = [e for e in (result.get('meta') or {}).get('errors', []) if e.get('code') == 'E_COMPOSE']
+    errors = [e for e in (result.get('meta') or {}).get('errors', []) if e.get('code') == 'analysis']
     assert errors == []
     assert result['scope']['total_code_files'] == 1
     assert 'git_log' not in result
@@ -55,7 +55,7 @@ def test_target_outside_any_repo_is_not_applicable(parent, monkeypatch):
 def test_overview_outside_any_repo_needs_no_git(parent, monkeypatch):
     monkeypatch.chdir(parent)
     result = OverviewAdapter('norepo/x').get_structure()
-    messages = [e['message'] for e in result.get('meta', {}).get('errors', []) if e.get('code') == 'E_COMPOSE']
+    messages = [e['message'] for e in result.get('meta', {}).get('errors', []) if e.get('code') == 'analysis']
     assert messages == []
     assert 'git_log' not in result and result['scope']['total_code_files'] == 1
 

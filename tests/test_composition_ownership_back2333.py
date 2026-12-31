@@ -77,7 +77,7 @@ def test_clean_composition_retains_answer_and_consuming_contract():
     parent.record_composed_error('AstAdapter', 'relative', ValueError('required child failed'))
     meta = parent.composed_meta()
     assert meta['confidence'] == 0.0
-    assert meta['errors'][0]['code'] == 'E_COMPOSE'
+    assert meta['errors'][0]['code'] == 'analysis'
     assert parent.composed_meta() is None
 
 

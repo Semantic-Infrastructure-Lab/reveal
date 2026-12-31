@@ -61,6 +61,7 @@ from ..defaults import (
 from ..reveal_types import ErrorEntry, RevealMeta, WarningEntry
 from ..adapters.base import ResourceAdapter
 # Warning types that mean required snapshot evidence is missing; the execution facts read the same set.
+from ..utils.answer_errors import fails_whole_answer
 from ..utils.results import LOST_EVIDENCE as _MISSING_EVIDENCE, PARSE_RECOVERED
 from ..utils.entry_points import active_entry_points
 from ..errors import AnalysisFailedError
@@ -811,7 +812,7 @@ def _comparison_completeness(result, meta, invalid_only):
     from ..utils.results import AnalysisCompleteness
     errors = meta.get('errors', [])
     missing_inputs = any(w.get('type') in _MISSING_EVIDENCE for w in meta.get('warnings', []))
-    if any(error.get('code') == 'E_ARCHITECTURE_ANALYSIS' for error in errors):
+    if fails_whole_answer(errors):
         return AnalysisCompleteness.FAILED
     if invalid_only and 'analysis' not in result and not missing_inputs:
         return AnalysisCompleteness.NOT_STARTED

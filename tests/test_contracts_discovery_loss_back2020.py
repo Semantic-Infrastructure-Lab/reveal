@@ -159,7 +159,7 @@ def test_activation_loss_without_any_active_scanner_is_not_clean_zero(tmp_path, 
     assert attempts and result['total_contracts'] == 0
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
     # The owner records nothing-analyzed in meta.errors; the shared seam writes the answer's one error (BACK-3019).
-    assert [e['code'] for e in result['meta']['errors']] == ['E_CONTRACTS_DISCOVERY']
+    assert [e['code'] for e in result['meta']['errors']] == ['analysis'] and 'file' not in result['meta']['errors'][0]
     assert directory_warning(result)['count'] == 1
 
 

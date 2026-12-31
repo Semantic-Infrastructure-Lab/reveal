@@ -58,7 +58,7 @@ def test_only_owned_missing_evidence_is_incomplete(evidence):
     elif evidence == 'unparsed':
         data['unparsed_files'] = ['a.go']
     elif evidence == 'producer_error':
-        errors = [{'code': 'E_CONTRACTS_ANALYSIS', 'file': 'a.ts', 'message': 'OSError: lost input'}]
+        errors = [{'code': 'analysis', 'file': 'a.ts', 'message': 'OSError: lost input'}]
     elif evidence == 'harmless':
         warnings = [{'type': 'informational', 'message': 'scope information'}]
     elif evidence == 'unsupported':
