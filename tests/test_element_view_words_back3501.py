@@ -99,10 +99,21 @@ def test_outputs_rows_are_outputs(source):
     assert [(row['kind'], row['var']) for row in rows] == [('output', 'total'), ('output', 'first')]
 
 
-def test_cross_calls_keeps_its_own_name_until_it_is_ruled(source):
-    """What ``--varflow X --cross-calls`` should call itself is open (BACK-3543 point 16): the value is unchanged."""
+def test_cross_calls_is_a_mode_of_varflow(source):
+    """``--varflow X --cross-calls`` is the varflow answer in its cross_calls mode, as ``--view effects --in-loops`` is
+    effects in its loops mode; it called itself ``cross_varflow``, which nobody can type (BACK-3543 point 16)."""
     meta = _cli(source, SAVE, {'varflow': 'total', 'cross_calls': True})['meta']
-    assert meta.get('view') == 'cross_varflow'
+    assert (meta.get('view'), meta.get('mode')) == ('varflow', 'cross_calls')
+    loops = _cli(source, SAVE, {'view': 'effects', 'in_loops': True})['meta']
+    assert (loops['view'], loops['mode']) == ('effects', 'loops')
+
+
+def test_every_name_in_meta_view_can_be_typed(source):
+    """``meta.view`` is a word of the command line that asked: the value of ``--view``, or the operation's own option."""
+    requests = [*ELEMENT_REQUESTS.values(), (SAVE, {'varflow': 'total', 'cross_calls': True}, None)]
+    for element, controls, _ in requests:
+        typed = {controls.get('view'), *(name for name in controls if name != 'view')}
+        assert _cli(source, element, controls)['meta']['view'] in typed, controls
 
 
 def test_sibling_the_mcp_parameter_flag_and_the_text_answers_are_untouched(source):

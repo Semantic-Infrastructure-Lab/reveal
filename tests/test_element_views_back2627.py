@@ -313,7 +313,7 @@ def test_keys_varflow_and_cross_calls_answers(source):
     events = [{'kind': 'WRITE', 'line': 2}, {'kind': 'READ', 'line': 3}, {'kind': 'READ', 'line': 8}]
     assert flow['meta']['view'] == 'varflow' and flow['findings'] == events
     frames = _json(source, 'handle', '--varflow', 'total', '--cross-calls')
-    assert frames['meta']['view'] == 'cross_varflow'
+    assert (frames['meta']['view'], frames['meta']['mode']) == ('varflow', 'cross_calls')
     assert frames['findings'] == [{'depth': 0, 'function': 'handle', 'var': 'total', 'from_line': 1, 'to_line': 8,
                                    'events': events, 'callouts': []}]
 
