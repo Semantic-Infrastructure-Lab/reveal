@@ -52,7 +52,7 @@ def test_history_text_and_json_carry_the_offset(repo, zone, shown):
     assert text.returncode == 0, text.stderr
     assert f'Date:   {shown}\n' in text.stdout
     answer = _reveal(repo, zone, 'git', '.', '--view', 'history', '--format', 'json')
-    assert [commit['date'] for commit in json.loads(answer.stdout)['history']] == [shown]
+    assert [commit['date'] for commit in json.loads(answer.stdout)['commits']] == [shown]
 
 
 def test_blame_dates_carry_the_offset(repo):
@@ -70,4 +70,4 @@ def test_blame_dates_carry_the_offset(repo):
 def test_date_filters_still_read_the_clock(repo, query, count):
     answer = _reveal(repo, 'America/Los_Angeles', 'git', '.', '--view', 'history', '--where', query, '--format', 'json')
     assert answer.returncode == 0, answer.stderr
-    assert len(json.loads(answer.stdout)['history']) == count
+    assert len(json.loads(answer.stdout)['commits']) == count

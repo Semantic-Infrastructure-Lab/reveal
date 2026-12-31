@@ -42,12 +42,12 @@ def repo(tmp_path):
 
 
 def _messages(repo, query):
-    history = GitAdapter(f'{repo}?type=log&{query}').get_structure()['history']
+    history = GitAdapter(f'{repo}?type=log&{query}').get_structure()['commits']
     return sorted(c['message'].strip() for c in history)
 
 
 def test_fixture_dates_are_what_the_test_assumes(repo):
-    history = GitAdapter(f'{repo}?type=log').get_structure()['history']
+    history = GitAdapter(f'{repo}?type=log').get_structure()['commits']
     # Each date carries the host's UTC offset (BACK-2643); the bounds compare its clock part.
     assert all(re.fullmatch(r'.* [+-]\d{4}', c['date']) for c in history), history
     assert sorted(commit_clock(c['date']) for c in history) == [when for _, when in _COMMITS]

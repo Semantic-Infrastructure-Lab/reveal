@@ -161,7 +161,7 @@ def test_git_answers_where_its_controls_are_read(proj, argv):
 def _history(*flags):
     run, doc = _run('git', 'proj', '--view', 'history', *flags)
     assert run.returncode == 0, (run.returncode, run.stderr)
-    return [row['message'] for row in doc['history']]
+    return [row['message'] for row in doc['commits']]
 
 
 @pytest.mark.parametrize('legacy,canonical', [('0', 'off'), ('1', 'on'), ('false', 'off')])

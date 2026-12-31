@@ -92,7 +92,7 @@ def _git(root):
         repo.index.write()
         who = pygit2.Signature(name, 'a@example.com', NOONS[name], 0)
         parents = [repo.create_commit('HEAD', who, who, name, repo.index.write_tree(), parents)]
-    return ['git', root.as_posix(), '--view', 'history'], lambda doc: [row['message'] for row in doc['history']]
+    return ['git', root.as_posix(), '--view', 'history'], lambda doc: [row['message'] for row in doc['commits']]
 
 
 def _metrics(root):
@@ -511,7 +511,7 @@ def _write_dotted(noun, root):
     for message in ('z/../a', 'q'):
         who = pygit2.Signature('w', 'a@example.com', NOONS['alice'], 0)
         parents = [repo.create_commit('HEAD', who, who, message, repo.index.write_tree(), parents)]
-    return ['git', root.as_posix(), '--view', 'history'], 'message', 'z/../a', 'history', 1
+    return ['git', root.as_posix(), '--view', 'history'], 'message', 'z/../a', 'commits', 1
 
 
 @pytest.mark.parametrize('noun', NOUNS)

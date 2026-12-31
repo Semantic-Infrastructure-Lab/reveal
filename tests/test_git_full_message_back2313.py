@@ -48,7 +48,7 @@ def test_message_matches_beyond_display_subject(message_repo, target, view, need
     if 'bucket=' in view:
         assert answer['commit_count'] == 1
     else:
-        rows = answer['history'] if 'history' in answer else answer['commits']
+        rows = answer['commits']
         rows = rows['recent'] if isinstance(rows, dict) else rows
         assert len(rows) == 1
         expected = ('long ' + 'x' * 110)[:100] if needle == 'LATE_SUBJECT' else 'short subject'
@@ -58,6 +58,6 @@ def test_message_matches_beyond_display_subject(message_repo, target, view, need
 
 def test_unfiltered_display_and_negative_filter_are_unchanged(message_repo):
     answer = GitAdapter(str(message_repo), 'type=history').get_structure()
-    assert [row['message'] for row in answer['history']] == [
+    assert [row['message'] for row in answer['commits']] == [
         'unrelated subject', 'short subject', ('long ' + 'x' * 110)[:100]]
-    assert not GitAdapter(str(message_repo), 'type=history&message~=NO_SUCH_TEXT').get_structure()['history']
+    assert not GitAdapter(str(message_repo), 'type=history&message~=NO_SUCH_TEXT').get_structure()['commits']

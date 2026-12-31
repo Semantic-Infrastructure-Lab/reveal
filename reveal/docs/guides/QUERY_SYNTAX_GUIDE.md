@@ -638,7 +638,7 @@ reveal ast src/ --kind function --sort=-complexity --limit 10
 reveal metrics src/ --sort=-lines --limit 20
 
 # Most active committers (recent)
-reveal git . --view history --limit 50 --format json | jq '.history | group_by(.author) | map({author: .[0].author, count: length}) | sort_by(-.count)'
+reveal git . --view history --limit 50 --format json | jq '.commits | group_by(.author) | map({author: .[0].author, count: length}) | sort_by(-.count)'
 
 # Worst quality files
 reveal metrics src/ --sort quality --limit 10

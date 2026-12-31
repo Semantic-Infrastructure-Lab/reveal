@@ -36,26 +36,26 @@ def test_repeated_message_filters_and_in_both_orders(history_repo, conditions, e
         answer = GitAdapter(str(history_repo), query).get_structure()
     else:
         answer = GitAdapter(f'{history_repo}?{query}').get_structure()
-    assert [row['message'] for row in answer['history']] == ['feat: fix two']
+    assert [row['message'] for row in answer['commits']] == ['feat: fix two']
 
 
 def test_single_filter_and_unrelated_operational_controls(history_repo):
     answer = GitAdapter(str(history_repo), 'type=history&message~=feat&limit=1').get_structure()
-    assert [row['message'] for row in answer['history']] == ['feat: fix two']
-    assert len(GitAdapter(str(history_repo), 'type=history').get_structure()['history']) == 3
+    assert [row['message'] for row in answer['commits']] == ['feat: fix two']
+    assert len(GitAdapter(str(history_repo), 'type=history').get_structure()['commits']) == 3
 
 
 @pytest.mark.parametrize('query', ['type=history&message~=feat&message~=fix',
                                   {'type': 'history', 'message~': 'feat: fix'}])
 def test_explicit_query_replaces_inline_occurrences_of_same_raw_key(history_repo, query):
     answer = GitAdapter(f'{history_repo}?message~=chore&message~=missing', query).get_structure()
-    assert [row['message'] for row in answer['history']] == ['feat: fix two']
+    assert [row['message'] for row in answer['commits']] == ['feat: fix two']
 
 
 def test_overlay_retains_other_inline_filters_and_operational_last_value(history_repo):
     answer = GitAdapter(f'{history_repo}?type=history&author~=Reviewer&limit=2',
                         'message~=feat&message~=fix&limit=1').get_structure()
-    assert [row['message'] for row in answer['history']] == ['feat: fix two']
+    assert [row['message'] for row in answer['commits']] == ['feat: fix two']
     # BACK-2654 rule 1: limit is a setting; two values in one query are invalid (they were last-wins).
     with pytest.raises(ValueError, match='limit is given twice with different values'):
         GitAdapter(str(history_repo), 'type=history&limit=2&limit=1')
@@ -64,7 +64,7 @@ def test_overlay_retains_other_inline_filters_and_operational_last_value(history
 def test_repeated_since_aliases_and_date_conditions(history_repo):
     adapter = GitAdapter(str(history_repo), 'type=history&since=2021&date<2025')
     assert [(q.field, q.op, q.value) for q in adapter.query_filters] == [('date', '>=', '2021'), ('date', '<', '2025')]
-    assert len(adapter.get_structure()['history']) == 3
+    assert len(adapter.get_structure()['commits']) == 3
     # BACK-2654 rule 12: since is a setting (one bound); two are an invalid request. Date filters repeat.
     with pytest.raises(ValueError, match='since is given twice with different values'):
         GitAdapter(str(history_repo), 'type=history&since=2020&since=2021&date<2025')

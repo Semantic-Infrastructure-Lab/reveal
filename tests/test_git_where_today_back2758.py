@@ -35,7 +35,7 @@ def _messages(repo, *flags):
     result = run('git', str(repo), '--view', 'history', *flags, '--format', 'json')
     assert result.returncode == 0, result.stderr
     document = json.loads(result.stdout)
-    rows = document.get('history') or document.get('commits') or []
+    rows = document.get('commits') or []
     return [row['message'].strip() for row in rows]
 
 

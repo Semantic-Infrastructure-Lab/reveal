@@ -48,7 +48,7 @@ _SCHEMA_OUTPUT_TYPES = [
         'branches': {'type': 'object'}, 'tags': {'type': 'object'}, 'commits': {'type': 'object'}
     }),
     _git_output_type('git_ref', 'Branch/tag/commit history', {
-        'ref': {'type': 'string'}, 'commit': {'type': 'object'}, 'history': {'type': 'array'}
+        'ref': {'type': 'string'}, 'commit': {'type': 'object'}, 'commits': {'type': 'array'}
     }),
     _git_output_type('git_file_structure', 'File structure (functions, classes, imports) at specific ref', {
         'source_type': {'type': 'string', 'const': 'file'},
@@ -197,8 +197,8 @@ class GitAdapter(ResourceAdapter):
     """
     HELP_CLUSTER = ('Code Analysis', 'Sessions & Docs')
 
-    # path views / log view (BACK-1645); the repository and ref views nest theirs (BACK-2667)
-    BUDGET_LIST_FIELD = ('commits', 'history', 'commits.recent')
+    # every history (BACK-1645, BACK-3500); the repository overview nests its rows (BACK-2667)
+    BUDGET_LIST_FIELD = ('commits', 'commits.recent')
     LEGACY_INIT = False
     BOUND_QUERY_CALL = True
     PARAM_SPECS = PARAM_SPECS

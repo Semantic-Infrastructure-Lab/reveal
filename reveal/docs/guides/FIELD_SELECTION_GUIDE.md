@@ -271,7 +271,7 @@ reveal metrics src --sort=-complexity --max-items=10 --fields=file,complexity --
 reveal git . --view history --limit 20 --format=json
 ```
 
-**Field selection for the commit list** (the log's `history` items):
+**Field selection for the commit list** (its `commits` items):
 ```bash
 reveal git . --view history --limit 50 --fields=hash,author,date,message --format=json
 ```
@@ -588,10 +588,10 @@ Items of `files`:
 
 #### Git Adapter
 
-Items of `history` (`reveal git . --view history`) and `commits` (`reveal git FILE --view history`):
+Items of `commits` (`reveal git . --view history`, and the same with a file or directory):
 - `hash`, `author`, `email`, `date`, `timestamp`, `message`
 
-The log view's top-level `commit` holds the ref's own commit, with `full_hash`,
+A repository's history also has a top-level `commit`: the ref's own commit, with `full_hash`,
 `full_message`, `parents` and `committer` as well.
 
 #### JSON Adapter

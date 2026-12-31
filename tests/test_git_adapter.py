@@ -325,7 +325,7 @@ class TestRefExploration:
         assert structure['source_type'] == 'directory'
         assert structure['ref'] == commit_hash
         assert 'commit' in structure
-        assert 'history' in structure
+        assert 'commits' in structure
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     def test_explore_branch(self, git_repo):
@@ -338,7 +338,7 @@ class TestRefExploration:
         assert structure['source_type'] == 'directory'
         assert structure['ref'] == 'feature'
         assert 'commit' in structure
-        assert 'history' in structure
+        assert 'commits' in structure
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     def test_explore_tag(self, git_repo):
@@ -871,7 +871,7 @@ class TestCommitFiltering:
         # History from second commit should be shorter than from HEAD
         full_adapter = GitAdapter(path=str(git_repo), query={'type': 'history'})
         full_structure = full_adapter.get_structure()
-        assert len(structure['history']) < len(full_structure['history'])
+        assert len(structure['commits']) < len(full_structure['commits'])
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     def test_ref_query_param_tag(self, git_repo):
@@ -896,7 +896,7 @@ class TestCommitFiltering:
 
         assert structure['type'] == 'git_ref'
         assert structure['filter_applied'] is True
-        assert structure['history'] == []
+        assert structure['commits'] == []
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     def test_filter_applied_flag_not_set_without_filters(self, git_repo):
@@ -1499,7 +1499,7 @@ class TestGitRenderer(unittest.TestCase):
                 'date': '2026-01-01 00:00:00',
                 'full_message': 'test commit\n',
             },
-            'history': [],
+            'commits': [],
             'filter_applied': True,
         }
 
@@ -1527,7 +1527,7 @@ class TestGitRenderer(unittest.TestCase):
                 'date': '2026-01-01 00:00:00',
                 'full_message': 'test commit\n',
             },
-            'history': [],
+            'commits': [],
             'filter_applied': False,
         }
 
@@ -3138,7 +3138,7 @@ class TestLimitAfterOffset:
 
     def test_ref_history(self, repo):
         result = GitAdapter('.', query={'type': 'history', 'limit': '3', 'offset': '1'}).get_structure()
-        assert self._messages(result['history']) == ['c3', 'c2', 'c1']
+        assert self._messages(result['commits']) == ['c3', 'c2', 'c1']
 
     def test_overview_recent_commits(self, repo):
         result = GitAdapter('.', query={'limit': '3', 'offset': '1'}).get_structure()

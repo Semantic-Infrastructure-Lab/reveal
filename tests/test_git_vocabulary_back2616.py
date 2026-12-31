@@ -114,8 +114,8 @@ def test_a_file_missing_at_the_ref_is_an_invalid_request(repo):
 def test_merges_are_on_for_commit_lists_and_off_for_ownership(repo):
     _, default = _json(repo, 'git', '.', '--view', 'history', '--limit', '0')
     _, off = _json(repo, 'git', '.', '--view', 'history', '--limit', '0', '--merges', 'off')
-    assert len(default['history']) == 8 and len(off['history']) == 7
-    assert 'c7 merge side' not in [c['message'] for c in off['history']]
+    assert len(default['commits']) == 8 and len(off['commits']) == 7
+    assert 'c7 merge side' not in [c['message'] for c in off['commits']]
     _, overview_off = _json(repo, 'git', '.', '--limit', '0', '--merges', 'off')
     assert len(_rows(overview_off, 'commits')) == 7
     _, owners = _json(repo, 'git', '.', '--view', 'ownership')
@@ -187,7 +187,7 @@ def test_ownership_answers_alike_on_cli_and_api(repo, monkeypatch, flags, typed,
 ])
 def test_all_and_limit_zero_are_one_setting(repo, argv):
     _, uncapped = _json(repo, *argv, '--limit', '0')
-    assert len(uncapped['history']) == 8
+    assert len(uncapped['commits']) == 8
     for extra in (['--all'], ['--all', '--limit', '0']):
         run, doc = _json(repo, *argv, *extra)
         assert run.returncode == 0 and _without_notes(doc) == _without_notes(uncapped), (extra, run.stderr)
@@ -278,7 +278,7 @@ def test_hash_is_a_prefix_of_the_full_id(repo):
     for term in (f'hash={head[:7]}', f'hash={head[:9]}', f'hash={head}', f'hash={head[:4]}', f'hash~=^{head[:4]}'):
         run, doc = _json(repo, 'git', '.', '--view', 'history', '--limit', '0', '--where', term)
         assert run.returncode == 0, run.stderr
-        counts.append(len(_rows(doc, 'history')))
+        counts.append(len(_rows(doc, 'commits')))
     assert counts == [1, 1, 1, 1, 1], counts
     assert 'prefix of the full id' in COMMIT_FILTER_FIELDS['hash'][1]
 

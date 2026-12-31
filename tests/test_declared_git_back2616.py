@@ -183,7 +183,7 @@ def test_input_window_cut_is_incomplete_but_a_list_page_is_complete(repo_path, f
     assert limited.returncode == 3
     assert any(w.get('code') == 'analysis_incomplete' for w in json.loads(limited.stdout)['meta']['warnings'])
     page = git(repo_path, repo_path, '--view', 'history', '--limit', '1')
-    assert page.returncode == 0 and len(json.loads(page.stdout)['history']) == 1
+    assert page.returncode == 0 and len(json.loads(page.stdout)['commits']) == 1
 
 
 def test_content_match_keeps_literal_operator_semantics(repo_path):
@@ -192,7 +192,7 @@ def test_content_match_keeps_literal_operator_semantics(repo_path):
     assert result['commits'] == []
 
 
-@pytest.mark.parametrize('kind,field', [('history', 'history'), ('ownership', 'authors')])
+@pytest.mark.parametrize('kind,field', [('history', 'commits'), ('ownership', 'authors')])
 def test_postprocessing_cannot_erase_required_observations(repo_path, monkeypatch, kind, field):
     from reveal.adapters.git.adapter import GitAdapter
     def erase(self, result, args):
@@ -268,7 +268,7 @@ def test_typed_resource_keeps_literal_namespace_punctuation(repo_path, mark):
     repo.create_commit('HEAD', sig, sig, 'literal source', repo.index.write_tree(), [])
     result = _run_reveal_in(repo_path, 'git', path.name, '--view', 'history', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['history'][0]['message'] == 'literal source'
+    assert json.loads(result.stdout)['commits'][0]['message'] == 'literal source'
 
 
 @pytest.mark.parametrize('suffix,flags', [('', []), ('/code.py', ['--view', 'blame'])])
@@ -384,17 +384,17 @@ def test_global_all_lifts_the_declared_limit(repo_path):
     capped = git(repo_path, repo_path, '--view', 'history')
     every = git(repo_path, repo_path, '--view', 'history', '--all')
     assert capped.returncode == every.returncode == 0
-    assert len(json.loads(every.stdout)['history']) == 28 > len(json.loads(capped.stdout)['history'])
+    assert len(json.loads(every.stdout)['commits']) == 28 > len(json.loads(capped.stdout)['commits'])
 
 
 @pytest.mark.parametrize('name,value', [('since', '2100-01-01'), ('until', '1900-01-01')])
 def test_date_flags_reach_the_history_owner(repo_path, name, value):
     from reveal.api import query
-    assert len(query('git', str(repo_path), view='history')['history']) == 3
+    assert len(query('git', str(repo_path), view='history')['commits']) == 3
     cli = git(repo_path, repo_path, '--view', 'history', '--' + name, value)
     assert cli.returncode == 0, cli.stderr
-    assert json.loads(cli.stdout)['history'] == []
-    assert query('git', str(repo_path), view='history', **{name: value})['history'] == []
+    assert json.loads(cli.stdout)['commits'] == []
+    assert query('git', str(repo_path), view='history', **{name: value})['commits'] == []
 
 
 def test_full_detail_reaches_full_blame(repo_path):

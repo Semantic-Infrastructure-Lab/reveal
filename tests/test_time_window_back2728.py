@@ -75,11 +75,11 @@ def test_today_on_git_answers_the_commits_made_today(proj):
     """Git compared the word ``today`` with the commit dates as text, so ``--since today`` answered no commit."""
     run, doc = _json('git', 'proj', '--view', 'history', '--since', 'today')
     assert run.returncode == 0, run.stderr
-    assert [commit['message'].strip() for commit in doc['history']] == ['touch app.py'], doc['history']
+    assert [commit['message'].strip() for commit in doc['commits']] == ['touch app.py'], doc['commits']
     resolved, explicit = _json('git', 'proj', '--view', 'history', '--since', date.today().isoformat())
     assert _without_warnings(doc) == _without_warnings(explicit)
     run, doc = _json('git', 'proj', '--view', 'history', '--since', '2020')  # negative control: a period, unchanged
-    assert run.returncode == 0 and len(doc['history']) == 2
+    assert run.returncode == 0 and len(doc['commits']) == 2
 
 
 def _churned(doc):

@@ -109,7 +109,7 @@ def test_relative_repo_root_counts_every_commit(layout):
     history = _reveal(parent, 'git://repo', '--view', 'history', '--format', 'json')
     data = json.loads(history.stdout)
     assert history.returncode == 0
-    assert [c['message'] for c in data['history']] == ['root two', 'sub one', 'root one']
+    assert [c['message'] for c in data['commits']] == ['root two', 'sub one', 'root one']
 
     owners = json.loads(_reveal(parent, 'git://repo', '--view', 'ownership', '--format', 'json').stdout)
     assert (owners['source_type'], owners['total_commits']) == ('repository', 3)

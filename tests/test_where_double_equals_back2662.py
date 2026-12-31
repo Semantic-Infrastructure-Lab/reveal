@@ -80,7 +80,7 @@ def test_git_double_equals_matches_like_equals(tmp_path):
     uri = f'git://{_git_repo(tmp_path).as_posix()}'
     single, double = _same_answer(_json(uri, '--view', 'history', '--where', 'author=T'),
                                   _json(uri, '--view', 'history', '--where', 'author==T'))
-    assert single.get('history') and single.get('history') == double.get('history')
+    assert single.get('commits') and single.get('commits') == double.get('commits')
 
 
 def test_metrics_double_equals_matches_like_equals(tmp_path):

@@ -36,7 +36,7 @@ def messages(root, terms, entry='cli'):
         result = run('git', root, '--view', 'history', *where, '--format', 'json')
         assert result.returncode == 0, result.stderr
         answer = json.loads(result.stdout)
-    return [row['message'] for row in answer['history']]
+    return [row['message'] for row in answer['commits']]
 
 
 EXACT = [message for message in MESSAGES if message not in ('regex [x].', ' padded ')]

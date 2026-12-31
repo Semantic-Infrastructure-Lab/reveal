@@ -17,7 +17,7 @@ def _git_history():
     return {'contract_version': '1.1', 'type': 'git_ref', 'source': '@HEAD',
             'source_type': 'directory', 'ref': 'HEAD',
             'commit': {'hash': 'a1', 'author': 'x'},
-            'history': [{'hash': 'a1', 'author': 'x', 'email': 'e', 'message': 'm'},
+            'commits': [{'hash': 'a1', 'author': 'x', 'email': 'e', 'message': 'm'},
                         {'hash': 'b2', 'author': 'y', 'email': 'f', 'message': 'n'}],
             'meta': {'warnings': []}}
 
@@ -31,9 +31,9 @@ def _ast_query():
 
 class TestSelectFields:
     def test_item_keys_of_a_list_the_rule_did_not_know(self):
-        # git://?type=log answers 'history', which no hand-typed list named: {} before.
+        # A repository's history named its rows 'history' then, which no hand-typed list named: {} before.
         selected, unmatched = select_fields(_git_history(), ['hash', 'author'])
-        assert selected['history'] == [{'hash': 'a1', 'author': 'x'},
+        assert selected['commits'] == [{'hash': 'a1', 'author': 'x'},
                                        {'hash': 'b2', 'author': 'y'}]
         assert 'commit' not in selected and 'ref' not in selected
         assert unmatched == []

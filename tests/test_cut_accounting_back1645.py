@@ -56,11 +56,11 @@ def repo(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('view, field', [('', 'history'), ('/f.txt', 'commits')])
-def test_git_history_list_is_sliced_by_max_items(repo, view, field):
+@pytest.mark.parametrize('view', ['', '/f.txt'])
+def test_git_history_list_is_sliced_by_max_items(repo, view):
     data, proc = _json('git', f"{repo}{view}", '--view', 'history', '--limit', '8', '--max-items', '3')
-    assert len(data[field]) == 3
-    cut = _cut(data, field)
+    assert len(data['commits']) == 3
+    cut = _cut(data, 'commits')
     assert (cut['shown'], cut['exact']) == (3, False)
     assert cut['total'] >= 9
     assert 'no effect' not in proc.stderr
@@ -69,5 +69,5 @@ def test_git_history_list_is_sliced_by_max_items(repo, view, field):
 def test_git_without_max_items_keeps_its_own_cut(repo):
     """Negative control: --max-items absent, the adapter's ?limit cut is untouched."""
     data, _ = _json('git', str(repo), '--view', 'history', '--limit', '8')
-    assert len(data['history']) == 8
-    assert _cut(data, 'history')['shown'] == 8
+    assert len(data['commits']) == 8
+    assert _cut(data, 'commits')['shown'] == 8

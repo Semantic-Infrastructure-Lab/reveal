@@ -59,7 +59,7 @@ def utc_repo(tmp_path):
 
 
 def _messages(repo, query):
-    history = GitAdapter(str(repo), f'type=log&{query}').get_structure()['history']
+    history = GitAdapter(str(repo), f'type=log&{query}').get_structure()['commits']
     return sorted(c['message'].strip() for c in history)
 
 
@@ -75,7 +75,7 @@ def _unknown(result):
 
 
 def test_fixture_dates_are_what_the_test_assumes(repo):
-    history = GitAdapter(str(repo), 'type=log').get_structure()['history']
+    history = GitAdapter(str(repo), 'type=log').get_structure()['commits']
     # Each date carries the host's UTC offset (BACK-2643); the bounds compare its clock part.
     assert all(re.fullmatch(r'.* [+-]\d{4}', c['date']) for c in history), history
     assert sorted(commit_clock(c['date']) for c in history) == [when for _, when in _COMMITS]
@@ -194,7 +194,7 @@ def test_a_year_through_the_router(repo, monkeypatch):
 # A zoned timestamp names an instant.
 
 def test_utc_fixture_is_three_consecutive_hours(utc_repo):
-    history = GitAdapter(str(utc_repo), 'type=log').get_structure()['history']
+    history = GitAdapter(str(utc_repo), 'type=log').get_structure()['commits']
     assert sorted(c['timestamp'] for c in history) == [epoch for _, epoch in _INSTANTS]
 
 

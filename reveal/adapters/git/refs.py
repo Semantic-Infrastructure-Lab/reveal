@@ -40,10 +40,10 @@ def get_ref_structure(
         contract_version=CONTRACT_VERSION,
         ref=ref,
         commit=format_commit_func(commit_obj, detailed=True),
-        history=walk.commits,
+        commits=walk.commits,
         filter_applied=bool(query_filters),
     )
-    walk.disclose(result, 'history')
+    walk.disclose(result, 'commits')
     # BACK-1166: surface a content-pattern search degradation, if the
     # caller requested one (get_commit_history_func resets this
     # before running).

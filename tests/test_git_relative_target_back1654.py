@@ -32,8 +32,7 @@ def test_history_of_target_from_parent_cwd(parent, monkeypatch, spelling, target
     resource = target if spelling == 'relative' else str(parent / target)
     result = GitAdapter(f'{resource}?type=history').get_structure()
     assert not result.get('error')
-    # an absolute directory is a repo-root view ('history'); the rest are path views ('commits')
-    commits = result.get('commits', result.get('history'))
+    commits = result['commits']
     assert [c['message'] for c in commits] == ['init']
 
 

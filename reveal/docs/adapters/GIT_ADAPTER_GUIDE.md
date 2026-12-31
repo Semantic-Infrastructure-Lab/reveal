@@ -1041,7 +1041,7 @@ Only the newest 10 branches, tags and commits are listed (`--limit N`, or `--lim
     "full_message": "feat: Add new feature\n\nBody...", "parents": ["def5678"],
     "committer": "John Doe", "committer_email": "john@example.com"
   },
-  "history": [
+  "commits": [
     {"hash": "abc1234", "author": "John Doe", "email": "john@example.com", "date": "2026-10-26 23:55:53 -0700", "timestamp": 1793084153, "message": "feat: Add new feature"}
   ],
   "filter_applied": false,
@@ -1348,7 +1348,7 @@ reveal git://.@abc1234
 
 # 4. Extract the commit list
 reveal git://.@main --limit 100 --format=json | \
-  jq '.history[] | {hash, message}'
+  jq '.commits[] | {hash, message}'
 ```
 
 **Output**: Structured data for release notes
@@ -1385,11 +1385,11 @@ reveal git requirements.txt --view blame --detail full | grep "flask=="
 ```bash
 # Extract commit hashes
 reveal git://.@main --format=json | \
-  jq -r '.history[].hash'
+  jq -r '.commits[].hash'
 
 # Get contributor statistics
 reveal git://.@main --limit 1000 --format=json | \
-  jq '[.history[] | .author] | group_by(.) | map({author: .[0], commits: length}) | sort_by(.commits) | reverse'
+  jq '[.commits[] | .author] | group_by(.) | map({author: .[0], commits: length}) | sort_by(.commits) | reverse'
 
 ```
 
@@ -1410,7 +1410,7 @@ DATA=$(reveal "git://.@$BRANCH" --limit "$LIMIT" --format=json)
 # Top contributors
 echo "Top Contributors:"
 echo "$DATA" | jq -r '
-  [.history[] | {author: .author, email: .email}] |
+  [.commits[] | {author: .author, email: .email}] |
   group_by(.author) |
   map({author: .[0].author, email: .[0].email, commits: length}) |
   sort_by(.commits) | reverse |
@@ -1421,7 +1421,7 @@ echo "$DATA" | jq -r '
 # Commit types (feat, fix, docs, etc.)
 echo -e "\nCommit Types:"
 echo "$DATA" | jq -r '
-  [.history[] | .message | capture("^(?<type>\\w+):") | .type] |
+  [.commits[] | .message | capture("^(?<type>\\w+):") | .type] |
   group_by(.) |
   map({type: .[0], count: length}) |
   sort_by(.count) | reverse |
@@ -1432,7 +1432,7 @@ echo "$DATA" | jq -r '
 # Activity timeline
 echo -e "\nActivity by Month:"
 echo "$DATA" | jq -r '
-  [.history[] | .date[0:7]] |
+  [.commits[] | .date[0:7]] |
   group_by(.) |
   map({month: .[0], commits: length}) |
   sort_by(.month) |
@@ -1470,22 +1470,22 @@ echo "Generating release notes since $LAST_TAG..."
 # Features
 echo "## Features"
 reveal git . --view history --where 'message~=^feat:' --limit 100 --format=json | \
-  jq -r '.history[] | "- \(.message | split("\n")[0] | sub("^feat: "; ""))"'
+  jq -r '.commits[] | "- \(.message | split("\n")[0] | sub("^feat: "; ""))"'
 
 # Fixes
 echo -e "\n## Bug Fixes"
 reveal git . --view history --where 'message~=^fix:' --limit 100 --format=json | \
-  jq -r '.history[] | "- \(.message | split("\n")[0] | sub("^fix: "; ""))"'
+  jq -r '.commits[] | "- \(.message | split("\n")[0] | sub("^fix: "; ""))"'
 
 # Breaking Changes
 echo -e "\n## Breaking Changes"
 reveal git . --view history --where 'message~=BREAKING' --limit 100 --format=json | \
-  jq -r '.history[] | "- \(.message | split("\n")[0])"'
+  jq -r '.commits[] | "- \(.message | split("\n")[0])"'
 
 # Contributors
 echo -e "\n## Contributors"
 reveal git . --view history --limit 100 --format=json | \
-  jq -r '[.history[] | .author] | unique | .[] | "- \(.)"'
+  jq -r '[.commits[] | .author] | unique | .[] | "- \(.)"'
 ```
 
 ### Integration 5: Python Integration
@@ -1508,7 +1508,7 @@ def get_git_data(ref='main', limit=1000):
 
 def analyze_commits(data):
     """Analyze commit patterns."""
-    commits = data.get('history', [])
+    commits = data.get('commits', [])
 
     # Contributor stats
     authors = Counter(c['author'] for c in commits)
@@ -1567,7 +1567,7 @@ COMMITS=$(reveal git://. --view history --limit 50 --format=json)
 
 # Check for conventional commit format
 INVALID=$(echo "$COMMITS" | jq -r '
-  [.history[] | select(.message | test("^(feat|fix|docs|style|refactor|test|chore):") | not)] |
+  [.commits[] | select(.message | test("^(feat|fix|docs|style|refactor|test|chore):") | not)] |
   .[] |
   "\(.hash): \(.message | split("\n")[0])"
 ')
@@ -1682,7 +1682,7 @@ Default output sizes, measured on a repository with 4,000+ commits (about 4 byte
 4. **Use JSON output for parsing**
    ```bash
    # Parse structured data
-   reveal git://.@main --format=json | jq '.history[0].hash'
+   reveal git://.@main --format=json | jq '.commits[0].hash'
 
    # Not: parse text output
    reveal git://.@main | awk '/hash:/ {print $2}'
@@ -1887,7 +1887,7 @@ reveal git . --limit 10000 | grep john
 ```bash
 # Parse structured output
 reveal git://.@main --format=json | \
-  jq '.history[] | select(.message | test("^feat"))'
+  jq '.commits[] | select(.message | test("^feat"))'
 ```
 
 ### 5. Progressive Blame
@@ -2042,7 +2042,7 @@ reveal git://.
 reveal git://.@main --limit 1000 --format=json > commits.json
 
 # Analyze with jq, Python, R, etc.
-cat commits.json | jq '.history[] | {date, author, message}'
+cat commits.json | jq '.commits[] | {date, author, message}'
 ```
 
 ### Q: What's the difference between git:// and git log?

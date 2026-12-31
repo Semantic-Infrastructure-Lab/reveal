@@ -26,7 +26,7 @@ def repo(tmp_path):
 
 
 def _emails(repo, query):
-    history = GitAdapter(f'{repo}?type=log&{query}').get_structure()['history']
+    history = GitAdapter(f'{repo}?type=log&{query}').get_structure()['commits']
     return sorted(c['email'] for c in history)
 
 

@@ -33,7 +33,7 @@ def git_repo(tmp_path):
 
 def git_messages(root, *terms):
     where = [word for term in terms for word in ('--where', term)]
-    return [row['message'] for row in answer('git', root, '--view', 'history', *where)['history']]
+    return [row['message'] for row in answer('git', root, '--view', 'history', *where)['commits']]
 
 
 def test_git_value_with_ampersand_is_one_predicate(git_repo):

@@ -97,12 +97,12 @@ class GitRenderer:
         print()
 
         print("History:")
-        if not result['history']:
+        if not result['commits']:
             if result.get('filter_applied'):
                 print("  (no commits matched filter — use '~=' for substring match, e.g., author~=name)")
             else:
                 print("  (no commits)")
-        for c in result['history']:
+        for c in result['commits']:
             print(f"  {c['hash']} {c['date']} {c['author']}")
             print(f"    {c['message']}")
 

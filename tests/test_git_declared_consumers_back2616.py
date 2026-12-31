@@ -30,7 +30,7 @@ def test_sdk_canonical_controls_and_fresh_followup(repo_path, tool):
         assert not result.is_error, _text(result)
         answer = json.loads(_text(result))
         assert answer['type'] == 'git_ref'
-        assert [c['message'] for c in answer['history']] == ['change 1']
+        assert [c['message'] for c in answer['commits']] == ['change 1']
         invalid = await session.call_tool(tool, request(repo_path, ('where', 'message~=[')))
         assert invalid.is_error and 'regular expression' in _text(invalid)
         partial = await session.call_tool(
@@ -38,6 +38,6 @@ def test_sdk_canonical_controls_and_fresh_followup(repo_path, tool):
         assert not partial.is_error
         assert any(w.get('code') == 'analysis_incomplete' for w in json.loads(_text(partial))['meta']['warnings'])
         fresh = await session.call_tool(tool, request(repo_path, ('limit', '0'), provenance=True))
-        assert not fresh.is_error and json.loads(_text(fresh))['history']  # limit=0: every row (Caps row, BACK-2654)
+        assert not fresh.is_error and json.loads(_text(fresh))['commits']  # limit=0: every row (Caps row, BACK-2654)
         assert not any(w.get('code') == 'analysis_incomplete' for w in json.loads(_text(fresh))['meta']['warnings'])
     _run(repo_path, scenario)

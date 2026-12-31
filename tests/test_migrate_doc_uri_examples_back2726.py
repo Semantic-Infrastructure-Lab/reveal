@@ -80,9 +80,8 @@ def _facts(doc):
     for key in ('schema', 'keys', 'ref', 'path'):
         if key in doc:
             facts[key] = doc[key]
-    for key in ('commits', 'history'):
-        if key in doc:
-            facts[key] = [commit['message'] for commit in doc[key]]
+    if 'commits' in doc:
+        facts['commits'] = [commit['message'] for commit in doc['commits']]
     if doc.get('error'):
         facts['error'] = doc['error'].split(';')[0]
     return facts
@@ -99,7 +98,7 @@ FORM_ANSWERS = {
         'type': 'json_keys', 'error': "control 'limit' is not read by this answer (json_keys, view, view=keys)"}),
     'reveal json://config.json/database --view keys': (0, {
         'type': 'json_keys', 'keys': ['host', 'port', 'password'], 'path': 'database'}),
-    'reveal git://.@main --limit 2': (0, {'type': 'git_ref', 'ref': 'main', 'history': ['bug fix: module', 'docs: readme']}),
+    'reveal git://.@main --limit 2': (0, {'type': 'git_ref', 'ref': 'main', 'commits': ['bug fix: module', 'docs: readme']}),
     'reveal git app.py --view history --limit 2': (0, {
         'type': 'git_file_history', 'ref': 'HEAD', 'path': 'app.py', 'commits': _HISTORY}),
     'reveal git://app.py@main --view history --limit 2': (0, {
@@ -219,7 +218,7 @@ def test_a_continued_example_is_rewritten_on_the_physical_line_that_holds_its_ur
     and the joined command's words are the old ones with that word replaced (the rest of the lines stay as written)."""
     piped = ("reveal 'metrics://src?view=hotspots' --format=json | \\", "    jq '.hotspots | length'")
     flagged = ("reveal 'ast://src?kind=function&complexity>10' \\", '  --max-items=10 \\', '  --format=json')
-    resource = ("reveal git://. --view history --limit 5 --format=json | \\", "    jq -r '.history[].author'")
+    resource = ("reveal git://. --view history --limit 5 --format=json | \\", "    jq -r '.commits[].author'")
     body = _fenced(*piped) + _fenced(*flagged) + _fenced(*resource)
     planned, docs = _planned(tmp_path, body)
     assert {line: e.kind for line, e in planned.items()} == {

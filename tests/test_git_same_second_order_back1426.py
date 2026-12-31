@@ -43,7 +43,7 @@ def messages(repo, target):
                           cwd=repo, capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout)
-    commits = data.get('commits') or data.get('recent_commits') or data.get('history') or []
+    commits = data.get('commits') or data.get('recent_commits') or []
     return [c['message'].strip() for c in commits]
 
 

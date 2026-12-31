@@ -56,7 +56,7 @@ def test_git_content_equals_and_substring_still_answer(repo, term, commits):
     """Control: the two operators content does support."""
     result = _history(repo, term)
     assert result.returncode == 0, result.stderr
-    assert len(json.loads(result.stdout)['history']) == commits
+    assert len(json.loads(result.stdout)['commits']) == commits
 
 
 @pytest.mark.parametrize('term', ['message!~=feature', 'content!~=feature'])
@@ -77,4 +77,4 @@ def test_the_real_not_contains_operator_still_answers(repo):
     """Control: `!~` is the operator the refusal points to."""
     result = _history(repo, 'message!~feature')
     assert result.returncode == 0, result.stderr
-    assert len(json.loads(result.stdout)['history']) == 2
+    assert len(json.loads(result.stdout)['commits']) == 2

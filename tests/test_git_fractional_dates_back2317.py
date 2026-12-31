@@ -61,7 +61,7 @@ def test_fractional_date_queries_select_expected_commits(fractional_repo, query,
         answer = _history(f'git://{fractional_repo}', '--view', 'history', *flags)
     else:
         answer = GitAdapter(str(fractional_repo), 'type=history&' + query).get_structure()
-    assert [row['message'] for row in answer['history']] == expected
+    assert [row['message'] for row in answer['commits']] == expected
 
 
 @pytest.mark.parametrize('fraction', ['500', '500000'])

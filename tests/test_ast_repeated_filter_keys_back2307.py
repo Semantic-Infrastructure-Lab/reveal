@@ -134,7 +134,7 @@ def test_git_repeated_key_control(tmp_path):
         (tmp_path / f'f{i}').write_text(str(i), encoding='utf-8')
         git('add', f'f{i}')
         git('-c', 'user.name=A', '-c', 'user.email=a@example.com', 'commit', '-q', '-m', msg)
-    history = GitAdapter(f'{tmp_path}?type=log&message~=feat&message~=fix').get_structure()['history']
+    history = GitAdapter(f'{tmp_path}?type=log&message~=feat&message~=fix').get_structure()['commits']
     assert [c['message'] for c in history] == ['feat: fix two']
 
 

@@ -21,23 +21,23 @@ def repo_path(tmp_path):
 
 def test_typed_view_and_zero_limit_reach_the_owner(repo_path):
     uri = f'git://{repo_path}'
-    assert len(query(uri, view='history', limit=1)['history']) == 1
+    assert len(query(uri, view='history', limit=1)['commits']) == 1
     result = query(uri, view='history', limit=0)
-    assert len(result['history']) == 3  # limit=0 is every row (Caps row, BACK-2654); it was an empty page
+    assert len(result['commits']) == 3  # limit=0 is every row (Caps row, BACK-2654); it was an empty page
     assert query('git', str(repo_path), view='history', limit=0) == result
-    assert len(query(uri, view='history', limit=1)['history']) == 1  # nothing carried over from the uncapped request
+    assert len(query(uri, view='history', limit=1)['commits']) == 1  # nothing carried over from the uncapped request
 
 
 def test_typed_repeated_where_uses_existing_commit_predicates(repo_path):
     result = query(f'git://{repo_path}', view='history',
                    where=['message~=change', 'timestamp>1700000000', 'timestamp<1700000002'])
-    assert [c['message'] for c in result['history']] == ['change 1']
+    assert [c['message'] for c in result['commits']] == ['change 1']
 
 
 def test_uri_and_noun_forms_with_typed_controls_match(repo_path):
     a = query(f'git://{repo_path}', view='history', where=['message=change 2'])
     b = query('git', str(repo_path), view='history', where=['message=change 2'])
-    assert a == b and len(a['history']) == 1
+    assert a == b and len(a['commits']) == 1
 
 
 def test_typed_raw_detail_reaches_historical_file_owner(repo_path):
@@ -65,15 +65,15 @@ def test_positive_merge_policy(repo_path):
     uri = f'git://{repo_path}'
     whole = query(uri, view='history')
     without = query(uri, view='history', merges=False)
-    assert len(without['history']) == len(whole['history']) - 1
+    assert len(without['commits']) == len(whole['commits']) - 1
     assert query(uri, view='history', merges='off') == without
     assert query(uri, view='history', merges=True) == whole
 
 
 def test_time_setting_and_regex_validation(repo_path):
     uri = f'git://{repo_path}'
-    assert query(uri, view='history', since='2023-11-15')['history'] == []
-    assert len(query(uri, view='history', since='2023-11-13')['history']) == 3
+    assert query(uri, view='history', since='2023-11-15')['commits'] == []
+    assert len(query(uri, view='history', since='2023-11-13')['commits']) == 3
     with pytest.raises(ValueError, match='regular expression'):
         query(uri, view='history', where=['message~=[', 'message=change 1'])
 
@@ -86,5 +86,5 @@ def test_diff_content_predicate_stays_on_existing_pickaxe_owner(repo_path):
 def test_none_overrides_are_omitted_controls(repo_path):
     uri = f'git://{repo_path}'
     assert query(uri, view='history', limit=None, since=None) == query(uri, view='history')
-    assert len(query(uri, view='history', limit=None, since=None)['history']) == 3
+    assert len(query(uri, view='history', limit=None, since=None)['commits']) == 3
     assert query(uri, view=None)['type'] == 'git_repository'

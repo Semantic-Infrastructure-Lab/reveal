@@ -101,8 +101,8 @@ class TestEveryViewDisclosesItsCut:
     def test_ref_history(self, repo_path):
         result = GitAdapter(path=str(repo_path), ref='master',
                             query={'limit': '3'}).get_structure()
-        assert _messages(result['history']) == ['c5', 'c4', 'c3']
-        assert _cut(result) == ('history', 3, 4, False)
+        assert _messages(result['commits']) == ['c5', 'c4', 'c3']
+        assert _cut(result) == ('commits', 3, 4, False)
 
     @pytest.mark.parametrize('subpath', [None, 'app.py'])
     def test_a_timeline_stopped_by_its_limit_says_so(self, repo_path, subpath):

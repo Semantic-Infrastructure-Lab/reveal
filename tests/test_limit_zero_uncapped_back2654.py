@@ -37,7 +37,7 @@ def tree(tmp_path, monkeypatch):
 # noun -> (URI resource and query, subcommand argv, the answer's row field)
 CASES = {
     'ast': ('ast://proj', ['ast', 'proj'], 'results'),
-    'git': ('git://proj/repo?view=history', ['git', 'proj/repo', '--view', 'history'], 'history'),
+    'git': ('git://proj/repo?view=history', ['git', 'proj/repo', '--view', 'history'], 'commits'),
     'json': ('json://proj/rows.json', ['json', 'proj/rows.json'], 'value'),
     'markdown': ('markdown://proj/docs', ['markdown', 'proj/docs'], 'results'),
 }

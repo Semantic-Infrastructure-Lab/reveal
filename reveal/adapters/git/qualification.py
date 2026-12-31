@@ -46,9 +46,7 @@ def _observations(result):
     kind = result.get('type')
     if kind == 'git_repository':
         return bool(result.get('head'))
-    if kind == 'git_ref':
-        return bool(result.get('history'))
-    if kind in ('git_file_history', 'git_directory_history'):
+    if kind in ('git_ref', 'git_file_history', 'git_directory_history'):
         return bool(result.get('commits'))
     if kind in ('git_timeline', 'git_ownership'):
         return bool(result.get('commit_count') if kind == 'git_timeline' else result.get('total_commits'))
@@ -134,7 +132,7 @@ def _count(value):
 
 _REQUIREMENTS: dict[str, dict[str, Any]] = {
     'git_repository': {'head': dict, 'branches': dict, 'tags': dict, 'commits': dict},
-    'git_ref': {'commit': dict, 'history': list},
+    'git_ref': {'commit': dict, 'commits': list},
     'git_file_structure': {'structure': dict, 'size': _count, 'lines': _count},
     'git_file': {'content': str, 'size': _count, 'lines': _count},
     'git_file_history': {'commits': list, 'count': _count},
@@ -192,7 +190,7 @@ def answer_requirement_error(result, expected_type, prior_facts=None):
 
 _OBSERVATION_FIELDS = {
     'git_repository': (('branches', 'recent'), ('tags', 'recent'), ('commits', 'recent')),
-    'git_ref': (('history',),),
+    'git_ref': (('commits',),),
     'git_file_history': (('commits',),),
     'git_directory_history': (('commits',),),
     'git_timeline': (('buckets',),),

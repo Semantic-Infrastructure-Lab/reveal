@@ -109,7 +109,7 @@ def test_content_search_finds_a_pattern_after_a_splitlines_boundary(tmp_path, se
 
     result = _run_reveal_direct('git', repo.as_posix(), '--view', 'history', '--where', 'content~=needle', '--format', 'json')
     data = json.loads(result.stdout)
-    assert [c['message'] for c in data['history']] == ['adds needle']
+    assert [c['message'] for c in data['commits']] == ['adds needle']
 
 
 def test_content_search_negative_control(tmp_path):
@@ -120,4 +120,4 @@ def test_content_search_negative_control(tmp_path):
     _git(repo, 'commit', '-q', '-m', 'adds needle')
 
     result = _run_reveal_direct('git', repo.as_posix(), '--view', 'history', '--where', 'content~=needle', '--format', 'json')
-    assert [c['message'] for c in json.loads(result.stdout)['history']] == ['adds needle']
+    assert [c['message'] for c in json.loads(result.stdout)['commits']] == ['adds needle']
