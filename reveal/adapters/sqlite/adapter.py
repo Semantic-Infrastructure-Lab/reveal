@@ -94,7 +94,6 @@ _SCHEMA_OUTPUT_TYPES = [
                 'configuration': {'type': 'object', 'properties': {
                     'page_size': {'type': 'integer', 'description': 'Bytes in a page'},
                     'page_count': {'type': 'integer'},
-                    'total_pages': {'type': 'integer', 'description': 'The same number as page_count'},
                     'journal_mode': {'type': 'string'},
                     'encoding': {'type': 'string'}
                 }},
@@ -111,8 +110,7 @@ _SCHEMA_OUTPUT_TYPES = [
             'path': '/path/to/app.db',
             'size': 524288,
             'sqlite_version': '3.45.1',
-            'configuration': {'page_size': 4096, 'page_count': 128, 'total_pages': 128, 'journal_mode': 'wal',
-                              'encoding': 'UTF-8'},
+            'configuration': {'page_size': 4096, 'page_count': 128, 'journal_mode': 'wal', 'encoding': 'UTF-8'},
             'statistics': {'tables': 1, 'views': 0, 'total_rows': 150, 'foreign_keys': 0},
             'tables': [{'name': 'users', 'type': 'table', 'rows': 150, 'columns': 5, 'indexes': 1}]
         }
@@ -587,7 +585,6 @@ class SQLiteAdapter(ResourceAdapter):
                 'configuration': {
                     'page_size': pragma_info['page_size'],
                     'page_count': pragma_info['page_count'],
-                    'total_pages': pragma_info['page_count'],
                     'journal_mode': pragma_info['journal_mode'],
                     'encoding': pragma_info['encoding'],
                 },

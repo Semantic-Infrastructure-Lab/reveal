@@ -596,6 +596,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `boolean` or `null`. It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
   without an error. The sentence is `value_summary`, its item types in the new words (`Array[string]`). `--view schema`
   writes the same words, in text too: `"string"`, not `"str"`, and `"array"`, not `"Array"`.
+- `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
+  `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
 
 ## Python API
 
