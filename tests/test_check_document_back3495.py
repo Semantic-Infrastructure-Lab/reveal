@@ -180,6 +180,7 @@ def test_a_named_file_that_cannot_be_read_is_listed(tmp_path):
     (tmp_path / 'locked.py').chmod(0)
     try:
         result = _run_reveal_in(tmp_path, 'check', '--stdin', '--format', 'json', stdin='locked.py\na.py\ngone.py\n')
+        unchecked = _run_reveal_in(tmp_path, 'check', '--stdin', '--format', 'json', stdin='locked.py\ngit://.\n')
     finally:
         (tmp_path / 'locked.py').chmod(0o600)
     document = json.loads(result.stdout)
@@ -188,6 +189,7 @@ def test_a_named_file_that_cannot_be_read_is_listed(tmp_path):
     assert (locked['file'], locked['status']) == ('locked.py', 'error') and 'not readable' in locked['detail']
     assert (document['summary']['files_checked'], document['summary']['files_errored']) == (2, 1)
     assert result.returncode == document['summary']['exit_code'] == 3
+    assert json.loads(unchecked.stdout)['error'].startswith('No file was checked: git://.')
 
 
 @pytest.mark.parametrize('listed', [False, True], ids=['file', 'list'])
