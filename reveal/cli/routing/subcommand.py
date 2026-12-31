@@ -20,7 +20,6 @@ not one handler.
 
 from __future__ import annotations
 
-import json
 import sys
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
@@ -29,7 +28,7 @@ from typing import Any, Callable, Dict, Optional, Union
 from ...display.formatting import print_result_control_notes
 from ...rendering.base import emit_body
 from ...utils.exclusions import dispatch_scope, exclusion_scope
-from ...utils.json_utils import attach_provenance, attach_invocation_warnings
+from ...utils.json_utils import attach_provenance, attach_invocation_warnings, safe_json_dumps
 from ...utils.path_utils import to_posix
 from ...utils.results import add_cli_contract_fields, outcome_of
 from .ledger import FlagLedger, peek
@@ -85,11 +84,11 @@ def subcommand_json(result: Dict[str, Any], *, name: str, source: Union[str, Pat
     artifact is the document ``--format json`` prints.
     """
     report = {k: v for k, v in result.items() if k not in _ADAPTER_IDENTITY_KEYS}
-    return json.dumps(
+    return safe_json_dumps(
         attach_provenance(attach_invocation_warnings(add_cli_contract_fields(
             report, result_type=name, source=to_posix(source), source_type=source_type,
         ))),
-        indent=2, default=str,
+        default=str,  # a project rule may put any object in a finding: its text, not a crash
     )
 
 

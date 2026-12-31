@@ -8,6 +8,7 @@ import math
 import os
 import sys
 from datetime import datetime, date
+from typing import Any
 
 from .query_parser import attach_input_warnings
 from .request_masking import masked_file
@@ -21,30 +22,34 @@ class DateTimeEncoder(json.JSONEncoder):
         return super().default(obj)
 
 
-def safe_json_dumps(obj, **kwargs):
+def safe_json_dumps(obj: Any, **kwargs: Any) -> str:
     """*obj* as JSON that a strict parser (RFC 8259) reads, whatever a scanned file's YAML or JSON held (BACK-3451).
 
     Dates are ISO text. A value JSON has no form for is written by ``_json_value``; the copy is made only when the
-    encoder met one, so an ordinary document costs nothing more.
+    encoder met one, so an ordinary document costs nothing more. *default* is asked only for what is then left, so it
+    never decides how a date or a set is written.
     """
+    default = kwargs.pop('default', None)
     kwargs.setdefault('cls', DateTimeEncoder)
     kwargs.setdefault('indent', 2)
     kwargs.setdefault('allow_nan', False)
     try:
         return json.dumps(obj, **kwargs)
     except (TypeError, ValueError):
-        return json.dumps(_json_value(obj, ()), **kwargs)
+        return json.dumps(_json_value(obj, ()), default=default, **kwargs)
 
 
 def _json_value(value, inside):
     """A copy of *value* with each part JSON has no form for replaced: NaN and the infinities are null, a set is a
     sorted list (its own order changes from run to run), bytes are base64 text as YAML's ``!!binary`` spells them, and
-    a date used as a key is ISO text. Any other object is left for the encoder to refuse. *inside* holds the ids of the
+    a date is ISO text, as a key too. Any other object is left for the encoder to refuse. *inside* holds the ids of the
     containers around it: a value that holds itself is the encoder's own error."""
     if isinstance(value, float) and not math.isfinite(value):
         return None
     if isinstance(value, (bytes, bytearray)):
         return base64.b64encode(value).decode('ascii')
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
     if not isinstance(value, (dict, list, tuple, set, frozenset)):
         return value
     if id(value) in inside:
@@ -58,11 +63,9 @@ def _json_value(value, inside):
 
 def _json_key(key):
     """A key is text: the ``NaN`` the encoder quotes as a key is JSON, and stays."""
-    if isinstance(key, (datetime, date)):
-        return key.isoformat()
     if isinstance(key, float) and not math.isfinite(key):
         return json.dumps(key)
-    return _json_value(key, ()) if isinstance(key, (bytes, bytearray)) else key
+    return _json_value(key, ()) if isinstance(key, (bytes, bytearray, datetime, date)) else key
 
 
 _provenance_enabled = False

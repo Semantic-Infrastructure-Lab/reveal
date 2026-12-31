@@ -591,7 +591,8 @@ caps its file list, nothing is lost either: see the next section.
 
 The document is JSON as RFC 8259 defines it, whatever a scanned file held. YAML front matter and Python's reading of a
 `.json` file can give values JSON cannot write: `.nan`, `.inf`, `NaN` and `Infinity` are `null`; a date or time is ISO
-text, as a key too; `!!binary` is its base64 text; a `!!set` is a sorted list. An outline's `frontmatter.raw` holds the
+text, as a key too; `!!binary` is its base64 text; a `!!set` is a sorted list. The same holds for what a project's own rule puts
+in a finding of `reveal check`. An outline's `frontmatter.raw` holds the
 text of the file. Python's `reveal.query` and `reveal.analyze` return the values themselves.
 
 ### Every failed subject (`failures`)
