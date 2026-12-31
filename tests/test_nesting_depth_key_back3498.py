@@ -21,7 +21,7 @@ NESTED = ('def flat():\n    return 1\n\n\n'
           'def deep(x):\n    if x:\n        for i in x:\n            while i:\n                if i:\n'
           '                    with i:\n                        return i\n\n\n'
           'class Box:\n    def lid(self, x):\n        if x:\n            return x\n')
-# The analyzer measures no nesting, so its outline row has no such key (and ast says 0).
+# The analyzer measures no nesting, so neither its outline row nor its ast row has the key (BACK-3554 point 47).
 NOT_MEASURED = {'zig'}
 # SQL, and a Kotlin function read out of a parse error, build their rows by hand.
 BY_HAND = {
@@ -55,8 +55,8 @@ def test_outline_and_ast_rows_agree_in_every_language(monkeypatch, language):
     listed = [row for row in _json('ast', sample.name, '--limit', '0')['results'] if row['category'] == 'functions']
     assert outline and listed
     assert [row for row in outline if not _names_nesting(row, language not in NOT_MEASURED)] == []
-    assert [row for row in listed if not _names_nesting(row)] == []
-    assert [row.get('nesting_depth', 0) for row in outline] == [row['nesting_depth'] for row in listed]
+    assert [row for row in listed if not _names_nesting(row, language not in NOT_MEASURED)] == []
+    assert [row.get('nesting_depth') for row in outline] == [row.get('nesting_depth') for row in listed]
 
 
 @pytest.mark.parametrize('name', sorted(BY_HAND))
