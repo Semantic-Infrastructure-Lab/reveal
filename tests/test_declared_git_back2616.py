@@ -402,4 +402,4 @@ def test_full_detail_reaches_full_blame(repo_path):
     cli = git(repo_path, target, '--view', 'blame', '--detail', 'full')
     assert cli.returncode == 0, cli.stderr
     full, normal = json.loads(cli.stdout), json.loads(git(repo_path, target, '--view', 'blame').stdout)
-    assert full['detail'] is True and normal['detail'] is not True
+    assert full['detail'] == 'full' and normal['detail'] == 'normal'

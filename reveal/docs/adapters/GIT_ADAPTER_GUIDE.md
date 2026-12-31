@@ -1144,11 +1144,11 @@ gives its parse error as `error`, exit 3.
     }
   ],
   "file_content": ["\"\"\"Application entry point.\"\"\"", "import os"],
-  "detail": false
+  "detail": "normal"
 }
 ```
 
-With `--element NAME` the JSON also has `element`, the name as typed, and `element_range`, its lines (`{"line_start": 12, "line_end": 20}`). The JSON carries the hunks and the file's lines; per-author totals (the text view's "Contributors") are computed by the text renderer and are not in the JSON. `detail` is `true` for `detail=full`.
+With `--element NAME` the JSON also has `element`, the name as typed, and `element_range`, its lines (`{"line_start": 12, "line_end": 20}`). The JSON carries the hunks and the file's lines; per-author totals (the text view's "Contributors") are computed by the text renderer and are not in the JSON. `detail` is the option's word, `normal` or `full`.
 
 ### 6. git_ownership
 

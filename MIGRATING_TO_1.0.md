@@ -630,7 +630,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it.
 - `reveal git FILE --element NAME --format json` repeats the name as `element` on every view. In a blame that was an object: its
   lines are `element_range.line_start` and `element_range.line_end`. In a diff the key was `element_filter`, null without the
-  option; `element` is absent then.
+  option; `element` is absent then. A blame's `detail` is `"normal"` or `"full"`, the option's word; it was `false` or `true`, and
+  both words are true in a test like `if .detail`.
 - `reveal env NAME --format json` has no `raw_value`; it was always null.
 - `reveal contracts --format json` lists `abstract_classes`, `interfaces`, `typed_dicts`, `dataclasses`, `implementers`, `models` and
   `path_heuristic` at the top level for any folder. With a second language in it they moved under `by_language.LANGUAGE`, so

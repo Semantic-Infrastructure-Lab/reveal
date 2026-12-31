@@ -686,8 +686,6 @@ def get_file_blame(
                 else:
                     entry['source'] = 'auto-detect'
 
-        detail_mode = query.get('detail') == 'full'
-
         result = ResultBuilder.create(
             result_type='git_file_blame',
             source=f"{subpath}@{ref}",
@@ -699,7 +697,7 @@ def get_file_blame(
             lines=len(lines),
             hunks=hunks,
             file_content=lines,
-            detail=detail_mode,
+            detail='full' if query.get('detail') == 'full' else 'normal',
             meta=text_evidence(getattr(lines, 'decoding_loss', False)),
         )
 

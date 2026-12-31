@@ -163,9 +163,7 @@ class GitRenderer:
             print("  Run `git fetch --unshallow` for complete bus-factor / key-person data.")
             print()
 
-        detail_mode = result.get('detail', False)
-
-        if detail_mode:
+        if result.get('detail') == 'full':
             # Detailed view: show all hunks (original behavior)
             print(f"File Blame (Detailed): {result['path']} @ {result['ref']}")
             print(f"Lines: {result['lines']}")
