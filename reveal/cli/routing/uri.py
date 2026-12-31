@@ -1546,6 +1546,7 @@ def _bound_text_view(render: Callable, adapter: Any, args: 'Namespace') -> Calla
             return render
 
     def view(result: dict) -> Any:
+        result = adapter.text_layout(result)
         caps = adapter.text_row_caps(result)  # a None cap: a list with no default cut, which --max-items still reaches
         if max_items is not None and caps:
             # --max-items N cuts each list the text view prints to N rows (BACK-2689): it was noted unused and

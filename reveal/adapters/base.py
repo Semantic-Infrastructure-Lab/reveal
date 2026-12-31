@@ -117,6 +117,11 @@ class ResourceAdapter(ABC):
     # callers passed any cap whole and nothing said the flag did nothing (BACK-2986).
     BUDGET_ROW_KEYS: Mapping[str, Tuple[str, ...]] = {}
 
+    def text_layout(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """*result* with its lists where this answer's text view prints them, which is where ``text_row_caps`` names them:
+        a noun whose text groups one JSON list (contracts, by language) returns a copy that holds the groups (BACK-3496)."""
+        return result
+
     def text_row_caps(self, result: Dict[str, Any]) -> Mapping[str, Optional[int]]:
         """The rows of each list (by dotted field) this answer's text view prints when the request names no cap.
 
