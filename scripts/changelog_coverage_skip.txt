@@ -266,3 +266,6 @@ BACK-3050 covered by the "An option an answer does not read exits 2" entry
 BACK-3058 git://FILE@REF line window; covered by the removed-spellings entry
 BACK-3109 covered by the "`imports` finds more of your code" entry
 BACK-3085 covered by the "Real-repository answers" entry
+BACK-3408 a line 0 in an address; covered by the "More requests exit 2" entry
+BACK-3492 STABILITY.md and OUTPUT_CONTRACT.md name what freezes; docs only
+BACK-3552 contracts' capability tier for each language; covered by the "Answers say how far to trust them" entry
