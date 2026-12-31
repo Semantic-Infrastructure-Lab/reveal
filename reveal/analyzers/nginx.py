@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
-from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, strip_comments, without_lua
+from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, listen_port, strip_comments, without_lua
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -128,13 +128,6 @@ class NginxAnalyzer(FileAnalyzer):
                 domains = [d.strip() for d in m.group(1).split() if d.strip()]
                 info['domains'] = domains
                 info['name'] = domains[0] if domains else 'unknown'
-        elif line.startswith('listen '):
-            m = re.match(r'listen\s+(\S+)', line)
-            if m:
-                port = m.group(1).rstrip(';')
-                info['port'] = self._format_port(port)
-                if '443' in port or 'ssl' in line.lower():
-                    info['is_ssl'] = True
         elif line.startswith('ssl_certificate_key '):
             m = re.match(r'ssl_certificate_key\s+(.*?);', line)
             if m:
@@ -152,7 +145,8 @@ class NginxAnalyzer(FileAnalyzer):
         server_info = {
             'line': line_num,
             'name': 'unknown',
-            'port': 'unknown',
+            'port': None,
+            'ports': [],
             'domains': [],
             'is_ssl': False,
             'cert_path': None,
@@ -163,16 +157,20 @@ class NginxAnalyzer(FileAnalyzer):
             self._apply_server_block_line(next_line, server_info)
             if next_line == '}' and j > line_num:
                 break
-        server_info['signature'] = f" [{server_info['port']}]"
+        self._apply_listens(line_num, server_info)
         return server_info
 
-    def _format_port(self, port: str) -> str:
-        """Format port string for display."""
-        if port.startswith('443'):
-            return '443 (SSL)'
-        if port.startswith('80'):
-            return '80'
-        return port
+    def _apply_listens(self, line_num: int, info: Dict[str, Any]) -> None:
+        """The server's ``listen`` directives: ``ports`` is the number of each that has one, ``port`` the first of them.
+        The text label is the first one's address as written."""
+        listens = [text for _, depth, text in block_statements(self._conf_lines, line_num - 1)
+                   if depth == 1 and re.match(r'listen\s', text)]
+        addresses = [text.split()[1] for text in listens]
+        info['ports'] = [port for port in map(listen_port, addresses) if port is not None]
+        info['port'] = next(iter(info['ports']), None)
+        info['is_ssl'] = info['is_ssl'] or any('443' in address or 'ssl' in text.lower() for address, text in zip(addresses, listens))
+        label = next(iter(addresses), 'unknown')
+        info['signature'] = f" [{label}{' (SSL)' if label == '443' else ''}]"
 
     def _parse_location_block(self, line_num: int, path: str, current_server: Optional[Dict]) -> Dict[str, Any]:
         """Parse location block starting at line_num."""

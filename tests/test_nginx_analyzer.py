@@ -60,7 +60,7 @@ class TestNginxBasicStructure(NginxTestCase):
         server = servers[0]
         self.assertEqual(server['line'], 1)
         self.assertEqual(server['name'], 'example.com')
-        self.assertEqual(server['port'], '80')
+        self.assertEqual(server['port'], 80)
 
     def test_ssl_server_block(self):
         """Nginx analyzer should detect SSL on port 443."""
@@ -81,7 +81,7 @@ class TestNginxBasicStructure(NginxTestCase):
 
         server = servers[0]
         self.assertEqual(server['name'], 'secure.example.com')
-        self.assertEqual(server['port'], '443 (SSL)')
+        self.assertEqual(server['port'], 443)
 
     def test_multiple_server_blocks(self):
         """Nginx analyzer should handle multiple server blocks."""
@@ -106,9 +106,9 @@ class TestNginxBasicStructure(NginxTestCase):
 
         # Check both servers
         self.assertEqual(servers[0]['line'], 1)
-        self.assertEqual(servers[0]['port'], '80')
+        self.assertEqual(servers[0]['port'], 80)
         self.assertEqual(servers[1]['line'], 6)
-        self.assertEqual(servers[1]['port'], '443 (SSL)')
+        self.assertEqual(servers[1]['port'], 443)
 
 
 class TestNginxLocationBlocks(NginxTestCase):
@@ -354,8 +354,8 @@ class TestNginxComplexConfigs(NginxTestCase):
         # Should detect both server blocks
         servers = structure['servers']
         self.assertEqual(len(servers), 2)
-        self.assertEqual(servers[0]['port'], '80')
-        self.assertEqual(servers[1]['port'], '443 (SSL)')
+        self.assertEqual(servers[0]['port'], 80)
+        self.assertEqual(servers[1]['port'], 443)
 
         # Location should be in HTTPS server
         locations = structure['locations']
@@ -519,8 +519,7 @@ class TestNginxEdgeCases(NginxTestCase):
         servers = structure['servers']
         self.assertEqual(len(servers), 1)
         self.assertEqual(servers[0]['name'], 'unknown')
-        # Analyzer may have a default port behavior
-        self.assertIn(servers[0]['port'], ['80', '8080'])
+        self.assertEqual(servers[0]['port'], 8080)
 
 
 if __name__ == '__main__':

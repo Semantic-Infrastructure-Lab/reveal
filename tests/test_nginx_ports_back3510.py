@@ -65,7 +65,7 @@ def test_a_server_on_one_line(tmp_path):
 
 
 @pytest.mark.parametrize('case, label', [
-    ('one', '[80]'), ('the first of two', '[443 (SSL)]'), ('ssl on another port', '[8443]'), ('only a socket', '[unix:/run/a.sock]'),
+    ('one', '[80]'), ('the first of two', '[443 (SSL)]'), ('ssl on another port', '[8443]'), ('an address', '[127.0.0.1:8080]'), ('only a socket', '[unix:/run/a.sock]'),
     ('none', '[unknown]'),
 ])
 def test_text_keeps_its_form(tmp_path, case, label):

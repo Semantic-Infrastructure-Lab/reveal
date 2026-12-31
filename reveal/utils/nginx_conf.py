@@ -197,9 +197,9 @@ def directives(text: str) -> List[ConfDirective]:
 
 def listen_port(address: str) -> Optional[int]:
     """The port of a ``listen`` directive's first argument: the number after the last colon of ``address:port``. An
-    address alone listens on 80; a unix socket has none."""
+    address alone listens on 80; a unix socket and a template's variable (``${PORT}``) have none."""
     port = address.rpartition(':')[2]
-    return None if address.startswith('unix:') else int(port) if port.isdecimal() else 80
+    return None if address.startswith('unix:') or '$' in port else int(port) if port.isdecimal() else 80
 
 
 def _statement_events(code: str) -> Iterator[Tuple[str, str]]:

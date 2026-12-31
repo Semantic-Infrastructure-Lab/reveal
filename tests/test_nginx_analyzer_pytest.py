@@ -125,7 +125,7 @@ class TestNginxAnalyzer:
 
         server = structure['servers'][0]
         assert server['name'] == 'example.com'
-        assert server['port'] == '80'
+        assert server['port'] == 80
         assert 'line' in server
 
     def test_location_parsing(self, simple_nginx_config):
@@ -162,8 +162,8 @@ class TestNginxAnalyzer:
         analyzer = NginxAnalyzer(complex_nginx_config)
         structure = analyzer.get_structure()
 
-        ssl_server = next(s for s in structure['servers'] if 'ssl' in s['port'].lower())
-        assert ssl_server['port'] == '443 (SSL)'
+        ssl_server = next(s for s in structure['servers'] if s['is_ssl'])
+        assert ssl_server['port'] == 443
         assert ssl_server['name'] == 'api.example.com'
 
     def test_multiple_locations_per_server(self, complex_nginx_config):
