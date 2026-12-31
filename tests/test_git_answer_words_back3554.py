@@ -73,6 +73,21 @@ def test_an_answer_not_asked_for_an_element_names_none(proj, view):
     assert {'element', 'element_filter', 'element_range'} & set(doc) == set()
 
 
+@pytest.mark.parametrize('option,word', [((), 'normal'), (('--detail', 'normal'), 'normal'), (('--detail', 'full'), 'full')])
+def test_the_detail_of_a_blame_is_the_word_the_option_takes(proj, option, word):
+    from reveal.adapters.git.params import DETAIL
+    assert word in DETAIL.choices
+    assert _answer(FILE, *BLAME, *option)['detail'] == word
+
+
+@pytest.mark.parametrize('option,heading', [((), 'File Blame Summary: app.py'), (('--detail', 'normal'), 'File Blame Summary: app.py'),
+                                            (('--detail', 'full'), 'File Blame (Detailed): app.py @ HEAD')])
+def test_the_text_of_a_blame_still_follows_the_detail(proj, option, heading):
+    """Control: a word is true whichever it is, so the renderer must read it, not test it."""
+    run = _run_reveal_direct('git', FILE, *BLAME, *option)
+    assert run.returncode == 0 and run.stdout.startswith(heading), run.stdout
+
+
 @pytest.mark.parametrize('argv,line', [(HISTORY, 'Element History: app.py → add @ HEAD'), (BLAME, 'Element Blame: app.py → add'),
                                        (BLAME, 'Lines 3-4 (2 hunks)'), (DIFF, 'Element filter: add')])
 def test_the_text_still_names_the_element(proj, argv, line):
