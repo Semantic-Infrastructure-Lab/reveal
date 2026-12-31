@@ -13,6 +13,7 @@ from conftest import _run_reveal_direct as run
 from outline_samples import write_archive
 from reveal import api
 from reveal.errors import ElementNotFoundError
+from test_ast_kind_words_back3521 import _odf
 from test_outline_office_rows_back3543 import PARTS
 
 # file -> each named row of its outline -> a line of its text, or None where the row has none to read
@@ -75,3 +76,29 @@ def test_sibling_a_toml_table_is_advertised_and_reads():
     Path('a.toml').write_text('[owner]\nname = "x"\n', encoding='utf-8')
     assert outline('a.toml')['meta']['extractable']['elements'] == {'section': ['owner']}
     assert json.loads(run('a.toml', 'owner', '--format', 'json').stdout)['content'].startswith('[owner]')
+
+
+W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+LONG = 'A heading of many words ' * 5  # an outline prints the first 80 characters of a heading, then `...`
+
+
+def _docx(*headings):
+    body = ''.join(f'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p><w:p><w:r><w:t>under {n}</w:t></w:r></w:p>'
+                   for n, text in enumerate(headings))
+    return {'word/document.xml': f'<w:document {W}><w:body>{body}</w:body></w:document>'}
+
+
+def _odt(*headings):
+    body = ''.join(f'<text:h text:outline-level="1">{text}</text:h><text:p>under {n}</text:p>' for n, text in enumerate(headings))
+    return _odf(f'<office:text>{body}</office:text>')
+
+
+@pytest.mark.parametrize('name, parts', [('b.docx', _docx), ('b.odt', _odt)])
+def test_every_heading_is_read_by_the_name_the_outline_gives_it(name, parts):
+    write_archive(Path(name), parts('First', LONG, ''))
+    listed = outline(name)['meta']['extractable']['elements']['section']
+    assert listed == ['First', LONG[:80] + '...', '[Heading1]' if name == 'b.docx' else '[Heading 1]']
+    answers = [run(name, heading, '--format', 'json') for heading in listed]
+    assert [answer.returncode for answer in answers] == [0, 0, 0]
+    assert [json.loads(answer.stdout)['content'].split('\n\n') for answer in answers] == [
+        ['# First', 'under 0'], [f'# {LONG}', 'under 1'], ['# ', 'under 2']]
