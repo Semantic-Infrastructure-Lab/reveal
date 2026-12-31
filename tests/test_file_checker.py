@@ -837,12 +837,13 @@ class TestScanDisclosures:
         """_print_json_output always emits scan_disclosures (empty list when
         nothing capped), not an omitted key -- [] must mean 'confirmed
         complete', not 'this run predates the field'."""
-        from reveal.cli.file_checker import _check_report, _CheckTally, CheckCaps
+        from reveal.cli.check_caps import CheckCaps
+        from reveal.cli.check_document import CheckTally, check_report
 
-        data = _check_report(_CheckTally(), 0, CheckCaps(), [])
+        data = check_report(CheckTally(), 0, CheckCaps(), [])
         assert data["summary"]["scan_disclosures"] == []
 
-        data = _check_report(_CheckTally(), 0, CheckCaps(), [], scan_disclosures=["I002: capped"])
+        data = check_report(CheckTally(), 0, CheckCaps(), [], scan_disclosures=["I002: capped"])
         assert data["summary"]["scan_disclosures"] == ["I002: capped"]
 
 

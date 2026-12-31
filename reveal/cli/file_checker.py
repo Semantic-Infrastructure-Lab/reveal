@@ -10,16 +10,17 @@ import sys
 import os
 import logging
 import time
-from collections import Counter, defaultdict
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
 from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
-from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_warning
+from ..utils.results import note_warning
 from .check_caps import CheckCaps
+from .check_document import CheckedFile, CheckTally, check_report, file_entry
 from .routing.ledger import complete, mark
-from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, hidden_gate_warning, severity_counts
+from ..utils.severity import check_exit_code, check_fail_on, hidden_gate_warning, severity_counts
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, List, Dict, Set, Tuple, TYPE_CHECKING
@@ -56,7 +57,6 @@ _PARALLEL_THRESHOLD = 4
 from reveal.checks import (  # noqa: E402
     _GROUP_THRESHOLD,
     capability_disclosures,
-    check_loss_warnings,
 )
 # The rules' project-wide indexes, built once here and seeded into every pool
 # worker (BACK-1051); shared with stats://'s pool.
@@ -73,7 +73,7 @@ from reveal.rules.scan_caches import (  # noqa: E402
 # Single source of truth for severity icons, shared with Detection.__str__ so
 # the single-file and directory renderers cannot drift apart (BACK-857).
 from reveal.rules.base import SEVERITY_MARKERS  # noqa: E402
-from ..reveal_types import PathFailure, WarningEntry
+from ..reveal_types import PathFailure
 from ..utils.causes import failure_cause
 
 
@@ -585,139 +585,26 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
 from ..utils.severity import (filter_detections_by_severity as _apply_severity_filter)
 
 
-
-def _build_file_entry(
-    rel_path: str,
-    issue_count: int,
-    rendered: list,
-    status: dict,
-    no_snippets: bool = False,
-    max_snippet_chars: Optional[int] = None,
-) -> dict:
-    """Build one `files[]` entry for check's JSON report.
-
-    Every report builds its entry here, so a JSON file written beside a text report has the shape
-    ``--format json`` prints (BACK-1248).
-    """
-    entry = {
-        "file": rel_path,
-        "issues": issue_count,
-        "detections": [
-            {
-                "line": d.line,
-                "column": d.column,
-                "rule_code": d.rule_code,
-                "message": d.message,
-                "severity": d.severity.value,
-                "suggestion": d.suggestion,
-                **({} if no_snippets else {
-                    "context": (
-                        d.context[:max_snippet_chars] + '…'
-                        if max_snippet_chars is not None and d.context
-                        and len(d.context) > max_snippet_chars
-                        else d.context
-                    )
-                }),
-            }
-            for d in rendered
-        ]
-    }
-    st = status.get("status", "ok")
-    if st != "ok":
-        entry["status"] = st
-        if status.get("detail"):
-            entry["detail"] = status["detail"]
-    if status.get("rule_errors"):
-        entry["rule_errors"] = status["rule_errors"]
-    return entry
-
-
-@dataclass
-class _CheckedFile:
-    """One file's check result with display rows and unfiltered severity counts: the data every
-    render of a directory check is built from (BACK-1534)."""
-
-    relative: str
-    detections: list
-    status: dict
-    severity_totals: Optional[Dict[str, int]] = None
-
-    @property
-    def state(self) -> str:
-        return str(self.status.get("status", "ok"))
-
-    @property
-    def incomplete(self) -> bool:
-        return self.state != "ok" or bool(self.status.get("rule_errors"))
-
-    @property
-    def reportable(self) -> bool:
-        """Has issues or a non-ok status, so it gets a JSON ``files[]`` entry."""
-        return bool(self.detections) or self.state != "ok"
-
-
-@dataclass
-class _CheckTally:
-    """The summary counts, and the inputs to check_exit_code()."""
-
-    total_issues: int = 0
-    files_with_issues: int = 0
-    files_errored: int = 0
-    files_degraded: int = 0
-    severity_totals: Dict[str, int] = field(default_factory=dict)
-    # The files behind files_errored/files_degraded, for the answer's meta.warnings (BACK-2682).
-    recovered: List[str] = field(default_factory=list)
-    failed: List[Tuple[str, str]] = field(default_factory=list)
-    rules_failed: List[str] = field(default_factory=list)
-    # Files skipped on their content, by kind (check_skips): not checked, so not in files_checked.
-    skipped: Counter[str] = field(default_factory=Counter)
-
-    def add(self, checked: _CheckedFile) -> None:
-        if checked.status.get("skip"):
-            self.skipped[checked.status["skip"]] += 1
-        # A rule that raised left its file only partly checked, exactly the single-file
-        # check's ``errors`` (exit 3, health FAILED); its status stays "ok" because the
-        # analyzer/parse pipeline itself succeeded (BACK-1828).
-        if checked.state == "error" or checked.status.get("rule_errors"):
-            self.files_errored += 1
-        elif checked.state == "warning":
-            self.files_degraded += 1
-        if checked.state == "error":
-            self.failed.append((checked.relative, str(checked.status.get("detail", ""))))
-        elif checked.state == "warning" and checked.status.get("reason"):
-            self.failed.append((checked.relative, str(checked.status["reason"])))
-        elif checked.state == "warning":
-            self.recovered.append(checked.relative)
-        if checked.status.get("rule_errors"):
-            self.rules_failed.append(checked.relative)
-        counts = checked.severity_totals or severity_counts(checked.detections)
-        for level, count in counts.items():
-            self.severity_totals[level] = self.severity_totals.get(level, 0) + count
-        if checked.detections:
-            self.total_issues += len(checked.detections)
-            self.files_with_issues += 1
-
-
-def _filter_results(results, directory: Path, severity: Optional[str]) -> List[_CheckedFile]:
+def _filter_results(results, directory: Path, severity: Optional[str]) -> List[CheckedFile]:
     """Apply --severity to each (file_path, issue_count, detections, status) result.
     Display totals count filtered rows; severity gates retain the unfiltered census."""
     cwd = Path.cwd()
     return [
-        _CheckedFile(_cwd_relative(file_path, directory, cwd),
+        CheckedFile(_cwd_relative(file_path, directory, cwd),
                      _apply_severity_filter(detections, severity), status, severity_counts(detections))
         for file_path, _issue_count, detections, status in results
     ]
 
 
-def _tally(checked_files: List[_CheckedFile]) -> _CheckTally:
-    tally = _CheckTally()
+def _tally(checked_files: List[CheckedFile]) -> CheckTally:
+    tally = CheckTally()
     for checked in checked_files:
         tally.add(checked)
     return tally
 
 
 def _json_file_entries(
-    checked_files: List[_CheckedFile],
+    checked_files: List[CheckedFile],
     max_items: Optional[int] = None,
     no_snippets: bool = False,
     max_snippet_chars: Optional[int] = None,
@@ -728,10 +615,10 @@ def _json_file_entries(
     artifact is the document --format json prints."""
     caps = CheckCaps(limit, max_items)
     entries = [
-        _build_file_entry(
-            checked.relative, len(checked.detections), caps.take(checked.detections),
+        {'file': checked.relative, 'issues': len(checked.detections), **file_entry(
+            checked.relative, caps.take(checked.detections),
             checked.status, no_snippets=no_snippets, max_snippet_chars=max_snippet_chars,
-        )
+        )}
         for checked in checked_files
         if checked.reportable and caps.admit(len(checked.detections), incomplete=checked.incomplete)
     ]
@@ -739,7 +626,7 @@ def _json_file_entries(
 
 
 def _check_json(files: List[Path], directory: Path, select, ignore,
-                severity: Optional[str], coverage: Optional[CoverageTally] = None) -> List[_CheckedFile]:
+                severity: Optional[str], coverage: Optional[CoverageTally] = None) -> List[CheckedFile]:
     """Run the checks every format reports (a pool or a serial run, in sorted order) and
     apply --severity. A file lost to a dead pool worker is an errored file (BACK-1717). *coverage* collects each file's rule outcomes."""
     results = _results_in_sorted_order(sorted(files), directory, select, ignore, coverage)
@@ -799,7 +686,7 @@ class _TextFileBlock:
     """One file in the text report. ``shown`` is what prints under its
     "Found N issues" header; None = no header (no issues, or past --limit)."""
 
-    checked: _CheckedFile
+    checked: CheckedFile
     shown: Optional[list] = None
 
 
@@ -810,19 +697,19 @@ class _TextReport:
     --limit and --max-items cuts of what the text prints; ``checked_files`` feed --also-json."""
 
     blocks: List[_TextFileBlock]
-    tally: _CheckTally
+    tally: CheckTally
     caps: CheckCaps
-    checked_files: List[_CheckedFile]
+    checked_files: List[CheckedFile]
 
 
 def _build_text_report(
-    checked_files: List[_CheckedFile], limit: int, max_items: Optional[int],
+    checked_files: List[CheckedFile], limit: int, max_items: Optional[int],
 ) -> _TextReport:
     """Apply --limit (files with issues shown in full) and --max-items (detections
     shown across the run). Both only shorten what prints: every file still counts.
     --max-items only reaches the files --limit lets print, so its cut counts those;
     the rest are --limit's footer to disclose."""
-    report = _TextReport(blocks=[], tally=_CheckTally(), caps=CheckCaps(limit, max_items), checked_files=checked_files)
+    report = _TextReport(blocks=[], tally=CheckTally(), caps=CheckCaps(limit, max_items), checked_files=checked_files)
     for checked in checked_files:
         report.tally.add(checked)
         block = _TextFileBlock(checked)
@@ -832,7 +719,7 @@ def _build_text_report(
     return report
 
 
-def _print_file_status(checked: _CheckedFile) -> None:
+def _print_file_status(checked: CheckedFile) -> None:
     """A file that could not be checked, parsed degraded, or had a rule crash."""
     relative = checked.relative
     if checked.state == "error":
@@ -869,95 +756,6 @@ def _print_text_report(
     footer = report.caps.footer()
     if footer:
         print(f"\n{footer}")
-
-
-def _check_report(
-    tally: _CheckTally,
-    files_checked: int,
-    caps: CheckCaps,
-    file_results: Optional[List[dict]] = None,
-    scope: Optional[ScopeCensus] = None,
-    select: Optional[List[str]] = None,
-    ignore: Optional[List[str]] = None,
-    scan_disclosures: Optional[List[str]] = None,
-    exit_zero: bool = False,
-    scan_incomplete: bool = False,
-    fail_on: str = 'findings',
-    coverage: Optional[dict] = None,
-    rule_load_failures: Optional[List[dict]] = None,
-    discovery_loss: Optional[WarningEntry] = None,
-) -> dict:
-    """check's result as plain data; the subcommand seam (emit_subcommand_result /
-    subcommand_json) adds the Output Contract envelope (BACK-1545).
-
-    Args:
-        tally: The summary counts. files_errored are files whose analyzer/parse
-            pipeline raised (BACK-1083) — a subset of files_checked that could not
-            be checked at all; individual reasons are on each file_results entry's
-            "detail". files_degraded parsed via error recovery.
-        files_checked: Total files checked
-        caps: What the answer was cut with. A --max-items cut is a
-            ``note_truncation`` (``meta.warnings``); ``summary.items_truncated``
-            stays for compatibility (BACK-1181).
-        file_results: The ``files[]`` entries. None for the text report's result,
-            whose per-file blocks are printed from _TextReport: it carries the
-            summary and the cut the text printed under.
-        scope: BACK-884 census (files discovered/analyzed/skipped by reason,
-            per-language capability tier) — additive top-level key, omitted
-            when not supplied.
-        select: Rule select filter actually applied to this run, so
-            `scope.unscoped_categories` (BACK-1021) only reports gaps among
-            rule categories that actually ran.
-        ignore: Rule ignore filter actually applied to this run (see `select`).
-        rule_load_failures: ``RuleRegistry.load_failures()``, configured rule modules that did not
-            load (BACK-2668); the caller counts them in *scan_incomplete*.
-        discovery_loss: the ``analysis_incomplete`` warning naming the directories candidate discovery
-            could not list (``traversal_failed_warning``), for ``meta.warnings`` (BACK-3016).
-        scan_disclosures: BACK-1051 — one-line skip reasons from any
-            scan-capped rule (I002, D005, T006) whose own project/directory-wide
-            index build was truncated by a safety ceiling. Distinct from
-            files_errored/files_degraded (those are per-file); this is
-            rule-wide — e.g. "I002 skipped, tree too large" doesn't map to
-            any single file. [] means confirmed complete, not omitted.
-        coverage: BACK-2137 -- per-rule outcomes across the files checked (``CoverageTally.report``):
-            which rules ran, were not applicable to some files, or were unavailable. Without it a
-            rule that could not run reads exactly like a clean pass.
-    """
-    result: dict = {}
-    if file_results is not None:
-        result["files"] = file_results
-    result["summary"] = {
-        "files_checked": files_checked,
-        "files_with_issues": tally.files_with_issues,
-        "files_errored": tally.files_errored,
-        "files_degraded": tally.files_degraded,
-        "total_issues": tally.total_issues,
-        "severity_counts": tally.severity_totals,
-        "low_count": tally.severity_totals.get("low", 0),
-        "fail_on": fail_on,
-        "gated_issues": check_gate_count(tally.severity_totals, tally.total_issues, fail_on),
-        "exit_code": check_exit_code(
-            check_gate_count(tally.severity_totals, tally.total_issues, fail_on),
-            tally.files_errored, tally.files_degraded, exit_zero=exit_zero,
-            scan_incomplete=scan_incomplete, fail_on=fail_on),
-        "scan_disclosures": scan_disclosures or [],
-        "items_truncated": caps.truncated,
-    }
-    if scope is not None:
-        result["scope"] = _scope_dict(scope, select, ignore)
-    if coverage is not None:
-        result["coverage"] = coverage
-    for entry in check_loss_warnings(tally.recovered, tally.failed, tally.rules_failed, rule_load_failures):
-        note_warning(result, entry)
-    if discovery_loss:
-        note_warning(result, dict(discovery_loss))
-    if tally.files_errored or tally.files_degraded or scan_incomplete:
-        # The answer says it is incomplete itself, as ast/metrics/imports do: MCP, file sinks and batches have no
-        # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
-        # loss above is that warning already; note_completeness keeps it rather than adding a second.
-        note_completeness(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
-    caps.note_items(result)
-    return result
 
 
 def _scope_dict(scope: ScopeCensus, select, ignore) -> dict:
@@ -1063,7 +861,7 @@ def _print_text_summary(
             results (including "no issues") may be wrong, not just absent.
         scan_disclosures: BACK-1051 — one-line skip reasons from any
             scan-capped rule (I002, D005) whose project-wide index build was
-            truncated. See _check_report's matching parameter.
+            truncated. See check_report's matching parameter.
         scan_incomplete: the capped/skipped/partly unparsed rule-wide scans among
             *scan_disclosures* (the part that makes the exit code 3). The verdict
             says "scan incomplete" exactly when the exit code does (BACK-1826); a
@@ -1191,7 +989,7 @@ def _scan_disclosures(files: List[Path], select, ignore, *,
     return scan + capability_disclosures(files, select, ignore), bool(scan)
 
 
-def _hidden_gate(tally: _CheckTally, args: 'Namespace') -> Optional[Dict[str, Any]]:
+def _hidden_gate(tally: CheckTally, args: 'Namespace') -> Optional[Dict[str, Any]]:
     """The run's ``findings_hidden`` warning (BACK-2880), None when --severity hid nothing the gate counts."""
     return hidden_gate_warning(tally.severity_totals, getattr(args, 'severity', None) or 'medium', check_fail_on(args))
 
@@ -1200,14 +998,14 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
                 select, ignore, disclosures: List[str], scan_incomplete: bool,
                 coverage: Optional[dict] = None, rule_load_failures: Optional[List[dict]] = None,
                 directory: Optional[Path] = None):
-    """_check_report with this run's arguments, so --format json and both
+    """check_report with this run's arguments, so --format json and both
     --also-json writers describe the run the same way (BACK-1248): same scope,
     same scan disclosures, same exit_zero and fail_on."""
-    def report(tally: _CheckTally, caps: CheckCaps, file_results: Optional[List[dict]] = None) -> dict:
-        result = _check_report(
+    def report(tally: CheckTally, caps: CheckCaps, file_results: Optional[List[dict]] = None) -> dict:
+        result = check_report(
             tally, len(files) - sum(tally.skipped.values()), caps, file_results,
-            scope=collection.to_scope_census() if file_results is not None else None,
-            select=select, ignore=ignore, scan_disclosures=disclosures,
+            scope=_scope_dict(collection.to_scope_census(), select, ignore) if file_results is not None else None,
+            scan_disclosures=disclosures,
             exit_zero=getattr(args, 'exit_zero', False),
             scan_incomplete=scan_incomplete,
             fail_on=check_fail_on(args),
@@ -1229,7 +1027,7 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
     return report
 
 
-def _check_views(formats, checked: List[_CheckedFile], files: List[Path], directory: Path,
+def _check_views(formats, checked: List[CheckedFile], files: List[Path], directory: Path,
                  collection: 'FileCollectionResult', config, args: 'Namespace',
                  outcomes: Optional[CoverageTally] = None) -> dict:
     """{format: (result, render)} for each of *formats*, all built from the ONE scan's *checked* files

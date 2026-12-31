@@ -1,0 +1,243 @@
+"""The JSON document of ``reveal check``, built here for a named file, a directory and a list of files."""
+
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+from .check_caps import CheckCaps
+from ..reveal_types import WarningEntry
+from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_warning
+from ..utils.severity import check_exit_code, check_gate_count, severity_counts
+
+
+def check_loss_warnings(recovered: List[str], failed: List[Tuple[str, str]],
+                        rules_failed: List[str], unloaded: Optional[List[Dict[str, Any]]] = None
+                        ) -> List[Dict[str, Any]]:
+    """A check answer's lost-evidence ``meta.warnings`` (COMMAND_MODEL 'Degraded input', BACK-2682): the
+    files it read only through parser recovery (``parse_recovered``), the files it could not analyze with
+    each cause (``analysis_failed``), the files where a rule raised (``check_rules_failed``) and the rule
+    modules that never loaded (*unloaded*, ``RuleRegistry.load_failures()``; ``check_rules_failed`` with
+    code ``rule_module_not_loaded``, BACK-2668). Each type is in ``utils.results.LOST_EVIDENCE``, so the
+    answer is incomplete (exit 3)."""
+    from ..adapters.ast.analysis import (analysis_skipped_warning, check_rules_failed_warning,
+                                        recovered_files_warning)
+    entries = (
+        recovered_files_warning(recovered),
+        analysis_skipped_warning(list(failed), consequence="its rules did not run, so its findings are missing"),
+        check_rules_failed_warning(rules_failed, "findings from those rules are missing"),
+        unloaded_rules_warning(unloaded or []),
+    )
+    return [dict(entry) for entry in entries if entry is not None]
+
+
+def unloaded_rules_warning(unloaded: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """One ``check_rules_failed`` warning for configured rule modules that did not load (BACK-2668): their
+    rules checked no file, so every file's findings from them are missing. None when all loaded."""
+    if not unloaded:
+        return None
+    paths = sorted(str(entry['path']) for entry in unloaded)
+    named = ', '.join(f"{entry['path']} ({entry.get('reason', 'did not load')})"
+                      for entry in sorted(unloaded, key=lambda e: str(e['path'])))
+    return {
+        'type': 'check_rules_failed',
+        'code': 'rule_module_not_loaded',
+        'count': len(paths),
+        'files': paths[:5],
+        'failures': [{'path': str(entry['path']), 'cause': 'plugin_load_failed',
+                      **({'reason': entry['reason']} if entry.get('reason') else {})}
+                     for entry in sorted(unloaded, key=lambda e: str(e['path']))],
+        'message': f"{len(paths)} rule module(s) did not load, so their rules checked no file and their "
+                   f"findings are missing: {named}",
+    }
+
+
+def file_entry(
+    path: str,
+    rendered: list,
+    status: dict,
+    no_snippets: bool = False,
+    max_snippet_chars: Optional[int] = None,
+) -> dict:
+    """One ``files[]`` entry: the file, its findings as rows, and why it was not fully checked.
+
+    Every form of the check builds its entry here, so a JSON file written beside a text report has the shape
+    ``--format json`` prints (BACK-1248).
+    """
+    entry = {
+        "file": path,
+        "detections": [
+            {
+                "line": d.line,
+                "column": d.column,
+                "rule_code": d.rule_code,
+                "message": d.message,
+                "severity": d.severity.value,
+                "suggestion": d.suggestion,
+                **({} if no_snippets else {
+                    "context": (
+                        d.context[:max_snippet_chars] + '…'
+                        if max_snippet_chars is not None and d.context
+                        and len(d.context) > max_snippet_chars
+                        else d.context
+                    )
+                }),
+            }
+            for d in rendered
+        ]
+    }
+    st = status.get("status", "ok")
+    if st != "ok":
+        entry["status"] = st
+        if status.get("detail"):
+            entry["detail"] = status["detail"]
+    if status.get("rule_errors"):
+        entry["rule_errors"] = status["rule_errors"]
+    return entry
+
+
+@dataclass
+class CheckedFile:
+    """One file's check result with display rows and unfiltered severity counts: the data every
+    render of a directory check is built from (BACK-1534)."""
+
+    relative: str
+    detections: list
+    status: dict
+    severity_totals: Optional[Dict[str, int]] = None
+
+    @property
+    def state(self) -> str:
+        return str(self.status.get("status", "ok"))
+
+    @property
+    def incomplete(self) -> bool:
+        return self.state != "ok" or bool(self.status.get("rule_errors"))
+
+    @property
+    def reportable(self) -> bool:
+        """Has issues or a non-ok status, so it gets a JSON ``files[]`` entry."""
+        return bool(self.detections) or self.state != "ok"
+
+
+@dataclass
+class CheckTally:
+    """The summary counts, and the inputs to check_exit_code()."""
+
+    total_issues: int = 0
+    files_with_issues: int = 0
+    files_errored: int = 0
+    files_degraded: int = 0
+    severity_totals: Dict[str, int] = field(default_factory=dict)
+    # The files behind files_errored/files_degraded, for the answer's meta.warnings (BACK-2682).
+    recovered: List[str] = field(default_factory=list)
+    failed: List[Tuple[str, str]] = field(default_factory=list)
+    rules_failed: List[str] = field(default_factory=list)
+    # Files skipped on their content, by kind (check_skips): not checked, so not in files_checked.
+    skipped: Counter[str] = field(default_factory=Counter)
+
+    def add(self, checked: CheckedFile) -> None:
+        if checked.status.get("skip"):
+            self.skipped[checked.status["skip"]] += 1
+        # A rule that raised left its file only partly checked, exactly the single-file
+        # check's ``errors`` (exit 3, health FAILED); its status stays "ok" because the
+        # analyzer/parse pipeline itself succeeded (BACK-1828).
+        if checked.state == "error" or checked.status.get("rule_errors"):
+            self.files_errored += 1
+        elif checked.state == "warning":
+            self.files_degraded += 1
+        if checked.state == "error":
+            self.failed.append((checked.relative, str(checked.status.get("detail", ""))))
+        elif checked.state == "warning" and checked.status.get("reason"):
+            self.failed.append((checked.relative, str(checked.status["reason"])))
+        elif checked.state == "warning":
+            self.recovered.append(checked.relative)
+        if checked.status.get("rule_errors"):
+            self.rules_failed.append(checked.relative)
+        counts = checked.severity_totals or severity_counts(checked.detections)
+        for level, count in counts.items():
+            self.severity_totals[level] = self.severity_totals.get(level, 0) + count
+        if checked.detections:
+            self.total_issues += len(checked.detections)
+            self.files_with_issues += 1
+
+
+def check_report(
+    tally: CheckTally,
+    files_checked: int,
+    caps: CheckCaps,
+    file_results: Optional[List[dict]] = None,
+    scope: Optional[dict] = None,
+    scan_disclosures: Optional[List[str]] = None,
+    exit_zero: bool = False,
+    scan_incomplete: bool = False,
+    fail_on: str = 'findings',
+    coverage: Optional[dict] = None,
+    rule_load_failures: Optional[List[dict]] = None,
+    discovery_loss: Optional[WarningEntry] = None,
+) -> dict:
+    """check's result as plain data; the subcommand seam (emit_subcommand_result /
+    subcommand_json) adds the Output Contract envelope (BACK-1545).
+
+    Args:
+        tally: The summary counts. files_errored are files whose analyzer/parse
+            pipeline raised (BACK-1083) — a subset of files_checked that could not
+            be checked at all; individual reasons are on each file_results entry's
+            "detail". files_degraded parsed via error recovery.
+        files_checked: Total files checked
+        caps: What the answer was cut with. A --max-items cut is a
+            ``note_truncation`` (``meta.warnings``); ``summary.items_truncated``
+            stays for compatibility (BACK-1181).
+        file_results: The ``files[]`` entries. None for the text report's result,
+            whose per-file blocks are printed from _TextReport: it carries the
+            summary and the cut the text printed under.
+        scope: BACK-884 census of a directory (files discovered/analyzed/skipped by reason, per-language
+            capability tier and rule gaps), a top-level key; omitted when not supplied.
+        rule_load_failures: ``RuleRegistry.load_failures()``, configured rule modules that did not
+            load (BACK-2668); the caller counts them in *scan_incomplete*.
+        discovery_loss: the ``analysis_incomplete`` warning naming the directories candidate discovery
+            could not list (``traversal_failed_warning``), for ``meta.warnings`` (BACK-3016).
+        scan_disclosures: BACK-1051 — one-line skip reasons from any
+            scan-capped rule (I002, D005, T006) whose own project/directory-wide
+            index build was truncated by a safety ceiling. Distinct from
+            files_errored/files_degraded (those are per-file); this is
+            rule-wide — e.g. "I002 skipped, tree too large" doesn't map to
+            any single file. [] means confirmed complete, not omitted.
+        coverage: BACK-2137 -- per-rule outcomes across the files checked (``CoverageTally.report``):
+            which rules ran, were not applicable to some files, or were unavailable. Without it a
+            rule that could not run reads exactly like a clean pass.
+    """
+    result: dict = {}
+    if file_results is not None:
+        result["files"] = file_results
+    result["summary"] = {
+        "files_checked": files_checked,
+        "files_with_issues": tally.files_with_issues,
+        "files_errored": tally.files_errored,
+        "files_degraded": tally.files_degraded,
+        "total_issues": tally.total_issues,
+        "severity_counts": tally.severity_totals,
+        "low_count": tally.severity_totals.get("low", 0),
+        "fail_on": fail_on,
+        "gated_issues": check_gate_count(tally.severity_totals, tally.total_issues, fail_on),
+        "exit_code": check_exit_code(
+            check_gate_count(tally.severity_totals, tally.total_issues, fail_on),
+            tally.files_errored, tally.files_degraded, exit_zero=exit_zero,
+            scan_incomplete=scan_incomplete, fail_on=fail_on),
+        "scan_disclosures": scan_disclosures or [],
+        "items_truncated": caps.truncated,
+    }
+    if scope is not None:
+        result["scope"] = scope
+    if coverage is not None:
+        result["coverage"] = coverage
+    for entry in check_loss_warnings(tally.recovered, tally.failed, tally.rules_failed, rule_load_failures):
+        note_warning(result, entry)
+    if discovery_loss:
+        note_warning(result, dict(discovery_loss))
+    if tally.files_errored or tally.files_degraded or scan_incomplete:
+        # The answer says it is incomplete itself, as ast/metrics/imports do: MCP, file sinks and batches have no
+        # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
+        # loss above is that warning already; note_completeness keeps it rather than adding a second.
+        note_completeness(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
+    caps.note_items(result)
+    return result

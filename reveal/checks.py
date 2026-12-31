@@ -129,26 +129,6 @@ def parse_error_description(position: Optional[Tuple[int, int]], reason: Optiona
     return reason or f"file did not parse cleanly{parse_error_suffix(position)}"
 
 
-def check_loss_warnings(recovered: List[str], failed: List[Tuple[str, str]],
-                        rules_failed: List[str], unloaded: Optional[List[Dict[str, Any]]] = None
-                        ) -> List[Dict[str, Any]]:
-    """A check answer's lost-evidence ``meta.warnings`` (COMMAND_MODEL 'Degraded input', BACK-2682): the
-    files it read only through parser recovery (``parse_recovered``), the files it could not analyze with
-    each cause (``analysis_failed``), the files where a rule raised (``check_rules_failed``) and the rule
-    modules that never loaded (*unloaded*, ``RuleRegistry.load_failures()``; ``check_rules_failed`` with
-    code ``rule_module_not_loaded``, BACK-2668). Each type is in ``utils.results.LOST_EVIDENCE``, so the
-    answer is incomplete (exit 3)."""
-    from .adapters.ast.analysis import (analysis_skipped_warning, check_rules_failed_warning,
-                                        recovered_files_warning)
-    entries = (
-        recovered_files_warning(recovered),
-        analysis_skipped_warning(list(failed), consequence="its rules did not run, so its findings are missing"),
-        check_rules_failed_warning(rules_failed, "findings from those rules are missing"),
-        _unloaded_rules_warning(unloaded or []),
-    )
-    return [dict(entry) for entry in entries if entry is not None]
-
-
 def _file_losses(path: str, source_degraded: bool, parse_error_reason: Optional[str],
                  rules_raised: bool) -> Tuple[list, list, list]:
     """What check_loss_warnings is told of one file: a degraded source with an analyzer's reason failed analysis,
@@ -156,27 +136,6 @@ def _file_losses(path: str, source_degraded: bool, parse_error_reason: Optional[
     failed = source_degraded and bool(parse_error_reason)
     return ([path] if source_degraded and not failed else [], [(path, str(parse_error_reason))] if failed else [],
             [path] if rules_raised else [])
-
-
-def _unloaded_rules_warning(unloaded: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """One ``check_rules_failed`` warning for configured rule modules that did not load (BACK-2668): their
-    rules checked no file, so every file's findings from them are missing. None when all loaded."""
-    if not unloaded:
-        return None
-    paths = sorted(str(entry['path']) for entry in unloaded)
-    named = ', '.join(f"{entry['path']} ({entry.get('reason', 'did not load')})"
-                      for entry in sorted(unloaded, key=lambda e: str(e['path'])))
-    return {
-        'type': 'check_rules_failed',
-        'code': 'rule_module_not_loaded',
-        'count': len(paths),
-        'files': paths[:5],
-        'failures': [{'path': str(entry['path']), 'cause': 'plugin_load_failed',
-                      **({'reason': entry['reason']} if entry.get('reason') else {})}
-                     for entry in sorted(unloaded, key=lambda e: str(e['path']))],
-        'message': f"{len(paths)} rule module(s) did not load, so their rules checked no file and their "
-                   f"findings are missing: {named}",
-    }
 
 
 def _detections_result(
@@ -232,15 +191,17 @@ def _detections_result(
         rule_load_failures: ``RuleRegistry.load_failures()``: configured rule modules that did not
             load, so their rules did not check this file (BACK-2668).
     """
+    from reveal.cli.check_document import check_loss_warnings, file_entry
     from reveal.utils.path_utils import to_posix
     from reveal.utils.results import note_truncation, note_warning
 
     path = to_posix(path)  # '/' on every OS, like the directory envelope (BACK-1366)
+    entry = file_entry(path, detections, {}, no_snippets=no_snippets, max_snippet_chars=max_snippet_chars)
     result = {
         'file': path,
         'detections': [
-            d.to_dict(no_snippets=no_snippets, max_snippet_chars=max_snippet_chars)
-            for d in detections
+            {'file_path': d.file_path, **row, 'category': getattr(d.category, 'value', d.category)}
+            for d, row in zip(detections, entry['detections'])
         ],
         'total': len(detections),
         # BACK-1466: [] means every rule in the set looked at this file.
@@ -379,6 +340,7 @@ def stdin_check_artifact(run: CheckSinkCollection, coverage: Optional[Dict[str, 
     totals the directory report keeps in ``summary`` (with the run's ``exit_code`` once it is known), the rule
     *coverage* folded across the files (BACK-2260), the files it lost as the directory report warns of them, and each
     refused line as an ``invalid_request`` error (BACK-3242). A run that refused lines and checked nothing failed."""
+    from reveal.cli.check_document import check_loss_warnings
     from reveal.cli.routing.subcommand import subcommand_json
     from reveal.utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_warning
     report: Dict[str, Any] = {
@@ -713,6 +675,7 @@ class FileCheck:
 
 def check_source(analyzer: FileAnalyzer, path: str, select: Optional[List[str]], ignore: Optional[List[str]]) -> FileCheck:
     """Run the rules *select* and *ignore* leave on the file *analyzer* has read."""
+    from .cli.check_document import unloaded_rules_warning
     from .rules import CoverageTally, RuleRegistry
     from .rules.scan_caches import get_scan_disclosures
     structure = analyzer.get_structure()
@@ -731,7 +694,7 @@ def check_source(analyzer: FileAnalyzer, path: str, select: Optional[List[str]],
     # BACK-1466: the same rule/language gaps a directory check discloses (W-CAP-1 T006, W-CAP-2 I001).
     scan_disclosures = get_scan_disclosures([Path(path)], select, effective_ignore)
     unloaded = RuleRegistry.load_failures()  # BACK-2668: a configured rule module that did not load checked nothing
-    not_loaded = _unloaded_rules_warning(unloaded)
+    not_loaded = unloaded_rules_warning(unloaded)
     lost = [*scan_disclosures, *([not_loaded['message']] if not_loaded else [])]
     return FileCheck(
         path, detections, severity_counts(detections), ledger, rule_errors, source_degraded,

@@ -25,7 +25,7 @@
  "reveal/analyzers/markdown.py": 1600,
  "reveal/analyzers/nginx.py": 1200,
  "reveal/capabilities.py": 1400,
- "reveal/cli/file_checker.py": 1400,
+ "reveal/cli/file_checker.py": 1200,
  "reveal/cli/invocation.py": 1350,
  "reveal/cli/routing/declared.py": 1700,
  "reveal/cli/routing/uri.py": 1800,
