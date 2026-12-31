@@ -281,8 +281,8 @@ def _nav_varflow(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
                 {**frame, 'events': [{'kind': e['kind'], 'line': e['line']} for e in frame['events']]}
                 for frame in frames
             ]
-            return _nav_json('cross_varflow', ctx.analyzer.path, ctx.element, from_line, to_line, json_frames,
-                             extra_meta={'var': var_name},
+            return _nav_json('varflow', ctx.analyzer.path, ctx.element, from_line, to_line, json_frames,
+                             extra_meta={'var': var_name, 'mode': 'cross_calls'},
                              warnings=[trust_warning] if trust_warning else None)
         else:
             print(render_cross_var_flow(var_name, frames, split_lines(ctx.analyzer.content)))
