@@ -3,7 +3,7 @@
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Union
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ...utils.results import ResultBuilder
@@ -32,15 +32,11 @@ def type_fields(value: Any) -> Dict[str, str]:
 
 
 def infer_schema(value: Any, max_depth: int = 4, depth: int = 0) -> Any:
-    """Recursively infer schema from value.
+    """The shape of *value*: an object's keys with the schema of each, an array as a list of its items' schema, else the
+    type's word. An array of one plain type is a word too (``array[integer]``), as an empty one is (``array[empty]``).
 
-    Args:
-        value: JSON value to analyze
-        max_depth: Maximum recursion depth
-        depth: Current depth
-
-    Returns:
-        Inferred schema structure
+    An array is never an object here, so ``{"array": 3}`` and ``[1, "a"]`` differ (BACK-3561). The first 3 items of an
+    array are read, and the first one's schema stands for items that differ; below *max_depth* the schema is ``...``.
     """
     if depth > max_depth:
         return '...'
@@ -51,13 +47,10 @@ def infer_schema(value: Any, max_depth: int = 4, depth: int = 0) -> Any:
         return type_word(value)
     if not value:
         return 'array[empty]'
-    # Sample first few elements to infer schema
-    sample = value[:3]
-    schemas = [infer_schema(v, max_depth, depth + 1) for v in sample]
-    # Check if all same type
-    if all(s == schemas[0] for s in schemas):
-        return f'array[{schemas[0]}]' if isinstance(schemas[0], str) else {'array': schemas[0]}
-    return {'array': schemas[0]}  # Use first as representative
+    first, *others = [infer_schema(item, max_depth, depth + 1) for item in value[:3]]
+    if isinstance(first, str) and all(other == first for other in others):
+        return f'array[{first}]'
+    return [first]
 
 
 def flatten_value(value: Any, base_path: str = 'json') -> List[str]:
@@ -193,54 +186,34 @@ def get_type_info_result(value: Any, file_path: Path, json_path: List[str | int]
     )
 
 
-def get_keys_result(value: Any, file_path: Path, json_path: List[str | int]) -> Dict[str, Any]:
-    """Get keys for object or indices for array.
+def get_keys_result(value: Union[dict, list], file_path: Path, json_path: List[str | int]) -> Dict[str, Any]:
+    """The keys of an object or the indices of an array; the adapter refuses any other value before it asks.
 
     Args:
-        value: JSON value to analyze
+        value: JSON object or array to analyze
         file_path: Source file path
         json_path: JSON navigation path
 
     Returns:
         Keys result dict
     """
-    if isinstance(value, dict):
-        return ResultBuilder.create(
-            result_type='json_keys',
-            source=to_posix(file_path),
-            source_type='file',
-            contract_version=CONTRACT_VERSION,
-            data={
-                'file': to_posix(file_path),
-                'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
-                'keys': list(value.keys()),
-                'count': len(value),
-            }
-        )
-    elif isinstance(value, list):
-        return ResultBuilder.create(
-            result_type='json_keys',
-            source=to_posix(file_path),
-            source_type='file',
-            contract_version=CONTRACT_VERSION,
-            data={
-                'file': to_posix(file_path),
-                'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
-                'indices': list(range(len(value))),
-                'count': len(value),
-            }
-        )
-    else:
-        return ResultBuilder.create_error(
-            result_type='json_error',
-            source=to_posix(file_path),
-            error=f'Cannot get keys from {type(value).__name__}',
-            contract_version=CONTRACT_VERSION,
-        )
+    names = {'keys': list(value.keys())} if isinstance(value, dict) else {'indices': list(range(len(value)))}
+    return ResultBuilder.create(
+        result_type='json_keys',
+        source=to_posix(file_path),
+        source_type='file',
+        contract_version=CONTRACT_VERSION,
+        data={
+            'file': to_posix(file_path),
+            'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
+            **names,
+            'count': len(value),
+        }
+    )
 
 
-def get_length_result(value: Any, file_path: Path, json_path: List[str | int]) -> Dict[str, Any]:
-    """Get length of array, object, or string.
+def get_length_result(value: Union[dict, list, str], file_path: Path, json_path: List[str | int]) -> Dict[str, Any]:
+    """The length of an array, object or string; the adapter refuses any other value before it asks.
 
     Args:
         value: JSON value to analyze
@@ -250,23 +223,15 @@ def get_length_result(value: Any, file_path: Path, json_path: List[str | int]) -
     Returns:
         Length result dict
     """
-    if isinstance(value, (dict, list, str)):
-        return ResultBuilder.create(
-            result_type='json_length',
-            source=to_posix(file_path),
-            source_type='file',
-            contract_version=CONTRACT_VERSION,
-            data={
-                'file': to_posix(file_path),
-                'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
-                'length': len(value),
-                **type_fields(value),
-            }
-        )
-    else:
-        return ResultBuilder.create_error(
-            result_type='json_error',
-            source=to_posix(file_path),
-            error=f'Cannot get length of {type(value).__name__}',
-            contract_version=CONTRACT_VERSION,
-        )
+    return ResultBuilder.create(
+        result_type='json_length',
+        source=to_posix(file_path),
+        source_type='file',
+        contract_version=CONTRACT_VERSION,
+        data={
+            'file': to_posix(file_path),
+            'path': '/'.join(str(p) for p in json_path) if json_path else '(root)',
+            'length': len(value),
+            **type_fields(value),
+        }
+    )

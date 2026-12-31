@@ -41,7 +41,7 @@ def _answer(*argv):
     return run.returncode, document
 
 
-SCHEMA = {'users': {'array': {'name': 'string'}}, 'n': 'integer'}
+SCHEMA = {'users': [{'name': 'string'}], 'n': 'integer'}
 
 
 def test_the_recommended_subcommand_answers_the_schema(data):

@@ -626,7 +626,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - In `reveal json FILE --format json`, `value_type` is one JSON Schema word: `object`, `array`, `string`, `integer`, `number`,
   `boolean` or `null`. It was a sentence or a Python name (`Object[2 keys]`, `str`), so `.value_type == "str"` is now false
   without an error. The sentence is `value_summary`, its item types in the new words (`Array[string]`). `--view schema`
-  writes the same words, in text too: `"string"`, not `"str"`, and `"array"`, not `"Array"`.
+  writes the same words, in text too: `"string"`, not `"str"`. There an array of objects, or of items that differ, is a list
+  with its first item's schema: `"users": [{"id": "integer"}]`, which was `"users": {"Array": {"id": "int"}}`, so
+  `.schema.users.Array` is now an error: use `.schema.users[0]`. An array of one plain type is `"array[integer]"` (was `"Array[int]"`).
 - The outline of a `.csv`, `.ini` or `.xml` file names a value's type with those words too: `number` where it said `float`, and `array`
   where an `.ini` said `list` (`structure.schema[].type`, `structure.sections[].keys[].type`, `text_type`; the text of a `.csv` as well).
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,

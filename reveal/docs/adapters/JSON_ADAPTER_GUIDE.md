@@ -190,8 +190,8 @@ Path: (root)
 
 Schema:
 {
-  "users": {
-    "array": {
+  "users": [
+    {
       "id": "integer",
       "name": "string",
       "email": "string",
@@ -203,21 +203,26 @@ Schema:
         "verified": "boolean"
       }
     }
-  },
-  "products": {
-    "array": {
+  ],
+  "products": [
+    {
       "price": "integer",
       "stock": "integer",
       "category": "string"
     }
-  }
+  ]
 }
 ```
 
 Every type is one of JSON Schema's seven words: `object`, `array`, `string`, `integer`, `number`, `boolean`, `null`. A
-number written with a fraction or an exponent (`1.5`, `1.0`, `1e3`) is a `number`, any other an `integer`. An array of
-objects, or of items of different types, shows the first item's schema under `"array"`; an array of one plain type is
-`array[string]`, an empty one `array[empty]`. There is no item count (use `--view length`) and no date detection.
+number written with a fraction or an exponent (`1.5`, `1.0`, `1e3`) is a `number`, any other an `integer`. An
+object's schema is an object, and an array's never is: an array of objects, or of items that differ, is a list that holds
+its first item's schema (`[{"id": "integer"}]`, `["integer"]` for `[1, "a"]`), an array of one plain type is `array[string]`,
+an empty one `array[empty]`. There is no item count (use `--view length`) and no date detection.
+
+**Both answers read a sample.** The schema reads the first 3 items of each array, and `value_summary` (`--view type`) the
+first 5: `[1, 2, 3, "x"]` is `array[integer]`, and `[1, 2, 3, 4, 5, "x"]` is `Array[integer]`. A later item of another type is not
+shown, and the answer does not say so.
 
 **Use cases:**
 - Explore unknown JSON files
@@ -1054,7 +1059,7 @@ Error (reveal json): Array index out of range: 999
 **3. Type mismatch**
 
 ```
-Error (reveal json): Cannot navigate into int
+Error (reveal json): Cannot navigate into integer
 ```
 
 **Cause**: Tried to navigate into primitive value.

@@ -37,7 +37,9 @@ _SCHEMA_OUTPUT_TYPES = [
     _json_output_type('json_value', 'JSON value or failed ordinary query', {
         **_TYPE_PROPERTIES, 'value': {}, 'error': {'type': 'string'}
     }),
-    _json_output_type('json_schema', 'Type structure inferred from data, in the words of value_type', {'schema': {}}),
+    _json_output_type('json_schema', 'Type structure inferred from data, in the words of value_type', {'schema': {
+        'description': 'An object: its keys, each with its schema. An array: a list holding its first item\'s schema, or array[TYPE] when '
+                       'its items are of one plain type (array[empty] with none). Any other value: its type. Read from the first 3 items of an array.'}}),
     _json_output_type('json_flatten', 'Gron-style flattened output for grep', {
         'lines': {'type': 'array', 'items': {'type': 'string'}}, 'line_count': {'type': 'integer'}
     }),

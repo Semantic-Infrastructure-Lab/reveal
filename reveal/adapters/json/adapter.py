@@ -7,6 +7,7 @@ from ..base import ResourceAdapter, register_adapter, register_renderer
 from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, note_truncation,
                              note_warning, result_execution_facts)
 from ...utils.path_utils import to_posix
+from ...utils.type_words import type_word
 from ...utils.query_parser import note_terms_parsed, parse_where_filters, ResourceSpec, param_schema
 from ...utils.query_binding import bind_prepared_params, prepared_constructor_params, apply_declared_overrides
 from ...utils.query_control import declared_result_control as result_control
@@ -25,7 +26,6 @@ from .queries import (
 )
 from .introspection import (
     type_fields,
-    type_word,
     get_schema_result,
     get_flatten_result,
     get_type_info_result,
@@ -45,7 +45,7 @@ def _valid_view_answer(result, expected_type) -> bool:
     if expected_type == 'json_value':
         return 'value' in result and isinstance(result.get('value_type'), str)
     if expected_type == 'json_schema':
-        return isinstance(result.get('schema'), (dict, str))
+        return isinstance(result.get('schema'), (dict, list, str))
     if expected_type == 'json_flatten':
         rows = result.get('lines')
         return bool(isinstance(rows, list) and all(isinstance(row, str) for row in rows)
@@ -280,9 +280,9 @@ class JsonAdapter(ResourceAdapter):
         query = self.view
         data_only = self.data_only
         if query == 'keys' and not isinstance(value, (dict, list)):
-            return self._build_error_result(f'Cannot get keys from {type(value).__name__}')
+            return self._build_error_result(f'Cannot get keys from {type_word(value)}')
         if query == 'length' and not isinstance(value, (dict, list, str)):
-            return self._build_error_result(f'Cannot get length of {type(value).__name__}')
+            return self._build_error_result(f'Cannot get length of {type_word(value)}')
 
         if query == 'schema':
             return get_schema_result(value, self.file_path, self.json_path)

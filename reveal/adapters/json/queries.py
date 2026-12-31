@@ -5,6 +5,7 @@ from typing import Any, List, Dict, Optional
 from ...utils.query import ResultControl, unknown_sort_field_warning
 from ...utils.query_control import sort_rows
 from ...utils.query_eval import matches_all_filters, value_at
+from ...utils.type_words import type_word
 
 
 def filter_array(arr: List[Any], query_filters: list) -> List[Any]:
@@ -121,7 +122,7 @@ def navigate_to_path(data: Any, json_path: List[str | int], slice_spec: tuple | 
                 raise IndexError(f"Array index out of range: {key}")
             current = current[key]
         else:
-            raise TypeError(f"Cannot navigate into {type(current).__name__}")
+            raise TypeError(f"Cannot navigate into {type_word(current)}")
 
     # Apply slice if specified
     if slice_spec and isinstance(current, list):

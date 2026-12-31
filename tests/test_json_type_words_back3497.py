@@ -68,6 +68,9 @@ def _leaves(schema):
     if isinstance(schema, dict):
         for item in schema.values():
             yield from _leaves(item)
+    elif isinstance(schema, list):
+        for item in schema:
+            yield from _leaves(item)
     else:
         yield schema
 
@@ -79,7 +82,7 @@ def test_the_schema_view_uses_the_same_words(folder):
     assert schema['object'] == {'a': 'integer', 'b': 'string'}
     assert (schema['array'], schema['nested_array'], schema['empty_array']) == (
         'array[string]', 'array[array[integer]]', 'array[empty]')
-    assert schema['mixed_array'] == {'array': 'integer'}
+    assert schema['mixed_array'] == ['integer']
     words = {word for leaf in _leaves(schema) for word in leaf.replace(']', '').split('[')}
     assert words <= WORDS | {'empty'}
 

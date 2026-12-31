@@ -29,7 +29,7 @@ def _note(answer):
 # What each view answers on the fixture, established by running the current spelling (the legacy test below compared
 # the selector with it, which was the only check on the answer).
 VIEW_ANSWERS = {
-    'schema': ('json_schema', {'schema': {'array': {'type': 'string', 'n': 'integer'}}}),
+    'schema': ('json_schema', {'schema': [{'type': 'string', 'n': 'integer'}]}),
     'flatten': ('json_flatten', {'line_count': 7, 'lines': ['json = []', 'json[0] = {}', 'json[0].type = "a"',
                                                             'json[0].n = 1', 'json[1] = {}', 'json[1].type = "b"',
                                                             'json[1].n = 2']}),
