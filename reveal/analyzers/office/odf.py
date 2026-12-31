@@ -323,14 +323,7 @@ class OdsAnalyzer(OdfAnalyzer):
         data: Dict[str, Any] = {}
 
         if sheets:
-            # Format sheets with details in name
-            formatted_sheets = []
-            for s in sheets:
-                formatted_sheets.append({
-                    'name': f"{s['name']} - {s['rows']} rows, {s['cols']} cols",
-                    'line': s['line'],
-                })
-            data['sheets'] = formatted_sheets
+            data['sheets'] = [{'name': s['name'], 'line': s['line'], 'rows': s['rows'], 'cols': s['cols']} for s in sheets]
 
         return ResultBuilder.create(
             result_type='ods_structure',

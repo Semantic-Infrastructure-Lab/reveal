@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Set, Tuple, Type
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..analyzers.office.base import OversizedPart, inflate_part, read_part
-from ..analyzers.office.openxml import XlsxAnalyzer
+from ..analyzers.office.openxml import XlsxAnalyzer, sheet_size
 from ..utils import print_json_result
 from ..utils.query import parse_query_params
 from ..utils.query_binding import bound_constructor_params, switch_value
@@ -949,16 +949,8 @@ class XlsxAdapter(ResourceAdapter):
     @staticmethod
     def _sheet_row(sheet: Dict[str, Any]) -> Dict[str, Any]:
         """A sheet as the overview lists it, from the analyzer's facts: its label was parsed back before, so a name
-        with '(' in it, as Excel gives a copied sheet, lost its size (BACK-3299). A sheet that was not read has no size."""
-        row: Dict[str, Any] = {'name': sheet['name'], 'line': sheet['line_start']}
-        if sheet.get('too_large'):
-            row['error'] = f"too large to parse ({sheet['size_mb']} MB)"
-        elif sheet.get('parse_failed'):
-            row['error'] = 'could not parse (corrupt or malformed XML)'
-        else:
-            row.update(dimension=sheet.get('dimension') or '', rows=sheet['rows'], cols=sheet['cols'],
-                       formulas=sheet.get('formulas') or 0)
-        return row
+        with '(' in it, as Excel gives a copied sheet, lost its size (BACK-3299)."""
+        return {'name': sheet['name'], 'line': sheet['line_start'], **sheet_size(sheet)}
 
     def _get_workbook_overview(self) -> Dict[str, Any]:
         """Get overview of all sheets in workbook."""

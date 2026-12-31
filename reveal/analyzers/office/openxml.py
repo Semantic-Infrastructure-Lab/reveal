@@ -228,6 +228,17 @@ class DocxAnalyzer(ZipXMLAnalyzer):
         return None
 
 
+def sheet_size(sheet: Dict[str, Any]) -> Dict[str, Any]:
+    """The size of a sheet as an answer gives it, from ``XlsxAnalyzer._analyze_sheet``'s facts: the outline's row and
+    ``reveal xlsx``'s. A sheet that was not read has no size, and says why."""
+    if sheet.get('too_large'):
+        return {'error': f"too large to parse ({sheet['size_mb']} MB)"}
+    if sheet.get('parse_failed'):
+        return {'error': 'could not parse (corrupt or malformed XML)'}
+    return {'dimension': sheet.get('dimension') or '', 'rows': sheet['rows'], 'cols': sheet['cols'],
+            'formulas': sheet.get('formulas') or 0}
+
+
 @register('.xlsx', name='Excel Spreadsheet', icon='📊', category='doc')
 class XlsxAnalyzer(ZipXMLAnalyzer):
     """Analyzer for Microsoft Excel spreadsheets (.xlsx)."""
@@ -281,7 +292,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
             return self._error_result('xlsx_structure', 'No sheets found')
 
         sheets: List[Dict[str, Any]] = []
-        self.sheet_facts = sheets  # each sheet's own name and size, for a reader that needs more than the label
+        self.sheet_facts = sheets  # each sheet's name and size, for ``reveal xlsx``
 
         for idx, sheet in enumerate(sheets_elem.findall(f'{{{xl}}}sheet')):
             sheet_name = sheet.get('name', f'Sheet{idx + 1}')
@@ -297,17 +308,13 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
 
         warnings: List[Dict[str, str]] = []
         if sheets:
-            # Format sheets with details in name
-            formatted_sheets = []
             for s in sheets:
                 if s.get('too_large'):
-                    label = f"{s['name']} - too large to parse ({s['size_mb']} MB)"
                     warnings.append({
                         'type': 'sheet_too_large',
                         'message': f"Sheet '{s['name']}' exceeds the XML part limit and could not be parsed.",
                     })
                 elif s.get('parse_failed'):
-                    label = f"{s['name']} - could not parse (corrupt or malformed XML)"
                     warnings.append({
                         'type': 'sheet_parse_failed',
                         'message': (
@@ -316,15 +323,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
                             f"empty, it's unreadable."
                         ),
                     })
-                else:
-                    dim = f" ({s['dimension']})" if s.get('dimension') else ''
-                    formulas = f", {s['formulas']} formulas" if s.get('formulas') else ''
-                    label = f"{s['name']}{dim} - {s['rows']} rows, {s['cols']} cols{formulas}"
-                formatted_sheets.append({
-                    'name': label,
-                    'line_start': s['line_start'],
-                })
-            data['sheets'] = formatted_sheets
+            data['sheets'] = [{'name': s['name'], 'line_start': s['line_start'], **sheet_size(s)} for s in sheets]
 
         return ResultBuilder.create(
             result_type='xlsx_structure',

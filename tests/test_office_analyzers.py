@@ -382,8 +382,7 @@ class TestXlsxAnalyzer:
 
         assert 'sheets' in structure
         assert len(structure['sheets']) == 1
-        assert 'Data' in structure['sheets'][0]['name']
-        assert '3 rows' in structure['sheets'][0]['name']
+        assert (structure['sheets'][0]['name'], structure['sheets'][0]['rows']) == ('Data', 3)
 
     def test_shared_strings(self, minimal_xlsx):
         """Test shared strings are loaded."""
@@ -499,7 +498,7 @@ class TestOdsAnalyzer:
 
         assert 'sheets' in structure
         assert len(structure['sheets']) == 1
-        assert 'Sheet1' in structure['sheets'][0]['name']
+        assert structure['sheets'][0]['name'] == 'Sheet1'
 
     def test_extract_sheet(self, minimal_ods):
         """Test sheet extraction."""
