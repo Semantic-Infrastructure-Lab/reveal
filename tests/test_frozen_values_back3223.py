@@ -133,7 +133,7 @@ JAVA, KOTLIN = 'interface I { void f(); }\n', 'class K : I { override fun f() {}
 def test_contracts_names_the_language_of_the_files(run, tmp_path, name, text, language):
     (tmp_path / name).write_text(text, encoding='utf-8')
     report = document(run('contracts', '.', '--format', 'json'))
-    assert report['language'] == language and 'by_language' not in report
+    assert report['languages'] == [language]
     assert run('contracts', '.')[0] == 0
 
 
@@ -142,12 +142,10 @@ def test_contracts_of_two_family_languages_are_apart_and_still_linked(run, tmp_p
     (tmp_path / 'K.kt').write_text(KOTLIN, encoding='utf-8')
     (tmp_path / 'a.py').write_text('from abc import ABC\nclass A(ABC): pass\n', encoding='utf-8')
     report = document(run('contracts', '.', '--format', 'json'))
-    groups = report['by_language']
-    assert set(groups) == {'java', 'kotlin', 'python'}
-    assert [row['name'] for row in groups['java']['interfaces']] == ['I']
-    assert [row['name'] for row in groups['java']['interfaces'][0]['implementations']] == ['K']
-    assert [row['name'] for row in groups['kotlin']['interfaces']] == ['J']
-    assert report['total_contracts'] == sum(group['total_contracts'] for group in groups.values()) == 3
+    assert set(report['languages']) == {'java', 'kotlin', 'python'}
+    assert [(row['language'], row['name']) for row in report['interfaces']] == [('java', 'I'), ('kotlin', 'J')]
+    assert [row['name'] for row in report['interfaces'][0]['implementations']] == ['K']
+    assert report['total_contracts'] == 3
     text = run('contracts', '.')[1]
     assert '── Java ──' in text and '── Kotlin ──' in text
 
@@ -156,7 +154,7 @@ def test_a_javascript_file_beside_typescript_is_not_a_second_language(run, tmp_p
     (tmp_path / 'i.ts').write_text('interface I { f(): void }\n', encoding='utf-8')
     (tmp_path / 'jest.config.js').write_text('class A {}\nmodule.exports = {};\n', encoding='utf-8')
     (tmp_path / 'v.tsx').write_text('export class V extends B {}\n', encoding='utf-8')
-    assert document(run('contracts', '.', '--format', 'json'))['language'] == 'typescript'
+    assert document(run('contracts', '.', '--format', 'json'))['languages'] == ['typescript']
 
 
 # --- no private keys, and nothing that is not an element (BACK-3213, BACK-3295)

@@ -29,7 +29,7 @@ reveal contracts . --output json=contracts.json
 | `abstract_only` | `true`, `false` (default) | Show only ABCs/Protocols/interfaces/traits — skip TypedDicts, dataclasses, path-heuristic bases. |
 | `implementations` | `on` (default), `off` | Show which classes/types implement each contract; `true`/`false` are accepted too. |
 | `implementations_limit` | whole number >= 0, default `5` | Implementers listed per contract in text output; `0` lists all. JSON always carries every implementer. |
-| `limit` | whole number >= 0, default all | Contracts of each kind to show, in text and JSON (`--limit 20`); `0` is all. `total_contracts` and the group headings keep the uncut count, and the cut is a `truncated` entry in `meta.warnings`. |
+| `limit` | whole number >= 0, default all | Contracts of each kind to show, in text and JSON (`--limit 20`); `0` is all. In a folder with several languages it keeps the first N of a kind over all of them, in the order of `languages`. `total_contracts` keeps the uncut count and so do the group headings (`2+` when the cut ran over several languages), and the cut is a `truncated` entry in `meta.warnings`. Without `--limit` the text view shows 25 of each kind in each language; `--max-items N` changes that number. |
 | `exclude` | pattern, repeatable (comma-separated, `.gitignore` syntax) | The walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a file target needs no pruning and answers as without it; an empty pattern exits 2. |
 
 `--implementations-limit N` accepts `3.0` as the whole number 3; negative values, fractions,
@@ -70,9 +70,8 @@ raise `TypeError`.
 | Rust | `trait` | Declared via `impl Trait for Type` |
 | C++ | Abstract class (≥1 pure virtual method) | Declared via inheritance |
 
-A repo with more than one supported language present returns results nested
-under `by_language` instead of the flat `abstract_classes`/`interfaces`/... shape — the
-flat shape is preserved exactly for the common single-language case.
+A folder in more than one of these languages gives the contracts of all of them. The JSON
+lists them together, each row naming its `language`; the text prints a section per language.
 
 ## Reading The Output
 
@@ -80,10 +79,11 @@ flat shape is preserved exactly for the common single-language case.
 counts local traits, so a project can list implementing types with `total_contracts=0`
 when the trait is declared in another crate; the text output still shows those rows.
 
-Every report lists its contracts under the same keys, whatever the language, and `language`
-names the one language a single-language report covers: `python`, `typescript`, `javascript`,
-`java`, `kotlin`, `csharp`, `php`, `swift`, `ruby`, `go`, `rust` or `cpp`. Under `by_language` the keys
-name them. JavaScript files beside TypeScript ones count as `typescript`:
+Every report lists its contracts under the same top-level keys, whatever languages the folder
+holds. Each row names its `language`, and `languages` lists the languages with files `contracts` reads, whether or
+not a contract was found in them: `python`, `typescript`, `javascript`, `java`, `kotlin`, `csharp`, `php`, `swift`,
+`ruby`, `go`, `rust` or `cpp`. JavaScript files beside TypeScript ones count as `typescript`. One
+language's contracts are `jq '.interfaces[] | select(.language == "go")'`:
 
 | Key | What it holds |
 |---|---|

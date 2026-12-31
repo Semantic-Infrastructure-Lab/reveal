@@ -33,7 +33,7 @@ from ..utils.query_binding import bound_constructor_params, boolean_value, legac
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec,
                                   exclude_param, nonnegative_display_limit, param_schema, respect_gitignore_flag)
 from ..utils.results import LIMIT_HINT, PARSE_RECOVERED, ResultBuilder, cap_list
-from ..rendering.adapters.contracts import ContractsRenderer
+from ..rendering.adapters.contracts import CONTRACT_KINDS, LANGUAGE_ORDER, ContractsRenderer, rows_by_language
 from ..reveal_types import PathFailure
 from ..utils.causes import failure_cause
 
@@ -158,19 +158,41 @@ def _by_family_language(report: Dict[str, Any], languages: List[str]) -> Dict[st
     """The shared scanner's one report as one per language: its rows go with the language of their file, and an
     implementation in another language (a Kotlin class of a Java interface) stays listed under what it implements."""
     typescript = 'typescript' in languages
-    groups = {}
-    for language in languages:
-        rows = {kind: [row for row in report[kind] if _family_language(row['file'], typescript) == language] for kind in _GROUPS}
-        groups[language] = {**report, **rows, 'language': language,
-                            'total_contracts': sum(len(rows[kind]) for kind in _FAMILY_CONTRACT_KINDS)}
-    return groups
+    return {language: {kind: [row for row in report[kind] if _family_language(row['file'], typescript) == language]
+                       for kind in CONTRACT_KINDS} for language in languages}
 
 
 def _reports_by_language(active: List[str], family: List[str], run: Callable[[str], Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     reports: Dict[str, Dict[str, Any]] = {}
     for name in active:
         reports.update(_by_family_language(run(name), family) if name == 'ts' else {name: run(name)})
-    return reports
+    return dict(sorted(reports.items(), key=lambda item: LANGUAGE_ORDER.index(item[0])))
+
+
+def _kind_rows(reports: Dict[str, Dict[str, Any]], kind: str) -> Any:
+    """Every language's rows of *kind* in one list, each naming its language (BACK-3496)."""
+    rows: List[Any] = []
+    for language, report in reports.items():
+        found = report[kind]
+        if not isinstance(found, list) or not all(isinstance(row, dict) for row in found):
+            return found  # _contract_observations fails the answer for it
+        rows += [{**row, 'language': language} for row in found]
+    return rows
+
+
+def _merged(reports: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """The scanners' reports as one, with the same keys for no language, one or several."""
+    lists = {kind: _kind_rows(reports, kind) for kind in CONTRACT_KINDS}
+    evidence = {key: [entry for report in reports.values() for entry in report.get(key, [])]
+                for key in ('unparsed_files', 'analysis_skipped', 'recovered_files')}
+    return {'total_contracts': sum(len(rows or ()) for kind, rows in lists.items() if kind != 'implementers'),
+            'languages': list(reports), **lists,
+            **{key: found for key, found in evidence.items() if found or key == 'unparsed_files'}}  # the other two only on loss
+
+
+def _scanned(**found: Any) -> Dict[str, Any]:
+    """What one scanner found: a list for every kind, and the files it could not read (``unparsed_files``)."""
+    return {**{kind: [] for kind in CONTRACT_KINDS}, **found}
 
 
 def _record_traversal_error(failures: List[PathFailure], error: OSError) -> None:
@@ -232,17 +254,11 @@ def _scan_contracts(
     abstract_only: bool = False,
     show_implementations: bool = True,
 ) -> Dict[str, Any]:
-    """Dispatch to one contract scanner per language present, and merge.
+    """Run one contract scanner per language present, and list what they found by kind.
 
-    BACK-780: this used to be a mutually-exclusive if-chain (interface_family
-    > ruby > go > rust > cpp > python, python last) that silently dropped
-    every non-winning language's contracts in a polyglot repo. Each language
-    predicate is now independent, every language actually present gets
-    scanned, and results merge into `by_language` when more than one is
-    active. Single-language repos (the overwhelming common case) still
-    return the exact flat shape (`abstract_classes`/`interfaces`/... at the top level)
-    unchanged — only the polyglot case gets the new `by_language` shape,
-    since that case was never correct before and had no shape to preserve.
+    Every language present is scanned (BACK-780: one used to win and the others' contracts were dropped). The answer has
+    the same keys for no language, one or several: the seven lists hold every language's rows, in ``LANGUAGE_ORDER``,
+    each naming its ``language`` (BACK-3496).
     """
     traversal_failures: List[PathFailure] = []
     on_error = partial(_record_traversal_error, traversal_failures)
@@ -272,25 +288,6 @@ def _scan_contracts(
     # zero is .gitignore's or --exclude's answer, not the code's (BACK-2848, as surface's BACK-2065).
     scope_hidden = hidden_entries_warning(hidden, coverage.total_code_files)
 
-    if not active:
-        return {
-            '_scope_hidden': scope_hidden,
-            'path': str(path),
-            'total_contracts': 0,
-            'abstract_classes': [],
-            'interfaces': [],
-            'typed_dicts': [],
-            'dataclasses': [],
-            'implementers': [],
-            'models': [],
-            'path_heuristic': [],
-            'unsupported_language': unsupported_language,
-            'coverage': coverage_dict,
-            '_traversal_failures': traversal_failures,
-            '_coverage_failures': coverage_failures,
-            '_files_read': 0,
-        }
-
     # collect_structures parses every tree-sitter-supported file in `path` in
     # one pass — 'ts' and 'python' both consume it, so compute it once, lazily
     # (skip entirely for repos where neither is active, e.g. pure Go/Rust).
@@ -316,7 +313,7 @@ def _scan_contracts(
 
     def _run(name: str) -> Dict[str, Any]:
         if name == 'ts':
-            return _scan_contracts_ts(path, _structures(), abstract_only, show_implementations)
+            return _scan_contracts_ts(_structures(), abstract_only, show_implementations)
         if name == 'ruby':
             return _scan_contracts_ruby(path, abstract_only, show_implementations, on_error=on_error, read=read)
         if name == 'go':
@@ -325,40 +322,22 @@ def _scan_contracts(
             return _scan_contracts_rust(path, abstract_only, show_implementations, on_error=on_error, read=read)
         if name == 'cpp':
             return _scan_contracts_cpp(path, abstract_only, show_implementations, on_error=on_error, read=read)
-        return _scan_contracts_python(path, _structures(), abstract_only, show_implementations)
+        return _scan_contracts_python(_structures(), abstract_only, show_implementations)
 
-    if len(active) == 1 and len(family) < 2:
-        result = next(iter(_reports_by_language(active, family, _run).values()))
-        result['coverage'] = coverage_dict
-        result['_traversal_failures'] = traversal_failures
-        result['_coverage_failures'] = coverage_failures
-        result['_files_read'] = len(set(read)) + sum(walked)
-        return _with_analysis_skipped(result, analysis_skipped, recovered=recovered_files)
-
-    by_language = _reports_by_language(active, family, _run)
-    for group in by_language.values():
-        group.pop('language', None)  # by_language's keys name the languages
-        analysis_skipped.extend(group.pop('analysis_skipped', []))
-        recovered_files.extend(group.get('recovered_files', []))
-    report = {
+    reports = _reports_by_language(active, family, _run)
+    return _with_analysis_skipped({
+        '_scope_hidden': None if active else scope_hidden,
         'path': str(path),
-        'total_contracts': sum(g['total_contracts'] for g in by_language.values()),
-        'unsupported_language': '',
+        **_merged(reports),
+        'unsupported_language': unsupported_language,
         'coverage': coverage_dict,
-        'by_language': by_language,
         '_traversal_failures': traversal_failures,
         '_coverage_failures': coverage_failures,
         '_files_read': len(set(read)) + sum(walked),
-    }
-    # BACK-1588: only the tree-sitter scanners (Go/Rust/Ruby/C++) have an unparsed
-    # channel, so the key is present only when one of them ran.
-    if any('unparsed_files' in g for g in by_language.values()):
-        report['unparsed_files'] = sorted(f for g in by_language.values() for f in g.get('unparsed_files', []))
-    return _with_analysis_skipped(report, analysis_skipped, recovered=recovered_files)
+    }, analysis_skipped, recovered=recovered_files)
 
 
 def _scan_contracts_python(
-    path: Path,
     structures: List[Dict[str, Any]],
     abstract_only: bool,
     show_implementations: bool,
@@ -421,19 +400,8 @@ def _scan_contracts_python(
         # so they're deliberately excluded here.
         _add_implementations(all_classes, contract_names, abcs + protocols + basemodels + path_heuristic)
 
-    return {
-        'path': str(path),
-        'total_contracts': len(abcs) + len(protocols) + len(typeddicts) + len(dataclasses_) + len(basemodels) + len(path_heuristic),
-        'abstract_classes': abcs,
-        'interfaces': protocols,
-        'typed_dicts': typeddicts,
-        'dataclasses': dataclasses_,
-        'implementers': [],
-        'language': 'python',
-        'models': basemodels,
-        'path_heuristic': path_heuristic,
-        'unsupported_language': '',
-    }
+    return _scanned(abstract_classes=abcs, interfaces=protocols, typed_dicts=typeddicts, dataclasses=dataclasses_,
+                    models=basemodels, path_heuristic=path_heuristic)
 
 
 def _classify_ts(element: Dict[str, Any]) -> str:
@@ -503,7 +471,6 @@ def _extract_ts_elements(structures: List[Dict[str, Any]]) -> List[Dict[str, Any
 
 
 def _scan_contracts_ts(
-    path: Path,
     structures: List[Dict[str, Any]],
     abstract_only: bool,
     show_implementations: bool,
@@ -536,21 +503,8 @@ def _scan_contracts_ts(
     if show_implementations:
         _add_implementations(all_elements, contract_names, contracts + abstract_classes)
 
-    total = len(contracts) + len(abstract_classes) + len(typed_dicts)
-
-    return {
-        'path': str(path),
-        'total_contracts': total,
-                'abstract_classes': abstract_classes,
-        'interfaces': contracts,
-        'typed_dicts': typed_dicts,
-        'dataclasses': [],
-        'implementers': implementations,
-        'models': [],
-        'path_heuristic': [],
-        'unsupported_language': '',
-        'language': 'typescript',  # the scanner's caller names the files' own (_family_languages)
-    }
+    return _scanned(abstract_classes=abstract_classes, interfaces=contracts, typed_dicts=typed_dicts,
+                    implementers=implementations)
 
 
 def _scan_contracts_ruby(
@@ -592,20 +546,8 @@ def _scan_contracts_ruby(
     if show_implementations:
         _add_implementations(classes, contract_names, modules)
 
-    return _with_analysis_skipped({
-        'path': str(path),
-        'total_contracts': len(modules),
-        'abstract_classes': [],
-        'interfaces': modules,
-        'typed_dicts': [],
-        'dataclasses': [],
-        'implementers': implementations,
-        'models': [],
-        'path_heuristic': [],
-        'unsupported_language': '',
-        'unparsed_files': _unparsed_files(unparsed),
-        'language': 'ruby',
-    }, skipped, recovered=recovered)
+    return _with_analysis_skipped(_scanned(
+        interfaces=modules, implementers=implementations, unparsed_files=_unparsed_files(unparsed)), skipped, recovered=recovered)
 
 
 def _scan_contracts_go(
@@ -698,20 +640,8 @@ def _scan_contracts_go(
             if ifaces:
                 implementers.append({**struct, 'bases': sorted(ifaces)})
 
-    return _with_analysis_skipped({
-        'path': str(path),
-        'total_contracts': len(interfaces),
-        'abstract_classes': [],
-        'interfaces': interfaces,
-        'typed_dicts': [],
-        'dataclasses': [],
-        'implementers': implementers,
-        'models': [],
-        'path_heuristic': [],
-        'unsupported_language': '',
-        'unparsed_files': _unparsed_files(unparsed),
-        'language': 'go',
-    }, skipped, recovered=recovered)
+    return _with_analysis_skipped(_scanned(
+        interfaces=interfaces, implementers=implementers, unparsed_files=_unparsed_files(unparsed)), skipped, recovered=recovered)
 
 
 def _scan_contracts_rust(
@@ -771,20 +701,8 @@ def _scan_contracts_rust(
         for rec in type_traits.values():
             implementers.append({**rec, 'bases': sorted(rec['bases'])})
 
-    return _with_analysis_skipped({
-        'path': str(path),
-        'total_contracts': len(traits),
-        'abstract_classes': [],
-        'interfaces': traits,
-        'typed_dicts': [],
-        'dataclasses': [],
-        'implementers': implementers,
-        'models': [],
-        'path_heuristic': [],
-        'unsupported_language': '',
-        'unparsed_files': _unparsed_files(unparsed),
-        'language': 'rust',
-    }, skipped, recovered=recovered)
+    return _with_analysis_skipped(_scanned(
+        interfaces=traits, implementers=implementers, unparsed_files=_unparsed_files(unparsed)), skipped, recovered=recovered)
 
 
 def _scan_contracts_cpp(
@@ -837,20 +755,8 @@ def _scan_contracts_cpp(
                         'bases': sorted(impl_of),
                     })
 
-    return _with_analysis_skipped({
-        'path': str(path),
-        'total_contracts': len(contracts),
-        'abstract_classes': [],
-        'interfaces': contracts,
-        'typed_dicts': [],
-        'dataclasses': [],
-        'implementers': implementers,
-        'models': [],
-        'path_heuristic': [],
-        'unsupported_language': '',
-        'unparsed_files': _unparsed_files(unparsed),
-        'language': 'cpp',
-    }, skipped, recovered=recovered)
+    return _with_analysis_skipped(_scanned(
+        interfaces=contracts, implementers=implementers, unparsed_files=_unparsed_files(unparsed)), skipped, recovered=recovered)
 
 
 def _decorator_names(raw: List[str]) -> List[str]:
@@ -979,9 +885,6 @@ def _contract_identity_valid(row: Any) -> bool:
             and type(row.get('line')) is int and row['line'] > 0)
 
 
-# The kinds a report (or each language's, under by_language) lists its contracts by.
-_FAMILY_CONTRACT_KINDS = ('abstract_classes', 'interfaces', 'typed_dicts')
-_GROUPS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
 _TEXT_KIND_ROWS = 25  # of each kind, in text: a report has up to six, per language
 
 
@@ -997,23 +900,11 @@ def _contract_row_valid(row: Any) -> bool:
 
 
 def _contract_observations(report: Dict[str, Any]) -> bool:
-    groups = report.get('by_language', {'flat': report})
-    if not isinstance(groups, dict) or any(not isinstance(group, dict) for group in groups.values()):
-        raise ValueError('Contract groups must be objects')
-    observed = False
-    for group in groups.values():
-        for field in _GROUPS:
-            rows = group.get(field)
-            if not isinstance(rows, list) or any(not _contract_row_valid(row) for row in rows):
-                raise ValueError(f'Invalid required contract rows: {field}')
-            observed = observed or bool(rows)
-    return observed
-
-
-def _kind_fields(result: Any) -> List[str]:
-    """Where a report lists each kind: at the top, or under each language of ``by_language``."""
-    prefixes = [f'by_language.{name}.' for name in result['by_language']] if 'by_language' in result else ['']
-    return [prefix + kind for prefix in prefixes for kind in _GROUPS]
+    for field in CONTRACT_KINDS:
+        rows = report.get(field)
+        if not isinstance(rows, list) or any(not _contract_row_valid(row) for row in rows):
+            raise ValueError(f'Invalid required contract rows: {field}')
+    return any(report[field] for field in CONTRACT_KINDS)
 
 
 def _discovery_error(
@@ -1124,7 +1015,7 @@ class ContractsAdapter(ResourceAdapter):
                 'Merges results across languages for polyglot repos',
             ],
             'notes': [
-                'Single-language repos return a flat abstract_classes/interfaces/implementers/... shape with a `language` field; polyglot repos nest under by_language.',
+                'The JSON has the same lists (abstract_classes, interfaces, implementers, ...) for one language or several: each row names its `language`, and `languages` lists those found.',
             ],
             'see_also': [
                 'reveal contracts <path> - CLI subcommand form',
@@ -1148,13 +1039,13 @@ class ContractsAdapter(ResourceAdapter):
             'output_types': [
                 {
                     'type': 'contracts',
-                    'description': 'Per-language contract groups (ABCs/Protocols/interfaces/traits/mixins) plus implementers',
+                    'description': 'Contracts by kind (ABCs/Protocols/interfaces/traits/mixins) plus implementers; each row names its language',
                     'schema': {
                         'type': 'object',
                         'properties': {
                             'total_contracts': {'type': 'integer'},
-                            'abstract_classes': {'type': 'array'},
-                            'interfaces': {'type': 'array'},
+                            'languages': {'type': 'array', 'description': 'The languages with files a contracts scanner reads'},
+                            **{kind: {'type': 'array'} for kind in CONTRACT_KINDS},
                             'unparsed_files': {'type': 'array', 'description': 'Go/Rust/Ruby/C++ files that could not be read or parsed and contribute no entries'},
                             'recovered_files': {'type': 'array', 'description': 'Files with recovered syntax; surviving contracts are retained but may be incomplete'},
                         },
@@ -1165,7 +1056,7 @@ class ContractsAdapter(ResourceAdapter):
                 {'uri': 'reveal contracts src', 'description': 'All contracts in src/', 'output_type': 'contracts', 'task': 'codebase'},
             ],
             'notes': [
-                'Polyglot repos (more than one supported language present) nest results under by_language.',
+                'Every list is at the top level, empty when there is nothing of its kind; a folder in several languages lists all their rows together.',
             ],
         }
 
@@ -1231,9 +1122,15 @@ class ContractsAdapter(ResourceAdapter):
     def _limited(self, result: Dict[str, Any]) -> Dict[str, Any]:
         """--limit cuts each kind; ``total_contracts`` stays the uncut count."""
         limit = _LIMIT.read(self.query_params)
-        for field in _kind_fields(result) if limit else ():
+        for field in CONTRACT_KINDS if limit else ():
             cap_list(result, field, int(limit or 0), LIMIT_HINT)
         return result
 
+    def text_layout(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        return rows_by_language(result)
+
     def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
-        return {field: _TEXT_KIND_ROWS for field in _kind_fields(result)}
+        """Each kind of each language: a language's section is cut on its own, so one cannot crowd out the next."""
+        languages = result.get('languages') or []
+        prefixes = [f'{language}.' for language in languages] if len(languages) > 1 else ['']
+        return {prefix + kind: _TEXT_KIND_ROWS for prefix in prefixes for kind in CONTRACT_KINDS}

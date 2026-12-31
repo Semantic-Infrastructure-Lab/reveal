@@ -19,17 +19,13 @@ def implementation_tree(tmp_path, request):
     return tmp_path
 
 
-def rust_group(result):
-    return result.get('by_language', {}).get('rust', result)
-
-
 def _assert_implementations_visible(root, entrypoint):
     result = ContractsAdapter(str(root)).get_structure()
     assert result['total_contracts'] == 0
-    assert rust_group(result)['interfaces'] == []
-    assert [row['name'] for row in rust_group(result)['implementers']] == ['First', 'Second']
+    assert result['interfaces'] == []
+    assert [row['name'] for row in result['implementers']] == ['First', 'Second']
     assert all(row['file'].endswith('visible.rs') and type(row['line']) is int and row['line'] > 0
-               for row in rust_group(result)['implementers'])
+               for row in result['implementers'])
     if entrypoint == 'adapter':
         text = ContractsRenderer.render_structure(result, 'text')
     elif entrypoint == 'mcp':
@@ -62,7 +58,7 @@ def _assert_filtered_text_is_empty(response):
 def test_requested_filters_retain_genuinely_empty_result(implementation_tree, query, flags):
     result = ContractsAdapter(str(implementation_tree), query).get_structure()
     assert result['total_contracts'] == 0
-    assert rust_group(result)['implementers'] == []
+    assert result['implementers'] == []
     _assert_filtered_text_is_empty(_run_reveal_direct('contracts', str(implementation_tree), *flags))
 
 

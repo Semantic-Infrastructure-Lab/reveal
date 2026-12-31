@@ -138,7 +138,7 @@ def test_seven_real_coverage_events_preserve_all_evidence_and_requested_domain(t
     assert 'missing file population is unknown' in warning['message']
     assert contracts.ContractsAdapter.execution_facts(result).completeness is (
         AnalysisCompleteness.INCOMPLETE if positive else AnalysisCompleteness.FAILED)
-    assert 'analysis_skipped' not in result and 'unparsed_files' not in result
+    assert 'analysis_skipped' not in result and result['unparsed_files'] == []
     fault['denied'] = set()
     assert adapter.get_structure() == clean
 
@@ -162,7 +162,7 @@ def test_malformed_required_native_group_cannot_be_rescued_by_healthy_python_sib
     _warning(result)
     assert result.get('error')
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert result['by_language']['python']['abstract_classes']
+    assert [row['language'] for row in result['abstract_classes']] == ['python']
     text = run('contracts', tmp_path.as_posix())
     assert text.returncode == 3
     assert 'Requested output failed' not in text.stderr

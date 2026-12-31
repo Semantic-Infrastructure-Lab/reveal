@@ -290,5 +290,4 @@ class TestMissingGrammarIsDisclosedByContracts:
         with _no_go_grammar():
             report = _scan_contracts(Path('proj'))
         assert report['unparsed_files'] == ['proj/main.go']
-        assert report['by_language']['go']['unparsed_files'] == ['proj/main.go']
         assert report['total_contracts'] == 1   # the Python ABC still counts

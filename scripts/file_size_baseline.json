@@ -4,7 +4,7 @@
  "reveal/adapters/calls/adapter.py": 1200,
  "reveal/adapters/calls/index.py": 1400,
  "reveal/adapters/claude/adapter.py": 1150,
- "reveal/adapters/contracts.py": 1250,
+ "reveal/adapters/contracts.py": 1150,
  "reveal/adapters/cpanel/adapter.py": 1050,
  "reveal/adapters/domain/adapter.py": 1050,
  "reveal/adapters/git/files.py": 1050,

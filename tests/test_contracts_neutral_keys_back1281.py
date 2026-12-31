@@ -44,7 +44,7 @@ def test_each_language_uses_the_neutral_keys_and_no_underscore_key(tmp_path, lan
     (tmp_path / name).write_text(text, encoding='utf-8')
     doc = _contracts(tmp_path)
     assert KEYS <= set(doc) and not (OLD & set(doc))
-    assert doc['language'] == language
+    assert doc['languages'] == [language]
     assert _underscore_keys(doc) == []
     assert doc['interfaces'] or doc['abstract_classes'], doc
 

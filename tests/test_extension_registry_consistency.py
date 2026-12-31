@@ -188,9 +188,9 @@ def test_mts_and_hpp_plus_plus_files_are_scanned_end_to_end(tmp_path):
     (tmp_path / 'io.h++').write_text(
         '#include <cstdlib>\nconst char* home() { return std::getenv("HOME"); }\n',
         encoding='utf-8')
-    by_language = _scan_contracts(tmp_path)['by_language']
-    assert [c['name'] for c in by_language['typescript']['interfaces']] == ['Store']
-    assert 'cpp' in by_language  # the .h++ file activates the C++ scanner
+    report = _scan_contracts(tmp_path)
+    assert [(c['language'], c['name']) for c in report['interfaces']] == [('typescript', 'Store')]
+    assert 'cpp' in report['languages']  # the .h++ file activates the C++ scanner
     env = [e['name'] for e in _scan_surface(tmp_path)['surfaces']['env']]
     assert 'HOME' in env
 

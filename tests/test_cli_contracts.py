@@ -468,7 +468,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'typescript')
+        self.assertEqual(report['languages'], ['typescript'])
         self.assertEqual(len(report['interfaces']), 1)
         self.assertEqual(report['interfaces'][0]['name'], 'IReader')
 
@@ -494,7 +494,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'typescript')
+        self.assertEqual(report['languages'], ['typescript'])
         self.assertEqual(len(report['abstract_classes']), 1)
         self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
@@ -636,7 +636,7 @@ class TestScanContractsJavaScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'javascript')
+        self.assertEqual(report['languages'], ['javascript'])
         impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('Concrete', impl_names)
         bases = next(c for c in report['implementers'] if c['name'] == 'Concrete')['bases']
@@ -1463,7 +1463,7 @@ class TestScanContractsGo(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'go')
+        self.assertEqual(report['languages'], ['go'])
         self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_struct_with_all_methods_implements_interface(self):
@@ -1616,7 +1616,7 @@ class TestScanContractsRust(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'rust')
+        self.assertEqual(report['languages'], ['rust'])
         self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_impl_for_records_implementation(self):
@@ -1732,7 +1732,7 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'cpp')
+        self.assertEqual(report['languages'], ['cpp'])
         self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_non_abstract_class_not_a_contract(self):
@@ -1794,7 +1794,7 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'cpp')
+        self.assertEqual(report['languages'], ['cpp'])
         self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_plain_c_header_not_treated_as_cpp(self):
@@ -1833,7 +1833,7 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(report.get('language'), 'cpp')
+        self.assertEqual(report['languages'], ['cpp'])
         names = [p['name'] for p in report['interfaces']]
         self.assertIn('BaseProcess', names)
         base = next(p for p in report['interfaces'] if p['name'] == 'BaseProcess')
@@ -1977,11 +1977,9 @@ class TestScanContractsPolyglot(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertNotIn('abstract_classes', report)  # flat single-language shape must not leak through
-        by_language = report['by_language']
         self.assertEqual(report['total_contracts'], 2)
-        self.assertEqual([a['name'] for a in by_language['python']['abstract_classes']], ['PyContract'])
-        self.assertEqual([p['name'] for p in by_language['go']['interfaces']], ['GoContract'])
+        self.assertEqual([(a['language'], a['name']) for a in report['abstract_classes']], [('python', 'PyContract')])
+        self.assertEqual([(p['language'], p['name']) for p in report['interfaces']], [('go', 'GoContract')])
 
     def test_coverage_reflects_both_languages_present(self):
         self._write('svc.py', '''\
@@ -1998,18 +1996,6 @@ class TestScanContractsPolyglot(unittest.TestCase):
         ''')
         report = _scan_contracts(Path(self.tmp))
         self.assertEqual(report['coverage']['analyzed_files'], 2)
-
-    def test_single_language_shape_unaffected(self):
-        """A pure-Python repo must keep the flat (non-`by_language`) shape."""
-        self._write('svc.py', '''\
-            from abc import ABC, abstractmethod
-            class PyContract(ABC):
-                @abstractmethod
-                def run(self): ...
-        ''')
-        report = _scan_contracts(Path(self.tmp))
-        self.assertNotIn('by_language', report)
-        self.assertEqual([a['name'] for a in report['abstract_classes']], ['PyContract'])
 
     def test_render_report_shows_both_languages(self):
         self._write('svc.py', '''\

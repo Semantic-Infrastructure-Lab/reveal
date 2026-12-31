@@ -4,7 +4,7 @@ from typing import Any, Callable, Dict, List
 
 from ..base import BaseRenderer, capped_section
 from ...adapters.surface import _unparsed_note
-from ...utils.results import uncut_total
+from ...utils.results import truncations_of, uncut_total
 from ...utils.warning_render import meta_warning_lines
 
 _LANGUAGE_LABELS: Dict[str, str] = {
@@ -22,12 +22,14 @@ _LANGUAGE_LABELS: Dict[str, str] = {
     'cpp': 'C++',
 }
 
-# Fixed render order for the polyglot (`by_language`) case — arbitrary but stable.
-_LANGUAGE_RENDER_ORDER: List[str] = list(_LANGUAGE_LABELS)
+# The order languages are listed in, in the JSON and in the text: arbitrary but stable.
+LANGUAGE_ORDER: List[str] = list(_LANGUAGE_LABELS)
+# The kinds a report lists its contracts by.
+CONTRACT_KINDS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
 # The languages one scanner reads, whose contracts have TypeScript's kinds.
 _INTERFACE_FAMILY = frozenset({'typescript', 'javascript', 'java', 'kotlin', 'csharp', 'php', 'swift'})
 
-def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, total: Callable[[str], int]) -> List[str]:
+def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, total: Callable[[str], str]) -> List[str]:
     """Render one language's contract groups under its own labels/groupings."""
     lines: List[str] = []
 
@@ -61,17 +63,23 @@ def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, t
 
     return lines
 
-def _language_total(report: Dict[str, Any], language: str, kind: str) -> int:
-    return uncut_total(report, f'by_language.{language}.{kind}')
+def rows_by_language(report: Dict[str, Any]) -> Dict[str, Any]:
+    """*report* as its text prints it. The answer lists every language's rows together (BACK-3496); with more than one
+    language the text has a section for each, so each language's lists go under its name (``go.interfaces``)."""
+    languages = report.get('languages') or []
+    if len(languages) < 2 or languages[0] in report:
+        return report
+    return {**report, **{language: {kind: [row for row in report[kind] or () if row['language'] == language] for kind in CONTRACT_KINDS}
+                         for language in languages}}
 
 
-def _has_contract_rows(report: Dict[str, Any]) -> bool:
-    by_language = report.get('by_language')
-    if by_language is not None:
-        return any(_has_contract_rows(group) for group in by_language.values())
-    return any(report.get(key) for key in (
-        'abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models',
-        'path_heuristic'))
+def _heading_count(report: Dict[str, Any], language: str, kind: str) -> str:
+    """How many contracts of *kind* a section's heading counts: the uncut number. ``--limit`` cuts a kind over all its
+    languages and records one total for them, so a language's own number is then only known to be at least the rows left."""
+    if not language:
+        return str(uncut_total(report, kind))
+    cut_over_all = any(entry.get('field') == kind for entry in truncations_of(report))
+    return f"{uncut_total(report, f'{language}.{kind}')}{'+' if cut_over_all else ''}"
 
 
 def _no_contracts_hint(mode: str) -> str:
@@ -88,8 +96,20 @@ def _no_contracts_hint(mode: str) -> str:
     return "  Try widening the path or checking imports for ABC/Protocol usage."
 
 
+def _nothing_found(report: Dict[str, Any], languages: List[str]) -> List[str]:
+    if report.get('unsupported_language'):
+        return ["  reveal contracts currently supports Python, TypeScript, JavaScript, Java, C#, PHP, Swift, Kotlin, Ruby, Go, Rust, and C++.",
+                f"  No supported files found — detected {report['unsupported_language']}.", '']
+    hint = [_no_contracts_hint(languages[0] if languages else 'python')] if len(languages) < 2 else []
+    return ["  No contracts or seams found.", *hint, '']
+
+
 def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
     lines: List[str] = []
+    report = rows_by_language(report)
+    languages = report.get('languages') or []
+    sections = [report[name] for name in languages] if len(languages) > 1 else [report]
+    has_rows = any(section[kind] for section in sections for kind in CONTRACT_KINDS)
     path = report['path']
     total = report['total_contracts']
 
@@ -111,39 +131,14 @@ def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
     lines.append(f"Total contracts found: {total}")
     lines.append('')
 
-    by_language = report.get('by_language')
-    if by_language is not None:
-        # BACK-780: more than one language present — render each language's
-        # section under its own labels rather than picking one winner.
-        if not _has_contract_rows(report):
-            if not warning:
-                lines.append("  No contracts or seams found.")
-                lines.append('')
-            return lines
-        for name in _LANGUAGE_RENDER_ORDER:
-            group = by_language.get(name)
-            if group is None:
-                continue
-            lines.append(f"── {_LANGUAGE_LABELS[name]} ──")
-            lines.append('')
-            lines += _render_contract_groups(name, group, impls_cap, partial(_language_total, report, name))
-        return lines
-
-    mode = report.get('language', 'python')
-
-    if not _has_contract_rows(report):
-        if not warning:
-            lang = report.get('unsupported_language', '')
-            if lang:
-                lines.append("  reveal contracts currently supports Python, TypeScript, JavaScript, Java, C#, PHP, Swift, Kotlin, Ruby, Go, Rust, and C++.")
-                lines.append(f"  No supported files found — detected {lang}.")
-            else:
-                lines.append("  No contracts or seams found.")
-                lines.append(_no_contracts_hint(mode))
-            lines.append('')
-        return lines
-
-    lines += _render_contract_groups(mode, report, impls_cap, partial(uncut_total, report))
+    if not has_rows:
+        return lines if warning else lines + _nothing_found(report, languages)
+    if len(languages) < 2:
+        return lines + _render_contract_groups(languages[0] if languages else 'python', report, impls_cap,
+                                               partial(_heading_count, report, ''))
+    for name, section in zip(languages, sections):  # BACK-780: each language has its own labels
+        lines += [f"── {_LANGUAGE_LABELS[name]} ──", '']
+        lines += _render_contract_groups(name, section, impls_cap, partial(_heading_count, report, name))
     return lines
 
 
@@ -153,7 +148,7 @@ def _render_group(
     show_methods: bool,
     show_impls: bool,
     impls_cap: int = 5,
-    *, total: int,
+    *, total: str,
 ) -> List[str]:
     lines: List[str] = []
     if not entries:

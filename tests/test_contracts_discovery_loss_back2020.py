@@ -201,7 +201,6 @@ def test_malformed_required_row_dominates_valid_contract_and_failed_text_is_safe
         broken.update({'name':'Broken', kind:{'name':' ', 'line':True, 'bases':[3], 'abstract_methods':[None],
                                            'implementations':[{'name':'Bad', 'file':'bad.py', 'line':False}]}[kind]})
         result['abstract_classes'].append(broken)
-        result['total_contracts'] += 1
         return result
 
     monkeypatch.setattr(contracts, '_scan_contracts_python', malformed)
