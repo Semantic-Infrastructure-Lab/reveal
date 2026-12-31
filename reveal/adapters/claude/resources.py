@@ -1,5 +1,6 @@
 """Shared Claude session identifier parsing and canonical view names."""
 import re
+from typing import Tuple
 
 from ...utils.query_parser import peek_query_items
 
@@ -11,7 +12,7 @@ _UUID_SESSION_RE = re.compile(r'^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 _SHORT_UUID_RE = re.compile(r'^([0-9a-f]{8})(?:/|$)', re.IGNORECASE)
 
 
-def _parse_session_identifier(resource: str):
+def _parse_session_identifier(resource: str) -> Tuple[str, str]:
     """Parse a session URI resource into (session_name, sub_path).
 
     Single source of truth for all recognized session identifier shapes — keeps
@@ -38,6 +39,16 @@ def _parse_session_identifier(resource: str):
             sub = resource[len(name):].lstrip('/')
             return name, sub
     return resource, ''
+
+
+def session_view(resource: str) -> str:
+    """The view a session address names: its parsed sub-path ('' for the overview, 'message/3' for one record). The one
+    reader of that word: a session's name may start with, or be, any of them, so a search of the address for '/tokens'
+    also finds the session `tokens-0101` (BACK-3455). An address that is no session's still names what follows its first
+    part: its refusal says which answer was asked for."""
+    name, view = _parse_session_identifier(resource)
+    return view or name.partition('/')[2]
+
 
 SESSION_VIEW_NAMES = ('overview', 'messages', 'prompts', 'thinking', 'tools', 'files',
                       'workflow', 'agents', 'context', 'timeline', 'errors', 'tokens',
@@ -74,14 +85,15 @@ def selected_type(resource, params):
     for key, kind in SELECTOR_VIEWS:
         if key in active:
             return kind
+    view = session_view(resource)
     for segment, kind in RESOURCE_VIEWS:
-        if '/' + segment in resource:
+        if view.partition('/')[0] == segment:
             if 'raw' in active and segment in ('prompts', 'messages'):
                 return 'claude_user_messages' if segment == 'prompts' else 'claude_assistant_messages'
             return kind
-    if '/message/' in resource:
+    if view.startswith('message/'):
         return 'claude_message'
-    if resource.endswith('/message'):
+    if view == 'message':
         return 'claude_message_range'
     return 'claude_session_overview'
 
@@ -106,6 +118,6 @@ def operation_type(resource, params):
             'settings': 'claude_settings', 'config': 'claude_config', 'info': 'claude_info'}.get(noun)
     if kind:
         return kind
-    if resource.endswith('/chain'):
+    if session_view(resource) == 'chain':
         return 'claude_chain'
     return selected_type(resource, params)

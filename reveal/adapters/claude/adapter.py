@@ -9,7 +9,7 @@ from pathlib import Path
 
 from reveal.reveal_types import CONTRACT_VERSION
 
-from .resources import (_parse_session_identifier, _SHORT_UUID_RE)
+from .resources import (_parse_session_identifier, _SHORT_UUID_RE, session_view)
 
 logger = logging.getLogger(__name__)
 from typing import Dict, List, Any, Optional
@@ -558,7 +558,7 @@ class ClaudeAdapter(ResourceAdapter):
         self._conversation_lookup = None
         self._other_transcripts = []
         namespace = (self._is_session_list_resource() or self.resource == 'search'
-                     or self.resource.startswith('search/') or '/chain' in self.resource
+                     or self.resource.startswith('search/') or session_view(self.resource) == 'chain'
                      or self._resolve_resource_handler() is not None)
         if not namespace:
             self.conversation_path = self._find_conversation()
@@ -680,26 +680,27 @@ class ClaudeAdapter(ResourceAdapter):
 
     def _route_by_resource(self, messages: List[Dict], conversation_path_str: str,
                            contract_base: Dict[str, Any]) -> Dict[str, Any]:
-        """Route to handler by resource path segment."""
+        """Route to handler by the view the session address names."""
         # Structural sub-resources: distinct data shapes, not overview filters.
         # No query-param alias (?thinking, ?workflow, …) — by design (BACK-352).
         # Contrast with /errors and /summary below, which ARE aliases for
         # query-param views added in BACK-270.
-        if '/thinking' in self.resource:
+        view = session_view(self.resource)
+        if view == 'thinking':
             return get_thinking_blocks(messages, self.session_name, contract_base)
-        if '/tools' in self.resource:
+        if view == 'tools':
             return get_all_tools(messages, self.session_name, contract_base)
-        if '/files' in self.resource:
+        if view == 'files':
             include_patches = str(self.query_params.get('patches', False)).lower() == 'true'
             return get_files_touched(messages, self.session_name, contract_base, include_patches=include_patches)
-        if '/workflow' in self.resource:
+        if view == 'workflow':
             result = select_workflow_result(get_workflow(messages, self.session_name, contract_base), self.query_params)
             return remember_workflow_selection(self, result)
-        if '/agents' in self.resource:
+        if view == 'agents':
             return get_session_agents(messages, self.session_name, contract_base)
-        if '/context' in self.resource:
+        if view == 'context':
             return get_context_changes(messages, self.session_name, contract_base)
-        if '/prompts' in self.resource:
+        if view == 'prompts':
             # ?raw reaches parity with the old standalone /user element (removed):
             # every role=user record unfiltered, tool-result wrapper turns included,
             # not narrowed to real prompts. Bulk forensic scanning, not narrative
@@ -707,28 +708,28 @@ class ClaudeAdapter(ResourceAdapter):
             if 'raw' in self.query_params:
                 return filter_by_role(messages, 'user', self.session_name, contract_base)
             return get_human_prompts(messages, self.session_name, contract_base)
-        if '/exchanges' in self.resource:
+        if view == 'exchanges':
             result = get_exchanges(messages, self.session_name, contract_base)
             result['full'] = 'full' in self.query_params
             return result
         # --view NAME is the path /NAME (controls.apply_view); /errors and /summary are also query-routed (BACK-270)
-        if '/errors' in self.resource:
+        if view == 'errors':
             return get_errors(messages, self.session_name, contract_base)
-        if '/summary' in self.resource:
+        if view == 'summary':
             return get_summary(messages, self.session_name, conversation_path_str, contract_base)
-        if '/digest' in self.resource:
+        if view == 'digest':
             return get_digest(messages, self.session_name, conversation_path_str, contract_base)
-        if '/timeline' in self.resource:
+        if view == 'timeline':
             return get_timeline(messages, self.session_name, contract_base)
-        if '/tokens' in self.resource:
+        if view == 'tokens':
             return get_token_breakdown(messages, self.session_name, contract_base)
-        if '/message/' in self.resource:
+        if view.startswith('message/'):
             return self._get_indexed_message(messages, contract_base)
-        if self.resource.endswith('/message'):
+        if view == 'message':
             result = get_message_range(messages, self.session_name, contract_base)
             result['full'] = 'full' in self.query_params
             return result
-        if '/messages' in self.resource:
+        if view == 'messages':
             # ?raw reaches parity with the old standalone /assistant element
             # (removed): every role=assistant record unfiltered — text, thinking,
             # tool_use, tool_result blocks all present. Bulk forensic scanning
@@ -744,7 +745,7 @@ class ClaudeAdapter(ResourceAdapter):
 
     def _get_indexed_message(self, messages: List[Dict], contract_base: Dict[str, Any]) -> Dict[str, Any]:
         try:
-            requested = int(self.resource.split('/message/', 1)[1])
+            requested = int(session_view(self.resource).partition('/')[2])
         except ValueError as exc:
             raise RequestValidationError('Message index must be an integer') from exc
         index = len(messages) + requested if requested < 0 else requested
@@ -823,7 +824,7 @@ class ClaudeAdapter(ResourceAdapter):
             return handler()
 
         # Session chain selection follows the reserved namespace owners.
-        if '/chain' in self.resource:
+        if session_view(self.resource) == 'chain':
             return self._get_chain()
 
         # Session message routing — load messages then dispatch by query/resource.

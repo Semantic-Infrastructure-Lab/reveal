@@ -4,7 +4,7 @@ from ...errors import RequestValidationError
 from ...utils.match_terms import empty_term_error
 from ...utils.query_binding import PathSelection, reject_selection_conflict
 from ...utils.query_parser import ParamSpec
-from .resources import _parse_session_identifier, operation_type, NON_SESSION_NAMESPACES
+from .resources import _parse_session_identifier, operation_type, session_view, NON_SESSION_NAMESPACES
 
 _VIEW_SPEC = ParamSpec('view', 'string', '', None, str, role='operation')
 
@@ -90,7 +90,7 @@ def validate_where_scope(params, resource):
     terms = params.get('where')
     if terms is None or operation_type(resource, params) not in ('claude_session_list', 'claude_workflow'):
         return
-    field, operator = ('tool', '==') if resource.endswith('/workflow') else ('session', '~=')
+    field, operator = ('tool', '==') if session_view(resource) == 'workflow' else ('session', '~=')
     if not all(term.partition(operator)[0].strip() == field and operator in term for term in terms):
         raise RequestValidationError('where supports session~=TEXT on catalog listings or tool==NAME on workflows')
 
@@ -115,7 +115,7 @@ def filter_session_names(result: Dict[str, Any], params) -> Dict[str, Any]:
 def where_requirement_error(adapter, result):
     terms = adapter.query_params.get('where')
     scope = result.get('scope', {})
-    rule = WORKFLOW_WHERE_RULE if adapter.resource.endswith('/workflow') else SESSION_WHERE_RULE
+    rule = WORKFLOW_WHERE_RULE if session_view(adapter.resource) == 'workflow' else SESSION_WHERE_RULE
     if terms is not None and (scope.get('where') != terms or scope.get('where_rule') != rule):
         return 'Claude presentation cannot change requested predicate scope'
     return None
@@ -197,11 +197,12 @@ def _session_match_target(params, resource, noun, suffix):
         return None
     if 'tools' in params or 'errors' in params:
         return 'contains'
-    if resource.endswith('/workflow'):
+    view = session_view(resource)
+    if view == 'workflow':
         return 'match'
-    if resource.endswith('/messages'):
+    if view == 'messages':
         return 'contains'
-    if resource.endswith('/errors'):
+    if view == 'errors':
         params['errors'] = True
         return 'contains'
     if (noun == 'session' and suffix and '/' not in suffix) or '/' not in resource:
