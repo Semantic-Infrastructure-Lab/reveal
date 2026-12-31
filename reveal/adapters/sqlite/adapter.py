@@ -150,7 +150,9 @@ _SCHEMA_OUTPUT_TYPES = [
                 'integrity': {'type': 'boolean'},
                 'corruption': {'type': 'boolean'},
                 'foreign_key_violations': {'type': 'integer'},
-                'detections': {'type': 'array'},
+                'detections': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                    'rule_code': {'type': 'string', 'enum': ['integrity_check', 'foreign_key_check']},
+                    'severity': {'type': 'string', 'enum': ['high', 'medium']}, 'message': {'type': 'string'}}}},
                 'status': {'type': 'string', 'enum': ['pass', 'warning', 'failure']},
                 'exit_code': {'type': 'integer', 'description': '0 clean, 1 findings (foreign-key violations or an '
                                                                 'integrity failure)'}
@@ -621,12 +623,12 @@ class SQLiteAdapter(ResourceAdapter):
         messages = [row['integrity_check'] for row in self._execute_query("PRAGMA integrity_check")]
         integrity = messages == ['ok']
         if not integrity:
-            detections.extend({'rule': 'integrity_check', 'severity': 'high', 'message': m}
+            detections.extend({'rule_code': 'integrity_check', 'severity': 'high', 'message': m}
                               for m in messages)
         violations = self._execute_query("PRAGMA foreign_key_check")
         for v in violations:
             detections.append({
-                'rule': 'foreign_key_check', 'severity': 'medium',
+                'rule_code': 'foreign_key_check', 'severity': 'medium',
                 'message': (f"{v['table']} row {v['rowid']} references a missing row in "
                             f"{v['parent']} (foreign key {v['fkid']})"),
             })

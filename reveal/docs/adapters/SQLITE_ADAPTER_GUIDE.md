@@ -526,7 +526,7 @@ reveal sqlite:///app.db/users --format=json
 
 - `sqlite_database` - Database overview
 - `sqlite_table` - Table structure
-- `sqlite_health` - Health check results (`--view health`: `integrity`, `foreign_key_violations`, `corruption`, `detections`, `status`, `exit_code`)
+- `sqlite_health` - Health check results (`--view health`: `integrity`, `foreign_key_violations`, `corruption`, `detections` (each with `rule_code`, `severity` and `message`), `status`, `exit_code`)
 
 ---
 

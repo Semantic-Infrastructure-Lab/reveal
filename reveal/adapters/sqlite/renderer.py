@@ -118,4 +118,4 @@ class SqliteRenderer(TypeDispatchRenderer):
             return
         print(f"Found {len(detections)} issue(s)\n")
         for d in detections:
-            print(f"  [{d['severity']}] {d['rule']}: {d['message']}")
+            print(f"  [{d['severity']}] {d['rule_code']}: {d['message']}")

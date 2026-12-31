@@ -1042,7 +1042,8 @@ removing one waits for 2.0. So a key is named for what it holds in the current v
 
 The words under a row's `kind` freeze with the keys, so the second rule holds for them too: an `--inputs` row is `input`, not
 `dep` for the retired `--deps`. A `kind` is lower case (`return`, `write`, `read/cond`), also where the text prints capitals, and so
-is the `keyword` of a `--view flow` or `--scope` row (`if`, `except`). An element view names itself in `meta.view` and the lines it covers in `meta.line_start` and `meta.line_end`.
+is the `keyword` of a `--view flow` or `--scope` row (`if`, `except`). An element view names itself in `meta.view` and the lines
+it covers in `meta.line_start` and `meta.line_end`.
 
 In `meta`, these keys freeze: `warnings`, `errors`, `known_limits`, `parse_mode`, `confidence`, `capability_tier` (how well each
 language is checked) and `view`. Its other keys describe one noun's scan and can change in a minor release (STABILITY.md).
@@ -1073,8 +1074,8 @@ A row of a list (a file outline's `structure`, a finding, a row of `ast` or `cal
 ```
 
 An answer that holds the source text itself says which lines it is with `line_start` and `line_end`: an element read
-(`reveal FILE NAME`), a `--code` block, front matter, and the `meta` of an element view. So do the rows of `metrics`
-`issues.*[]`.
+(`reveal FILE NAME`), a `--code` block, front matter, and the `meta` of an element view. So do two kinds of row: those of
+`--view flow` and `--scope`, and those of `metrics` `issues.*[]`.
 
 ---
 
