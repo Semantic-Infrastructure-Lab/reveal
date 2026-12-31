@@ -144,3 +144,40 @@ def test_control_the_outline_lists_every_definition_with_its_address(language):
         return sorted((row['category'], row['name'], row.get('qualified_name', ''), row['line'])
                       for row in structure['elements'] if row['category'] != 'imports')
     assert definitions(True) == definitions(False) != []
+
+
+@pytest.mark.parametrize('route', sorted(ROUTES))
+@pytest.mark.parametrize('term, left_out', [
+    # As text B.load and B.save stand between A and C too, but a range is of names: those of the classes B and C.
+    ('name!=A..C|zzz', ['B', 'C', 'C.B']),
+    ('name!=B.load|zzz', ['B.load']),  # the control: an address among the alternatives
+])
+def test_a_range_among_alternatives_reads_the_name_alone(project, route, term, left_out):
+    kept = _names('.', '--where', term, *ROUTES[route])
+    assert kept and sorted(kept + left_out) == _names('.')
+
+
+@pytest.mark.parametrize('route', sorted(ROUTES))
+@pytest.mark.parametrize('term, expected', [
+    ('name=os.path', []),  # the end of `import xml.os.path`, which is a statement and no address
+    ('name=import xml.os.path', ['import xml.os.path']),
+])
+def test_an_import_has_no_address(tmp_path, monkeypatch, route, term, expected):
+    (tmp_path / 'i.py').write_text('import xml.os.path\n\n\ndef f():\n    return 1\n', encoding='utf-8')
+    monkeypatch.chdir(tmp_path)
+    assert _names('.', '--where', term, *ROUTES[route]) == expected
+
+
+@pytest.mark.parametrize('route', sorted(ROUTES))
+@pytest.mark.parametrize('term, expected', [
+    ('name=B.save', ['ns::B::save']),
+    ('name=B::save', ['ns::B::save']),
+    ('name=ns.B.save', ['ns::B::save']),
+    ('name=save', ['save']),
+])
+def test_a_row_whose_own_name_has_colons_is_read_with_dots(tmp_path, monkeypatch, route, term, expected):
+    """A C++ member defined outside its class is a row named ``ns::B::save``."""
+    (tmp_path / 'm.cpp').write_text('namespace ns {\nclass B {\npublic:\n    void save();\n};\n}\n\nvoid ns::B::save() {}\n\n'
+                                    'int save() {\n    return 0;\n}\n', encoding='utf-8')
+    monkeypatch.chdir(tmp_path)
+    assert _names('.', '--where', term, *ROUTES[route]) == expected
