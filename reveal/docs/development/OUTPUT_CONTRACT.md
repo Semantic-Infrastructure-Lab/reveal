@@ -684,8 +684,9 @@ apply after this legacy outcome handling:
   already refuse one; it used to be dropped and the whole resource answered. Such a
   result has `type` = the scheme,
   `source_type` `unknown` unless the source is an existing file or directory, and one
-  `meta.errors` entry whose `code` (`adapter_error`, `element_not_found`) says the router
-  built it. A `NotApplicableError` becomes a `not_applicable` result the same way.
+  `meta.errors` entry whose `code` says what failed: `invalid_request` or `element_not_found` for the request,
+  `analysis` for an input, a setting or git that could not be read, on every noun, and `adapter_error` for an exception
+  reveal did not expect. A `NotApplicableError` becomes a `not_applicable` result the same way.
 - **Record a raw-list cut; don't print it.** `note_truncation` is the spelling of a raw-list cut
   (`cause`: `limit`, `auto_cap`, `max_items`, `head`, `tail`, `range`). The router records
   its own `--max-items`/`--head` cuts the same way and prints every cut once, after the

@@ -608,6 +608,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - The cap `contracts` prints beside them is `implementations_limit`, the option's name; it was `impls_cap`.
 - `reveal markdown DIR --view lint` says `empty_frontmatter` for a front matter block with no fields, in JSON, text and
   `--format grep`. It said `malformed_yaml`, and nothing for `{}`.
+- An analysis that failed has the `meta.errors[].code` `analysis` on every noun: `reveal pack DIR --against REF` when git cannot list
+  the changed files, `reveal json FILE` on a file that does not parse, an unreadable file, a config file that does not load. Those
+  said `adapter_error`, which is left for an exception reveal did not expect. Exit codes are unchanged.
 - An element view's JSON (`reveal FILE NAME --view exits --format json`, `--inputs`, `--varflow VAR`) names its view in `meta.view`,
   which was `meta.flag`; `--varflow VAR --cross-calls` is `varflow` with `meta.mode` `cross_calls`, not `cross_varflow`. The lines
   it covers are `meta.line_start` and `meta.line_end` (also in a `--cross-calls` frame), which were `from_line` and `to_line`.

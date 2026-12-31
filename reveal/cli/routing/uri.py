@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, Callable, Dict, Iterator, List, NoReturn, Optional, Sequence, Tuple, cast
 
-from ...errors import (ConfigLoadError, ConfigValidationError, ElementNotFoundError, MissingResourceError,
-                       NotApplicableError, RequestValidationError, TestLayoutValidationError, UnreadControlError)
+from ...core.treesitter_parse import GrammarUnavailable
+from ...errors import (AnalysisFailedError, ConfigLoadError, ConfigValidationError, ElementNotFoundError, InputParseError,
+                       MissingResourceError, NotApplicableError, RequestValidationError, TestLayoutValidationError, UnreadControlError)
 from ...adapters.base import unread_element_message
 from ...rendering.base import emit_rendered
 from ...reveal_types import CONTRACT_VERSION, RevealResult
@@ -118,6 +119,11 @@ class _Answered(Exception):
         self.request_error = _detached(request_error) if request_error is not None else None
 
 
+# What a reader or an analysis raises when it could not do its work: git, a config file, a source, a grammar. Its JSON
+# error code is ``analysis`` on every noun; any other exception is reveal's own fault, ``adapter_error`` (BACK-3510).
+_FAILED_ANALYSIS = (AnalysisFailedError, ConfigLoadError, InputParseError, GrammarUnavailable, OSError, UnicodeDecodeError)
+
+
 class UriUsageError(Exception):
     """The query is malformed before any adapter is chosen: no ``://``, an unknown scheme.
     handle_uri prints it on stderr and exits 2, an invalid invocation (D6; it exited 1, the
@@ -170,10 +176,9 @@ def _call_adapter(call: Callable[[], Any], scheme: str, resource: str,
         invalid = (isinstance(e, (TestLayoutValidationError, ConfigValidationError, MissingResourceError,
                                   UnreadControlError))
                    or (classify_validation and isinstance(e, RequestValidationError)))
-        code = 'invalid_request' if invalid else 'adapter_error'
         _fail(scheme, resource, _exception_message(e), adapter_class=adapter_class, result_type=result_type,
               test_layout_failure=isinstance(e, (TestLayoutValidationError, ConfigValidationError, ConfigLoadError)),
-              exception=None if code == 'invalid_request' else e, code=code,
+              exception=None if invalid else e, code='invalid_request' if invalid else None,
               request_error=e if invalid and isinstance(e, RequestValidationError) else None,
               failure_cause=(FailureCause.INVALID_REQUEST if invalid else
                              FailureCause.ANALYSIS if isinstance(e, ConfigLoadError) else None))
@@ -218,17 +223,18 @@ def _router_result(scheme: str, resource: str, adapter_class: Any = None, *,
 
 
 def _fail(scheme: str, resource: str, message: str, *,
-          adapter_class: Any = None, code: str = 'adapter_error', result_type: Optional[str] = None,
+          adapter_class: Any = None, code: Optional[str] = None, result_type: Optional[str] = None,
           detail: Optional[Callable[[], None]] = None,
           exception: Optional[Exception] = None, failure_cause: Optional[FailureCause] = None,
           test_layout_failure: bool = False, request_error: Optional[RequestValidationError] = None,
           **fields: Any) -> NoReturn:
     """End the query with an error result; its selected policy decides the exit.
 
-    ``meta.errors`` carries the error once more with a code (``adapter_error`` for a raise,
-    ``element_not_found``, ...), which is how JSON tells a router-built failure from one an
+    ``meta.errors`` carries the error once more with a code (*code*, or for a raise ``analysis`` or
+    ``adapter_error`` by what *exception* is), which is how JSON tells a router-built failure from one an
     adapter returned. ``detail`` prints hints after the error line, on stderr, in text only.
     """
+    code = code or ('analysis' if isinstance(exception, _FAILED_ANALYSIS) else 'adapter_error')
     result = _router_result(scheme, resource, adapter_class, result_type=result_type,
                             errors=[{'code': code, 'message': message}], error=message, **fields)
     facts = failure_execution_facts(failure_cause) if failure_cause is not None else None
