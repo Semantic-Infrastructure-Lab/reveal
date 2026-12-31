@@ -121,11 +121,11 @@ def extract_complexity_metrics(functions: List[StructureItem], content: str, fil
             })
 
         # Check for deep nesting
-        depth = func.get('depth', 0)
+        depth = func.get('nesting_depth', 0)
         if depth > depth_threshold:
             deep_nesting.append({
                 'name': func.get('name', '<unknown>'),
-                'depth': depth,
+                'nesting_depth': depth,
                 'start_line': func.get('line', 0)
             })
 

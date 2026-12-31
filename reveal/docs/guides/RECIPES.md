@@ -1343,7 +1343,7 @@ reveal app.py --format=json
 reveal app.py --format=json | jq '.structure.functions | length'
 reveal app.py --format=json | jq '.structure.imports[].content'
 
-# Typed JSON (containment tree: classes -> methods, with per-node category and depth)
+# Typed JSON (containment tree: classes -> methods, with per-node category and place in the tree, `depth`)
 reveal app.py --typed --format=json
 
 # Grep-compatible output
@@ -1752,7 +1752,7 @@ reveal env                               # Environment variables
 | `complexity>` | `complexity>10` | Cyclomatic complexity |
 | `lines>` | `lines>50` | Function line count |
 | `kind=` | `kind=class` | Element kind (`type=` is its retired spelling: exit 2) |
-| `where=depth>` | `where=depth>4` | Nesting depth (a bare `depth` is the shared depth control; bare `depth>4` is retired: exit 2) |
+| `nesting_depth>` | `nesting_depth>4` | How deep the code in a function nests (`depth>4` is its retired spelling: exit 2) |
 | `decorator=` | `decorator=property` | Decorator filter |
 | `&` | `complexity>10&lines>50` | AND logic |
 

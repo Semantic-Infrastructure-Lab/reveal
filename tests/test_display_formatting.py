@@ -1101,7 +1101,7 @@ class TestBuildItemMetrics:
 
     def test_with_line_count_and_depth(self):
         from reveal.display.formatting import _build_item_metrics
-        result = _build_item_metrics({'line_count': 15, 'depth': 3})
+        result = _build_item_metrics({'line_count': 15, 'nesting_depth': 3})
         assert '15 lines' in result
         assert 'depth:3' in result
 

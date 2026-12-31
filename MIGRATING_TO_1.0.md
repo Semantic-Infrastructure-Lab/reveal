@@ -552,6 +552,11 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal git FILE@REF --format json` follows both changes: `analyzer.language` is new, and `structure` had the same second envelope, with
   a temp file as its `source`. `structure._has_errors` is `meta.parse_recovered`. A file that does not parse at the ref exits 3 and
   gives the parse error as `error`; some (a broken `.docx` or `.csv`) exited 0 with the error only in `structure.error`.
+- How deep a function's code nests is `nesting_depth` in every JSON answer: the `functions` rows of a file outline
+  (`reveal FILE --format json`), the rows of `reveal ast` and `issues.deep_nesting` of `reveal metrics`. It was `depth`, and
+  `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and
+  names the new word, as `--where 'depth>3'` does; so does `--sort=type`, which is `kind`. The `depth` of a `--typed` node (its
+  place in the tree) and of a `calls` walk keep their name.
 
 ## Python API
 

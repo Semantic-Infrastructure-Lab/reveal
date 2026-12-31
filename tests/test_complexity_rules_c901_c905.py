@@ -243,7 +243,7 @@ class TestC905:
             'functions': [{
                 'name': 'func',
                 'line': 1,
-                'depth': 3
+                'nesting_depth': 3
             }]
         }
         detections = rule.check("test.py", structure, "")
@@ -256,7 +256,7 @@ class TestC905:
             'functions': [{
                 'name': 'nested_func',
                 'line': 10,
-                'depth': 8  # Very deep nesting
+                'nesting_depth': 8  # Very deep nesting
             }]
         }
         detections = rule.check("test.py", structure, "")
@@ -269,9 +269,9 @@ class TestC905:
         rule = C905()
         structure = {
             'functions': [
-                {'name': 'func1', 'line': 5, 'depth': 9},
-                {'name': 'func2', 'line': 50, 'depth': 2},  # Shallow
-                {'name': 'func3', 'line': 100, 'depth': 7},
+                {'name': 'func1', 'line': 5, 'nesting_depth': 9},
+                {'name': 'func2', 'line': 50, 'nesting_depth': 2},  # Shallow
+                {'name': 'func3', 'line': 100, 'nesting_depth': 7},
             ]
         }
         detections = rule.check("test.py", structure, "")

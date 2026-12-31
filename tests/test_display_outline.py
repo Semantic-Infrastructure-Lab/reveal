@@ -173,14 +173,14 @@ class TestBuildMetricsDisplay:
 
     def test_one_line_is_singular(self):
         """BACK-1631: a one-line element read '[1 lines, depth:0]'."""
-        assert _build_metrics_display({'line_count': 1, 'depth': 0}) == ' [1 line, depth:0]'
+        assert _build_metrics_display({'line_count': 1, 'nesting_depth': 0}) == ' [1 line, depth:0]'
 
     def test_depth_only(self):
-        result = _build_metrics_display({'depth': 3})
+        result = _build_metrics_display({'nesting_depth': 3})
         assert result == ' [depth:3]'
 
     def test_both_line_count_and_depth(self):
-        result = _build_metrics_display({'line_count': 10, 'depth': 2})
+        result = _build_metrics_display({'line_count': 10, 'nesting_depth': 2})
         assert '10 lines' in result
         assert 'depth:2' in result
         assert result.startswith(' [')

@@ -106,15 +106,15 @@ class TestDepthFilter(unittest.TestCase):
 
     def test_depth_field_present(self):
         fns = _results_by_name(self.path, 'type=function')
-        self.assertIn('depth', fns['shallow'])
+        self.assertIn('nesting_depth', fns['shallow'])
 
     def test_shallow_has_low_depth(self):
         fns = _results_by_name(self.path, 'type=function')
-        self.assertLessEqual(fns['shallow']['depth'], 1)
+        self.assertLessEqual(fns['shallow']['nesting_depth'], 1)
 
     def test_deep_nested_has_high_depth(self):
         fns = _results_by_name(self.path, 'type=function')
-        self.assertGreaterEqual(fns['deep_nested']['depth'], 4)
+        self.assertGreaterEqual(fns['deep_nested']['nesting_depth'], 4)
 
     def test_depth_filter_excludes_shallow(self):
         fns = _results_by_name(self.path, 'depth>3')

@@ -14,11 +14,9 @@ ALL_OP = 'all'
 
 # Filter keys whose element value is a count (``lines`` reads ``line_count``, ``callers`` counts
 # ``called_by``); a comparison of one with a non-number can never match.
-NUMERIC_FILTER_KEYS = frozenset({'lines', 'line_count', 'complexity', 'depth', 'callers', 'line'})
+NUMERIC_FILTER_KEYS = frozenset({'lines', 'line_count', 'complexity', 'nesting_depth', 'callers', 'line'})
 # Filter keys whose element value is a bool: the ones the element's type declares, and has_annotations, read from the signature.
 BOOLEAN_FILTER_KEYS = frozenset({'has_annotations', *(key for key, held in get_type_hints(ASTElement).items() if held is bool)})
-# The spelling the where field takes, where the engine's key differs (BACK-2943).
-_FIELD_SPELLINGS = {'depth': 'nesting_depth'}
 # Filter keys whose element value is a type as the source writes it, in which `` | `` is a union (ruling W1, BACK-3515).
 TYPE_FILTER_KEYS = frozenset({'param_type', 'return_type'})
 
@@ -31,7 +29,7 @@ def validate_filter_values(query: Dict[str, Any]) -> None:
     """Reject a filter value that can never match (``utils.filter_values``, BACK-2531)."""
     for key, condition in condition_pairs(query):
         condition = positive_condition(key, condition)  # lines!=2|3 takes what lines=2|3 takes
-        check_filter_value(_FIELD_SPELLINGS.get(key, key), condition['op'], condition['value'],
+        check_filter_value(key, condition['op'], condition['value'],
                            kind=_kind_of(key), help_topic='ast')
 
 

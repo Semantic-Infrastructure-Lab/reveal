@@ -570,7 +570,7 @@ Common fields (top-level):
 
 Common fields (result items):
 - `file`, `category`, `name`, `line`, `line_count`
-- `signature`, `complexity`, `depth`
+- `signature`, `complexity`, `nesting_depth`
 - `decorators`, `bases`, `calls`, `called_by`
 
 #### Metrics Adapter

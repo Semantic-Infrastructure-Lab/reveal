@@ -811,7 +811,7 @@ def test_standalone_and_merged_walkers_agree(tmp_path, suffix, src):
     root = tree_root(an.tree)
     # standalone walker over the whole file == merged walk over the single function
     complexity, depth = calculate_complexity_and_depth(root)
-    assert (complexity, depth) == (fn['complexity'], fn['depth'])
+    assert (complexity, depth) == (fn['complexity'], fn['nesting_depth'])
 
 
 def test_ruby_module_is_outlined_and_extractable_by_name(tmp_path):

@@ -1428,7 +1428,7 @@ class TestHotspotThresholdsRespectRuleConfig:
     a second copy of the rules' defaults."""
 
     def _make_deep_function(self, depth: int) -> dict:
-        return {'name': f'fn_depth_{depth}', 'depth': depth, 'line': 1, 'line_count': 5}
+        return {'name': f'fn_depth_{depth}', 'nesting_depth': depth, 'line': 1, 'line_count': 5}
 
     def test_default_depth_threshold_matches_c905_default(self):
         from reveal.adapters.stats.metrics import extract_complexity_metrics

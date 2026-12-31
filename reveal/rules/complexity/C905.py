@@ -53,7 +53,7 @@ class C905(BaseRule):
         max_depth = self.get_threshold('max_depth')
 
         for func in functions:
-            depth = func.get('depth', 0)
+            depth = func.get('nesting_depth', 0)
 
             # Skip if no depth available
             if depth == 0:

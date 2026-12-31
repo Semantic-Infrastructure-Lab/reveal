@@ -1148,7 +1148,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             'signature': self._get_signature(node),
             'line_count': line_end - line_start + 1,
             'code_line_count': self._code_line_count(body_node, line_start, line_end),
-            'depth': depth,
+            'nesting_depth': depth,
             'complexity': complexity,
             'decorators': decorators,
             'calls': calls,

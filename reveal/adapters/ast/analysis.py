@@ -312,7 +312,7 @@ def _add_function_metrics(element: Dict[str, Any], category: str, item: Structur
         {'line': line, 'line_end': line + line_count - 1 if line_count else line,
          'line_count': line_count},
         getattr(analyzer, 'content', ''))
-    element['depth'] = item.get('depth', 0)
+    element['nesting_depth'] = item.get('nesting_depth', 0)
     # Propagate call graph fields (Phase 1 data from tree-sitter)
     calls = item.get('calls', [])
     element['calls'] = calls

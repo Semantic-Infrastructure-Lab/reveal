@@ -36,8 +36,8 @@ class TestC905Basic(unittest.TestCase):
         """Functions with low depth should not be flagged."""
         structure = {
             "functions": [
-                {"name": "foo", "line": 1, "depth": 2},
-                {"name": "bar", "line": 10, "depth": 3},
+                {"name": "foo", "line": 1, "nesting_depth": 2},
+                {"name": "bar", "line": 10, "nesting_depth": 3},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -47,7 +47,7 @@ class TestC905Basic(unittest.TestCase):
         """Functions with depth > MAX_DEPTH should be flagged."""
         structure = {
             "functions": [
-                {"name": "deeply_nested", "line": 5, "depth": 6},
+                {"name": "deeply_nested", "line": 5, "nesting_depth": 6},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -60,7 +60,7 @@ class TestC905Basic(unittest.TestCase):
         """Functions at exactly MAX_DEPTH should not be flagged."""
         structure = {
             "functions": [
-                {"name": "at_threshold", "line": 1, "depth": C905.MAX_DEPTH},
+                {"name": "at_threshold", "line": 1, "nesting_depth": C905.MAX_DEPTH},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -70,7 +70,7 @@ class TestC905Basic(unittest.TestCase):
         """Functions one over MAX_DEPTH should be flagged."""
         structure = {
             "functions": [
-                {"name": "over_threshold", "line": 1, "depth": C905.MAX_DEPTH + 1},
+                {"name": "over_threshold", "line": 1, "nesting_depth": C905.MAX_DEPTH + 1},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -87,7 +87,7 @@ class TestC905ZeroDepth(unittest.TestCase):
         """Functions with depth 0 should be skipped."""
         structure = {
             "functions": [
-                {"name": "no_depth", "line": 1, "depth": 0},
+                {"name": "no_depth", "line": 1, "nesting_depth": 0},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -114,9 +114,9 @@ class TestC905Multiple(unittest.TestCase):
         """Multiple deep functions should all be detected."""
         structure = {
             "functions": [
-                {"name": "deep1", "line": 1, "depth": 6},
-                {"name": "deep2", "line": 20, "depth": 7},
-                {"name": "deep3", "line": 40, "depth": 8},
+                {"name": "deep1", "line": 1, "nesting_depth": 6},
+                {"name": "deep2", "line": 20, "nesting_depth": 7},
+                {"name": "deep3", "line": 40, "nesting_depth": 8},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -126,10 +126,10 @@ class TestC905Multiple(unittest.TestCase):
         """Should only flag functions over threshold."""
         structure = {
             "functions": [
-                {"name": "shallow", "line": 1, "depth": 2},
-                {"name": "medium", "line": 10, "depth": 4},
-                {"name": "deep", "line": 20, "depth": 6},
-                {"name": "very_deep", "line": 30, "depth": 10},
+                {"name": "shallow", "line": 1, "nesting_depth": 2},
+                {"name": "medium", "line": 10, "nesting_depth": 4},
+                {"name": "deep", "line": 20, "nesting_depth": 6},
+                {"name": "very_deep", "line": 30, "nesting_depth": 10},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -149,7 +149,7 @@ class TestC905Detection(unittest.TestCase):
         """Detection should have helpful suggestion."""
         structure = {
             "functions": [
-                {"name": "nested_func", "line": 10, "depth": 7},
+                {"name": "nested_func", "line": 10, "nesting_depth": 7},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -161,7 +161,7 @@ class TestC905Detection(unittest.TestCase):
         """Detection should have context with function name."""
         structure = {
             "functions": [
-                {"name": "complex_func", "line": 5, "depth": 8},
+                {"name": "complex_func", "line": 5, "nesting_depth": 8},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -172,7 +172,7 @@ class TestC905Detection(unittest.TestCase):
         """Detection should have MEDIUM severity."""
         structure = {
             "functions": [
-                {"name": "func", "line": 1, "depth": 6},
+                {"name": "func", "line": 1, "nesting_depth": 6},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -182,7 +182,7 @@ class TestC905Detection(unittest.TestCase):
         """Detection should report correct line number."""
         structure = {
             "functions": [
-                {"name": "func", "line": 42, "depth": 6},
+                {"name": "func", "line": 42, "nesting_depth": 6},
             ]
         }
         result = self.rule.check("test.py", structure, "content")
@@ -192,7 +192,7 @@ class TestC905Detection(unittest.TestCase):
         """Functions without name should use <unknown>."""
         structure = {
             "functions": [
-                {"line": 1, "depth": 6},
+                {"line": 1, "nesting_depth": 6},
             ]
         }
         result = self.rule.check("test.py", structure, "content")

@@ -674,12 +674,12 @@ def _format_html_elements(
 
 
 def _build_item_metrics(item: Dict[str, Any]) -> str:
-    """Build the metrics display string for an item (line_count, depth)."""
+    """Build the metrics display string for an item (line_count, nesting_depth)."""
     parts = []
     if 'line_count' in item:
         parts.append(lines_label(item['line_count']))
-    if 'depth' in item:
-        parts.append(f"depth:{item['depth']}")
+    if 'nesting_depth' in item:
+        parts.append(f"depth:{item['nesting_depth']}")
     return f" [{', '.join(parts)}]" if parts else ''
 
 

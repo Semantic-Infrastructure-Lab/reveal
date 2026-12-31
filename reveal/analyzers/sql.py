@@ -45,7 +45,7 @@ class SQLAnalyzer(TreeSitterAnalyzer):
             'name': name,
             'signature': '(...)',
             'line_count': line_end - line_start + 1,
-            'depth': 0,
+            'nesting_depth': 0,
             'complexity': 1,
             'decorators': [],
         }

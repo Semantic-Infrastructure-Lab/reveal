@@ -304,6 +304,7 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 |-----------|------|-------------|----------|
 | `lines` | integer | Number of lines in function/class | `lines>50`, `lines=10..100` |
 | `complexity` | integer | McCabe cyclomatic complexity (>10 needs refactoring, >20 high risk) | `complexity>10`, `complexity<5` |
+| `nesting_depth` | integer | How deep the code in a function nests, the number C905 checks. Its old name `depth` exits 2, in `--where` and in `--sort` | `nesting_depth>4` |
 | `type` | string | Element type: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `type=function`, `type=method`, `type=class\|function` |
 | `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
@@ -461,7 +462,7 @@ reveal ast ./src --where 'complexity>10' --format=json
       "owner": "AuthService",
       "qualified_name": "AuthService.authenticate",
       "complexity": 15,
-      "depth": 3,
+      "nesting_depth": 3,
       "calls": ["decode", "self.lookup"],
       "called_by": ["login"],
       "provenance": "first_party"
@@ -485,7 +486,7 @@ reveal ast ./src --where 'complexity>10' --format=json
 - `total_files`: Number of files scanned
 - `total_results`: Number of matches before limit/offset
 - `displayed_results`: Number of results in output
-- `results`: Array of matched code elements — each has `name` (not `symbol`), `category` (not `type`; the plural of the element kind: `functions`, `classes`, `imports`, `structs`, `interfaces`, `modules`, `namespaces`, `tests`; methods are `functions` with an `owner` and a `qualified_name`, `Owner.name`, the address `reveal FILE Owner.name` reads (both absent on a top-level definition); an owned function that is not a method, such as a Rust `mod` member or a function nested in a method, also has `method: false`), and `line_count` (not `lines`). Functions also carry `signature`, `depth`, `calls` and `called_by`; classes carry `bases`. Import rows have no `complexity`.
+- `results`: Array of matched code elements — each has `name` (not `symbol`), `category` (not `type`; the plural of the element kind: `functions`, `classes`, `imports`, `structs`, `interfaces`, `modules`, `namespaces`, `tests`; methods are `functions` with an `owner` and a `qualified_name`, `Owner.name`, the address `reveal FILE Owner.name` reads (both absent on a top-level definition); an owned function that is not a method, such as a Rust `mod` member or a function nested in a method, also has `method: false`), and `line_count` (not `lines`). Functions also carry `signature`, `nesting_depth` (how deep the code in it nests), `calls` and `called_by`; classes carry `bases`. Import rows have no `complexity`.
 - `meta`: Trust metadata (parse mode, confidence) and `warnings`. When `results` holds fewer
   than `total_results` (`--limit`, `--offset`, the 200-result cap on any query without `--limit`,
   `--max-items`, `--head`), one warning says so: `{"type": "truncated", "field": "results",

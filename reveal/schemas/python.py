@@ -33,7 +33,7 @@ PythonType = RevealType(
                 "line": int,
                 "line_end": int,
                 "signature": str,
-                "depth": int,
+                "nesting_depth": int,
                 "decorators": list,
             },
         ),

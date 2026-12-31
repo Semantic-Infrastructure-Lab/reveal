@@ -66,8 +66,8 @@ def _build_jq_examples() -> str:
 
   # Advanced filtering with jq (powerful!)
   reveal app.py --format=json | jq '.structure.functions[]? | select(.line_count > 100)'
-  reveal app.py --format=json | jq '.structure.functions[]? | select(.depth > 3)'
-  reveal app.py --format=json | jq '.structure.functions[]? | select(.line_count > 50 and .depth > 2)'
+  reveal app.py --format=json | jq '.structure.functions[]? | select(.nesting_depth > 3)'
+  reveal app.py --format=json | jq '.structure.functions[]? | select(.line_count > 50 and .nesting_depth > 2)'
   find src -name '*.py' | reveal --stdin --format=json | jq -r '.structure.functions[]? | "\\(.file):\\(.line) \\(.name) [\\(.line_count) lines]"'
 
   # Pipeline + jq (combine the power!)

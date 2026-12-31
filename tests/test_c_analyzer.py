@@ -444,7 +444,7 @@ int complex_function(int x, int y) {
 
             # Should have complexity and depth metrics
             self.assertIn('complexity', complex_func)
-            self.assertIn('depth', complex_func)
+            self.assertIn('nesting_depth', complex_func)
 
             # Complex function should have higher complexity
             simple_func = next(f for f in functions if f['name'] == 'simple_function')

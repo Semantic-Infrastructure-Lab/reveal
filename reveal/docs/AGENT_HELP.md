@@ -2873,7 +2873,7 @@ A file's text view shows at most 500 items per category (50 for a minified file)
         "line": 45,
         "line_end": 56,
         "line_count": 12,
-        "depth": 1,
+        "nesting_depth": 1,
         "complexity": 3
       }
     ],
@@ -2901,7 +2901,7 @@ reveal app.py --format=json | jq '.meta.extractable.elements.function'
 reveal app.py --format=json | jq -r '.meta.extractable.examples[0]'
 ```
 
-**Typed JSON output** (--typed --format=json) — a containment tree: classes carry their methods in `children`, and `stats` counts elements by category (element fields trimmed here):
+**Typed JSON output** (--typed --format=json) — a containment tree: classes carry their methods in `children`, and `stats` counts elements by category (element fields trimmed here). A node's `depth`, and `stats.max_depth`, are its place in this tree (0 at the top, 1 for a method), not how deep its code nests:
 ```json
 {
   "type": "typed_structure",
@@ -4230,7 +4230,7 @@ done
 ### With jq (JSON processing)
 ```bash
 # Complex queries
-reveal app.py --format=json | jq '.structure.functions[]? | select(.depth > 3 and .line_count > 50)'
+reveal app.py --format=json | jq '.structure.functions[]? | select(.nesting_depth > 3 and .line_count > 50)'
 
 # Aggregation
 find src/ -name "*.py" | reveal --stdin --format=json | \

@@ -5,7 +5,7 @@ from typing import Tuple
 
 from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
-from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, legacy_slices, where_param,
+from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, legacy_slices, where_param,
                                    whole_number, required_value)
 from .queries import ALL_OP, echoed_query, field_condition, format_query, parse_query, validate_filter_values
 
@@ -24,7 +24,8 @@ def _legacy_depth(value: object) -> str:
 # depth is a shared control name (graph hops): bare, it is never a field (rule 8); AST's legacy meaning, the nesting
 # depth filter, is a legacy word of where with the same term, identical by construction (rule 16, BACK-2654).
 # Retired fields note their row (Q2): calls/callee_of retired to the calls noun (BACK-2066); type is kind and depth is
-# nesting_depth, the same filter (Q5, Q10; the element's JSON key stays depth, D16).
+# nesting_depth, the same filter (Q5, Q10) and the element's JSON key (BACK-3498).
+_FIELD_WORDS = (('type', 'kind'), ('depth', 'nesting_depth'))
 WHERE = replace(where_param('Filter expressions, ANDed; repeat --where for multiple bounds',
                             ("--where 'lines>10'", "--where 'complexity>=5'"),
                             legacy=(LegacySpelling('depth', codec=_legacy_depth),),
@@ -32,11 +33,24 @@ WHERE = replace(where_param('Filter expressions, ANDed; repeat --where for multi
                                         'kind, lines, nesting_depth, decorator, param_type, return_type, has_annotations, '
                                         'callers',
                             retired_fields=('calls', 'callee_of', 'type', 'depth'),
-                            field_words=(('type', 'kind'), ('depth', 'nesting_depth'))),
+                            field_words=_FIELD_WORDS),
                 answers=_LISTING)
 KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struct, import, interface, ...)',
                  None, required_value('kind', '--kind KIND', string_value), ('--kind function',), legacy=(LegacySpelling('type', flag='--type'),),
                  cli=CliBinding(('--kind',)), answers=_LISTING)
+
+
+def _sort_field(value: object) -> str:
+    """``--sort``'s field, refused under the word ``--where`` refuses it under (``depth``, ``type``): left alone it named
+    no key of a row, and the rows came back unsorted (BACK-3498)."""
+    text = string_value(value)
+    word = text.removeprefix('-')
+    current = dict(_FIELD_WORDS).get(word)
+    if current:
+        raise ParamValueError(f"sort field '{word}' was removed; use --sort={text.replace(word, current)}")
+    return text
+
+
 # calls is a retired value (the within-file call graph retired to the calls noun), declared by its value-keyed entry:
 # either spelling is refused by its value row (value:ast.show=calls, value:ast.view=calls), and it has no
 # canonical form.
@@ -51,8 +65,8 @@ BUILTINS = ParamSpec('builtins', 'boolean', 'Include builtin calls in each eleme
 REVEAL_TYPE = ParamSpec('reveal-type', 'string', 'Type evidence for a variable (Python only)',
                         None, required_value('reveal-type', '--reveal-type NAME', string_value), aliases=('reveal_type',), uri_codec='raw', role='operation', names='symbol',
                         cli=CliBinding(('--reveal-type',), dest='reveal_type'))
-SORT = ParamSpec('sort', 'string', 'Sort field; prefix - for descending', None,
-                 required_value('sort', '--sort FIELD', string_value),
+SORT = ParamSpec('sort', 'string', 'Sort field, any that --where takes; prefix - for descending', None,
+                 required_value('sort', '--sort FIELD', _sort_field),
                  ('--sort=-lines',), cli=CliBinding(('--sort',)), answers=_LISTING)
 LIMIT = ParamSpec('limit', 'integer', 'Answer rows; 0 = no cap (every row, past the 200-result default)', None,
                   whole_number, ('--limit 1',), minimum=0, zero_policy='no cap', cli_flags=(('all', '1000000'),),
@@ -75,14 +89,14 @@ def _and_field(query: dict, field: str, condition: dict) -> None:
 
 
 def ast_query(params: QueryParams):
-    """The filter the analysis evaluates, keyed by the engine's fields: a canonical where field the engine knows under
-    its retired word (kind is type, nesting_depth is depth) joins that word's conditions. A filter that can never match
-    is an invalid request."""
+    """The filter the analysis evaluates, keyed by the engine's fields: ``kind``, which the engine calls ``type``, and
+    ``depth``, the retired word of ``nesting_depth``, join the conditions of the word it reads. A filter that can never
+    match is an invalid request."""
     try:
         query = parse_query(WHERE.read(params))
-        for old, new in WHERE.field_words:
-            if new in query:
-                _and_field(query, old, query.pop(new))
+        for word, engine_key in (('kind', 'type'), ('depth', 'nesting_depth')):
+            if word in query:
+                _and_field(query, engine_key, query.pop(word))
         kind = KIND.read(params)
         if kind is not None:
             _and_field(query, 'type', field_condition('type', '=', kind))

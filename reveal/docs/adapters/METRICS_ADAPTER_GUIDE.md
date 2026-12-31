@@ -547,7 +547,7 @@ and exclusion warnings say which files the scan could not analyze.
           { "name": "process_data", "lines": 120, "start_line": 45 }
         ],
         "deep_nesting": [
-          { "name": "parse_rows", "depth": 5, "start_line": 210 }
+          { "name": "parse_rows", "nesting_depth": 5, "start_line": 210 }
         ]
       }
     }

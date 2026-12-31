@@ -140,7 +140,7 @@ def _build_metrics_display(item: Dict[str, Any]) -> str:
     """Build metrics display string for an item.
 
     Args:
-        item: Item dict potentially containing line_count, depth
+        item: Item dict potentially containing line_count, nesting_depth
 
     Returns:
         Formatted metrics string (e.g., " [10 lines, depth:3]") or empty string

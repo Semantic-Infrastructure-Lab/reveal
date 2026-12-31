@@ -127,7 +127,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
                     'signature': '',
                     'line_count': line_end - line + 1,
                     'code_line_count': 0,
-                    'depth': 0,
+                    'nesting_depth': 0,
                     'complexity': 0,
                     'decorators': [],
                     'calls': [],

@@ -271,12 +271,18 @@ _SCHEMA_OUTPUT_TYPES = [
                         'type': 'object',
                         'properties': {
                             'file': {'type': 'string'},
-                            'symbol': {'type': 'string'},
-                            'type': {'type': 'string'},
+                            'category': {'type': 'string', 'description': 'the kind in the plural (functions, classes)'},
+                            'name': {'type': 'string'},
+                            'owner': {'type': 'string', 'description': 'members only'},
+                            'qualified_name': {'type': 'string', 'description': 'members only: Owner.name, the address that reads it'},
                             'line': {'type': 'integer'},
-                            'lines': {'type': 'integer'},
-                            'complexity': {'type': 'integer'},
-                            'decorators': {'type': 'array'}
+                            'line_count': {'type': 'integer'},
+                            'signature': {'type': 'string'},
+                            'decorators': {'type': 'array'},
+                            'complexity': {'type': 'integer', 'description': 'functions only, as nesting_depth, calls and called_by'},
+                            'nesting_depth': {'type': 'integer'},
+                            'calls': {'type': 'array'},
+                            'called_by': {'type': 'array'},
                         }
                     }
                 }
@@ -294,12 +300,13 @@ _SCHEMA_OUTPUT_TYPES = [
             'results': [
                 {
                     'file': 'src/core.py',
-                    'symbol': 'process_data',
-                    'type': 'function',
+                    'category': 'functions',
+                    'name': 'process_data',
                     'line': 42,
-                    'lines': 87,
+                    'line_count': 87,
+                    'decorators': [],
                     'complexity': 15,
-                    'decorators': []
+                    'nesting_depth': 4,
                 }
             ]
         }

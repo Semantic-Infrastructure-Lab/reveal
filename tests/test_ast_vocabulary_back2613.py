@@ -335,12 +335,12 @@ def test_q6_reveal_type_no_occurrence_exits_2(tree):
         _api(tree, reveal_type='nonexistent_zz')
 
 
-# Q10: nesting_depth is the where field; depth its legacy field word, noted; the element key stays depth.
+# Q10: nesting_depth is the where field; depth its legacy field word, noted; the element key has the same name (BACK-3498).
 
 def test_q10_nesting_depth_is_the_where_field(tree):
     code, answer, _ = doc(tree, 'ast', 'pkg', '--where', 'nesting_depth>1')
     assert code == 0 and names(answer) == ['alpha', 'delta'] and notes(answer) == []
-    assert all('depth' in row for row in answer['results'])
+    assert all('nesting_depth' in row and 'depth' not in row for row in answer['results'])
 
 
 # --- BACK-2627 collision record: ast's answer --view and the element views share a flag name ----------------------

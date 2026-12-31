@@ -115,7 +115,7 @@ class ASTElement(TypedDict, total=False):
     """Element dict produced by analysis.create_element_dict().
 
     All fields are present for functions/methods. category='imports' and
-    category='classes' omit complexity, depth, calls, called_by.
+    category='classes' omit complexity, nesting_depth, calls, called_by.
     """
     file: str
     category: str
@@ -137,7 +137,7 @@ class ASTElement(TypedDict, total=False):
     trait_impl: bool
     # Functions/methods only:
     complexity: int
-    depth: int
+    nesting_depth: int
     calls: List[str]
     called_by: List[str]
 
@@ -166,7 +166,7 @@ class StructureItem(TypedDict, total=False):
     accessor: str
     trait_impl: bool
     complexity: int
-    depth: int
+    nesting_depth: int
     calls: List[str]
     called_by: List[str]
     content: str  # imports carry their text here instead of `name`
