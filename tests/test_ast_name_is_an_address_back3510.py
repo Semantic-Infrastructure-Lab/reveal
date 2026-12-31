@@ -5,12 +5,19 @@ writes a dot is an address: the whole one or its last parts, ``::`` read as a do
 """
 
 import json
+from pathlib import Path, PurePath
 
 import pytest
+import yaml
 
 from conftest import _run_reveal_direct
 from test_ast_row_address_back2719 import SAMPLES
 from reveal import api
+from reveal.adapters.ast import adapter as ast_adapter
+from reveal.adapters.ast.analysis import analyze_file_outcome
+
+CONFORMANCE_DIR = Path(__file__).parent / 'fixtures' / 'conformance'
+LANGUAGES = sorted(yaml.safe_load((CONFORMANCE_DIR / 'expected.yaml').read_text(encoding='utf-8')))
 
 SOURCE = '''import os.path
 
@@ -103,3 +110,37 @@ def test_not_equal_leaves_out_exactly_what_equal_lists(project):
     everything = _names('.')
     listed, left = _names('.', '--where', 'name=B.save'), _names('.', '--where', 'name!=B.save')
     assert listed and sorted(listed + left) == everything
+
+
+@pytest.mark.parametrize('term, read', [
+    ('name=B.save', ['m.py']),  # nothing in caller.py is named B.save, though save is in its text
+    ('name=save', ['caller.py', 'm.py']),  # a name alone can be an import's, which only the text shows
+    ('name=X.save', []),
+])
+def test_an_address_reads_in_full_only_the_files_that_define_it(project, monkeypatch, term, read):
+    """The outline has each definition's address, so the file's text is searched for the whole term, for an import's name
+    (BACK-3554): searching for ``save`` read every file with that word in it."""
+    (project / 'caller.py').write_text('def go(b):\n    b.save()\n', encoding='utf-8')
+    full = []
+    real = ast_adapter.try_add_file_structure
+
+    def counted(path, *args, **kwargs):
+        full.append(PurePath(path).name)
+        return real(path, *args, **kwargs)
+    monkeypatch.setattr(ast_adapter, 'try_add_file_structure', counted)
+    answer = api.query('ast', '.', where=[term])
+    assert sorted(full) == read
+    assert {row['file'] for row in answer['results']} == ({'m.py'} if read else set())
+
+
+@pytest.mark.parametrize('language', LANGUAGES)
+def test_control_the_outline_lists_every_definition_with_its_address(language):
+    """What lets an address skip the text of a file: no definition is in the full read alone."""
+    [sample] = (CONFORMANCE_DIR / language).glob('sample.*')
+
+    def definitions(outline):
+        structure, failure = analyze_file_outcome(str(sample), outline)
+        assert failure is None
+        return sorted((row['category'], row['name'], row.get('qualified_name', ''), row['line'])
+                      for row in structure['elements'] if row['category'] != 'imports')
+    assert definitions(True) == definitions(False) != []
