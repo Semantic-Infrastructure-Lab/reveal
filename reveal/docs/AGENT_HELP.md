@@ -3137,6 +3137,9 @@ Excel (.xlsx), Word (.docx), PowerPoint (.pptx)
 
 **Features:** Structure view, metadata, content extraction, cross-sheet search
 
+A heading, a sheet or a slide is read by the name the outline gives it (`reveal report.docx "Budget"`). A table, a picture and the
+`overview` row are listed with their sizes and have no text to read: naming one exits 2.
+
 **xlsx:// cross-sheet search:**
 ```bash
 # Search all sheets in a workbook (case-insensitive)

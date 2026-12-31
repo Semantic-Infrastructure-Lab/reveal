@@ -558,6 +558,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   beside it `paragraphs` and `words` (`structure.overview[]`), `rows` and `cols` (`tables[]`), `format` and `size` in bytes
   (`media[]`: it was `a.png (PNG, 1.0 KB)`), or `number` and `shapes` (`slides[]`: it was `[1] Title, 3 shapes`). The rows of a
   `.docx`, `.xlsx` or `.pptx` say `line`, as the OpenDocument ones do; it was `line_start`.
+- A `.pptx` slide's `number`, its `line` and its place in `structure.slides[]` are its place in the deck, and a slide the deck does not
+  show is not listed. They followed the names of the file's parts, which a moved slide keeps.
+- `reveal FILE NAME` for an office document's table, picture or `overview` row, and `reveal FILE @N` for any of its rows, exit 2: they
+  have no lines of text. They answered a blank body with exit 0. `meta.extractable` lists a document's headings, not its tables.
 - `reveal git FILE@REF --format json` follows both changes: `analyzer.language` is new, and `structure` had the same second envelope, with
   a temp file as its `source`. `structure._has_errors` is `meta.parse_recovered`. A file that does not parse at the ref exits 3 and
   gives the parse error as `error`; some (a broken `.docx` or `.csv`) exited 0 with the error only in `structure.error`.
