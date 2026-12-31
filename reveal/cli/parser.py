@@ -15,7 +15,7 @@ from .argparsing import RevealArgumentParser, comma_list
 from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                            rule_selection, severity_level)
 from ..utils.env_settings import env_text
-from ..utils.query_binding import accept_blank, is_legacy_flag_action
+from ..utils.query_binding import is_legacy_flag_action
 from ..utils.query_parser import line_range
 from ..utils.severity import CHECK_GATES
 from .routing.declared import (JsonUsageParser, invalid_path_read, invalid_uri_request, path_read_flag_message,
@@ -281,8 +281,7 @@ def _build_global_options_parser(*, main_modes: bool = True) -> argparse.Argumen
 def _add_positional_arguments(parser: argparse.ArgumentParser, version: str) -> None:
     """Add positional arguments and --version (must go on the parser, not a group)."""
     parser.add_argument('path', nargs='?', help='File or directory to reveal')
-    element = parser.add_argument('element', nargs='?', help='Element to extract: name (load_config), Class.method, :N or bare integer (line number → enclosing element), :N-M (line range), @N (Nth element)')
-    accept_blank(element)  # `reveal FILE "$NAME"` with NAME unset is the outline, as before (BACK-3540 rules the path)
+    parser.add_argument('element', nargs='?', help='Element to extract: name (load_config), Class.method, :N or bare integer (line number → enclosing element), :N-M (line range), @N (Nth element)')
     parser.add_argument('--version', action='version',
                         version=f'reveal {version} ({_PACKAGE_DIR})')
     parser.add_argument('--help-all', action=_HelpAllAction, nargs=0,
