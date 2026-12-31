@@ -60,3 +60,14 @@ def test_the_noun_form_takes_the_canonical_words_without_a_note(project):
     assert answer['meta']['warnings'] == []
     with pytest.raises(RequestValidationError, match='implementations.limit'):
         api.query('contracts', str(project), implementations_limit=-1)
+
+
+def test_the_answer_names_the_cap_as_the_option_does(project):
+    """No key of the answer holds a spelling a contracts option retired (BACK-3501): the cap was ``impls_cap``."""
+    from reveal.adapters.contracts import ContractsAdapter
+    retired = {old.name for spec in ContractsAdapter.PARAM_SPECS for old in spec.legacy}
+    assert 'impls' in retired
+    for limit in (0, 2):
+        code, answer, _ = _cli('contracts', str(project), '--implementations-limit', str(limit))
+        assert code == 0 and answer['implementations_limit'] == limit
+        assert [key for key in answer if key in retired or key.split('_')[0] in retired] == []
