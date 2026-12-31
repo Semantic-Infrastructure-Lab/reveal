@@ -5,9 +5,9 @@ Constants are defined here for shared use across rules.
 
 import os
 import re
-from typing import Iterator, List, NamedTuple, Optional
+from typing import Iterator, List, Optional
 
-from ...utils.nginx_conf import ConfBlock, directives, find_blocks, iter_blocks, listen_port, top_level_statements
+from ...utils.nginx_conf import ConfBlock, NginxListen, directives, find_blocks, iter_blocks, read_listen, top_level_statements
 
 # Nginx configuration file patterns
 # Used by N001, N002, N003 rules
@@ -45,19 +45,6 @@ def nginx_strip_comments(content: str) -> str:
     return _NGINX_COMMENT_LINE_RE.sub('', content)
 
 
-class NginxListen(NamedTuple):
-    """One `listen` directive of a server block."""
-    args: str
-    line: int              # 1-based in the file
-    port: Optional[int]    # None for a unix socket
-    options: List[str]
-
-    @property
-    def tls(self) -> bool:
-        """The one rule for "this is an HTTPS listener": the `ssl` option, or port 443 (BACK-3080)."""
-        return 'ssl' in self.options or self.port == 443
-
-
 def nginx_server_blocks(content: str) -> List[ConfBlock]:
     """Every live `server { ... }` block of `content`, at any nesting inside it (BACK-3079).
 
@@ -80,14 +67,8 @@ def nginx_server_name(block: ConfBlock) -> Optional[str]:
 
 def nginx_listens(block: ConfBlock) -> List[NginxListen]:
     """The server's `listen` directives."""
-    found = []
-    for directive in directives(block.body):
-        words = directive.args.split()
-        if directive.name != 'listen' or directive.depth or not words:
-            continue
-        found.append(NginxListen(directive.args, block.body_line + directive.line, listen_port(words[0]),
-                                 [word.lower() for word in words[1:]]))
-    return found
+    return [read_listen(directive.args, block.body_line + directive.line) for directive in directives(block.body)
+            if directive.name == 'listen' and not directive.depth and directive.args]
 
 
 def nginx_tls_listen(block: ConfBlock) -> Optional[NginxListen]:

@@ -202,6 +202,25 @@ def listen_port(address: str) -> Optional[int]:
     return None if address.startswith('unix:') or '$' in port else int(port) if port.isdecimal() else 80
 
 
+class NginxListen(NamedTuple):
+    """One `listen` directive of a server block."""
+    args: str
+    line: int              # 1-based in the file
+    port: Optional[int]    # None for a unix socket
+    options: List[str]
+
+    @property
+    def tls(self) -> bool:
+        """The one rule for "this is an HTTPS listener": the `ssl` option, or port 443 (BACK-3080)."""
+        return 'ssl' in self.options or self.port == 443
+
+
+def read_listen(args: str, line: int = 0) -> NginxListen:
+    """The ``listen`` directive whose arguments are *args*, at least one word."""
+    words = args.split()
+    return NginxListen(args, line, listen_port(words[0]), [word.lower() for word in words[1:]])
+
+
 def _statement_events(code: str) -> Iterator[Tuple[str, str]]:
     """``('{', '')``, ``('}', '')`` and ``(';', text)`` for the unquoted braces and directives of
     *code* (comments already stripped), in order. A directive's text runs from the previous ``;``,
