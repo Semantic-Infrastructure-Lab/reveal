@@ -757,7 +757,7 @@ reveal markdown docs/ --view lint
 reveal markdown docs/ --view lint --lint-fields title,type
 ```
 
-**Output:** One list of `no_frontmatter`/`malformed_yaml`/`missing_fields`
+**Output:** One list of `no_frontmatter`/`empty_frontmatter`/`malformed_yaml`/`missing_fields`
 issues across the tree, not one file at a time. A clean corpus reports zero
 issues.
 

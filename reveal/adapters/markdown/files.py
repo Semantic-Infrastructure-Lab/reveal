@@ -217,9 +217,9 @@ def extract_frontmatter_diagnostic(path: Path, *, content: Optional[str] = None)
 
     Returns:
         Dict with keys:
-            frontmatter — parsed dict, or None if not 'ok'
-            status      — one of 'ok', 'missing', 'malformed'
-            error       — human-readable reason when status != 'ok', else None
+            frontmatter — parsed dict ({} for a block that says so), or None if there is no mapping
+            status      — one of 'ok', 'missing', 'empty' (a block with no fields, F002's word), 'malformed'
+            error       — human-readable reason when 'malformed' or unreadable, else None
     """
     if content is None:
         try:
@@ -243,8 +243,8 @@ def extract_frontmatter_diagnostic(path: Path, *, content: Optional[str] = None)
         # (not a YAMLError) and used to end the whole query over one document (BACK-1855).
         return {'frontmatter': None, 'status': 'malformed', 'error': str(exc)}
 
-    if result is None:
-        return {'frontmatter': None, 'status': 'malformed', 'error': 'frontmatter block is empty'}
+    if result is None or result == {}:
+        return {'frontmatter': result, 'status': 'empty', 'error': None}
     if not isinstance(result, dict):
         return {
             'frontmatter': None,

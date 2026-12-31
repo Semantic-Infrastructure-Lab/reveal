@@ -95,7 +95,7 @@ _SCHEMA_OUTPUT_TYPES = [
     },
     {
         'type': 'markdown_frontmatter_lint',
-        'description': 'Frontmatter maintenance queue: malformed YAML, no frontmatter, missing required fields',
+        'description': 'Frontmatter maintenance queue, one issue per file: no_frontmatter, empty_frontmatter, malformed_yaml, missing_fields',
         'schema': {
             'type': 'object',
             'properties': {
@@ -109,8 +109,8 @@ _SCHEMA_OUTPUT_TYPES = [
                         'type': 'object',
                         'properties': {
                             'file': {'type': 'string'},
-                            'issue': {'type': 'string', 'enum': ['no_frontmatter', 'malformed_yaml', 'missing_fields']},
-                            'detail': {'description': 'YAML parse error string (malformed_yaml), list of field names (missing_fields), or null (no_frontmatter)'},
+                            'issue': {'type': 'string', 'enum': ['no_frontmatter', 'empty_frontmatter', 'malformed_yaml', 'missing_fields']},
+                            'detail': {'description': 'YAML parse error string (malformed_yaml), list of field names (missing_fields), or null (no_frontmatter, empty_frontmatter)'},
                         }
                     }
                 }
@@ -381,7 +381,7 @@ def get_help() -> Dict[str, Any]:
             '--match results are ranked by relevance_score (term frequency + heading boost) unless --sort overrides it; --explain adds the term_counts/heading_hits breakdown (it needs --match)',
             'All direct directory-query views report required source decisions before selection or paging. Complete empty answers succeed; required source/output loss exits 3, with partial evidence retained.',
             'Aggregate matched/missing-field counts exclude unreadable files; readable missing or malformed frontmatter keeps its existing missing-field meaning.',
-            '--view lint distinguishes malformed YAML from "no frontmatter at all" — extract_frontmatter() collapses both to None, lint tells you which',
+            '--view lint tells malformed YAML, an empty block and no frontmatter at all apart; the other views treat all three as a file with no fields',
             'Only frontmatter fields require valid YAML frontmatter to filter',
             'Field values in lists are matched if any item matches',
             '>, <, >= and <= work on numeric and date frontmatter fields',

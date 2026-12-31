@@ -1221,8 +1221,8 @@ reveal markdown docs/ --view lint
 reveal markdown docs/ --view lint --lint-fields title,type
 ```
 
-- Three issue types: `no_frontmatter` (file has none), `malformed_yaml`
-  (a `---` block that fails to parse), and — only when `--lint-fields` is
+- Four issue types: `no_frontmatter` (file has none), `empty_frontmatter` (a `---` block
+  with no fields, F002's finding), `malformed_yaml` (a block that fails to parse), and — only when `--lint-fields` is
   given — `missing_fields` (frontmatter parses fine but lacks a named field).
 - A clean corpus reports zero issues rather than an empty ambiguous list.
 - Mirrors the maintenance-queue shape of Beth's `quality frontmatter-lint`,

@@ -560,8 +560,8 @@ def lint_frontmatter(base_path: Path, required_fields: Optional[list] = None) ->
         base_path: Root directory to scan.
         required_fields: Optional list of frontmatter field names that must
             be present (and non-null) on every file that has a frontmatter
-            block. Files with no block are reported as 'no_frontmatter'
-            regardless of this list — they can't be missing fields they
+            block. Files with no block, or an empty one, are reported as 'no_frontmatter'
+            or 'empty_frontmatter' regardless of this list — they can't be missing fields they
             never had a chance to declare.
 
     Returns:
@@ -569,7 +569,7 @@ def lint_frontmatter(base_path: Path, required_fields: Optional[list] = None) ->
             total_files  — number of markdown files scanned
             issues_found — len(issues)
             issues       — list of {file, issue, detail}, where issue is one
-                            of 'no_frontmatter', 'malformed_yaml',
+                            of 'no_frontmatter', 'empty_frontmatter', 'malformed_yaml',
                             'missing_fields' and detail carries the parse
                             error string or the list of missing field names
     """
@@ -597,6 +597,8 @@ def lint_frontmatter(base_path: Path, required_fields: Optional[list] = None) ->
 
         if status == 'missing':
             issues.append({'file': rel, 'issue': 'no_frontmatter', 'detail': None})
+        elif status == 'empty':
+            issues.append({'file': rel, 'issue': 'empty_frontmatter', 'detail': None})
         elif status == 'malformed':
             issues.append({'file': rel, 'issue': 'malformed_yaml', 'detail': diagnosis['error']})
         elif required_fields:

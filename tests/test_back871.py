@@ -75,10 +75,10 @@ class TestExtractFrontmatterDiagnostic:
         assert diag['status'] == 'malformed'
         assert 'mapping' in diag['error']
 
-    def test_empty_block_is_malformed(self, tmp_path):
+    def test_empty_block_is_empty(self, tmp_path):
         f = _write(tmp_path / 'empty.md', '---\n---\nBody.\n')
         diag = extract_frontmatter_diagnostic(f)
-        assert diag['status'] == 'malformed'
+        assert diag['status'] == 'empty'
 
     def test_extract_frontmatter_still_returns_none_on_malformed(self, tmp_path):
         # Backward-compat: existing callers of extract_frontmatter() see None

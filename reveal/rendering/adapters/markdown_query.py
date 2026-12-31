@@ -191,6 +191,8 @@ def _render_lint(data: Dict[str, Any], output_format: str) -> None:
         detail = issue.get('detail')
         if kind == 'no_frontmatter':
             print(f"  {issue['file']}  [no frontmatter]")
+        elif kind == 'empty_frontmatter':
+            print(f"  {issue['file']}  [empty frontmatter]")
         elif kind == 'malformed_yaml':
             first_line = (detail or '').splitlines()[0] if detail else ''  # boundary-ok: splitlines -- error message text
             print(f"  {issue['file']}  [malformed YAML] {first_line}")
