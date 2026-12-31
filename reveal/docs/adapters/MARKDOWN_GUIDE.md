@@ -1153,6 +1153,8 @@ reveal markdown primitives/ --where type=framework --columns book,cohort
 ```
 
 - Fields missing from a file's frontmatter are silently omitted
+- In JSON each row holds the fields its file has, and a top-level `columns` lists what `--columns` asked for,
+  in that order (`["book", "cohort"]`); without `--columns` the key is absent
 - List-valued fields are rendered as `field=v1,v2`
 - Combines with all filters and result control
 

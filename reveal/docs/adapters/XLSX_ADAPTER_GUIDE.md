@@ -250,6 +250,10 @@ sheet's last row (or every row of a `--cells`), blank rows included, so it is th
 empty row so row numbers line up with Excel's. The workbook overview's per-sheet `rows` counts
 the rows Excel stores, which leaves blank rows out.
 
+A sheet of the overview that could not be read has `sheets[].error`, a sentence, in place of its `rows` and `cols`:
+`{"name": "S2", "error": "could not parse (corrupt or malformed XML)"}`. The other sheets keep theirs, and the answer exits 3
+(`sheet_parse_failed` in `meta.warnings`).
+
 ### CSV Format
 
 **Excel-compatible CSV:**

@@ -390,6 +390,10 @@ Adapters MAY include additional fields beyond the contract. These fields:
 - SHOULD be documented in adapter help (`reveal 'help://<adapter>'`)
 - SHOULD follow naming conventions (snake_case for dicts, lowercase for simple types)
 
+Two that are easy to miss: a `markdown` listing asked with `--columns A,B` has a top-level `columns`, the names as asked
+(each row holds only those its file has), and an `xlsx` workbook's `sheets[].error` says why that one sheet has no `rows`
+and `cols`.
+
 **Example**: MySQL adapter with custom fields
 ```python
 {
@@ -639,6 +643,13 @@ cause, plus each unlocated event), `worker_lost`, `parse_recovered`,
 `check_rules_failed`, `unreadable_files`, `entries_skipped` (entry names), `sheets_unsearched` (sheet
 names) and `file_measurement_failed` (the operation in parentheses after the reason). Entries are sorted
 by `path`. The field is additive: no exit code, count or completeness changes.
+
+### A line a list passed over (`input_skipped`)
+
+`reveal --stdin --format json` and `reveal check --stdin --format json` leave out a path that is gone, a directory, no
+regular file or a type reveal does not read (a deleted or binary path of `git diff --name-only`). Each is one `meta.warnings`
+entry `{"type": "input_skipped", "code": "input_skipped", "message": ...}` naming the path, and does not change the exit
+code. A file that is there and cannot be read is an `analysis_failed` entry, and the run exits 3.
 
 ---
 
@@ -992,7 +1003,7 @@ The following field names are reserved and MUST NOT be used for adapter-specific
 - `next_steps`
 - `status`
 - `issues`
-- `error`: only for a failed result (see [Outcomes](#outcomes-failed-not-applicable-truncated-ok))
+- `error`: at the top level, only for a failed result (see [Outcomes](#outcomes-failed-not-applicable-truncated-ok)); in a row, that row's own failure
 - `version` (use `contract_version` instead)
 
 ---
