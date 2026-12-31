@@ -41,6 +41,8 @@ PAIRS = {
     'a folder against it': ('.', 'logo.png'),
     'one element': ('logo.png', 'app.py/add'),
     'git REF/path': ('git://HEAD~1/logo.png', 'app.py'),
+    'git path@REF': ('git://logo.png@HEAD~1', 'app.py'),
+    'git path@REF on the right': ('app.py', 'git://logo.png@HEAD~1'),
 }
 
 
@@ -94,3 +96,4 @@ def test_a_file_reveal_cannot_read_at_a_ref_is_not_the_request_s_fault(folder):
     """Control: a Rakefile has an analyzer, by its name, which the copy of the blob loses (BACK-3548): reveal's failure."""
     assert _run_reveal_direct('diff', 'Rakefile', 'Rakefile').returncode == 0
     assert _refused(('git://HEAD/Rakefile', 'Rakefile'))[:2] == (3, ['adapter_error'])
+    assert _refused(('git://Rakefile@HEAD', 'Rakefile'))[:2] == (0, [])  # declined as not applicable
