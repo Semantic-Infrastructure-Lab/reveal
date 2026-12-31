@@ -1111,6 +1111,7 @@ class NginxUriAdapter(ResourceAdapter):
             source=f'nginx://{self.domain}',
             source_type='runtime',
             contract_version=CONTRACT_VERSION,
+            errors=[{'code': 'element_not_found', 'message': data['error']}],
             data=data,
         )
 

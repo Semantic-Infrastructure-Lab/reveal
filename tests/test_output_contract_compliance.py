@@ -1013,7 +1013,8 @@ def test_the_failure_invariant_bites(harness):
         code, payload, _ = harness.answer(argv)
         if code and isinstance(payload, dict):
             codes = {e.get('code') for e in (payload.get('meta') or {}).get('errors') or []}
-            (built if codes & {'adapter_error', 'element_not_found', 'invalid_request'} else returned).append(label)
+            assert codes & {'adapter_error', 'element_not_found', 'invalid_request', 'analysis'}, (label, codes)
+            (returned if code == 1 else built).append(label)  # the router exits 1 on an error an adapter returned
     assert {'ast', 'calls', 'env', 'env://', 'git', 'git://', 'help', 'json', 'json://', 'reveal://'} <= set(built), built
     if 'nginx' in _registered():
         assert returned == ['nginx://'], returned

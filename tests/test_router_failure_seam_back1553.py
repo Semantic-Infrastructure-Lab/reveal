@@ -207,8 +207,10 @@ def test_no_renderer_reports_errors_itself():
 
 
 def _with_its_code(result):
-    """*result* as its JSON document: the error an adapter returned is coded in ``meta.errors`` (BACK-3558)."""
-    meta = {'warnings': [], **result.get('meta', {}), 'errors': [{'code': 'analysis', 'message': result['error']}]}
+    """*result* as its JSON document: the error an adapter returned is coded in ``meta.errors`` (BACK-3558), as a miss when
+    the name it was asked for matches nothing, else as a failed analysis."""
+    code = 'element_not_found' if result['type'] == 'nginx_vhost_not_found' else 'analysis'
+    meta = {'warnings': [], **result.get('meta', {}), 'errors': [{'code': code, 'message': result['error']}]}
     return {**result, 'meta': meta}
 
 
