@@ -30,10 +30,10 @@ def apply_view(params, resource):
     name, _ = _parse_session_identifier(resource)
     target = '' if view in ('overview', 'search') else view
     _validate_view_selectors(params, view)
-    base = 'session/' + name if resource.startswith('session/') else name
     if view == 'search' and 'match' not in params and 'search' not in params:  # a search with no term (BACK-2736)
         raise empty_term_error('view=search', '--match TEXT')
-    return base + '/' + target if target else base
+    # Prefixed whatever the address was: a bare name of no recognized shape followed by a view is no session address.
+    return f'session/{name}/{target}' if target else 'session/' + name
 
 
 def _validate_view_selectors(params, view):
