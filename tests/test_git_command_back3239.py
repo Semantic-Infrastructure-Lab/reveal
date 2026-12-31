@@ -195,7 +195,7 @@ def test_no_other_route_runs_one(repo, tmp_path, capsys, route):
     assert name in touched(lambda: subprocess.run(['git', *plain], capture_output=True, timeout=60)), 'plain git runs it'
 
     commands = (['.'], ['check', '--changed', 'HEAD~1'], ['check', '--changed', 'HEAD'], ['a.py', '--format', 'json', '--provenance'],
-                ['pack', '.', '--against', 'HEAD~1'], ['git', 'a.py@HEAD', '--view', 'diff'], ['git', '.', '--view', 'diff'],
+                ['pack', '.', '--against', 'HEAD~1'], ['git', 'a.py@HEAD', '--view', 'diff'], ['git', 'sub', '--view', 'diff'],
                 ['git', '.', '--view', 'history', '--where', 'content~=return'], ['overview', '.', '--against', 'HEAD~1'])
     assert {' '.join(words): marks for words in commands if (marks := touched(lambda: exit_code(words)))} == {}
     assert capsys.readouterr().out

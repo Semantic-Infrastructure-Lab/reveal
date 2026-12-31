@@ -2,11 +2,24 @@
 import os
 from typing import Any
 
+from ...errors import RequestValidationError
 from ...utils.query_parser import peek_query_items
 from ...utils.observations import (count_observations, validate_observation_counts,
                                    has_truncation_receipt as _receipted_cut)
 from ...utils.results import (AnalysisCompleteness, FailureCause, ExecutionFacts,
                              result_execution_facts, note_warning, truncations_of)
+
+
+# The views read from a path inside the repository: their answer's type and what the address must name (BACK-3500).
+_PATH_VIEWS = {'blame': ('git_file_blame', 'a file'), 'diff': ('git_file_diff', 'a file or directory')}
+
+
+def refuse_view_without_its_path(params, subpath):
+    """A repository (at any ref) has no blame or diff of its own; both were answered with its history (BACK-3500)."""
+    view = dict(peek_query_items(params)).get('view')
+    if not subpath and view in _PATH_VIEWS:
+        raise RequestValidationError(f'--view {view} needs {_PATH_VIEWS[view][1]}: reveal git PATH/FILE --view {view} '
+                                     '(a repository has --view history and --view ownership)')
 
 
 def selected_type(parsed, params):
@@ -17,12 +30,12 @@ def selected_type(parsed, params):
         return 'git_ownership'
     if view in ('history', 'log') and values.get('bucket'):
         return 'git_timeline'
+    if view in _PATH_VIEWS:  # without a path too: the request is refused, as the view it asked for
+        return _PATH_VIEWS[view][0]
     if subpath:
         if view in ('history', 'log'):
             directory = not values.get('element') and os.path.isdir(os.path.join(parsed['path'], subpath))
             return 'git_directory_history' if directory else 'git_file_history'
-        if view in ('blame', 'diff'):
-            return 'git_file_blame' if view == 'blame' else 'git_file_diff'
         raw = values.get('detail') == 'raw' or str(values.get('raw')).lower() in ('true', 'yes', '1')
         return 'git_file' if raw else 'git_file_structure'
     return ('git_ref' if values.get('ref', parsed['ref']) != 'HEAD' or view

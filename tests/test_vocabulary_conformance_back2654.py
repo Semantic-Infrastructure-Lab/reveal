@@ -227,6 +227,8 @@ CONTROL_BASES = {('calls', 'kind'): (['--uncalled'], '?uncalled'), ('calls', 'ex
                  ('git', 'detail'): (['--view', 'blame'], '?view=blame'),
                  ('git', 'ignore-commits'): (['--view', 'blame'], '?view=blame'),
                  ('git', 'auto-ignore'): (['--view', 'blame'], '?view=blame'),
+                 # an aggregate's, not a default answer's; on a repository a blame is refused for its view (BACK-3500)
+                 ('git', 'scan-limit'): (['--view', 'ownership'], '?view=ownership'),
                  # a legacy word read by another answer than its control's base (Git raw is detail=raw: a file's text)
                  ('git', 'raw'): ([], ''),
                  ('patches', 'where'): (['--view', 'pressure'], '?view=pressure'),

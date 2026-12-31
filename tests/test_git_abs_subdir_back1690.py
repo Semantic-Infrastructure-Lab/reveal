@@ -152,7 +152,10 @@ def test_work_tree_root_keeps_the_repository_view(layout, spelling, view):
     parent, repo = layout
     target = _abs(repo) + spelling[len('root'):]
     expected = _reveal(repo, 'git://.', *view)
-    assert expected.returncode == 0 and expected.stdout, expected.stderr
+    if view in (('--view', 'blame'), ('--view', 'diff')):  # a repository has neither (BACK-3500): refused alike
+        assert expected.returncode == 2 and f'--view {view[1]} needs a file' in expected.stderr, expected.stderr
+    else:
+        assert expected.returncode == 0 and expected.stdout, expected.stderr
     actual = _reveal(parent, f'git://{target}', *view)
     actual_text, expected_text = actual.stdout, expected.stdout
     if not view:

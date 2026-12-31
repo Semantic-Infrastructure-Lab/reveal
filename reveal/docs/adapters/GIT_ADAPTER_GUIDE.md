@@ -650,6 +650,9 @@ reveal git://src/auth@abc1234 --view diff                          # a directory
 whether that commit touched anything beneath `src/auth/` (and what), using
 the same subtree-oid comparison as directory `history`/`ownership`.
 
+**Not on a repository**: `reveal git . --view diff` (and `--view blame`) exits 2 and says what the view needs;
+a repository has `--view history` and `--view ownership`.
+
 ---
 
 ## Ownership (Commit-Share)
@@ -726,7 +729,7 @@ that shares are limited to the fetched history. Run `git fetch --unshallow` firs
 
 | Parameter | Type | Values | Description |
 |-----------|------|--------|-------------|
-| `view` | string | `history`, `blame`, `diff`, `ownership` | Which answer for a file, directory or repository (its `type` spelling was removed) |
+| `view` | string | `history`, `blame`, `diff`, `ownership` | Which answer for a file, directory or repository (its `type` spelling was removed). `blame` needs a file and `diff` a file or directory: on a repository, or a repository at a ref, they exit 2 |
 | `detail` | string | `normal`, `full`, `raw` | Blame detail level (default: normal; its `summary` spelling was removed), or `raw` for a historical file's text (its `raw=1` spelling was removed) |
 | `element` | string | function/class name | Semantic blame target, or scope for `type=history`/`type=diff` |
 | `context` | integer | lines | Context lines around each hunk for `type=diff` |

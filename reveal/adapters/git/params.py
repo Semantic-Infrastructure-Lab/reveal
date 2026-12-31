@@ -109,7 +109,8 @@ def aggregate_selection(values) -> bool:
 
 # type and the log view are older words for view (D20; COMMAND_MODEL "Spellings"): their rows note the replacement.
 # A type= aggregate request's limit bounded the commit input, which is scan-limit now (ruling Q1 A): the binder moves it.
-VIEW = string('view', 'history, blame, diff or ownership; omitted preserves resource-dependent inspection',
+VIEW = string('view', 'history, ownership, blame (of a file) or diff (of a file or directory); omitted preserves '
+              'resource-dependent inspection',
               legacy=(LegacySpelling('type', rebinds=(('limit', 'scan-limit'),), rebinds_when=aggregate_selection),
                       LegacySpelling('view', value='log', codec=lambda _: 'history')),
               choices=('history', 'blame', 'diff', 'ownership'), role='operation')  # log: a value entry of history
@@ -217,6 +218,8 @@ def runtime_query(params):
 def validate_resource_controls(params, subpath):
     from ...errors import RequestValidationError
     from ...utils.query_parser import peek_query_items
+    from .qualification import refuse_view_without_its_path
+    refuse_view_without_its_path(params, subpath)
     values = dict(peek_query_items(params))
     view = values.get('view')
     _validate_content_scope(values, subpath)

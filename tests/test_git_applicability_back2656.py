@@ -92,12 +92,12 @@ def _git(path, *flags):
     (_git('', '--view', 'ownership', '--element', 'serve'), 'element', 'git_ownership, view, view=ownership'),
     (_git('', '--view', 'ownership', '--since', '2023-11-01'), 'since', 'git_ownership, view, view=ownership'),
     (_git('/app.py', '--view', 'blame', '--until', '2030-01-01'), 'until', _BLAME),
-    (_git('', '--view', 'diff', '--context', '1'), 'context', 'git_ref, view, view=diff'),  # silent before
+    (_git('', '--view', 'history', '--context', '1'), 'context', 'git_ref, view, view=history'),  # silent before
     (_git('', '--view', 'history', '--element', 'serve'), 'element', 'git_ref, view, view=history'),  # silent before
     (_git('/app.py', '--view', 'blame', '--merges', 'off'), 'merges', _BLAME),              # silent before
     (_git('', '--detail', 'raw'), 'detail', 'git_repository, default'),                     # silent before
     (_git('/app.py', '--ignore-commits', 'abc'), 'ignore-commits', _FILE),
-    (_git('', '--view', 'blame', '--ignore-commits', 'abc'), 'ignore-commits', 'git_ref, view, view=blame'),
+    (_git('', '--view', 'history', '--ignore-commits', 'abc'), 'ignore-commits', 'git_ref, view, view=history'),
     (_git('/app.py', '--auto-ignore', 'off'), 'auto-ignore', _FILE),
     (_git('/app.py', '--view', 'history', '--scan-limit', '5'), 'scan-limit', 'git_file_history, view, view=history'),
     (_git('/app.py', '--view', 'blame', '--limit', '1'), 'limit', _BLAME),
@@ -127,7 +127,7 @@ def test_git_element_on_a_repository_timeline_is_refused(proj):
 def test_git_api_refuses_the_same_request(proj):
     from reveal import api
     with pytest.raises(RequestValidationError, match=r"control 'context' is not read by this answer \(git_ref"):
-        api.query('git', 'proj', view='diff', context=1)
+        api.query('git', 'proj', view='history', context=1)
 
 
 def _assert_answers(*argv):

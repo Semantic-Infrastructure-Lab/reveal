@@ -226,9 +226,19 @@ class GitAdapter(ResourceAdapter):
     @classmethod
     def result_type_at(cls, params, resource):
         from .qualification import selected_type
-        parsed = cls._parse_resource_string(resource, inline_query=False,
-                                            literal_paths=params._transport == 'typed')
-        return selected_type(parsed, params)
+        return selected_type(cls._addressed(params, resource), params)
+
+    @classmethod
+    def _addressed(cls, params, resource):
+        """What a bound request's resource names: its repository path, subpath and ref."""
+        return cls._parse_resource_string(resource, inline_query=False,
+                                          literal_paths=params._transport == 'typed')
+
+    @classmethod
+    def validate_request_at(cls, params, resource, args):
+        """Before applicability judges the other controls, so a view with no file names that first (BACK-3500)."""
+        from .qualification import refuse_view_without_its_path
+        refuse_view_without_its_path(params, cls._addressed(params, resource)['subpath'])
 
     @classmethod
     def uri_result_type(cls, resource):
@@ -787,6 +797,7 @@ class GitAdapter(ResourceAdapter):
             'description': 'Explore Git repositories with progressive disclosure',
             'syntax': 'reveal git [path[@REF]] [--view VIEW] [--where EXPR]',
             'epilog': ('Views: history, blame, diff, ownership; omit --view for repository/file inspection.\n'
+                       'blame needs a file and diff a file or directory; on a repository they exit 2.\n'
                        '--where repeats to AND commit predicates; content~=TEXT matches literal changed-line text.\n'
                        '--limit/--offset cap returned rows; --scan-limit bounds aggregate commit input (loss exits 3).\n'
                        'A legacy type= aggregate request binds its limit as scan-limit.\n'
@@ -829,7 +840,7 @@ class GitAdapter(ResourceAdapter):
                 {'uri': 'reveal git://. --view history --where author=John --bucket month', 'description': 'Monthly timeline filtered to one author'},
             ],
             'query_parameters': {
-                'view': 'Operation: history, blame, diff or ownership (--view VIEW). Omitted: the repository overview, a ref\'s history, or a file\'s structure at the ref.',
+                'view': 'Operation: history, blame, diff or ownership (--view VIEW). blame needs a file and diff a file or directory: a repository has neither (exit 2). Omitted: the repository overview, a ref\'s history, or a file\'s structure at the ref.',
                 'bucket': 'With --view history: "week" or "month" — buckets commits into periods (commit_count + distinct author_count per period) instead of returning a flat list. Works on a file, directory, or the whole repo. Rendering (bars, charts) is consumer-side.',
                 'merges': 'on/off: include or exclude merge commits. Ownership excludes them by default (merges rarely represent authorship); every other commit list includes them.',
                 'detail': 'For blame: full shows line-by-line (default normal). With no view on a file: raw returns its contents at the ref instead of its structure.',
