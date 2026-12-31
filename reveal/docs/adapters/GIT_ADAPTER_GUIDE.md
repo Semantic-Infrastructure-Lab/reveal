@@ -1076,8 +1076,14 @@ History items carry no per-commit file or line statistics.
 ```
 
 `analyzer`, `structure` and what `meta` says of the reading are those of `reveal src/app.py --format json` (functions and classes
-for code, headings for Markdown), except that a row has no `file` and `meta` no `extractable`. A file that does not parse at the ref
-gives its parse error as `error`, exit 3.
+for code, headings for Markdown), except that a row has no `file` and `meta` no `extractable`. Two kinds of file differ from the
+file view. One that reveal knows by its whole name (`Dockerfile`, `Rakefile`), or reads through a fallback language (`.hs`), has no
+outline at a ref: `structure` is empty, `analyzer` is absent and `meta.warnings` says `not_applicable`, exit 0. An office file
+(`.docx`, `.xlsx`) is not read at a ref even when it is whole: `Invalid ZIP archive`, exit 3.
+
+A file that does not parse at the ref exits 3. Code and JSON are read around the fault: `meta.parse_recovered` is true,
+`meta.warnings` says `analysis_incomplete`, `structure` has what was read, and `error` is there only when that is nothing. An XML
+or `.csv` file that cannot be read has its parse error in `error`.
 
 ### 3b. git_file
 
@@ -1093,7 +1099,8 @@ gives its parse error as `error`, exit 3.
   "source_type": "file",
   "path": "src/app.py",
   "ref": "main",
-  "commit": "abc1234567890abcdef",
+  "commit": "abc1234",
+  "commit_info": {"hash": "abc1234", "author": "John Doe", "date": "2026-10-26 23:55:53 -0700", "message": "feat: Add new feature"},
   "size": 2345,
   "lines": 89,
   "content": "\"\"\"Application entry point.\"\"\"\nimport os\n..."

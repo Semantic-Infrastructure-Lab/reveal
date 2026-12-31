@@ -563,8 +563,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal FILE NAME` for an office document's table, picture or `overview` row, and `reveal FILE @N` for any of its rows, exit 2: they
   have no lines of text. They answered a blank body with exit 0. `meta.extractable` lists a document's headings, not its tables.
 - `reveal git FILE@REF --format json` follows both changes: `analyzer.language` is new, and `structure` had the same second envelope, with
-  a temp file as its `source`. `structure._has_errors` is `meta.parse_recovered`. A file that does not parse at the ref exits 3 and
-  gives the parse error as `error`; some (a broken `.docx` or `.csv`) exited 0 with the error only in `structure.error`.
+  a temp file as its `source`. `structure._has_errors` is `meta.parse_recovered`: code or JSON that does not parse at the ref exits 3
+  with that and an `analysis_incomplete` warning. An XML, `.csv` or office file that cannot be read exits 3 with the reason in
+  `error`; a broken `.docx` or `.csv` exited 0 with it only in `structure.error`.
 - How deep a function's code nests is `nesting_depth` in every JSON answer: the `functions` rows of a file outline
   (`reveal FILE --format json`), the rows of `reveal ast` and `issues.deep_nesting` of `reveal metrics`. It was `depth`, and
   `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and
@@ -625,6 +626,11 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   writes the same words, in text too: `"string"`, not `"str"`, and `"array"`, not `"Array"`.
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
+- `reveal git REPO --view history --format json` (and `git REPO@REF`) lists its rows under `commits`, as a file's history does; it was
+  `history`. `jq '.history[]'` now fails, and `.history` is null: use `.commits[]`.
+- `reveal git REPO --view diff` and `--view blame` exit 2: name a file (`reveal git PATH/FILE --view blame`), or for `diff` a
+  directory. They answered with the repository's history.
+- `reveal sqlite DB/TABLE --view health` exits 2 when there is no such table; it checked the database and passed.
 - `reveal git REPO --view history --format json` (and `git REPO@REF`) has the commit it starts at under `commit_info`; it was
   `commit`, so `.commit.full_hash` is now null without an error. The same holds for each hunk of `reveal git FILE --view blame`
   (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it. For a file at a ref (`reveal git FILE@REF`)

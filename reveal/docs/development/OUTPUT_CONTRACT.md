@@ -54,7 +54,8 @@ field. `analyzer.language` names the language the file was read as, in the word 
 `fallback` for the generic outline. The document has one envelope: what the file's analyzer reports of its own reading (warnings,
 errors, and `parse_mode` and `confidence` when it gives them) is in the top-level `meta`, and a failed parse is the top-level
 `error`; `structure` holds only what is in the file. `reveal git FILE@REF` gives the same `analyzer`, `structure` and `meta` facts
-inside its own answer.
+inside its own answer, but for a file known by its whole name (`Dockerfile`), a fallback language or an office file
+([git guide](../adapters/GIT_ADAPTER_GUIDE.md#3-git_file_structure)).
 Navigation keeps its selection in `meta` and its results in `findings`.
 Check JSON has one shape for a named file, a directory and a list on stdin: `files[]`, `summary` and `coverage`, and `scope` for a
 directory alone (a directory with nothing to check has neither `coverage` nor `scope`). A file entry has `file`, `total` (the findings `--severity` lists, those `--max-items` cut included), `detections`
