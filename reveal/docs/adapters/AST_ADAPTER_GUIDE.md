@@ -304,7 +304,7 @@ Expression fields for `where`:
 |-----------|------|-------------|----------|
 | `lines` | integer | Number of lines in function/class | `lines>50`, `lines=10..100` |
 | `complexity` | integer | McCabe cyclomatic complexity (>10 needs refactoring, >20 high risk) | `complexity>10`, `complexity<5` |
-| `nesting_depth` | integer | How deep the code in a function nests, the number C905 checks. Its old name `depth` exits 2, in `--where` and in `--sort` | `nesting_depth>4` |
+| `nesting_depth` | integer | How deep the code in a function nests, the number C905 checks. Its old name `depth` exits 2, in `--where` and in `--sort`. A Zig row has none: Zig nesting is not measured, so no comparison lists it and `nesting_depth=null` does | `nesting_depth>4` |
 | `kind` | string | Element kind: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `kind=function`, `kind=method`, `kind=class\|function` |
 | `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_`, `name=AuthService.login` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
@@ -490,7 +490,7 @@ reveal ast ./src --where 'complexity>10' --format=json
 - `total_files`: Number of files scanned
 - `total_results`: Number of matches before limit/offset
 - `displayed_results`: Number of results in output
-- `results`: Array of matched code elements — each has `name` (not `symbol`), `category` (not `type`; the plural of the element kind: `functions`, `classes`, `imports`, `structs`, `interfaces`, `modules`, `namespaces`, `tests`; methods are `functions` with an `owner` and a `qualified_name`, `Owner.name`, the address `reveal FILE Owner.name` reads (both absent on a top-level definition); an owned function that is not a method, such as a Rust `mod` member or a function nested in a method, also has `method: false`), and `line_count` (not `lines`). Functions also carry `signature`, `nesting_depth` (how deep the code in it nests), `calls` and `called_by`; classes carry `bases`. Import rows have no `complexity`.
+- `results`: Array of matched code elements — each has `name` (not `symbol`), `category` (not `type`; the plural of the element kind: `functions`, `classes`, `imports`, `structs`, `interfaces`, `modules`, `namespaces`, `tests`; methods are `functions` with an `owner` and a `qualified_name`, `Owner.name`, the address `reveal FILE Owner.name` reads (both absent on a top-level definition); an owned function that is not a method, such as a Rust `mod` member or a function nested in a method, also has `method: false`), and `line_count` (not `lines`). Functions also carry `signature`, `nesting_depth` (how deep the code in it nests; absent for Zig, where it is not measured), `calls` and `called_by`; classes carry `bases`. Import rows have no `complexity`.
 - `meta`: Trust metadata (parse mode, confidence) and `warnings`. When `results` holds fewer
   than `total_results` (`--limit`, `--offset`, the 200-result cap on any query without `--limit`,
   `--max-items`, `--head`), one warning says so: `{"type": "truncated", "field": "results",
@@ -828,7 +828,7 @@ reveal ast ./src --sort name
 - `nesting_depth`, `callers`, `kind`, `owner`, `has_annotations`, `method`: a number by size, text as text, no before yes
 - `decorator`, `param_type`, `bases` and other lists: by their first item
 
-A row without a value (a class has no `complexity`) comes last in either direction. A field no result has a value for
+A row without a value (a class has no `complexity`, a Zig function no `nesting_depth`) comes last in either direction. A field no result has a value for
 leaves the rows unsorted, and an `unknown_sort_field` warning says so.
 
 ### Limit Results

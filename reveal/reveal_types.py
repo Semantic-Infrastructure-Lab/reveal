@@ -116,6 +116,7 @@ class ASTElement(TypedDict, total=False):
 
     All fields are present for functions/methods. category='imports' and
     category='classes' omit complexity, nesting_depth, calls, called_by.
+    A function omits nesting_depth where its analyzer measures none (Zig).
     """
     file: str
     category: str

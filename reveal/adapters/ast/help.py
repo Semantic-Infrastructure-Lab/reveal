@@ -282,7 +282,7 @@ _SCHEMA_OUTPUT_TYPES = [
                             'signature': {'type': 'string'},
                             'decorators': {'type': 'array'},
                             'complexity': {'type': 'integer', 'description': 'functions only, as nesting_depth, calls and called_by'},
-                            'nesting_depth': {'type': 'integer'},
+                            'nesting_depth': {'type': 'integer', 'description': 'absent where the analyzer measures none (Zig)'},
                             'calls': {'type': 'array'},
                             'called_by': {'type': 'array'},
                         }
