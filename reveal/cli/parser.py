@@ -68,10 +68,10 @@ def _build_jq_examples() -> str:
   reveal app.py --format=json | jq '.structure.functions[]? | select(.line_count > 100)'
   reveal app.py --format=json | jq '.structure.functions[]? | select(.nesting_depth > 3)'
   reveal app.py --format=json | jq '.structure.functions[]? | select(.line_count > 50 and .nesting_depth > 2)'
-  find src -name '*.py' | reveal --stdin --format=json | jq -r '.structure.functions[]? | "\\(.file):\\(.line) \\(.name) [\\(.line_count) lines]"'
+  find src -name '*.py' | reveal --stdin --format=json | jq -r '.results[].data.structure.functions[]? | "\\(.file):\\(.line) \\(.name) [\\(.line_count) lines]"'
 
   # Pipeline + jq (combine the power!)
-  find . -name "*.py" | reveal --stdin --format=json | jq '.structure.functions[]? | select(.line_count > 100)'
+  find . -name "*.py" | reveal --stdin --format=json | jq '.results[].data.structure.functions[]? | select(.line_count > 100)'
   git diff --name-only | grep "\\.py$" | reveal check --stdin --format=grep
 '''
 
@@ -122,7 +122,7 @@ def _build_adapter_examples() -> str:
 File-type specific features:
   • Markdown: --links, --code, --frontmatter (extract links/code/metadata)
   • HTML: --metadata, --semantic, --scripts, --styles (extract SEO/elements/scripts)
-  • Code files: --check, --outline, --typed (quality checks, hierarchy, containment)
+  • Code files: --outline, --typed (hierarchy, containment); quality checks are reveal check PATH
   • URI adapters: help:// (docs), env:// (env vars), reveal://config (config), json:// (JSON files)
 
   # Type-aware output (shows parent/child relationships!)

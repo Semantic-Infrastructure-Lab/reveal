@@ -95,6 +95,8 @@ def test_check_gates_on_high_alone_and_says_what_gates_more(tmp_path):
         return _run_reveal_direct('check', str(tmp_path / name), *CHECK_SELECT, *options).returncode
 
     assert (code('medium.py'), code('medium.py', '--fail-on', 'low'), code('high.py')) == (0, 1, 1)
+    counted = _run_reveal_direct('check', str(tmp_path / 'medium.py'), *CHECK_SELECT, '--format', 'json')
+    assert json.loads(counted.stdout)['summary']['total_issues'] == 1, 'SUBCOMMANDS_GUIDE gates on it with jq -e'
 
 
 def _section(text, start, end):
@@ -110,11 +112,13 @@ def _section(text, start, end):
     ('guides/CI_RECIPES.md', '# Quality check', '\n'),
     ('guides/CI_RECIPES.md', '| 1 | ', '\n'),
     ('guides/CI_RECIPES.md', '\n`check` and `health` ', '.'),
-    ('guides/SUBCOMMANDS_GUIDE.md', '| `0` | Complete and clean', '| `2` |'),
+    ('guides/SUBCOMMANDS_GUIDE.md', '| `0` | Complete', '| `2` |'),
+    ('guides/SUBCOMMANDS_GUIDE.md', "uses `check`'s exit table:", '`2`'),
+    ('guides/SUBCOMMANDS_GUIDE.md', '# Fail on a', 'reveal check'),
     ('AGENT_HELP.md', '`check` exits 3 (exit codes:', ')'),
     ('AGENT_HELP.md', "Exit codes are `check`'s:", '`2`'),
     ('AGENT_HELP.md', '| `reveal check` (also `--changed RANGE`, `--stdin`)', 'request rejected'),
-], ids=range(1, 12))
+], ids=range(1, 14))
 def test_a_guide_says_that_check_gates_on_high(guide, start, end):
     assert 'high' in _section((GUIDES / guide).read_text(encoding='utf-8'), start, end)
 

@@ -63,8 +63,8 @@ Rules are added to `reveal/rules/`.
 ## reveal review — Retired
 
 `reveal review` is retired and was removed at 1.0: it exits 2 and names `reveal check --changed RANGE` (the rule pass)
-and `reveal diff` (the structural diff). `reveal check --changed` uses `check`'s exit table: `0` clean, `1` any
-finding, `2` an unusable range, `3` incomplete; `--fail-on none` reports findings without failing.
+and `reveal diff` (the structural diff). `reveal check --changed` uses `check`'s exit table: `0` no
+high-severity finding, `1` one or more, `2` an unusable range, `3` incomplete; `--fail-on low` counts every finding, and `--fail-on none` reports findings without failing.
 
 ### Replacements
 
@@ -79,14 +79,14 @@ finding, `2` an unusable range, `3` incomplete; `--fail-on none` reports finding
 ### CI/CD Integration
 
 ```bash
-# Fail on any finding in the files a PR changed
+# Fail on a high or critical finding in the files a PR changed
 reveal check --changed main..HEAD
+
+# Fail on any finding
+reveal check --changed main..HEAD --fail-on low
 
 # The same gate written against the JSON
 reveal check --changed main..HEAD --format json | jq -e '.summary.total_issues == 0'
-
-# Fail on high/critical issues only
-reveal check --changed main..HEAD --severity high
 ```
 
 `jq -e` is what makes the jq line a gate: without it jq prints `false` and exits 0.
@@ -778,8 +778,8 @@ git diff --name-only | reveal check --stdin  # check only changed files
 
 | Code | Meaning |
 |------|---------|
-| `0` | Complete and clean, or explicit `--exit-zero` |
-| `1` | One or more violations found with no known scan incompleteness |
+| `0` | Complete with no high-severity violation (`--fail-on` moves the level), or explicit `--exit-zero` |
+| `1` | One or more high-severity violations (or of the `--fail-on` level) with no known scan incompleteness |
 | `2` | Usage error |
 | `3` | Incomplete analysis, including disclosed rule-wide evidence loss, or a requested `--output json=PATH` artifact that could not be written |
 
@@ -787,7 +787,7 @@ Exit code 1 is set consistently across all invocation forms: single file, direct
 
 A line of `check --stdin` that is a URI or a command is refused and the rest are checked: exit 2, or 3 when a file could not be checked in full, and `--exit-zero` does not change the 2. With `--format json` the one document says so itself: each refused line is an `invalid_request` in `meta.errors`, and a file that did not parse gives the `parse_recovered` (or `analysis_failed`) and `analysis_incomplete` warnings that `reveal check DIR` gives. When no file was checked and a line was refused, the document has a top-level `error`.
 
-A requested `--output json=PATH` that cannot be written (the path is a directory, the parent is missing or read-only) exits 3 in all three forms: the report on stdout is still printed in full, and `Error: Requested JSON artifact failed: ...` is printed once on stderr. This outranks issues found (1) and the legacy `--exit-zero`. With `--format json` the artifact would equal the printed document, so `--output json=PATH` is not written and cannot fail. (Before this, `check` printed a `Warning:` and kept the scan's exit code, so a gate could read 0 for a run whose artifact was never written.) `printf 'a.py\nb.py\n' | reveal check --stdin --output json=PATH` writes PATH once, for the whole run, as one `check` document with a `files[]` entry per input; it used to be rewritten per file, so it held only the last one.
+A requested `--output json=PATH` that cannot be written (the path is a directory, the parent is missing or read-only) exits 3 in all three forms: the report on stdout is still printed in full, and `Error: Requested JSON artifact failed: ...` is printed once on stderr. This outranks issues found (1) and the legacy `--exit-zero`. With `--format json` the file is written too, and equals the printed document. (Before this, `check` printed a `Warning:` and kept the scan's exit code, so a gate could read 0 for a run whose artifact was never written.) `printf 'a.py\nb.py\n' | reveal check --stdin --output json=PATH` writes PATH once, for the whole run, as one `check` document with a `files[]` entry per input; it used to be rewritten per file, so it held only the last one.
 
 ### See Also
 

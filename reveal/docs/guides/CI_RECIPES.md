@@ -24,7 +24,8 @@ All use `pip install reveal-cli` — no Docker required.
 
 ### PR Quality Gate
 
-Runs `reveal check --changed` on every PR. Fails if a changed file has quality findings.
+Runs `reveal check --changed` on every PR. Fails on a high-severity finding in a changed file; add
+`--fail-on low` to fail on any finding.
 
 ```yaml
 # .github/workflows/reveal-review.yml
@@ -47,12 +48,13 @@ jobs:
 
       - name: PR check (rules on the changed files)
         run: reveal check --changed origin/${{ github.base_ref }}..HEAD
-        # Exits 1 if quality issues are found in the changed files
+        # Exits 1 on a high-severity finding in the changed files (--fail-on low: on any)
 ```
 
 ### Changed-Files Quality Gate
 
-Checks only the files changed in the PR. Faster than a full-repo scan; still exits 1 if any violations are found.
+Checks only the files changed in the PR. Faster than a full-repo scan; still exits 1 on a high-severity finding
+(`--fail-on low` for any).
 
 ```yaml
 # .github/workflows/changed-files-check.yml
@@ -74,7 +76,7 @@ jobs:
 
       - name: Check changed files
         run: git diff --name-only origin/${{ github.base_ref }}...HEAD | reveal check --stdin
-        # Exits 1 if any changed file has violations
+        # Exits 1 if any changed file has a high-severity finding
 ```
 
 ### Complexity Gate
@@ -263,7 +265,7 @@ Add these to your `Makefile` for local use and CI parity:
 review:
 	reveal check --changed main..HEAD
 
-# Quality check (fail on any issues)
+# Quality check (fails on high severity; add --fail-on low to fail on any issue)
 check:
 	reveal check src/
 
@@ -289,13 +291,13 @@ pack:
 | Code | Meaning |
 |------|---------|
 | 0 | Completed, nothing matched the findings gate |
-| 1 | Findings (rule violations, health warnings/failures, an expiring cert) |
+| 1 | Findings (a high-severity rule violation, or the level `--fail-on` names; health warnings/failures, an expiring cert) |
 | 2 | Request rejected before analysis (usage error, missing path); also an `ssl:// --check` failure (an expired or invalid cert) |
 | 3 | Incomplete: a file could not be parsed/checked, a health target could not be reached, or a requested `--output json=PATH` could not be written (beats 1) |
 
 `ssl:// --check` uses 0 pass / 1 warning / 2 failure, so an expired cert exits 2 there, while `reveal health`
 reports the same cert as a failed check (a finding) and exits 1; `--fail-on none` keeps it advisory. A critical rule violation under `check` is still 1.
-`check` and `health` fail on findings by default. `metrics --view hotspots` and `pack` are informational:
+`check` and `health` fail by default, `check` on a high-severity finding and `health` on a warning or a failure. `metrics --view hotspots` and `pack` are informational:
 they exit 0 unless the request is rejected (2) or the run is incomplete (3), and `metrics --view hotspots`
 exits 1 only with `--fail-on findings` (a file below quality 70 or a function above complexity 20; the
 retired `hotspots` gates the same way). Treat 3 as a failure too: it means the finding count
