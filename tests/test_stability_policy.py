@@ -3,6 +3,7 @@
 Before 1.0 it still said the freeze was blocked, called S701 a password rule and gave every beta adapter the stable
 guarantee: nothing compared it with anything.
 """
+import importlib
 import re
 from pathlib import Path
 
@@ -54,16 +55,50 @@ def _keys(value):
             yield from _keys(item)
 
 
+FROZEN_META = {'warnings', 'errors', 'known_limits', 'parse_mode', 'confidence', 'capability_tier', 'budget', 'parse_recovered',
+               'view', 'mode', 'line_start', 'line_end'}
+
+
+def _meta_keys_named(text):
+    sentence = re.search(r'In `meta`,(.*?)keep', text, re.S)
+    assert sentence, 'the promise does not say which meta keys freeze'
+    return set(re.findall(r'`(\w+)`', sentence.group(1)))
+
+
 def test_the_meta_keys_it_freezes_are_on_answers(harness):
-    """The keys a script can rely on in ``meta`` are named one by one (BACK-3492); each is on an answer."""
-    sentence = re.search(r'In `meta`,(.*?)keep', _bullet(FROZEN, 'JSON'), re.S)
-    assert sentence, 'the JSON promise does not say which meta keys freeze'
-    named = set(re.findall(r'`(\w+)`', sentence.group(1)))
-    assert named == {'warnings', 'errors', 'known_limits', 'parse_mode', 'confidence', 'capability_tier', 'view'}
-    calls = harness.answer(FIXTURE_REQUESTS['calls'])[1]['meta']
-    view = harness.answer(['proj/app.py', 'main', '--view', 'effects'])[1]['meta']
-    assert named - {'view'} <= set(calls)
-    assert view['view'] == 'effects' and {'warnings', 'errors'} <= set(view)
+    """The keys a script can rely on in ``meta`` are named one by one (BACK-3492); each is on an answer. MIGRATING_TO_1.0
+    and FIELD_SELECTION_GUIDE send scripts to ``budget``, ``parse_recovered``, ``mode`` and the two lines, so they are
+    promised too (BACK-3554)."""
+    assert _meta_keys_named(_bullet(FROZEN, 'JSON')) == FROZEN_META
+
+    def meta(argv):
+        return harness.answer(argv)[1]['meta']
+
+    (harness.root / 'damaged' / 'recovered.py').write_text('def f(:\n    x = (\n', encoding='utf-8')
+    (harness.root / 'damaged' / 'flow.py').write_text('def f(a):\n    return a\n', encoding='utf-8')
+    frames = meta(['damaged/flow.py', 'f', '--varflow', 'a', '--cross-calls'])
+    assert set(meta(FIXTURE_REQUESTS['calls'])) >= {'warnings', 'errors', 'known_limits', 'parse_mode', 'confidence',
+                                                    'capability_tier'}
+    assert frames['view'] == 'varflow' and frames['mode'] == 'cross_calls'
+    assert (frames['line_start'], frames['line_end']) == (1, 2)
+    assert meta(['damaged/recovered.py'])['parse_recovered'] is True
+    assert meta(['ast', 'proj', '--max-items', '1'])['budget']['returned'] == 1
+
+
+def test_the_output_contract_freezes_the_same_meta_keys():
+    contract = Path(reveal.__file__).parent / 'docs' / 'development' / 'OUTPUT_CONTRACT.md'
+    assert _meta_keys_named(contract.read_text(encoding='utf-8')) == FROZEN_META
+
+
+def test_what_a_plugin_and_an_importer_may_not_rely_on_is_named_and_exists():
+    """``ResourceAdapter.text_layout`` and ``reveal.cli.retirements`` are public by spelling only (BACK-3554)."""
+    from reveal.adapters.base import ResourceAdapter
+    named = set(re.findall(r'`([\w.]+)`', _bullet(OUTSIDE, 'Python internals')))
+    assert {'ResourceAdapter.text_layout', 'reveal.cli.retirements'} <= named
+    assert callable(ResourceAdapter.text_layout) and importlib.import_module('reveal.cli.retirements')
+    architecture = (Path(__file__).resolve().parent.parent / 'ARCHITECTURE.md').read_text(encoding='utf-8')
+    hooks = architecture.partition('The base class `ResourceAdapter`')[2].partition('###')[0]
+    assert re.search(r'`text_layout\(\)`[^\n]*not promised to plugins', hooks)
 
 
 def test_the_help_internals_outside_the_freeze_are_keys_of_answers(harness):
