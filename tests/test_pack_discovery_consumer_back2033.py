@@ -81,7 +81,7 @@ def test_mixed_actual_population_and_seven_directory_events_retain_cause_and_dis
     lost = _once(fault, owner.get_structure)
     assert fault['events'] and len(fault['events']) == 7
     assert lost['meta']['total_candidates'] == lost['meta']['selected'] == 3
-    assert {row['relative'] for row in lost['files']} == {'main.py', 'package.json', 'runtime.lua'}
+    assert {row['file'] for row in lost['files']} == {'main.py', 'package.json', 'runtime.lua'}
     before_content = {item['file']: item for item in clean['content']}
     assert all(item == before_content[item['file']] for item in lost['content'])
     assert not lost.get('error') and outcome_of(lost) == 'ok'

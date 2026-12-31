@@ -77,7 +77,7 @@ def test_candidate_only_actual_loss_retains_observed_files_content_and_one_walk(
     assert result['meta']['total_candidates'] == (0 if lost == 'root' else 1)
     assert result['meta']['selected'] == len(result['files']) == len(result['content'])
     if lost == 'child':
-        assert result['files'] == [row for row in clean['files'] if row['relative'] == 'main.py']
+        assert result['files'] == [row for row in clean['files'] if row['file'] == 'main.py']
         assert result['content'] == [row for row in clean['content'] if row['file'] == 'main.py']
     warning = directory_warning(result)
     assert warning['count'] == 1 and 'PermissionError' in warning['message']

@@ -74,7 +74,7 @@ def test_zero_cost_file_still_fits_a_zero_budget(tmp_path):
     root = tmp_path / 'p'
     project(root)
     data = json.loads(run('pack', str(root), '--budget', '0', '--format', 'json').stdout)
-    assert [f['relative'] for f in data['files']] == ['empty.py']
+    assert [f['file'] for f in data['files']] == ['empty.py']
 
 
 @pytest.mark.parametrize('spelling', ['command'])
@@ -126,8 +126,8 @@ def test_command_answers_the_budget(tmp_path):
     # Established by running it (the URI comparison below was the only check on the answer).
     assert command['budget'] == '1000' and command['meta']['budget_tokens'] == 1000
     assert (command['meta']['total_candidates'], command['meta']['selected'], command['meta']['skipped']) == (3, 3, 0)
-    assert command['files'][0]['relative'] == 'main.py'
-    assert sorted(f['relative'] for f in command['files']) == ['empty.py', 'lost_child/hidden.py', 'main.py']
+    assert command['files'][0]['file'] == 'main.py'
+    assert sorted(f['file'] for f in command['files']) == ['empty.py', 'lost_child/hidden.py', 'main.py']
     assert command['meta']['warnings'] == []
 
 
@@ -138,7 +138,7 @@ def test_missing_path_is_an_error(tmp_path):
 
 def test_malformed_or_disagreeing_counts_fail_even_beside_healthy_rows():
     from reveal.utils.results import AnalysisCompleteness
-    good = {'type': 'pack', 'files': [{'relative': 'a.py'}],
+    good = {'type': 'pack', 'files': [{'file': 'a.py'}],
             'meta': {'total_candidates': 2, 'selected': 1, 'skipped': 1}}
     assert pack.PackAdapter.execution_facts(good).completeness is AnalysisCompleteness.COMPLETE
     for bad_meta in ({'total_candidates': 2, 'selected': 1, 'skipped': 0},

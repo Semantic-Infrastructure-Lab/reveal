@@ -614,6 +614,11 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - An analysis that failed has the `meta.errors[].code` `analysis` on every noun: `reveal pack DIR --against REF` when git cannot list
   the changed files, `reveal json FILE` on a file that does not parse, an unreadable file, a config file that does not load. Those
   said `adapter_error`, which is left for an exception reveal did not expect. Exit codes are unchanged.
+- `reveal pack --format json` names a file in `files[].file`, as in `content[].file`; it was `files[].relative`. For `reveal pack FILE`
+  it is the file's name, which was `.`, and `lines` counts a last line that has no newline.
+- A row of `reveal diff A B --format json` (`diff.functions[]`, `classes`, `imports` and the others) says what happened in `change`
+  (`added`, `removed`, `modified`), as the diff of one element does; it was `type`. `jq 'select(.type == "added")'` now selects
+  nothing without an error.
 - An element view's JSON (`reveal FILE NAME --view exits --format json`, `--inputs`, `--varflow VAR`) names its view in `meta.view`,
   which was `meta.flag`; `--varflow VAR --cross-calls` is `varflow` with `meta.mode` `cross_calls`, not `cross_varflow`. The lines
   it covers are `meta.line_start` and `meta.line_end` (also in a `--cross-calls` frame), which were `from_line` and `to_line`.

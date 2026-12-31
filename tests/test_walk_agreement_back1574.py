@@ -97,7 +97,7 @@ def _surface(root):
 
 
 def _pack(root):
-    return _dirs((f['relative'] if 'relative' in f else f['file']
+    return _dirs((f['file']
                   for f in _json(root, 'pack', '.')['files']), '.py')
 
 

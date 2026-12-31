@@ -115,7 +115,7 @@ def test_actual_unknown_line_cost_never_fits_as_zero_or_becomes_exact_subtotal(m
                   all_line='1-lines', token_skip='2')[mode]
     result = native(root, f'budget={budget}&content=true')
     assert state['events'] and all(op == 'line_count' for op, _ in state['events'])
-    raw = next(row for row in state['raw'] if row['relative'] == 'core.py')
+    raw = next(row for row in state['raw'] if row['file'] == 'core.py')
     assert raw['size'] == core.stat().st_size and raw['tokens_approx'] > 0
     assert raw['lines'] is None, 'Actual read failure is unknown cost, not measured zero'
     file_note(result)
@@ -128,11 +128,11 @@ def test_actual_unknown_line_cost_never_fits_as_zero_or_becomes_exact_subtotal(m
         text = PackRenderer.render_structure(result, verbose=True)
         assert 'None' not in text and ('unavailable' in text.lower() or '?' in text)
     elif mode == 'token_skip':
-        assert [r['relative'] for r in result['files']] == ['healthy.py']
+        assert [r['file'] for r in result['files']] == ['healthy.py']
         assert meta['used_lines'] == 1
     else:
         assert meta['line_budget_incomplete'] is True
-        assert [r['relative'] for r in result['files']] == (['healthy.py'] if mode == 'line1' else [])
+        assert [r['file'] for r in result['files']] == (['healthy.py'] if mode == 'line1' else [])
         assert meta['used_lines'] == (1 if mode == 'line1' else 0)
         if not result['files']:
             text = PackRenderer.render_structure(result)

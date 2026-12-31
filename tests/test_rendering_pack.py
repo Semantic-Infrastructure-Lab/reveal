@@ -76,7 +76,7 @@ def test_content_error_is_preserved_in_text_and_json(tmp_path, capsys):
 
 @pytest.mark.parametrize('core,limit', [(True, 5), (False, 3)])
 def test_architecture_hints_disclose_exact_remainders(core, limit):
-    selected = [{'relative': f'file{i}.py', 'priority': 2, 'fan_in': 10 if core else 0}
+    selected = [{'file': f'file{i}.py', 'priority': 2, 'fan_in': 10 if core else 0}
                 for i in range(8)]
     body = '\n'.join(_format_architecture_brief(selected))
     assert f'... and {8-limit} more' in body

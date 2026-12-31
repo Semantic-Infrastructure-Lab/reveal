@@ -52,7 +52,7 @@ def test_adapter_keeps_exact_one_file_candidate_population_and_existing_content_
     assert result['meta']['changed_files_count'] == (filename == 'module.py') and result['meta']['against'] == 'HEAD~1'
     assert result['meta']['used_tokens_approx'] == baseline['meta']['used_tokens_approx']
     selected, = result['files']
-    assert selected['path'] == source.as_posix() and selected['relative'] == source.name
+    assert selected['path'] == source.as_posix() and selected['file'] == source.name
     changed = filename == 'module.py'
     assert selected['changed'] is changed
     assert selected['priority'] == baseline['files'][0]['priority'] + (20 if changed else 0)
@@ -70,7 +70,7 @@ def _assert_file_since_answer(args, fmt):
     assert result.returncode == 0, result.stderr
     if fmt == 'json':
         data = json.loads(result.stdout)
-        assert data['files'][0]['relative'] == 'module.py' and data['files'][0]['changed'] is True
+        assert data['files'][0]['file'] == 'module.py' and data['files'][0]['changed'] is True
         assert data['meta']['total_candidates'] == 1 and data['meta']['changed_files_count'] == 1
         assert data['content'][0]['content_type'] == 'full'
     else:

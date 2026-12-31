@@ -157,7 +157,7 @@ def test_both_requested_signals_keep_existing_two_builds_and_deduplicate_origina
     assert result['meta']['total_candidates'] == result['meta']['selected'] == 3
     # Both signals read the partial graph: the focus seed core/worker.py is relevant, nothing has an importer left.
     assert all(row['fan_in'] == 0 for row in result['files'])
-    assert {row['relative']: row['graph_relevance'] for row in result['files']} == {
+    assert {row['file']: row['graph_relevance'] for row in result['files']} == {
         'core/worker.py': 1.0, 'bad.py': 0.0, 'included/helper.py': 0.0}
     # Two builds, one loss each: named once. The recovered file is named in one parse_recovered warning.
     meta_warnings = result['meta']['warnings']

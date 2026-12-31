@@ -54,7 +54,7 @@ def _dirs(tmp_path):
 def test_directory_diff_entries_carry_their_file(tmp_path):
     d1, d2 = _dirs(tmp_path)
     result = DiffAdapter(f'{d1}/:{d2}/').get_structure()
-    entries = {(e['type'], e['name'], e.get('file')) for e in result['diff']['functions']}
+    entries = {(e['change'], e['name'], e.get('file')) for e in result['diff']['functions']}
     assert entries == {('added', 'newf', 'x.py'), ('added', 'newf', 'sub/m.py'),
                        ('removed', 'gone', 'x.py'), ('removed', 'gone', 'sub/m.py')}
 
@@ -74,7 +74,7 @@ def test_same_named_methods_of_two_classes_do_not_collide(tmp_path):
     """Keyed by bare name, J.m replaced K.m and the K.m change was never reported."""
     left, right = _pair(tmp_path)
     result = DiffAdapter(f'{left}:{right}').get_structure()
-    assert [(e['type'], e['name']) for e in result['diff']['functions']] == [('modified', 'K.m')]
+    assert [(e['change'], e['name']) for e in result['diff']['functions']] == [('modified', 'K.m')]
     assert 'file' not in result['diff']['functions'][0]  # a file diff has no per-entry file
     out = io.StringIO()
     with contextlib.redirect_stdout(out):

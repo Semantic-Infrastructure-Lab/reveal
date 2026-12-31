@@ -61,7 +61,7 @@ def test_json_names_the_changed_file_that_did_not_fit(repo):
     result = run('pack', str(repo / 'src'), '--against', 'HEAD~1', '--budget', '2000', '--format', 'json')
     assert result.returncode == 0, result.stderr
     data = json.loads(result.stdout)
-    assert [f['relative'] for f in data['files'] if f['changed']] == ['small.py']
+    assert [f['file'] for f in data['files'] if f['changed']] == ['small.py']
     warning, = _over_budget(data['meta'])
     assert warning['files'] == ['big.py']
     assert 'big.py' in warning['message'] and '--budget' in warning['message']
@@ -97,7 +97,7 @@ def test_mcp_pack_text_carries_the_warning(repo):
 
 def test_control_every_changed_file_fits(repo):
     data = pack.PackAdapter(str(repo / 'src'), 'budget=100000&against=HEAD~1').get_structure()
-    assert sorted(f['relative'] for f in data['files'] if f['changed']) == ['big.py', 'small.py']
+    assert sorted(f['file'] for f in data['files'] if f['changed']) == ['big.py', 'small.py']
     assert not _over_budget(data['meta'])
 
 

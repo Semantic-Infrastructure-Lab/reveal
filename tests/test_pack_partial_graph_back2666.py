@@ -62,7 +62,7 @@ def _pack(root, *flags):
 
 
 def _fan_in(answer):
-    return {row['relative']: row.get('fan_in') for row in answer['files']}
+    return {row['file']: row.get('fan_in') for row in answer['files']}
 
 
 def _warnings(answer, kind):
@@ -92,7 +92,7 @@ def test_recovered_file_keeps_the_graph_and_is_named_once(project):
 def test_focus_relevance_comes_from_the_partial_graph(project, deny_during_build):
     deny_during_build['denied'] = (project / 'child').resolve()
     code, answer = _pack(project, '--focus', 'focus')
-    relevance = {row['relative']: row.get('graph_relevance', 0) for row in answer['files']}
+    relevance = {row['file']: row.get('graph_relevance', 0) for row in answer['files']}
     assert relevance.get('helper.py', 0) > 0  # reached from focus.py through the graph
     assert code == 3 and 'relevance_warning' not in answer['meta']
 

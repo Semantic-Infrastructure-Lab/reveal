@@ -147,7 +147,7 @@ def _in_file(entry: Dict[str, Any]) -> str:
 
 def _render_function_change(func: Dict[str, Any]) -> None:
     """Render a single function change."""
-    change_type = func['type']
+    change_type = func['change']
     name = func['name']
 
     if change_type == 'added':
@@ -218,7 +218,7 @@ def _render_classes_section(classes: list) -> None:
 
 def _render_class_change(cls: Dict[str, Any]) -> None:
     """Render a single class change."""
-    change_type = cls['type']
+    change_type = cls['change']
     name = cls['name']
 
     if change_type == 'added':
@@ -285,9 +285,9 @@ def _render_imports_section(imports: list) -> None:
     print("📥 Imports:")
     print()
     for imp in imports:
-        if imp['type'] == 'added':
+        if imp['change'] == 'added':
             print(f"  + {imp['content']}{_in_file(imp)}")
-        elif imp['type'] == 'removed':
+        elif imp['change'] == 'removed':
             print(f"  - {imp['content']}{_in_file(imp)}")
     print()
 
@@ -300,11 +300,11 @@ def _render_named_section(category: str, elements: list) -> None:
     print(f"🧩 {category.capitalize()}:")
     print()
     for element in elements:
-        marker = {'added': '+', 'removed': '-', 'modified': '~'}.get(element['type'], '?')
+        marker = {'added': '+', 'removed': '-', 'modified': '~'}.get(element['change'], '?')
         print(f"  {marker} {element['name']}{_in_file(element)}")
         if element.get('line'):
             print(f"      Line {element['line']}")
-        if element['type'] == 'removed':
+        if element['change'] == 'removed':
             print("      [REMOVED]")
         for field, change in element.get('changes', {}).items():
             print(f"      {field}: {change['old']} → {change['new']}")
@@ -437,7 +437,7 @@ def _render_diff_breadcrumbs(left: Dict[str, Any], right: Dict[str, Any],
 
     # Get changed functions to suggest deep dive
     functions = details.get('functions', [])
-    modified_funcs = [f for f in functions if f.get('type') == 'modified']
+    modified_funcs = [f for f in functions if f.get('change') == 'modified']
 
     step = 1
     if modified_funcs and not is_dir:

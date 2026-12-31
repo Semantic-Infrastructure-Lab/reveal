@@ -268,7 +268,7 @@ Every function entry in `.diff.functions` now carries top-level complexity field
 | `complexity_delta` | new value | −prior value | after − before |
 
 On an added function `complexity_delta` is its whole complexity, so a "complexity increase" filter
-also fires on any new function above the threshold; add `.type == "modified"` to compare like with like.
+also fires on any new function above the threshold; add `.change == "modified"` to compare like with like.
 
 **Filter by complexity spike in JSON output**:
 ```bash
@@ -1051,7 +1051,7 @@ reveal diff app.py old.py --format json
   "diff": {
     "functions": [
       {
-        "type": "added",
+        "change": "added",
         "name": "new_feature",
         "line": 15,
         "signature": "()",
@@ -1062,7 +1062,7 @@ reveal diff app.py old.py --format json
         "complexity_delta": 3
       },
       {
-        "type": "modified",
+        "change": "modified",
         "name": "process",
         "changes": {
           "complexity": {"old": 8, "new": 4, "delta": -4},
@@ -1105,7 +1105,7 @@ A method's `name` is qualified by its class (`UserModel.save`). In a directory d
 also has `file`, its path relative to the compared directory.
 
 Any other element category either side has (`interfaces`, `structs`, `enums`, `types`, ...) adds a
-`summary` entry `{"added", "removed", "modified"}` and a `diff` list of `{"type", "name", "line"}`
+`summary` entry `{"added", "removed", "modified"}` and a `diff` list of `{"change", "name", "line"}`
 entries, with `changes` (`{field: {old, new}}`) on a `modified` one. When the sides differ in
 something no category covers, `meta.warnings` carries `{"type": "not_compared", "message": ...}`.
 
@@ -1176,7 +1176,7 @@ reveal diff git://main/app.py git://feature/app.py/process_data
 
 # Step 4: Verify complexity improvements
 reveal diff git://main/. git://feature/. --format json | \
-  jq '.diff.functions[] | select(.type == "modified" and .complexity_delta < 0)'
+  jq '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0)'
 
 # Step 5: Generate review report
 {
@@ -1187,7 +1187,7 @@ reveal diff git://main/. git://feature/. --format json | \
   echo ""
   echo "## Complexity Improvements"
   reveal diff git://main/. git://feature/. --format json | \
-    jq -r '.diff.functions[] | select(.type == "modified" and .complexity_delta < 0) | "- \(.name): complexity \(.complexity_before) → \(.complexity_after)"'
+    jq -r '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0) | "- \(.name): complexity \(.complexity_before) → \(.complexity_after)"'
 } > review-report.md
 ```
 
@@ -1237,7 +1237,7 @@ reveal diff legacy_system/ new_system/
 
 # Step 2: Verify all functions migrated
 reveal diff legacy_system/ new_system/ --format json | \
-  jq '.diff.functions[] | select(.type == "removed")'
+  jq '.diff.functions[] | select(.change == "removed")'
 
 # Expected: Empty (no removed functions)
 
@@ -1256,7 +1256,7 @@ reveal diff legacy_system/core.py new_system/core.py/initialize
   echo ""
   echo "## Missing Functions (CRITICAL)"
   reveal diff legacy_system/ new_system/ --format json | \
-    jq -r '.diff.functions[] | select(.type == "removed") | "⚠️  \(.name)"'
+    jq -r '.diff.functions[] | select(.change == "removed") | "⚠️  \(.name)"'
 } > migration-report.md
 ```
 
@@ -1281,7 +1281,7 @@ reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
 
 # Step 4: Verify expected features added
 reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
-  jq '.diff.functions[] | select(.type == "added")'
+  jq '.diff.functions[] | select(.change == "added")'
 
 # Step 5: Generate release notes
 {
@@ -1289,11 +1289,11 @@ reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
   echo ""
   echo "## New Features"
   reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
-    jq -r '.diff.functions[] | select(.type == "added") | "- \(.name)"'
+    jq -r '.diff.functions[] | select(.change == "added") | "- \(.name)"'
   echo ""
   echo "## Improvements"
   reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
-    jq -r '.diff.functions[] | select(.type == "modified" and .complexity_delta < 0) | "- \(.name): complexity reduced by \(-1 * .complexity_delta)"'
+    jq -r '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0) | "- \(.name): complexity reduced by \(-1 * .complexity_delta)"'
 } > RELEASE_NOTES.md
 ```
 
@@ -1506,7 +1506,7 @@ reveal diff git://HEAD/app.py app.py
 
 # Verify complexity improved
 reveal diff git://HEAD/app.py app.py --format json | \
-  jq '.diff.functions[] | select(.type == "modified" and .complexity_delta < 0)'
+  jq '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0)'
 ```
 
 **Why**: Semantic diff shows if refactoring actually improved code
@@ -1518,7 +1518,7 @@ reveal diff git://HEAD/app.py app.py --format json | \
 ```bash
 # ✅ Ensure all functions migrated
 reveal diff old_system/ new_system/ --format json | \
-  jq '.diff.functions[] | select(.type == "removed")'
+  jq '.diff.functions[] | select(.change == "removed")'
 
 # Expected: Empty (no removed functions)
 ```
@@ -1602,7 +1602,7 @@ diff <(reveal sqlite:///a.db --format json) <(reveal sqlite:///b.db --format jso
 ```bash
 # ✅ Automated release notes
 reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
-  jq -r '.diff.functions[] | select(.type == "added") | "- \(.name)"' > RELEASE_NOTES.md
+  jq -r '.diff.functions[] | select(.change == "added") | "- \(.name)"' > RELEASE_NOTES.md
 ```
 
 **Why**: Accurate, automated documentation
@@ -1639,13 +1639,13 @@ never compares them
 **Extract added functions**:
 ```bash
 reveal diff app.py old.py --format json | \
-  jq '.diff.functions[] | select(.type == "added")'
+  jq '.diff.functions[] | select(.change == "added")'
 ```
 
 **Count complexity improvements**:
 ```bash
 reveal diff app.py old.py --format json | \
-  jq '[.diff.functions[] | select(.type == "modified" and .complexity_delta < 0)] | length'
+  jq '[.diff.functions[] | select(.change == "modified" and .complexity_delta < 0)] | length'
 ```
 
 **Find functions with high complexity increase**:
@@ -1781,15 +1781,15 @@ fi
   echo ""
   echo "## New Features"
   reveal diff git://$FROM_TAG/. git://$TO_TAG/. --format json | \
-    jq -r '.diff.functions[] | select(.type == "added") | "- **\(.name)**: \(.line_count) lines, complexity \(.complexity)"'
+    jq -r '.diff.functions[] | select(.change == "added") | "- **\(.name)**: \(.line_count) lines, complexity \(.complexity)"'
   echo ""
   echo "## Improvements"
   reveal diff git://$FROM_TAG/. git://$TO_TAG/. --format json | \
-    jq -r '.diff.functions[] | select(.type == "modified" and .complexity_delta < 0) | "- **\(.name)**: complexity reduced by \(-1 * .complexity_delta)"'
+    jq -r '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0) | "- **\(.name)**: complexity reduced by \(-1 * .complexity_delta)"'
   echo ""
   echo "## Breaking Changes"
   reveal diff git://$FROM_TAG/. git://$TO_TAG/. --format json | \
-    jq -r '.diff.functions[] | select(.type == "removed") | "- ⚠️ **\(.name)** removed"'
+    jq -r '.diff.functions[] | select(.change == "removed") | "- ⚠️ **\(.name)** removed"'
 } > RELEASE_NOTES_$TO_TAG.md
 
 echo "Release notes saved: RELEASE_NOTES_$TO_TAG.md"

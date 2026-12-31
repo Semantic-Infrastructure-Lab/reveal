@@ -350,7 +350,7 @@ Functions (4): authenticate_user, refresh_token, ...
 
 ```bash
 # File list only (for targeted Read calls):
-reveal pack . --budget 8000 --format json | jq '.files[].relative'
+reveal pack . --budget 8000 --format json | jq '.files[].file'
 
 # Structure content in JSON (agent-consumable):
 reveal pack . --budget 8000 --content --format json

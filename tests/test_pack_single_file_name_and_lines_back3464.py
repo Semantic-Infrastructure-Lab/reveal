@@ -1,7 +1,7 @@
 """BACK-3464: a pack of one file names the file, and counts its lines as every other answer does.
 
-``pack one.py`` gave ``relative: "."`` (and headed the text row and the content entry with it), so the documented
-``jq '.files[].relative'`` named nothing and ``--focus one`` said it matched no path. ``lines`` counted newline
+``pack one.py`` gave its name as ``"."`` (and headed the text row and the content entry with it), so the documented
+``jq '.files[].relative'`` (now ``.files[].file``, BACK-3390) named nothing and ``--focus one`` said it matched no path. ``lines`` counted newline
 characters, one too few for a file whose last line has none, and a line budget was charged that number.
 """
 import json
@@ -39,11 +39,11 @@ def one(tmp_path):
 
 def test_a_pack_of_one_file_names_it(one):
     answer = _pack(one.as_posix(), '--content')
-    assert [file['relative'] for file in answer['files']] == ['one.py']
+    assert [file['file'] for file in answer['files']] == ['one.py']
     assert [entry['file'] for entry in answer['content']] == ['one.py']
     text = _run_reveal_direct('pack', one.as_posix()).stdout
     assert '  one.py' in text.splitlines() and '  .' not in text.splitlines()
-    assert api.query('pack', one.as_posix())['files'][0]['relative'] == 'one.py'
+    assert api.query('pack', one.as_posix())['files'][0]['file'] == 'one.py'
 
 
 def test_one_file_is_found_and_ranked_by_its_name_as_in_its_folder(one):
@@ -52,7 +52,7 @@ def test_one_file_is_found_and_ranked_by_its_name_as_in_its_folder(one):
     main = one.with_name('main.py')
     main.write_text('def main(): pass\n', encoding='utf-8')
     alone = _pack(main.as_posix())['files'][0]
-    listed = next(file for file in _pack(one.parent.as_posix())['files'] if file['relative'] == 'main.py')
+    listed = next(file for file in _pack(one.parent.as_posix())['files'] if file['file'] == 'main.py')
     assert alone == {**listed, 'priority': alone['priority']}
     assert alone['priority'] == pytest.approx(listed['priority'], abs=0.01)  # recency moves between two runs
 
@@ -62,7 +62,7 @@ def test_lines_are_the_lines_split_lines_gives(tmp_path, shape):
     (tmp_path / 'one.py').write_bytes(SHAPES[shape])
     expected = len(split_lines(SHAPES[shape].decode('utf-8')))
     answer = _pack(tmp_path.as_posix())
-    assert [(file['relative'], file['lines']) for file in answer['files']] == [('one.py', expected)]
+    assert [(file['file'], file['lines']) for file in answer['files']] == [('one.py', expected)]
 
 
 def test_a_line_budget_is_charged_the_last_line_too(tmp_path):
@@ -75,4 +75,4 @@ def test_a_line_budget_is_charged_the_last_line_too(tmp_path):
 def test_sibling_a_folder_keeps_its_relative_names(tmp_path):
     (tmp_path / 'pkg').mkdir()
     (tmp_path / 'pkg' / 'a.py').write_bytes(SHAPES['final-newline'])
-    assert [file['relative'] for file in _pack(tmp_path.as_posix())['files']] == ['pkg/a.py']
+    assert [file['file'] for file in _pack(tmp_path.as_posix())['files']] == ['pkg/a.py']

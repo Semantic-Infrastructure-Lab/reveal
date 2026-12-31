@@ -227,7 +227,7 @@ class TestRenderDiffBreadcrumbs(unittest.TestCase):
         left = {'uri': 'git://HEAD/app.py'}
         right = {'uri': 'git://.//app.py', 'file': 'app.py'}
         details = {'functions': [
-            {'type': 'modified', 'name': 'handle_request', 'changes': {}},
+            {'change': 'modified', 'name': 'handle_request', 'changes': {}},
         ]}
 
         output = capture_stdout(_render_diff_breadcrumbs, left, right, details)
@@ -244,7 +244,7 @@ class TestRenderDiffBreadcrumbs(unittest.TestCase):
         left = {'uri': 'git://HEAD/app.py'}
         right = {'uri': 'git://.//app.py', 'file': 'app.py'}
         details = {'functions': [
-            {'type': 'added', 'name': 'new_fn'},
+            {'change': 'added', 'name': 'new_fn'},
         ]}
 
         output = capture_stdout(_render_diff_breadcrumbs, left, right, details)
@@ -267,7 +267,7 @@ class TestRenderDiffBreadcrumbs(unittest.TestCase):
     def test_directory_diff_has_no_element_deep_dive(self):
         left = {'uri': 'git://HEAD~1/.', 'type': 'git_directory'}
         right = {'uri': 'git://HEAD/.', 'type': 'git_directory'}
-        details = {'functions': [{'type': 'modified', 'name': 'f'}]}
+        details = {'functions': [{'change': 'modified', 'name': 'f'}]}
         output = capture_stdout(_render_diff_breadcrumbs, left, right, details)
         self.assertNotIn('Deep dive', output)
         self.assertIn("1. reveal metrics .", output)

@@ -111,13 +111,13 @@ jobs:
             echo "Failing: complexity increased in $REGRESSIONS function(s)"
             reveal diff://git://origin/${{ github.base_ref }}/.:git://HEAD/. \
               --format json | \
-              jq '.diff.functions[] | select(.complexity_delta > 5) | {function: .name, type: .type, file: .file, delta: .complexity_delta}'
+              jq '.diff.functions[] | select(.complexity_delta > 5) | {function: .name, change: .change, file: .file, delta: .complexity_delta}'
             exit 1
           fi
 ```
 
 Every entry carries the `file` it came from (added and removed entries too). To gate only on
-regressions of existing code, select `.type == "modified" and .complexity_delta > 5`.
+regressions of existing code, select `.change == "modified" and .complexity_delta > 5`.
 
 ### Hotspot Tracking
 

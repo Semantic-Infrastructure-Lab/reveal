@@ -52,6 +52,6 @@ def test_pack_architecture_selects_core_base_over_contrib_testing_app(tmp_path):
     res = _run_reveal_direct('pack', tmp_path, '--budget', '1200', '--architecture', '--format', 'json')
     assert res.returncode == 0, res.stderr
     result = json.loads(res.stdout)
-    selected = [f['relative'] for f in result['files']]
+    selected = [f['file'] for f in result['files']]
     assert 'app/base.py' in selected
     assert 'contrib/testing/app.py' not in selected

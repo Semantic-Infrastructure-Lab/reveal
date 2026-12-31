@@ -47,7 +47,7 @@ def _notes(document):
 @pytest.mark.parametrize('extra', [(), ('--content',)])
 def test_against_names_the_changed_files_and_says_nothing(repo, extra):
     new = _document('pack', str(repo), '--against', 'HEAD~1', *extra)
-    assert [f['relative'] for f in new['files'] if f.get('changed')] == ['changed.py']
+    assert [f['file'] for f in new['files'] if f.get('changed')] == ['changed.py']
     assert new['meta']['changed_files_count'] == 1
     assert not _notes(new)
     text = run('pack', str(repo), '--against', 'HEAD~1', *extra)
@@ -58,7 +58,7 @@ def test_against_names_the_changed_files_and_says_nothing(repo, extra):
 def test_the_typed_keyword_is_against(repo):
     new = api.query('pack', str(repo), against='HEAD~1')
     assert new['meta']['changed_files_count'] == 1
-    assert [f['relative'] for f in new['files'] if f.get('changed')] == ['changed.py']
+    assert [f['file'] for f in new['files'] if f.get('changed')] == ['changed.py']
     assert not _notes(new)
 
 

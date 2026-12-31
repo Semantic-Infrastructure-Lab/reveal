@@ -180,7 +180,7 @@ def test_overview_without_imports_states_no_rule(project):
 
 def test_pack_architecture_states_its_rule(project):
     data = _json('pack', to_posix(project), '--architecture')
-    fan_in = {f['relative']: f['fan_in'] for f in data['files'] if f['fan_in']}
+    fan_in = {f['file']: f['fan_in'] for f in data['files'] if f['fan_in']}
     assert fan_in == {'core.py': 3, 'late.py': 1, 'ring_a.py': 1, 'ring_b.py': 1}
     # imports://'s object for the same view; pack names its own subject and cannot take &lazy.
     # pack builds its rule from the graph alone (_pack_edge_rule): the keys it carries are imports://'s.

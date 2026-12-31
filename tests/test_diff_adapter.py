@@ -124,7 +124,7 @@ def bar():
 
         # Check details
         func_details = result['diff']['functions']
-        added_funcs = [f for f in func_details if f['type'] == 'added']
+        added_funcs = [f for f in func_details if f['change'] == 'added']
         self.assertEqual(len(added_funcs), 1)
         self.assertEqual(added_funcs[0]['name'], 'bar')
 
@@ -154,7 +154,7 @@ def foo():
 
         # Check details
         func_details = result['diff']['functions']
-        removed_funcs = [f for f in func_details if f['type'] == 'removed']
+        removed_funcs = [f for f in func_details if f['change'] == 'removed']
         self.assertEqual(len(removed_funcs), 1)
         self.assertEqual(removed_funcs[0]['name'], 'bar')
 
@@ -181,7 +181,7 @@ def foo(x, y):
 
         # Check details
         func_details = result['diff']['functions']
-        modified_funcs = [f for f in func_details if f['type'] == 'modified']
+        modified_funcs = [f for f in func_details if f['change'] == 'modified']
         self.assertEqual(len(modified_funcs), 1)
         self.assertEqual(modified_funcs[0]['name'], 'foo')
         self.assertIn('signature', modified_funcs[0]['changes'])
@@ -213,7 +213,7 @@ def process(x):
 
         # Check complexity delta
         func_details = result['diff']['functions']
-        modified_funcs = [f for f in func_details if f['type'] == 'modified']
+        modified_funcs = [f for f in func_details if f['change'] == 'modified']
         self.assertEqual(len(modified_funcs), 1)
         changes = modified_funcs[0]['changes']
         self.assertIn('complexity', changes)
@@ -245,7 +245,7 @@ class MyClass:
 
         # Check details
         class_details = result['diff']['classes']
-        added_classes = [c for c in class_details if c['type'] == 'added']
+        added_classes = [c for c in class_details if c['change'] == 'added']
         self.assertEqual(len(added_classes), 1)
         self.assertEqual(added_classes[0]['name'], 'MyClass')
 
@@ -505,7 +505,7 @@ class TestDirectoryDiff(unittest.TestCase):
         result = adapter.get_structure()
 
         # Find the modified function
-        modified = [f for f in result['diff']['functions'] if f['type'] == 'modified'][0]
+        modified = [f for f in result['diff']['functions'] if f['change'] == 'modified'][0]
 
         # Should have file metadata in both left and right
         self.assertEqual(modified['left']['file'], 'a.py')
@@ -590,7 +590,7 @@ class TestDirectoryDiff(unittest.TestCase):
 
         self.assertEqual(result['summary']['functions'],
                           {'added': 1, 'removed': 1, 'modified': 0})
-        types = sorted(f['type'] for f in result['diff']['functions'])
+        types = sorted(f['change'] for f in result['diff']['functions'])
         self.assertEqual(types, ['added', 'removed'])
 
     def test_directory_diff_same_name_different_files_classes_not_matched(self):
@@ -610,7 +610,7 @@ class TestDirectoryDiff(unittest.TestCase):
 
         self.assertEqual(result['summary']['classes'],
                           {'added': 1, 'removed': 1, 'modified': 0})
-        types = sorted(c['type'] for c in result['diff']['classes'])
+        types = sorted(c['change'] for c in result['diff']['classes'])
         self.assertEqual(types, ['added', 'removed'])
 
     def test_directory_not_found_error(self):
@@ -1189,7 +1189,7 @@ class TestComplexityDeltaFields(unittest.TestCase):
         p1 = self.create_file(v1, 'v1.py')
         p2 = self.create_file(v2, 'v2.py')
         result = DiffAdapter(f'{p1}:{p2}').get_structure()
-        added = [f for f in result['diff']['functions'] if f['type'] == 'added']
+        added = [f for f in result['diff']['functions'] if f['change'] == 'added']
         self.assertEqual(len(added), 1)
         fn = added[0]
         self.assertIsNone(fn['complexity_before'])
@@ -1203,7 +1203,7 @@ class TestComplexityDeltaFields(unittest.TestCase):
         p1 = self.create_file(v1, 'v1.py')
         p2 = self.create_file(v2, 'v2.py')
         result = DiffAdapter(f'{p1}:{p2}').get_structure()
-        removed = [f for f in result['diff']['functions'] if f['type'] == 'removed']
+        removed = [f for f in result['diff']['functions'] if f['change'] == 'removed']
         self.assertEqual(len(removed), 1)
         fn = removed[0]
         self.assertIsNotNone(fn['complexity_before'])
@@ -1223,7 +1223,7 @@ class TestComplexityDeltaFields(unittest.TestCase):
         p1 = self.create_file(v1, 'v1.py')
         p2 = self.create_file(v2, 'v2.py')
         result = DiffAdapter(f'{p1}:{p2}').get_structure()
-        modified = [f for f in result['diff']['functions'] if f['type'] == 'modified']
+        modified = [f for f in result['diff']['functions'] if f['change'] == 'modified']
         self.assertEqual(len(modified), 1)
         fn = modified[0]
         self.assertIn('complexity_before', fn)
@@ -1243,7 +1243,7 @@ class TestComplexityDeltaFields(unittest.TestCase):
         p1 = self.create_file(v1, 'v1.py')
         p2 = self.create_file(v2, 'v2.py')
         result = DiffAdapter(f'{p1}:{p2}').get_structure()
-        modified = [f for f in result['diff']['functions'] if f['type'] == 'modified']
+        modified = [f for f in result['diff']['functions'] if f['change'] == 'modified']
         self.assertGreater(modified[0]['complexity_delta'], 0)
 
     def test_modified_function_no_complexity_change_delta_zero(self):
@@ -1254,7 +1254,7 @@ class TestComplexityDeltaFields(unittest.TestCase):
         p1 = self.create_file(v1, 'v1.py')
         p2 = self.create_file(v2, 'v2.py')
         result = DiffAdapter(f'{p1}:{p2}').get_structure()
-        modified = [f for f in result['diff']['functions'] if f['type'] == 'modified']
+        modified = [f for f in result['diff']['functions'] if f['change'] == 'modified']
         if modified:  # only assert if modification was detected
             self.assertEqual(modified[0]['complexity_delta'], 0)
 
@@ -1266,9 +1266,9 @@ class TestComplexityDeltaFields(unittest.TestCase):
         p2 = self.create_file(v2, 'v2.py')
         result = DiffAdapter(f'{p1}:{p2}').get_structure()
         for fn in result['diff']['functions']:
-            self.assertIn('complexity_before', fn, f"missing field on {fn['type']} {fn['name']}")
-            self.assertIn('complexity_after', fn, f"missing field on {fn['type']} {fn['name']}")
-            self.assertIn('complexity_delta', fn, f"missing field on {fn['type']} {fn['name']}")
+            self.assertIn('complexity_before', fn, f"missing field on {fn['change']} {fn['name']}")
+            self.assertIn('complexity_after', fn, f"missing field on {fn['change']} {fn['name']}")
+            self.assertIn('complexity_delta', fn, f"missing field on {fn['change']} {fn['name']}")
 
     def test_jq_style_filter_complexity_delta(self):
         """Functions with complexity_delta > 5 can be selected directly."""
@@ -1294,7 +1294,7 @@ class TestComplexityDeltaFields(unittest.TestCase):
         left_funcs = [{'name': 'gone', 'line': 1, 'signature': 'gone()', 'line_count': 3}]
         right_funcs = []
         _, details = diff_functions(left_funcs, right_funcs)
-        removed = [f for f in details if f['type'] == 'removed']
+        removed = [f for f in details if f['change'] == 'removed']
         self.assertEqual(len(removed), 1)
         self.assertIsNone(removed[0]['complexity_delta'])
 

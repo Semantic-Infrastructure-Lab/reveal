@@ -35,7 +35,7 @@ def test_directory_diff_counts_an_import_added_in_two_files_twice(tmp_path):
     d2 = _tree(tmp_path / 'd2', {'x.py': 'import sys\nx = 1\n', 'sub/m.py': 'import sys\ny = 1\n'})
     result = DiffAdapter(f'{d1}/:{d2}/').get_structure()
     assert result['summary']['imports']['added'] == 2
-    entries = {(e['type'], e['content'], e.get('file')) for e in result['diff']['imports']}
+    entries = {(e['change'], e['content'], e.get('file')) for e in result['diff']['imports']}
     assert entries == {('added', 'import sys', 'x.py'), ('added', 'import sys', 'sub/m.py')}
     text = _text(result)
     assert 'import sys  (x.py)' in text and 'import sys  (sub/m.py)' in text
@@ -45,7 +45,7 @@ def test_directory_diff_import_moved_between_files_is_added_and_removed(tmp_path
     d1 = _tree(tmp_path / 'd1', {'x.py': 'import os\n', 'y.py': 'z = 1\n'})
     d2 = _tree(tmp_path / 'd2', {'x.py': 'z = 1\n', 'y.py': 'import os\n'})
     result = DiffAdapter(f'{d1}/:{d2}/').get_structure()
-    entries = {(e['type'], e['content'], e.get('file')) for e in result['diff']['imports']}
+    entries = {(e['change'], e['content'], e.get('file')) for e in result['diff']['imports']}
     assert entries == {('added', 'import os', 'y.py'), ('removed', 'import os', 'x.py')}
 
 
@@ -56,7 +56,7 @@ def test_file_diff_imports_unchanged(tmp_path):
     left.write_text('import os\n', encoding='utf-8')
     right.write_text('import os\nimport sys\n', encoding='utf-8')
     result = DiffAdapter(f'{left}:{right}').get_structure()
-    assert result['diff']['imports'] == [{'type': 'added', 'content': 'import sys', 'line': 2}]
+    assert result['diff']['imports'] == [{'change': 'added', 'content': 'import sys', 'line': 2}]
     assert result['summary']['imports'] == {'added': 1, 'removed': 0}
 
 

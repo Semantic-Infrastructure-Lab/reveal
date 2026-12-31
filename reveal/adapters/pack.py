@@ -270,7 +270,7 @@ def _relevance_notice(architecture: bool, focus: Optional[str], failures: List[s
         asked = ' and '.join(n for n, on in (('fan-in', architecture), ('graph-relevance', bool(focus))) if on)
         return (f"{asked} not computed; the optional import graph is unavailable ({'; '.join(dict.fromkeys(failures))}) "
                 "-- files are ranked by filename/entry-point heuristics and recency only")
-    if focus and not any(focus.lower() in candidate['relative'].lower() for candidate in candidates):
+    if focus and not any(focus.lower() in candidate['file'].lower() for candidate in candidates):
         return f"--focus {focus!r} matches no file path here, so it ranked nothing"
     return None if architecture or focus else RELEVANCE_NOT_REQUESTED
 
@@ -370,7 +370,7 @@ def _collect_file_contents(selected: List[Dict[str, Any]],
     for file_info in selected:
         content_type, content, error = _tiered_content(file_info, recovered)
         entry = {
-            'file': file_info['relative'],
+            'file': file_info['file'],
             'changed': file_info.get('changed', False),
             'content_type': content_type,
             'content': content,
@@ -552,11 +552,11 @@ def _record_changed_over_budget_warning(
     dropped = [c for c in candidates if c['changed'] and id(c) not in kept]
     if not dropped:
         return
-    shown = ', '.join(f"{c['relative']} (~{c['tokens_approx']} tokens)" for c in dropped[:_OVER_BUDGET_SHOWN])
+    shown = ', '.join(f"{c['file']} (~{c['tokens_approx']} tokens)" for c in dropped[:_OVER_BUDGET_SHOWN])
     more = f' and {len(dropped) - _OVER_BUDGET_SHOWN} more' if len(dropped) > _OVER_BUDGET_SHOWN else ''
     meta.setdefault('warnings', []).append({
         'type': 'changed_files_over_budget',
-        'files': [c['relative'] for c in dropped],
+        'files': [c['file'] for c in dropped],
         'message': (f'{len(dropped)} changed file(s) did not fit the budget and are not in the pack: '
                     f'{shown}{more}; raise --budget (budget=) to include them'),
     })
@@ -624,7 +624,7 @@ def _collect_candidates(
 
         candidates.append({
             'path': to_posix(f),  # '/' on every OS (BACK-1586)
-            'relative': to_posix(rel),
+            'file': to_posix(rel),
             'priority': priority,
             'tokens_approx': tokens_approx,
             'lines': lines,
@@ -640,7 +640,7 @@ def _collect_candidates(
 
     # Sort: priority descending, then mtime descending
     # Equal scores: a package marker (__init__.py) after the modules it marks, then the most recent first.
-    candidates.sort(key=lambda c: (-c['priority'], Path(c['relative']).name == '__init__.py', -c['mtime']))
+    candidates.sort(key=lambda c: (-c['priority'], Path(c['file']).name == '__init__.py', -c['mtime']))
     return candidates
 
 

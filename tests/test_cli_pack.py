@@ -478,19 +478,19 @@ class TestCollectCandidates(unittest.TestCase):
     def test_skips_small_init_py(self):
         self._make("pkg/__init__.py", "# tiny\n")
         candidates = _collect_candidates(self.base, focus=None)
-        self.assertFalse(any(c['relative'] == "pkg/__init__.py" for c in candidates))
+        self.assertFalse(any(c['file'] == "pkg/__init__.py" for c in candidates))
 
     def test_includes_large_init_py(self):
         self._make("pkg/__init__.py", "x" * 600 + "\n")
         candidates = _collect_candidates(self.base, focus=None)
-        self.assertTrue(any("__init__.py" in c['relative'] for c in candidates))
+        self.assertTrue(any("__init__.py" in c['file'] for c in candidates))
 
     def test_focus_promotes_matching_files(self):
         self._make("auth/login.py", "# login\n")
         self._make("utils/helpers.py", "# helper\n")
         candidates = _collect_candidates(self.base, focus="auth")
-        auth_file = next(c for c in candidates if "auth" in c['relative'])
-        other_file = next(c for c in candidates if "utils" in c['relative'])
+        auth_file = next(c for c in candidates if "auth" in c['file'])
+        other_file = next(c for c in candidates if "utils" in c['file'])
         self.assertGreater(auth_file['priority'], other_file['priority'])
 
     def test_monorepo_only_root_config_file_gets_bonus(self):
@@ -500,7 +500,7 @@ class TestCollectCandidates(unittest.TestCase):
         self._make("package.json", '{"name": "root"}\n')
         self._make("plugins/plugin-a/package.json", '{"name": "plugin-a"}\n')
         self._make("plugins/plugin-b/package.json", '{"name": "plugin-b"}\n')
-        candidates = {c['relative']: c for c in _collect_candidates(self.base, focus=None)}
+        candidates = {c['file']: c for c in _collect_candidates(self.base, focus=None)}
         self.assertGreaterEqual(candidates["package.json"]['priority'], 10.0)
         self.assertLess(candidates["plugins/plugin-a/package.json"]['priority'], 10.0)
         self.assertLess(candidates["plugins/plugin-b/package.json"]['priority'], 10.0)
@@ -513,8 +513,8 @@ class TestCollectCandidates(unittest.TestCase):
             self.base, focus=None,
             graph_relevance_scores={auth_abs: 0.75},
         )
-        auth_file = next(c for c in candidates if "auth" in c['relative'])
-        other_file = next(c for c in candidates if "utils" in c['relative'])
+        auth_file = next(c for c in candidates if "auth" in c['file'])
+        other_file = next(c for c in candidates if "utils" in c['file'])
         self.assertAlmostEqual(auth_file['graph_relevance'], 0.75)
         self.assertEqual(other_file['graph_relevance'], 0.0)
         self.assertGreater(auth_file['priority'], other_file['priority'])
@@ -536,7 +536,7 @@ class TestCollectCandidatesProvenance(unittest.TestCase):
         return p
 
     def _provenance_for(self, candidates, needle):
-        return next(c for c in candidates if needle in c['relative'])['provenance']
+        return next(c for c in candidates if needle in c['file'])['provenance']
 
     def test_first_party_file_is_first_party(self):
         self._make("src/app.py", "x\n")
@@ -639,7 +639,7 @@ class TestApplyBudget(unittest.TestCase):
     def _make_candidate(self, name: str, tokens: int, lines: int, priority: float = 1.0) -> dict:
         return {
             'path': f'/tmp/{name}',
-            'relative': name,
+            'file': name,
             'priority': priority,
             'tokens_approx': tokens,
             'lines': lines,
@@ -657,7 +657,7 @@ class TestApplyBudget(unittest.TestCase):
         # a.py (100) + b.py (200) = 300 > 250, so only a.py fits... wait
         # a.py (100) fits, b.py (100+200=300 > 250) skipped, c.py skipped
         self.assertEqual(len(selected), 1)
-        self.assertEqual(selected[0]['relative'], "a.py")
+        self.assertEqual(selected[0]['file'], "a.py")
         self.assertEqual(meta['skipped'], 2)
         self.assertEqual(meta['used_tokens_approx'], 100)
 
@@ -668,7 +668,7 @@ class TestApplyBudget(unittest.TestCase):
         ]
         selected, meta = _apply_budget(candidates, budget_tokens=None, budget_lines=80, base_path=Path("/tmp"))
         self.assertEqual(len(selected), 1)
-        self.assertEqual(selected[0]['relative'], "a.py")
+        self.assertEqual(selected[0]['file'], "a.py")
         self.assertEqual(meta['skipped'], 1)
 
     def test_no_budget_includes_all(self):
@@ -714,7 +714,7 @@ class TestRenderPack(unittest.TestCase):
     def _make_candidate(self, name: str, tokens: int = 100, lines: int = 10, priority: float = 1.0) -> dict:
         return {
             'path': f'/tmp/{name}',
-            'relative': name,
+            'file': name,
             'priority': priority,
             'tokens_approx': tokens,
             'lines': lines,
@@ -757,13 +757,13 @@ class TestRenderPack(unittest.TestCase):
         self.assertIn("500 lines", out)
 
     def test_print_file_line_verbose(self):
-        f = {'relative': 'src/app.py', 'tokens_approx': 77, 'lines': 15}
+        f = {'file': 'src/app.py', 'tokens_approx': 77, 'lines': 15}
         out = _format_file_line(f, verbose=True)
         self.assertIn("77", out)
         self.assertIn("src/app.py", out)
 
     def test_print_file_line_not_verbose(self):
-        f = {'relative': 'src/app.py', 'tokens_approx': 77, 'lines': 15}
+        f = {'file': 'src/app.py', 'tokens_approx': 77, 'lines': 15}
         out = _format_file_line(f, verbose=False)
         self.assertIn("src/app.py", out)
         self.assertNotIn("77", out)
@@ -895,13 +895,13 @@ class TestCollectCandidatesChanged(unittest.TestCase):
     def test_changed_file_gets_changed_flag(self):
         f = self._make("utils.py", "x\n")
         candidates = _collect_candidates(self.path, focus=None, changed_files={str(f.resolve())})
-        entry = next(c for c in candidates if c['relative'] == 'utils.py')
+        entry = next(c for c in candidates if c['file'] == 'utils.py')
         self.assertTrue(entry['changed'])
 
     def test_unchanged_file_has_changed_false(self):
         self._make("utils.py")
         candidates = _collect_candidates(self.path, focus=None, changed_files=set())
-        entry = next(c for c in candidates if c['relative'] == 'utils.py')
+        entry = next(c for c in candidates if c['file'] == 'utils.py')
         self.assertFalse(entry['changed'])
 
     def test_changed_file_sorts_first(self):
@@ -910,7 +910,7 @@ class TestCollectCandidatesChanged(unittest.TestCase):
         candidates = _collect_candidates(
             self.path, focus=None, changed_files={str(changed.resolve())}
         )
-        self.assertEqual(candidates[0]['relative'], 'zzz.py')
+        self.assertEqual(candidates[0]['file'], 'zzz.py')
 
     def test_no_changed_files_arg_defaults_to_no_boost(self):
         self._make("utils.py")
@@ -1017,7 +1017,7 @@ class TestRenderPackSince(unittest.TestCase):
 
     def _candidate(self, rel, changed=False, priority=1.0):
         return {
-            'relative': rel, 'path': f'/tmp/{rel}',
+            'file': rel, 'path': f'/tmp/{rel}',
             'priority': priority, 'tokens_approx': 100, 'lines': 10,
             'mtime': 0.0, 'size': 400, 'changed': changed,
         }
@@ -1257,7 +1257,7 @@ class TestFormatContentSection(unittest.TestCase):
         for entry in files:
             fp, rel, changed = entry[0], entry[1], entry[2]
             priority = entry[3] if len(entry) > 3 else 2.0
-            infos.append({'path': fp, 'relative': rel, 'changed': changed, 'priority': priority})
+            infos.append({'path': fp, 'file': rel, 'changed': changed, 'priority': priority})
         return infos
 
     def test_emits_content_header(self):
@@ -1325,14 +1325,14 @@ class TestCollectFileContents(unittest.TestCase):
 
     def test_unreadable_changed_file_carries_error(self):
         # BACK-1614: was content '' -- the same as an empty file
-        infos = [{'path': '/nonexistent/gone.py', 'relative': 'gone.py', 'changed': True}]
+        infos = [{'path': '/nonexistent/gone.py', 'file': 'gone.py', 'changed': True}]
         item, = _collect_file_contents(infos)
         self.assertEqual(item['content'], '')
         self.assertTrue(item['error'].startswith('unreadable: '))
 
     def test_failed_structure_analysis_carries_error(self):
         from unittest import mock
-        infos = [{'path': 'x.py', 'relative': 'x.py', 'changed': False, 'priority': 2.0}]
+        infos = [{'path': 'x.py', 'file': 'x.py', 'changed': False, 'priority': 2.0}]
         with mock.patch('reveal.adapters.pack._get_file_structure',
                         side_effect=RuntimeError('analyzer bug')):
             item, = _collect_file_contents(infos)
@@ -1342,14 +1342,14 @@ class TestCollectFileContents(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix='.py', mode='w', encoding='utf-8', delete=False) as f:
             f.write("x = 1\n")
             fpath = f.name
-        item, = _collect_file_contents([{'path': fpath, 'relative': 'x.py', 'changed': True}])
+        item, = _collect_file_contents([{'path': fpath, 'file': 'x.py', 'changed': True}])
         self.assertNotIn('error', item)
 
     def test_returns_list_of_dicts(self):
         with tempfile.NamedTemporaryFile(suffix='.py', mode='w', delete=False) as f:
             f.write("x = 1\n")
             fpath = f.name
-        infos = [{'path': fpath, 'relative': 'x.py', 'changed': False, 'priority': 2.0}]
+        infos = [{'path': fpath, 'file': 'x.py', 'changed': False, 'priority': 2.0}]
         result = _collect_file_contents(infos)
         self.assertEqual(len(result), 1)
         item = result[0]
@@ -1364,7 +1364,7 @@ class TestCollectFileContents(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix='.py', mode='w', delete=False) as f:
             f.write("def bar(): pass\n")
             fpath = f.name
-        infos = [{'path': fpath, 'relative': 'bar.py', 'changed': False, 'priority': 5.0}]
+        infos = [{'path': fpath, 'file': 'bar.py', 'changed': False, 'priority': 5.0}]
         result = _collect_file_contents(infos)
         self.assertIsInstance(result[0]['content'], str)
         self.assertFalse(result[0]['changed'])
@@ -1373,7 +1373,7 @@ class TestCollectFileContents(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix='.py', mode='w', delete=False) as f:
             f.write("def bar(): pass\n")
             fpath = f.name
-        infos = [{'path': fpath, 'relative': 'bar.py', 'changed': True, 'priority': 20.0}]
+        infos = [{'path': fpath, 'file': 'bar.py', 'changed': True, 'priority': 20.0}]
         result = _collect_file_contents(infos)
         self.assertEqual(result[0]['content_type'], 'full')
         # Full content should include actual source code
@@ -1383,7 +1383,7 @@ class TestCollectFileContents(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix='.py', mode='w', delete=False) as f:
             f.write("def foo():\n    pass\n")
             fpath = f.name
-        infos = [{'path': fpath, 'relative': 'foo.py', 'changed': False, 'priority': 5.0}]
+        infos = [{'path': fpath, 'file': 'foo.py', 'changed': False, 'priority': 5.0}]
         result = _collect_file_contents(infos)
         self.assertEqual(result[0]['content_type'], 'structure')
 
@@ -1391,7 +1391,7 @@ class TestCollectFileContents(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix='.py', mode='w', delete=False) as f:
             f.write("x = 1\n")
             fpath = f.name
-        infos = [{'path': fpath, 'relative': 'misc.py', 'changed': False, 'priority': 0.0}]
+        infos = [{'path': fpath, 'file': 'misc.py', 'changed': False, 'priority': 0.0}]
         result = _collect_file_contents(infos)
         self.assertEqual(result[0]['content_type'], 'name_only')
         self.assertEqual(result[0]['content'], '')
@@ -1556,7 +1556,7 @@ class TestRenderArchitectureBrief(unittest.TestCase):
 
     def test_shows_entry_points(self):
         selected = [
-            {'relative': 'main.py', 'priority': 10.0, 'fan_in': 0, 'changed': False},
+            {'file': 'main.py', 'priority': 10.0, 'fan_in': 0, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertIn('Entry points', output)
@@ -1564,7 +1564,7 @@ class TestRenderArchitectureBrief(unittest.TestCase):
 
     def test_shows_core_abstractions(self):
         selected = [
-            {'relative': 'utils.py', 'priority': 3.0, 'fan_in': 12, 'changed': False},
+            {'file': 'utils.py', 'priority': 3.0, 'fan_in': 12, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertIn('Core abstractions', output)
@@ -1572,29 +1572,29 @@ class TestRenderArchitectureBrief(unittest.TestCase):
 
     def test_no_entry_points_omits_that_line(self):
         selected = [
-            {'relative': 'utils.py', 'priority': 1.0, 'fan_in': 8, 'changed': False},
+            {'file': 'utils.py', 'priority': 1.0, 'fan_in': 8, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertNotIn('Entry points', output)
 
     def test_no_core_abstractions_omits_that_line(self):
         selected = [
-            {'relative': 'main.py', 'priority': 10.0, 'fan_in': 0, 'changed': False},
+            {'file': 'main.py', 'priority': 10.0, 'fan_in': 0, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertNotIn('Core abstractions', output)
 
     def test_core_abstractions_sorted_by_fan_in_desc(self):
         selected = [
-            {'relative': 'low.py', 'priority': 1.0, 'fan_in': 5, 'changed': False},
-            {'relative': 'high.py', 'priority': 1.0, 'fan_in': 20, 'changed': False},
+            {'file': 'low.py', 'priority': 1.0, 'fan_in': 5, 'changed': False},
+            {'file': 'high.py', 'priority': 1.0, 'fan_in': 20, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertLess(output.index('high.py'), output.index('low.py'))
 
     def test_core_abstractions_capped_at_five(self):
         selected = [
-            {'relative': f'mod{i}.py', 'priority': 1.0, 'fan_in': 10 + i, 'changed': False}
+            {'file': f'mod{i}.py', 'priority': 1.0, 'fan_in': 10 + i, 'changed': False}
             for i in range(8)
         ]
         output = self._capture(selected)
@@ -1604,7 +1604,7 @@ class TestRenderArchitectureBrief(unittest.TestCase):
 
     def test_section_renamed_to_architecture_hint(self):
         output = self._capture([
-            {'relative': 'main.py', 'priority': 10.0, 'fan_in': 0, 'changed': False},
+            {'file': 'main.py', 'priority': 10.0, 'fan_in': 0, 'changed': False},
         ])
         self.assertIn('Architecture Hint', output)
         self.assertNotIn('Architecture Brief', output)
@@ -1612,7 +1612,7 @@ class TestRenderArchitectureBrief(unittest.TestCase):
     def test_focus_match_priority_8_shown_as_entry_point(self):
         # priority=8 files (focus-matched) should appear as entry points
         selected = [
-            {'relative': 'src/signals.py', 'priority': 8.0, 'fan_in': 0, 'changed': False},
+            {'file': 'src/signals.py', 'priority': 8.0, 'fan_in': 0, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertIn('Entry points', output)
@@ -1621,8 +1621,8 @@ class TestRenderArchitectureBrief(unittest.TestCase):
     def test_top_files_fallback_when_nothing_qualifies(self):
         # No entry points (priority < 8), no core abstractions (fan_in < 5)
         selected = [
-            {'relative': 'a.py', 'priority': 3.0, 'fan_in': 0, 'changed': False},
-            {'relative': 'b.py', 'priority': 2.0, 'fan_in': 0, 'changed': False},
+            {'file': 'a.py', 'priority': 3.0, 'fan_in': 0, 'changed': False},
+            {'file': 'b.py', 'priority': 2.0, 'fan_in': 0, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertIn('Top files', output)
@@ -1630,7 +1630,7 @@ class TestRenderArchitectureBrief(unittest.TestCase):
 
     def test_top_files_fallback_not_shown_when_core_exists(self):
         selected = [
-            {'relative': 'utils.py', 'priority': 1.0, 'fan_in': 10, 'changed': False},
+            {'file': 'utils.py', 'priority': 1.0, 'fan_in': 10, 'changed': False},
         ]
         output = self._capture(selected)
         self.assertNotIn('Top files', output)
@@ -1644,12 +1644,12 @@ class TestCollectCandidatesWithFanIn(unittest.TestCase):
             (Path(d) / "main.py").write_text("import utils\n")
 
             candidates_no_fan = _collect_candidates(Path(d), focus=None)
-            utils_no_fan = next(c for c in candidates_no_fan if 'utils' in c['relative'])
+            utils_no_fan = next(c for c in candidates_no_fan if 'utils' in c['file'])
 
             abs_utils = str((Path(d) / "utils.py").resolve())
             fan_in_scores = {abs_utils: 10}
             candidates_fan = _collect_candidates(Path(d), focus=None, fan_in_scores=fan_in_scores)
-            utils_fan = next(c for c in candidates_fan if 'utils' in c['relative'])
+            utils_fan = next(c for c in candidates_fan if 'utils' in c['file'])
 
             self.assertGreater(utils_fan['priority'], utils_no_fan['priority'])
 
@@ -1659,14 +1659,14 @@ class TestCollectCandidatesWithFanIn(unittest.TestCase):
             abs_utils = str((Path(d) / "utils.py").resolve())
             fan_in_scores = {abs_utils: 7}
             candidates = _collect_candidates(Path(d), focus=None, fan_in_scores=fan_in_scores)
-            utils = next(c for c in candidates if 'utils' in c['relative'])
+            utils = next(c for c in candidates if 'utils' in c['file'])
             self.assertEqual(utils['fan_in'], 7)
 
     def test_missing_fan_in_defaults_to_zero(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "utils.py").write_text("X = 1\n")
             candidates = _collect_candidates(Path(d), focus=None, fan_in_scores={})
-            utils = next(c for c in candidates if 'utils' in c['relative'])
+            utils = next(c for c in candidates if 'utils' in c['file'])
             self.assertEqual(utils['fan_in'], 0)
 
 

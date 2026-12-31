@@ -127,7 +127,7 @@ def test_two_requested_signals_keep_primary_rows_and_deduplicate_native_causes(
     warnings = _assert_native_loss(native_fault, profile)
     assert len(native_fault['builds']) == 2
     assert {'focus.py', 'helper.py', 'child/source.py', 'main.c'} <= {
-        row['relative'] for row in answer['files']}
+        row['file'] for row in answer['files']}
     assert answer['meta']['selected'] == answer['meta']['total_candidates']
     assert not answer.get('error')
     # A file the build parsed only through error recovery is degraded input, which every noun names
@@ -140,9 +140,9 @@ def test_two_requested_signals_keep_primary_rows_and_deduplicate_native_causes(
     assert len(directories) == len(native_directories) == (0 if profile == 'parse' else 1)
     assert all(native['message'] in mine['message'] for native, mine in zip(native_directories, directories))
     assert 'relevance_warning' not in answer['meta'], answer['meta']
-    fan_in = {row['relative']: row['fan_in'] for row in answer['files']}
+    fan_in = {row['file']: row['fan_in'] for row in answer['files']}
     assert fan_in['helper.py'] == _PARTIAL_FAN_IN[profile]
-    relevance = {row['relative']: row['graph_relevance'] for row in answer['files']}
+    relevance = {row['file']: row['graph_relevance'] for row in answer['files']}
     assert relevance['helper.py'] > 0
 
 

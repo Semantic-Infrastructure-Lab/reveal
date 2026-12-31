@@ -57,9 +57,9 @@ def compute_structure_diff(left: Dict[str, Any],
             },
             'details': {
                 'functions': [
-                    {'type': 'added', 'name': 'foo', 'line': 42, ...},
-                    {'type': 'removed', 'name': 'bar', ...},
-                    {'type': 'modified', 'name': 'baz', 'changes': {...}}
+                    {'change': 'added', 'name': 'foo', 'line': 42, ...},
+                    {'change': 'removed', 'name': 'bar', ...},
+                    {'change': 'modified', 'name': 'baz', 'changes': {...}}
                 ],
                 ...
             },
@@ -138,7 +138,7 @@ def diff_named_elements(left_items: List[Dict],
     for change, keys, side in (('added', right_keyed.keys() - left_keyed.keys(), right_keyed),
                                ('removed', left_keyed.keys() - right_keyed.keys(), left_keyed)):
         for key in sorted(keys, key=order):
-            details.append(_located({'type': change, 'name': key[1], 'line': side[key].get('line')}, key))
+            details.append(_located({'change': change, 'name': key[1], 'line': side[key].get('line')}, key))
 
     modified = 0
     for key in sorted(left_keyed.keys() & right_keyed.keys(), key=order):
@@ -148,7 +148,7 @@ def diff_named_elements(left_items: List[Dict],
                    if old.get(field) != new.get(field)}
         if changes:
             modified += 1
-            details.append(_located({'type': 'modified', 'name': key[1],
+            details.append(_located({'change': 'modified', 'name': key[1],
                                      'line': right_keyed[key].get('line'), 'changes': changes}, key))
 
     summary = {'added': len(right_keyed.keys() - left_keyed.keys()),
@@ -252,7 +252,7 @@ def diff_functions(left_funcs: List[Dict],
         func = right_names[key]
         cx_after = func.get('complexity')
         details.append(_located({
-            'type': 'added',
+            'change': 'added',
             'name': name,
             'line': func.get('line'),
             'signature': func.get('signature'),
@@ -269,7 +269,7 @@ def diff_functions(left_funcs: List[Dict],
         func = left_names[key]
         cx_before = func.get('complexity')
         details.append(_located({
-            'type': 'removed',
+            'change': 'removed',
             'name': name,
             'line': func.get('line'),
             'signature': func.get('signature'),
@@ -293,7 +293,7 @@ def diff_functions(left_funcs: List[Dict],
             cx_before = left_func.get('complexity', 0)
             cx_after = right_func.get('complexity', 0)
             details.append(_located({
-                'type': 'modified',
+                'change': 'modified',
                 'name': name,
                 'changes': changes,
                 'left': left_func,
@@ -417,7 +417,7 @@ def diff_classes(left_classes: List[Dict],
         name = key[1]
         cls = right_names[key]
         details.append(_located({
-            'type': 'added',
+            'change': 'added',
             'name': name,
             'line': cls.get('line'),
             'bases': cls.get('bases', []),
@@ -429,7 +429,7 @@ def diff_classes(left_classes: List[Dict],
         name = key[1]
         cls = left_names[key]
         details.append(_located({
-            'type': 'removed',
+            'change': 'removed',
             'name': name,
             'line': cls.get('line'),
             'bases': cls.get('bases', []),
@@ -447,7 +447,7 @@ def diff_classes(left_classes: List[Dict],
             modified_count += 1
             changes = _compute_class_changes(left_cls, right_cls)
             details.append(_located({
-                'type': 'modified',
+                'change': 'modified',
                 'name': name,
                 'changes': changes,
                 'left': left_cls,
@@ -561,7 +561,7 @@ def diff_imports(left_imports: List[Dict],
     for change, keys, side in (('added', added_contents, right_contents),
                                ('removed', removed_contents, left_contents)):
         for key in sorted(keys, key=order):
-            details.append(_located({'type': change, 'content': key[1], 'line': side[key].get('line')}, key))
+            details.append(_located({'change': change, 'content': key[1], 'line': side[key].get('line')}, key))
 
     summary = {
         'added': len(added_contents),

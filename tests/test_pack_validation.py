@@ -131,8 +131,8 @@ def test_tighter_budget_selects_no_more_files():
 # --------------------------------------------------------------------------- #
 
 def test_deterministic_selection_and_order():
-    a = [f["relative"] for f in _pack_json("--budget", "4000")["files"]]
-    b = [f["relative"] for f in _pack_json("--budget", "4000")["files"]]
+    a = [f["file"] for f in _pack_json("--budget", "4000")["files"]]
+    b = [f["file"] for f in _pack_json("--budget", "4000")["files"]]
     assert a == b, f"pack is non-deterministic: {a} != {b}"
 
 
@@ -151,7 +151,7 @@ def test_priority_is_non_increasing():
 def test_high_signal_outranks_low_signal():
     """The depended-on core module and entry point must appear before vendored
     and test code — the highest-value context an agent needs first."""
-    order = [f["relative"] for f in _pack_json("--budget", "8000")["files"]]
+    order = [f["file"] for f in _pack_json("--budget", "8000")["files"]]
     for hi in HIGH_SIGNAL:
         for lo in LOW_SIGNAL:
             assert order.index(hi) < order.index(lo), (
@@ -162,7 +162,7 @@ def test_high_signal_outranks_low_signal():
 def test_high_signal_survives_budget_pressure():
     """Under a budget too small for the whole repo, the core module is still
     selected — signal, not file order, decides what makes the cut."""
-    selected = {f["relative"] for f in _pack_json("--budget", "300")["files"]}
+    selected = {f["file"] for f in _pack_json("--budget", "300")["files"]}
     assert selected, "tight-budget pack selected nothing at all"
     assert "core.py" in selected, (
         f"the highest-signal file was dropped under budget pressure: {selected}"
@@ -179,7 +179,7 @@ def test_selected_files_carry_reusable_drill_back_anchors():
     a terminal summary."""
     d = _pack_json("--budget", "8000")
     for f in d["files"]:
-        assert "path" in f and "relative" in f, f"file entry missing path anchor: {f}"
+        assert "path" in f and "file" in f, f"file entry missing path anchor: {f}"
         anchor = Path(f["path"])
         assert anchor.exists(), f"pack anchor path does not exist: {f['path']}"
         # The anchor must actually be re-revealable back into structure.
@@ -187,7 +187,7 @@ def test_selected_files_carry_reusable_drill_back_anchors():
         _assert_sane(outline, f"reveal {f['path']} --outline (drill-back)")
 
     # And the drill-back must resolve a real element: core.py -> process_order.
-    core = next(f for f in d["files"] if f["relative"] == "core.py")
+    core = next(f for f in d["files"] if f["file"] == "core.py")
     extracted = _run(core["path"], "process_order")
     _assert_sane(extracted, "drill-back reveal core.py process_order")
     assert "process_order" in extracted.stdout, (

@@ -22,7 +22,7 @@ def _write(root, rel, size, mtime):
 def ranked(root, *flags):
     result = run('pack', str(root), '--budget', '100000', *flags, '--format', 'json')
     assert result.returncode == 0, result.stderr
-    return [entry['relative'] for entry in json.loads(result.stdout)['files']]
+    return [entry['file'] for entry in json.loads(result.stdout)['files']]
 
 
 def test_modules_rank_before_their_package_markers(tmp_path):

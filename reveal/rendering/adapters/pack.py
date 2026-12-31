@@ -30,7 +30,7 @@ def pack_rule_lines(result: Dict[str, Any], *, relevance_note: bool = True) -> L
 def _format_architecture_brief(selected: List[Dict[str, Any]]) -> List[str]:
     """Format a concise architecture hint derived from fan-in and priority."""
     entry_points = [
-        f['relative'] for f in selected
+        f['file'] for f in selected
         if not f.get('changed') and f.get('priority', 0) >= 8
     ]
     core = sorted(
@@ -43,11 +43,11 @@ def _format_architecture_brief(selected: List[Dict[str, Any]]) -> List[str]:
         lines.append(f"Entry points:      {', '.join(entry_points)}")
     if core:
         abstractions = '  '.join(capped_section(
-            core, 5, lambda f: f"{f['relative']}({f['fan_in']})", indent=''))
+            core, 5, lambda f: f"{f['file']}({f['fan_in']})", indent=''))
         lines.append(f"Core abstractions: {abstractions}")
     if not entry_points and not core and selected:
         top = sorted(selected, key=lambda f: -f.get('priority', 0))
-        lines.append(f"Top files:         {', '.join(capped_section(top, 3, lambda f: f['relative'], indent=''))}")
+        lines.append(f"Top files:         {', '.join(capped_section(top, 3, lambda f: f['file'], indent=''))}")
     lines.append('')
     return lines
 
@@ -55,9 +55,9 @@ def _format_architecture_brief(selected: List[Dict[str, Any]]) -> List[str]:
 def _format_file_line(f: Dict[str, Any], verbose: bool = True) -> str:
     """Format one file entry as a string (verbose form, for MCP / string consumers)."""
     if not verbose:
-        return f"  {f['relative']}"
+        return f"  {f['file']}"
     lines = '?' if f['lines'] is None else f['lines']
-    return f"  {f['relative']:50} {f['tokens_approx']:5} tokens  {lines:>4} lines"
+    return f"  {f['file']:50} {f['tokens_approx']:5} tokens  {lines:>4} lines"
 
 
 def _candidate_discovery_incomplete(meta: Dict[str, Any]) -> bool:

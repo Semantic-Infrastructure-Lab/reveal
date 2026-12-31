@@ -71,7 +71,7 @@ def test_added_type_categories_are_reported(pairs, ext):
     result = _json(pairs, f'diff://a.{ext}:b.{ext}')
     for category, names in ADDED[ext].items():
         assert result['summary'][category] == {'added': len(names), 'removed': 0, 'modified': 0}
-        assert [(d['type'], d['name']) for d in result['diff'][category]] == \
+        assert [(d['change'], d['name']) for d in result['diff'][category]] == \
             [('added', n) for n in names]
 
 
@@ -117,7 +117,7 @@ def test_changed_interface_is_modified(tmp_path):
     result = _json(tmp_path, 'diff://a.go:b.go')
     assert result['summary']['interfaces'] == {'added': 0, 'removed': 0, 'modified': 1}
     (detail,) = result['diff']['interfaces']
-    assert detail['type'] == 'modified' and detail['name'] == 'Shape'
+    assert detail['change'] == 'modified' and detail['name'] == 'Shape'
     assert detail['changes']['line_count'] == {'old': 3, 'new': 4}
 
 
