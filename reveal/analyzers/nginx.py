@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
-from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, read_listen, strip_comments, without_lua
+from ..utils.nginx_conf import (ConfBlock, block_header, block_statements, brace_delta, conf_blocks, is_balanced, line_statements, nginx_listens, strip_comments,
+                                without_lua)
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -120,6 +121,11 @@ class NginxAnalyzer(FileAnalyzer):
         """The file's lines as the line readers below take them: the Lua of a ``*_by_lua_block`` blanked (BACK-3162)."""
         return without_lua('\n'.join(self.lines)).split('\n')
 
+    @cached_property
+    def _blocks(self) -> Dict[Tuple[str, int], ConfBlock]:
+        """The file's blocks by name and first line; of two of one name on a line, the first."""
+        return {(block.name, block.line): block for block in reversed(conf_blocks('\n'.join(self._conf_lines)))}
+
     def _apply_server_block_line(self, line: str, info: Dict[str, Any]) -> None:
         """Apply one line's directives to server_info in-place."""
         if line.startswith('server_name '):
@@ -160,8 +166,8 @@ class NginxAnalyzer(FileAnalyzer):
     def _apply_listens(self, line_num: int, info: Dict[str, Any]) -> None:
         """The server's ``listen`` directives: ``ports`` is the number of each that has one, ``port`` the first of them, and
         ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``). The text label is the first one's address as written."""
-        listens = [read_listen(text.split(None, 1)[1]) for _, depth, text in block_statements(self._conf_lines, line_num - 1)
-                   if depth == 1 and re.match(r'listen\s', text)]
+        block = self._blocks.get(('server', line_num))
+        listens = nginx_listens(block) if block else []
         info['ports'] = [listen.port for listen in listens if listen.port is not None]
         info['port'] = next(iter(info['ports']), None)
         info['is_ssl'] = any(listen.tls for listen in listens)
