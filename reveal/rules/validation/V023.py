@@ -11,7 +11,7 @@ This rule enables:
 
 Contract Requirements (v1.0):
     Required fields (4):
-        - contract_version: '1.0' (semver string)
+        - contract_version: CONTRACT_VERSION, which ResultBuilder fills in (semver string)
         - type: snake_case identifier
         - source: data source location
         - source_type: 'file' | 'directory' | 'database' | 'runtime' | 'network'
@@ -288,14 +288,14 @@ class V023(BaseRule):
             file_path, line_num,
             message=f"Output missing required contract fields: {', '.join(missing_fields)}",
             suggestion=(
-                f"Add required fields to return dict in {method_name}():\n"
-                f"  return {{\n"
-                f"    'contract_version': '1.0',\n"
-                f"    'type': 'your_adapter_type',  # snake_case\n"
-                f"    'source': self.source_path,\n"
-                f"    'source_type': 'file',  # or 'directory', 'database', 'runtime', 'network'\n"
-                f"    # ... rest of output\n"
-                f"  }}\n"
+                f"Build the answer of {method_name}() with ResultBuilder, which adds contract_version and meta:\n"
+                f"  from reveal.utils.results import ResultBuilder\n"
+                f"  return ResultBuilder.create(\n"
+                f"    result_type='your_adapter_type',  # snake_case\n"
+                f"    source=self.source_path,\n"
+                f"    source_type='file',  # or 'directory', 'database', 'runtime', 'network'\n"
+                f"    data={{...}},  # the rest of the output\n"
+                f"  )\n"
                 f"See docs/OUTPUT_CONTRACT.md for full specification"
             )
         )]

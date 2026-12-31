@@ -128,6 +128,7 @@ Extend reveal to explore non-file resources (databases, APIs, cloud resources, e
 ```python
 # reveal/adapters/myscheme/adapter.py
 from ..base import ResourceAdapter, register_adapter
+from ...utils.results import ResultBuilder
 from .renderer import MySchemeRenderer
 
 @register_adapter('myscheme')
@@ -140,14 +141,13 @@ class MySchemeAdapter(ResourceAdapter):
         self.resource = resource
 
     def get_structure(self, **kwargs) -> dict:
-        # Required. Always include the four Output Contract fields.
-        return {
-            'contract_version': '1.0',
-            'type': 'myscheme_overview',
-            'source': f'myscheme://{self.resource}',
-            'source_type': 'network',  # file | directory | database | runtime | network
-            'items': [...],
-        }
+        # Required. ResultBuilder adds the Output Contract fields: the current contract_version, and meta.
+        return ResultBuilder.create(
+            result_type='myscheme_overview',
+            source=f'myscheme://{self.resource}',
+            source_type='network',  # file | directory | database | runtime | network
+            data={'items': [...]},
+        )
 
     @classmethod
     def get_schema(cls) -> dict:
@@ -399,14 +399,13 @@ path, params = parse_query_params(resource)
 # ❌ Missing Output Contract fields in adapters
 return {'tables': [...]}
 
-# ✅ Always include the four required fields
-return {
-    'contract_version': '1.0',
-    'type': 'db_overview',
-    'source': f'myscheme://{self.resource}',
-    'source_type': 'database',
-    'tables': [...],
-}
+# ✅ Let ResultBuilder add the required fields and meta
+return ResultBuilder.create(
+    result_type='db_overview',
+    source=f'myscheme://{self.resource}',
+    source_type='database',
+    data={'tables': [...]},
+)
 ```
 
 ---
