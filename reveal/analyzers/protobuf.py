@@ -32,7 +32,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         # Extract schema elements
         services_data = self._extract_services()
         structure['services'] = [
-            {'line_start': s['line_start'], 'line_end': s['line_end'], 'name': s['name']}
+            {'line': s['line'], 'line_end': s['line_end'], 'name': s['name']}
             for s in services_data
         ]
 
@@ -66,7 +66,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
                 if child.type == 'full_ident':
                     package_name = self._get_node_text(child)
                     return {
-                        'line_start': pkg_node.start_point.row + 1,
+                        'line': pkg_node.start_point.row + 1,
                         'line_end': pkg_node.end_point.row + 1,
                         'name': package_name,
                     }
@@ -85,7 +85,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
 
             rpcs = self._extract_service_rpcs(service_node)
             services.append({
-                'line_start': service_node.start_point.row + 1,
+                'line': service_node.start_point.row + 1,
                 'line_end': service_node.end_point.row + 1,
                 'name': service_name,
                 'rpcs': rpcs,
@@ -143,7 +143,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         return {
             'name': rpc_name,
             'signature': signature,
-            'line_start': rpc_node.start_point.row + 1,
+            'line': rpc_node.start_point.row + 1,
             'line_end': rpc_node.end_point.row + 1,
         }
 
@@ -210,7 +210,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
                 if (info := self._format_field_info(field_node)) is not None
             ]
             messages.append({
-                'line_start': msg_node.start_point.row + 1,
+                'line': msg_node.start_point.row + 1,
                 'line_end': msg_node.end_point.row + 1,
                 'name': message_name,
                 'fields': fields,
@@ -278,7 +278,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
             if not enum_name:
                 continue
             enums.append({
-                'line_start': enum_node.start_point.row + 1,
+                'line': enum_node.start_point.row + 1,
                 'line_end': enum_node.end_point.row + 1,
                 'name': enum_name,
                 'values': self._get_enum_body_values(enum_node),

@@ -91,7 +91,7 @@ class IniAnalyzer(FileAnalyzer):
 
                 sections_data.append({
                     'name': section,
-                    'line_start': section_lines.get(section),
+                    'line': section_lines.get(section),
                     'line_end': section_ends.get(section),
                     'key_count': len(items),
                     'keys': keys_data

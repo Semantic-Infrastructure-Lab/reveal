@@ -149,7 +149,7 @@ class YamlAnalyzer(TreeSitterAnalyzer):
             key_name, _ = self._extract_key_info(pair)
             if key_name:
                 keys.append({
-                    'line_start': pair.start_point.row + 1,
+                    'line': pair.start_point.row + 1,
                     'name': key_name,
                 })
 
@@ -243,7 +243,7 @@ class JsonAnalyzer(TreeSitterAnalyzer):
             key_name, _ = self._extract_key_info(pair)
             if key_name:
                 keys.append({
-                    'line_start': pair.start_point.row + 1,
+                    'line': pair.start_point.row + 1,
                     'name': key_name,
                 })
 

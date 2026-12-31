@@ -18,7 +18,7 @@ Contract Requirements (v1.0):
 
     Naming conventions:
         - type field: snake_case (e.g., 'ast_query', not 'ast-query')
-        - line fields: line_start/line_end (not 'line')
+        - line fields of an outline row: line and line_end (not 'line_start', which an element read has)
 
 Examples:
     reveal reveal://. --check --select V023  # Check reveal's own adapters
@@ -58,7 +58,7 @@ class V023(BaseRule):
     Detects:
     - Missing required fields (contract_version, type, source, source_type)
     - Invalid type naming (non-snake_case)
-    - Deprecated line field names ('line' instead of 'line_start')
+    - An outline row that says 'line_start' for 'line'
     - Invalid source_type values
 
     Passes:
@@ -213,7 +213,7 @@ class V023(BaseRule):
         detections.extend(self._check_required_contract_fields(
             method_body, method_name, file_path, line_num
         ))
-        detections.extend(self._check_deprecated_line_field(method_body, file_path, line_num))
+        detections.extend(self._check_row_line_key(method_body, file_path, line_num))
         detections.extend(self._check_hyphenated_type_values(method_body, file_path, line_num))
         return detections
 
@@ -300,19 +300,17 @@ class V023(BaseRule):
             )
         )]
 
-    def _check_deprecated_line_field(self, method_body, file_path, line_num):
-        """Check for use of deprecated 'line' field instead of 'line_start'/'line_end'."""
-        if ("'line':" not in method_body and '"line":' not in method_body):
-            return []
-        if "'line_start'" in method_body or '"line_start"' in method_body:
+    def _check_row_line_key(self, method_body, file_path, line_num):
+        """A row of ``get_structure`` starts at 'line'; only an element read (``extract_element``) says 'line_start'."""
+        if not re.search(r"""(['"])line_start\1\s*:""", method_body):
             return []
         return [self.create_detection(
             file_path, line_num,
-            message="Output uses deprecated 'line' field (use 'line_start'/'line_end')",
+            message="Output rows use 'line_start' (an outline row starts at 'line')",
             suggestion=(
-                "Replace 'line' field with 'line_start' and 'line_end':\n"
-                "  'line_start': start_line,  # 1-indexed\n"
-                "  'line_end': end_line,      # 1-indexed, inclusive\n"
+                "Name the first line of a row 'line':\n"
+                "  'line': start_line,    # 1-indexed\n"
+                "  'line_end': end_line,  # 1-indexed, inclusive; left out where the row has no end\n"
                 "See docs/OUTPUT_CONTRACT.md section 'Line Number Fields'"
             )
         )]

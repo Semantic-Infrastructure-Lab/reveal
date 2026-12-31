@@ -1052,25 +1052,29 @@ every `kind` value of those answers, of file reads and of element views.
 
 ### Line Number Fields
 
-For elements with source locations, use:
-- `line_start` (int) - First line (1-indexed)
-- `line_end` (int) - Last line (1-indexed, inclusive)
+A row of a list (a file outline's `structure`, a finding, a row of `ast` or `calls`) starts at `line`:
+- `line` (int) - First line (1-indexed)
+- `line_end` (int) - Last line (1-indexed, inclusive); left out where the reader gives no end, as for an import or a `.yaml` key
 
 ```python
 # ✅ Correct
 {
     'name': 'my_function',
-    'line_start': 42,
+    'line': 42,
     'line_end': 56
 }
 
 # ❌ Incorrect
 {
     'name': 'my_function',
-    'line': 42,         # Ambiguous
-    'end': 56           # Not namespaced
+    'line_start': 42,   # The key of an answer that holds the text itself
+    'end': 56           # Not a key of any row
 }
 ```
+
+An answer that holds the source text itself says which lines it is with `line_start` and `line_end`: an element read
+(`reveal FILE NAME`), a `--code` block, front matter, and the `meta` of an element view. So do the rows of `metrics`
+`issues.*[]`.
 
 ---
 
@@ -1083,7 +1087,7 @@ Adapters MUST comply with the Output Contract specification.
 **Checks**:
 1. ✅ Required fields present (`contract_version`, `type`, `source`, `source_type`)
 2. ✅ Type field uses snake_case format
-3. ✅ Line fields use `line_start`/`line_end` (not `line`)
+3. ✅ A row of `get_structure` starts at `line` (not `line_start`), and ends at `line_end` where it has an end
 4. ✅ No conflicts with reserved field names
 
 **Command**:
@@ -1201,14 +1205,14 @@ def get_structure(self, **kwargs):
 # Before
 {
     'name': 'foo',
-    'line': 42,
+    'line_start': 42,
     'line_count': 10
 }
 
 # After
 {
     'name': 'foo',
-    'line_start': 42,
+    'line': 42,
     'line_end': 51      # 42 + 10 - 1
 }
 ```
@@ -1285,7 +1289,7 @@ reveal check reveal/adapters/ --select V023
             'file': 'src/api/auth.py',
             'name': 'authenticate',
             'type': 'function',
-            'line_start': 42,
+            'line': 42,
             'line_end': 67,
             'complexity': 8,
             'signature': 'def authenticate(username, password)'

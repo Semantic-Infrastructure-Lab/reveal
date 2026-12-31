@@ -41,7 +41,7 @@ class TomlAnalyzer(TreeSitterAnalyzer):
         key_kind = key_node.type if key_node is not None else None
         if key_kind in _KEY_KINDS:
             keys.append({
-                'line_start': node.start_point.row + 1,
+                'line': node.start_point.row + 1,
                 'name': self._get_node_text(key_node),
             })
 
@@ -49,7 +49,7 @@ class TomlAnalyzer(TreeSitterAnalyzer):
         """Extract a table/table_array node into the sections list."""
         section_name = self._extract_table_name(node)
         section_info: Dict[str, Any] = {
-            'line_start': node.start_point.row + 1,
+            'line': node.start_point.row + 1,
             'line_end': self._find_section_end_line(node),
             'name': section_name,
         }

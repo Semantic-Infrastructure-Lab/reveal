@@ -643,9 +643,7 @@ class PerfectAdapter(ResourceAdapter):
             'type': 'perfect_adapter',
             'source': str(path),
             'source_type': 'file',
-            'data': [],
-            'line_start': 1,
-            'line_end': 100
+            'data': [{'name': 'a', 'line': 1, 'line_end': 100}],
         }
 """
         structure = {

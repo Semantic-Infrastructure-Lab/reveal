@@ -78,6 +78,18 @@ def test_a_file_at_a_ref_says_line_too(folder):
         name: ROWS[name] for name in ('t.toml', 't.proto')}
 
 
+@pytest.mark.parametrize('name,spans', [
+    ('t.toml', {'top': (1, 1), 'one': (3, 5), 'two': (7, 8)}), ('t.yaml', {'a': (1, 1), 'b': (2, 2)}),
+    ('t.ini', {'one': (1, 3), 'two': (5, 6)}), ('t.proto', {'p.q': (2, 2), 'S': (3, 5), 'Get': (4, 4), 'Req': (6, 8), 'E': (9, 11)})])
+def test_the_typed_tree_reads_the_line_of_a_row(folder, name, spans):
+    """``--typed`` reads ``line`` alone: every row of these files stood at line 0 there."""
+    def nodes(tree):
+        for node in tree:
+            yield node
+            yield from nodes(node.get('children', []))
+    assert {node['name']: (node['line'], node['line_end']) for node in nodes(answer(name, '--typed')['tree'])} == spans
+
+
 def listed(value):
     """Every record in a list of the outline *value*, at any depth."""
     if isinstance(value, dict):

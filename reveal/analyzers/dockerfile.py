@@ -63,19 +63,19 @@ class DockerfileAnalyzer(TreeSitterAnalyzer):
 
                 if key == 'from':
                     structure[key].append({
-                        'line_start': line_num,
+                        'line': line_num,
                         'name': content,
                     })
                 elif key == 'run':
                     # Truncate long commands
                     display = content[:80] + '...' if len(content) > 80 else content
                     structure[key].append({
-                        'line_start': line_num,
+                        'line': line_num,
                         'content': display,
                     })
                 else:
                     structure[key].append({
-                        'line_start': line_num,
+                        'line': line_num,
                         'content': content,
                     })
 

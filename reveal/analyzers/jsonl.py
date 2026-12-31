@@ -126,7 +126,7 @@ class JsonlAnalyzer(FileAnalyzer):
 
                 preview = self._build_preview(obj)
                 all_records.append({
-                    'line_start': i,
+                    'line': i,
                     'line_end': i,
                     'name': f"{rec_type} #{total_records}",
                     'preview': preview,
@@ -136,7 +136,7 @@ class JsonlAnalyzer(FileAnalyzer):
                 # Track malformed records
                 malformed += 1
                 all_records.append({
-                    'line_start': i,
+                    'line': i,
                     'line_end': i,
                     'name': '⚠️ Invalid JSON',
                     'preview': f'Parse error: {str(e)[:50]}',
@@ -144,7 +144,7 @@ class JsonlAnalyzer(FileAnalyzer):
 
         # Its own field, not records[0]: a --head cut counts records only (BACK-1548).
         summary = {
-            'line_start': 0,
+            'line': 0,
             'name': f'📊 Summary: {total_records} records',
             'preview': ', '.join(f'{k}: {v}' for k, v in
                                 sorted(record_types.items(), key=lambda x: -x[1])),

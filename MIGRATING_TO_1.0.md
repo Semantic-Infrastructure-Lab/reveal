@@ -566,6 +566,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   a temp file as its `source`. `structure._has_errors` is `meta.parse_recovered`: code or JSON that does not parse at the ref exits 3
   with that and an `analysis_incomplete` warning. An XML, `.csv` or office file that cannot be read exits 3 with the reason in
   `error`; a broken `.docx` or `.csv` exited 0 with it only in `structure.error`.
+- The outline rows of a Dockerfile and of a `.json`, `.jsonl`, `.yaml`, `.toml`, `.ini` or `.proto` file say `line`, as every other
+  outline's do; it was `line_start`, so `.structure.keys[].line_start` is now null without an error. An element read
+  (`reveal FILE NAME --format json`) keeps `line_start`.
 - How deep a function's code nests is `nesting_depth` in every JSON answer: the `functions` rows of a file outline
   (`reveal FILE --format json`), the rows of `reveal ast` and `issues.deep_nesting` of `reveal metrics`. It was `depth`, and
   `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and
