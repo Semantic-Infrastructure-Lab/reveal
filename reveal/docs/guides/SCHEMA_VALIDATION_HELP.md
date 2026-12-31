@@ -322,10 +322,10 @@ entry `reveal check` gives: `file`, `total`, `detections` and `severity_counts`.
 file has `total` 0; a file that could not be validated also has `status` with the reason in
 `detail`, or `rule_errors`. Text reports the same per-file outcomes.
 
-Exit 0 means every selected file validated; exit 1 means a file was invalid or
-could not be validated, or no files were selected. An unknown schema is one
-usage error (exit 2). Missing files, directories and non-Markdown inputs count
-as failures. `--ext` selects which input paths to validate. Any other option is judged
+Exit 0 means every selected file is valid, and exit 1 that a file is invalid. Exit 3 means a
+file could not be validated in full, whatever the others came to: a rule crashed, or the path is
+missing, unreadable, a directory or not Markdown. A list that names no file, and an unknown schema,
+are usage errors (exit 2). `--ext` selects which input paths to validate. Any other option is judged
 as for one file: `--select`, `--ignore` and `--format` are read, and one the report does not
 read (`--links`, `--limit 5`) exits 2 before a path is read.
 
@@ -414,7 +414,10 @@ README.md:1:1:F003:Required field 'session_id' missing from front matter
 ### Exit Codes
 - **0** - All validation passed
 - **1** - Validation failures detected
-- **2** - Unknown schema, or an option the report does not read (usage errors), for a single file or with `--stdin`
+- **2** - Unknown schema, an option the report does not read, a named file that is missing or not Markdown, or a `--stdin` list that names no file (usage errors)
+- **3** - A file was not validated in full: a rule crashed, the file could not be read, or a path of a `--stdin` list is not a Markdown file. It outranks 1, as in `reveal check`
+
+JSON says the same number in `summary.exit_code` for a single file.
 
 ### GitHub Actions Example
 

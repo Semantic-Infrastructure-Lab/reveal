@@ -383,6 +383,7 @@ def _handle_schema_batch(args: 'Namespace') -> None:
     from ...checks import require_schema
     from ...reveal_types import CONTRACT_VERSION
     from ...utils.results import ResultBuilder
+    from ...utils.severity import check_exit_code
     from ...rendering.schema import schema_batch_text, validation_outcome
     from ..routing.path_reads import refusal_of
     from ..routing.subcommand import emit_subcommand_result
@@ -408,5 +409,5 @@ def _handle_schema_batch(args: 'Namespace') -> None:
         errors=[{'code': 'invalid_request', 'message': unasked}] if unasked else [],
         data={'schema': schema_name, 'results': results, 'summary': summary, **({'error': unasked} if unasked else {})}))
     emit_subcommand_result(result, args, name='schema_validation_batch', source='stdin',
-                           source_type='stdin', render=lambda r: schema_batch_text(r, args.format))
-    sys.exit(1 if summary['invalid'] or summary['errors'] else 0)
+                           source_type='stdin', render=lambda r: schema_batch_text(r, args.format), error_exit_code=2)
+    sys.exit(check_exit_code(summary['invalid'], files_errored=summary['errors']))

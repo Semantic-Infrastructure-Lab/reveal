@@ -4,7 +4,7 @@
 validation branch never reads, so a batch looked clean after checking only a.md. It is now
 refused (usage error, exit 2). `--stdin --validate-schema` validated paths until the first
 failing one, whose sys.exit ended the run before the rest were read; it now validates every
-path and exits 1 if any failed.
+path and exits 1 if any is invalid, 3 if any could not be validated (BACK-3559).
 """
 
 import subprocess
@@ -93,7 +93,7 @@ def test_batch_json_is_one_document_with_per_file_outcomes(docs):
     import json
     proc = _reveal(docs, '--stdin', '--validate-schema', 'hugo', '--format', 'json',
                    stdin='bad.md\ngood.md\nmissing.md\nbad2.md\n')
-    assert proc.returncode == 1
+    assert proc.returncode == 3
     result = json.loads(proc.stdout)
     assert result['type'] == 'schema_validation_batch'
     assert result['source_type'] == 'stdin'
@@ -104,10 +104,10 @@ def test_batch_json_is_one_document_with_per_file_outcomes(docs):
     assert result['results'][2]['detail'] == 'Input is not a readable file'
 
 
-@pytest.mark.parametrize('stdin', ['missing.md\n', '', '.\n'])
-def test_missing_empty_or_directory_batch_cannot_pass(docs, stdin):
+@pytest.mark.parametrize('stdin, code', [('missing.md\n', 3), ('', 2), ('.\n', 3)])
+def test_missing_empty_or_directory_batch_cannot_pass(docs, stdin, code):
     proc = _reveal(docs, '--stdin', '--validate-schema', 'hugo', stdin=stdin)
-    assert proc.returncode == 1
+    assert proc.returncode == code
 
 
 def test_non_markdown_input_is_not_a_clean_schema_check(docs):
@@ -115,6 +115,6 @@ def test_non_markdown_input_is_not_a_clean_schema_check(docs):
     (docs / 'code.py').write_text('x = 1\n', encoding='utf-8')
     proc = _reveal(docs, '--stdin', '--validate-schema', 'hugo', '--format', 'json', stdin='code.py\ngood.md\n')
     result = json.loads(proc.stdout)
-    assert proc.returncode == 1
+    assert proc.returncode == 3
     assert [row.get('status') for row in result['results']] == ['error', None]
     assert result['summary'] == {'total': 2, 'valid': 1, 'invalid': 0, 'errors': 1}

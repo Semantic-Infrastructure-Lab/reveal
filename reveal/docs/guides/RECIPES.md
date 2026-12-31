@@ -639,7 +639,7 @@ reveal imports src --importers --format dot | dot -Tsvg > deps.svg
 
 ### Validate markdown frontmatter
 
-One file per call: a second path on the command line is refused (exit 2), since it would be read as an element. Several paths go through `--stdin`, which validates each and exits 1 if any failed.
+One file per call: a second path on the command line is refused (exit 2), since it would be read as an element. Several paths go through `--stdin`, which validates each and exits 1 if any is invalid, 3 if any could not be validated.
 
 ```bash
 # Session READMEs

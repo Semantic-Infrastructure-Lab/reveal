@@ -34,7 +34,7 @@ def test_a_schema_that_cannot_run_is_an_invalid_request_in_meta(posts, listed, s
 
 def test_a_list_that_names_no_file_is_an_invalid_request_in_meta(posts):
     code, document = _document(posts, '--stdin', '--validate-schema', 'hugo', stdin='')
-    assert (code, document['error']) == (1, 'No files selected for schema validation')
+    assert (code, document['error']) == (2, 'No files selected for schema validation')
     assert document['meta']['errors'] == [{'code': 'invalid_request', 'message': document['error']}]
 
 

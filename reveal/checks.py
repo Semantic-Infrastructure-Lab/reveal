@@ -18,7 +18,7 @@ from .utils import get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.json_utils import (ARTIFACT_WRITE_ERRORS, attach_provenance, file_sinks,
                                      write_requested_artifact, write_text_artifact)
 from reveal.utils.lines import split_lines
-from .utils.severity import (check_fail_on, check_gate_count,
+from .utils.severity import (check_exit_code, check_fail_on, check_gate_count,
                             severity_counts, filter_detections_by_severity, hidden_gate_warning)
 
 # When a single rule fires this many times in one file, collapse to a summary line.
@@ -808,7 +808,7 @@ def run_schema_validation(
                             source_type='file', render=lambda _result: None)
 
     detections, degraded, errors = collect_schema_detections(analyzer, path, schema, args)
-    exit_code = 1 if detections or degraded or errors else 0
+    exit_code = check_exit_code(len(detections), files_errored=bool(errors), files_degraded=degraded)
     _emit_detections(path, output_format, detections, detections,
                      source_degraded=degraded, rule_errors=errors, exit_code=exit_code)
     if exit_code:
