@@ -4,6 +4,7 @@ A ``.docx`` overview was named ``1 paragraphs, 1 words``, a picture ``a.png (PNG
 of the three Microsoft formats said ``line_start`` where the OpenDocument ones said ``line``. The text views print the sentence still.
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -83,3 +84,11 @@ def test_every_text_view_still_prints_the_sentence(name, view):
 def test_the_name_of_a_slide_reads_it(name, title):
     assert title in [row['name'] for row in outline(name)['slides']]
     assert run(name, title).returncode == 0
+
+
+def test_the_number_of_a_slide_is_its_place_in_a_deck_of_more_than_nine():
+    """``slide10.xml`` was listed second, as text sorts, so ``number`` was 2 for the tenth slide."""
+    slides = {f'ppt/slides/slide{number}.xml': SLIDE.format(SHAPE.replace('Hi', f'Title {number}')) for number in range(1, 13)}
+    write_archive(Path('long.pptx'), {'ppt/presentation.xml': _ARCHIVES['.pptx']['ppt/presentation.xml'], **slides})
+    assert [(row['number'], row['name']) for row in outline('long.pptx')['slides']] == [(number, f'Title {number}') for number in range(1, 13)]
+    assert 'Slide 10\n' in run('long.pptx', 'Title 10').stdout.replace('\r\n', '\n')
