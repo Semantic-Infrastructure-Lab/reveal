@@ -200,6 +200,12 @@ class CsvAnalyzer(FileAnalyzer):
                 message='Failed to parse CSV file',
             )
 
+    def typed_structure(self, *, locate: bool = False, **kwargs) -> Dict[str, Any]:
+        """The outline without its sample of the data: a column is an element, a row of values has no name (BACK-3539)."""
+        structure = self.get_structure(**kwargs)
+        structure.pop('sample_rows', None)
+        return structure
+
     def get_element(self, element_name: str, **kwargs) -> Optional[Dict[str, Any]]:
         """Get a specific row by number.
 

@@ -226,8 +226,10 @@ class XmlAnalyzer(FileAnalyzer):
 
     def typed_structure(self, *, locate: bool = False, **kwargs) -> Dict[str, Any]:
         """The outline with its elements as typed rows: the tag is the name, the lines are its own, and every element
-        inside it is a row of its ``children``. The outline's own rows show two levels and no line (BACK-3539)."""
+        inside it is a row of its ``children``. The outline's own rows show two levels and no line, and its table of
+        namespaces holds no element (BACK-3539)."""
         structure = self.get_structure(**kwargs)
+        structure.pop('namespaces', None)
         if 'children' in structure:  # a document that does not parse has only its error
             structure['children'] = self._typed_rows()
         return structure

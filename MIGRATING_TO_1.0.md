@@ -577,7 +577,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   (`reveal FILE NAME --format json`) keeps `line_start`.
 - `reveal FILE.xml --typed` and `reveal ast FILE.xml` give each element its tag as `name` and its own lines; `name` was empty and
   `line` 0. Elements at every depth are listed (in the `children` of a `--typed` node), so `stats.total` and `total_results` are
-  higher: only the root's children were.
+  higher: only the root's children were. The namespaces of an `.xml` file and the sample rows of a `.csv` or `.tsv` are no rows there:
+  they had an empty `name` and `line` 0. The outline (`reveal FILE`) has them as before.
 - How deep a function's code nests is `nesting_depth` in every JSON answer: the `functions` rows of a file outline
   (`reveal FILE --format json`), the rows of `reveal ast` and `issues.deep_nesting` of `reveal metrics`. It was `depth`, and
   `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and

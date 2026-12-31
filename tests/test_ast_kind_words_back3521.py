@@ -274,10 +274,12 @@ def test_a_word_the_scan_has_no_category_for_is_still_named_as_typed(samples):
 @pytest.mark.parametrize('name', [*SAMPLES, *OFFICE])
 def test_the_typed_outline_names_a_category_by_its_singular(samples, name):
     """``--typed`` counted a GraphQL file's queries as ``querie`` and called an XML element's children ``children``: it had a
-    rule of its own for the singular (BACK-3530). A heading is a section there."""
+    rule of its own for the singular (BACK-3530). A heading is a section there, and a table of the outline whose rows are no
+    elements is not there (BACK-3539)."""
     path = (samples / name).as_posix()
     structure = json.loads(run(path, '--format', 'json').stdout)['structure']
     held = {category for category, rows in structure.items() if isinstance(rows, list) and any(isinstance(row, dict) for row in rows)}
+    held -= {'a.xml': {'namespaces'}, 'a.csv': {'sample_rows'}}.get(name, set())
     assert held or name == 'redis.conf'  # no section and no key that INI has
     typed = json.loads(run(path, '--typed', '--format', 'json').stdout)
     counted = typed['stats'].keys() - {'total', 'roots', 'max_depth'}
