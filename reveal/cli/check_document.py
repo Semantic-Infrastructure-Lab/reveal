@@ -89,9 +89,9 @@ def file_entry(
     """The one ``files[]`` entry, for a named file, a directory, a list and a front matter validation (BACK-3495).
 
     ``total`` counts the findings --severity lists; ``detections`` holds *rendered*, those --max-items left of them; and
-    ``severity_counts`` counts every finding. A file that was not fully checked says so: ``status`` (``warning``: its
-    findings may be wrong; ``error``: it was not checked; ``skipped``) with ``detail``, and ``rule_errors``, the rules
-    that raised.
+    ``severity_counts`` counts every finding. A file that was not fully checked says so in ``status``: ``warning``, its
+    findings may be wrong or some are missing; ``error``, it was not checked; ``skipped``. The reason is in ``detail``,
+    and in ``rule_errors`` for the rules that raised.
     """
     entry = {
         "file": checked.relative,
@@ -117,8 +117,8 @@ def file_entry(
         ],
         "severity_counts": checked.counts,
     }
-    if checked.state != "ok":
-        entry["status"] = checked.state
+    if checked.incomplete:
+        entry["status"] = "warning" if checked.state == "ok" else checked.state  # "ok": only a rule raised
         if checked.status.get("detail"):
             entry["detail"] = checked.status["detail"]
     if checked.status.get("rule_errors"):
@@ -243,6 +243,16 @@ def check_report(
         result["scope"] = scope
     if coverage is not None:
         result["coverage"] = coverage
+    note_losses(result, tally, rule_load_failures, discovery_loss, scan_incomplete)
+    note_warning(result, hidden)
+    caps.note_items(result)
+    return result
+
+
+def note_losses(result: dict, tally: CheckTally, rule_load_failures: Optional[List[dict]] = None,
+                discovery_loss: Optional[WarningEntry] = None, scan_incomplete: bool = False) -> None:
+    """Name in *result*'s ``meta.warnings`` what the run lost: the files of *tally* it did not check in full, and
+    ``check_report``'s other losses."""
     for entry in check_loss_warnings(tally.recovered, tally.failed, tally.rules_failed, rule_load_failures):
         note_warning(result, entry)
     if discovery_loss:
@@ -252,6 +262,3 @@ def check_report(
         # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
         # loss above is that warning already; note_completeness keeps it rather than adding a second.
         note_completeness(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
-    note_warning(result, hidden)
-    caps.note_items(result)
-    return result

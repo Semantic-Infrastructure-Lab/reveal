@@ -319,8 +319,9 @@ find docs -name "*.md" | reveal --stdin --validate-schema hugo --format json
 JSON is one `schema_validation_batch` document with `schema`, per-file `results`
 and a `summary` of `total`, `valid`, `invalid` and `errors`. Each result is the file
 entry `reveal check` gives: `file`, `total`, `detections` and `severity_counts`. A valid
-file has `total` 0; a file that could not be validated also has `status` with the reason in
-`detail`, or `rule_errors`. Text reports the same per-file outcomes.
+file has `total` 0; a file that was not validated in full also has `status`: `error` with the reason in
+`detail`, or `warning` when a rule crashed (`rule_errors` names it) or the page did not parse cleanly.
+`meta.warnings` names those files. Text reports the same per-file outcomes.
 
 Exit 0 means every selected file is valid, and exit 1 that a file is invalid. Exit 3 means a
 file could not be validated in full, whatever the others came to: a rule crashed, or the path is

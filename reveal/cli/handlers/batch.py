@@ -22,6 +22,7 @@ from ...utils.results import outcome_of
 
 if TYPE_CHECKING:
     from argparse import Namespace
+    from ..check_document import CheckedFile
 
 # What the list applies itself, so no path line has it: --stdin for every line, --ext (which lines are answered), and what
 # shapes the one JSON document.
@@ -346,10 +347,10 @@ def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional
     sys.exit(overall_exit)
 
 
-def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:
-    """One file's validation, as the entry ``reveal check`` gives a file (BACK-3543 point 7); a missing, unreadable or
-    failed input is an ``error`` entry."""
-    from ..check_document import CheckedFile, file_entry
+def _validated_file(target: str, schema: dict, args: 'Namespace') -> 'CheckedFile':
+    """One file's validation, as ``reveal check`` keeps a file's result; a missing, unreadable or failed input is an
+    ``error``."""
+    from ..check_document import CheckedFile
     from ...checks import collect_schema_detections, parse_status
     from ...registry import get_analyzer, get_markdown_extensions
     from ...utils.path_utils import to_posix
@@ -374,12 +375,14 @@ def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:
         problem = failure_of(exc).cause
     if problem:
         status = {'status': 'error', 'detail': problem}
-    return file_entry(CheckedFile(to_posix(target), detections, status), detections)
+    return CheckedFile(to_posix(target), detections, status)
 
 
 def _handle_schema_batch(args: 'Namespace') -> None:
-    """Load once, collect every selected input, then emit one result and its exit. The options are the direct request's: one
-    ``reveal FILE.md --validate-schema NAME`` does not read exits 2 before a line is read (BACK-3244)."""
+    """Load once, collect every selected input, then emit one result and its exit: each file has the entry ``reveal check``
+    gives it (BACK-3543 point 7), and ``meta.warnings`` names what was lost as it does there (BACK-3559). The options are the
+    direct request's: one ``reveal FILE.md --validate-schema NAME`` does not read exits 2 before a line is read (BACK-3244)."""
+    from ..check_document import CheckTally, file_entry, note_losses
     from ...checks import require_schema
     from ...reveal_types import CONTRACT_VERSION
     from ...utils.results import ResultBuilder
@@ -397,9 +400,14 @@ def _handle_schema_batch(args: 'Namespace') -> None:
             args, name='schema_validation_batch', source='stdin', source_type='stdin', render=lambda _result: None, error_exit_code=2)
     schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
                             source_type='stdin', render=lambda r: schema_batch_text(r, args.format))
-    results = [_schema_batch_entry(target, schema, args)
-               for line in _request_lines() if (target := line.strip())
-               and _passes_ext_filter(target, getattr(args, 'ext', None))]
+    tally = CheckTally()
+    results = []
+    for line in _request_lines():
+        target = line.strip()
+        if target and _passes_ext_filter(target, getattr(args, 'ext', None)):
+            checked = _validated_file(target, schema, args)
+            tally.add(checked)
+            results.append(file_entry(checked, checked.detections))
     outcomes = [validation_outcome(row) for row in results]
     summary = {'total': len(results), 'valid': outcomes.count('valid'), 'invalid': outcomes.count('invalid'),
                'errors': outcomes.count('error')}
@@ -408,6 +416,8 @@ def _handle_schema_batch(args: 'Namespace') -> None:
         'schema_validation_batch', 'stdin', source_type='stdin',
         errors=[{'code': 'invalid_request', 'message': unasked}] if unasked else [],
         data={'schema': schema_name, 'results': results, 'summary': summary, **({'error': unasked} if unasked else {})}))
+    if args.format == 'json':  # in text and grep each file's own row says what was lost
+        note_losses(result, tally)
     emit_subcommand_result(result, args, name='schema_validation_batch', source='stdin',
                            source_type='stdin', render=lambda r: schema_batch_text(r, args.format), error_exit_code=2)
-    sys.exit(check_exit_code(summary['invalid'], files_errored=summary['errors']))
+    sys.exit(check_exit_code(tally.total_issues, tally.files_errored, tally.files_degraded))

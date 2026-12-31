@@ -3,7 +3,7 @@
 
 def validation_outcome(row: dict) -> str:
     """``valid``, ``invalid``, or ``error`` for a file that was not validated in full, from its entry."""
-    if row.get('status') or row.get('rule_errors'):
+    if row.get('status'):
         return 'error'
     return 'invalid' if row['total'] else 'valid'
 

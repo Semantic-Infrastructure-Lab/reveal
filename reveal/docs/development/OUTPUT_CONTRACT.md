@@ -58,8 +58,8 @@ inside its own answer.
 Navigation keeps its selection in `meta` and its results in `findings`.
 Check JSON has one shape for a named file, a directory and a list on stdin: `files[]`, `summary` and `coverage`, and `scope` for a
 directory alone. A file entry has `file`, `total` (the findings `--severity` lists, those `--max-items` cut included), `detections`
-and `severity_counts` (every finding); one that was not fully checked adds `status` (`warning`, `error` or `skipped`) with `detail`, or
-`rule_errors` for the rules that crashed. A finding has `line`, `column`, `rule_code`, `message`, `severity`, `suggestion` and `context`
+and `severity_counts` (every finding); one that was not fully checked adds `status` (`warning`, `error` or `skipped`) with `detail`, and
+`rule_errors` for the rules that crashed (`status` is then `warning` at least, with no `detail` if that is all). A finding has `line`, `column`, `rule_code`, `message`, `severity`, `suggestion` and `context`
 (absent with `--snippets off`). `summary` has the same keys in each. A named file is always listed; a directory lists the files
 with findings or a loss. `reveal FILE.md --validate-schema NAME` answers in the same shape, and `results[]` of its `--stdin`
 document (`schema_validation_batch`) holds the same entries. Imports keeps analysis counts and trust diagnostics together in `meta`;
@@ -591,7 +591,7 @@ Every other noun keeps the `plugin_warning` alone and its exit code.
 `parse_recovered` for a file read only through parser recovery, `analysis_failed` with the
 cause for a file its analyzer could not read (a notebook that is not JSON), and `check_rules_failed` for a
 file where a rule raised. `summary.files_degraded` and `summary.files_errored` count them, and each one's `files[]` entry
-says why (`status` and `detail`, or `rule_errors`).
+says why (`status` with `detail`, `rule_errors` or both).
 
 ### Nothing beside a JSON answer
 

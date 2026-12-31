@@ -37,7 +37,7 @@ ENTRY_BUILDERS = {
     ('checks.py', '_detections_result'): 'file, validation',
     ('checks.py', 'lose'): 'list, a file that could not be read',
     ('cli/file_checker.py', '_json_file_entries'): 'directory',
-    ('cli/handlers/batch.py', '_schema_batch_entry'): 'validation list',
+    ('cli/handlers/batch.py', '_handle_schema_batch'): 'validation list',
 }
 
 BAD = 'import os\n\n\ndef f(x):\n    try:\n        return x()\n    except:\n        return None\n'
@@ -101,7 +101,7 @@ def test_a_file_a_rule_crashed_on_is_listed_with_the_rule(tmp_path, form, crashi
     """A directory left it out: its only loss was the rule."""
     code, document = _check(tmp_path, form, CLEAN, '--select', 'B001')
     [entry] = document['files']
-    assert set(entry) == ENTRY | {'rule_errors'}
+    assert set(entry) == ENTRY | {'status', 'rule_errors'} and entry['status'] == 'warning'
     assert [error['rule'] for error in entry['rule_errors']] == ['B001']
     assert document['summary']['files_errored'] == 1
     assert code == document['summary']['exit_code'] == 3
