@@ -53,7 +53,8 @@ field. `analyzer.language` names the language the file was read as, in the word 
 `.tf` file, `proto`, `tsx`), or the format where there is no language (`csv`, `xml`, `docx`); `analyzer.type` is `explicit`, or
 `fallback` for the generic outline. The document has one envelope: what the file's analyzer reports of its own reading (warnings,
 errors, and `parse_mode` and `confidence` when it gives them) is in the top-level `meta`, and a failed parse is the top-level
-`error`; `structure` holds only what is in the file.
+`error`; `structure` holds only what is in the file. `reveal git FILE@REF` gives the same `analyzer`, `structure` and `meta` facts
+inside its own answer.
 Navigation keeps its selection in `meta` and its results in `findings`.
 Check JSON uses `files` and `summary` for both file and directory targets; a
 single-file answer also carries `detections`, `total` and `file`. Imports keeps analysis counts and trust diagnostics together in `meta`;

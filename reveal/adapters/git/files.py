@@ -4,6 +4,7 @@ import logging
 import os
 import re
 from datetime import datetime
+from pathlib import PurePosixPath
 from typing import Dict, Any, List, Optional, Tuple, cast, TYPE_CHECKING
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -117,7 +118,7 @@ def get_file_at_ref(
                                          '--offset N --limit M moves the window')
                 return result
 
-            structure, available = _analyze_blob_content(content, subpath)
+            outline = _blob_outline(content, subpath)
             return ResultBuilder.create(
                 result_type='git_file_structure',
                 source=f"{subpath}@{ref}",
@@ -129,8 +130,8 @@ def get_file_at_ref(
                 commit_info=commit_info,
                 size=blob.size,
                 lines=len(split_lines(normalize_newlines(content))),  # numbered as the structure's lines are (BACK-1749)
-                structure=structure,
-                meta={**text_evidence(decoding_loss), 'blob_analysis': {'available': available}},
+                meta={**text_evidence(decoding_loss), **outline.pop('meta')},
+                **outline,
             )
         else:
             raise RequestValidationError(
@@ -151,13 +152,25 @@ def get_file_at_ref(
         raise ValueError(f"File not found at {ref}: {subpath}") from e
 
 
-def _analyze_blob_content(content: str, subpath: str) -> Tuple[Dict[str, Any], bool]:
-    """Write blob content to a temp file and run the reveal analyzer on it."""
+def _blob_outline(content: str, subpath: str) -> Dict[str, Any]:
+    """The outline of a file at a ref, from the document ``reveal FILE --format json`` prints (BACK-3544). Not its
+    ``meta.extractable``: no command reads one element of a file at a ref."""
+    from ...display.structure import structure_document  # noqa: I006 -- the one writer of a file's document
+    read = _analyze_blob_content(content, subpath)
+    if read is None:
+        return {'structure': {}, 'meta': {'blob_analysis': {'available': False}}}
+    document = structure_document(*read, at_path=subpath)
+    meta = {key: value for key, value in document['meta'].items() if key != 'extractable'}
+    return {'meta': {'blob_analysis': {'available': True}, **meta},
+            **{key: document[key] for key in ('error', 'analyzer', 'structure', 'relationships') if key in document}}
+
+
+def _analyze_blob_content(content: str, subpath: str) -> Optional[Tuple[Any, Dict[str, Any]]]:
+    """``(analyzer, its structure)`` of blob content, written to a temp file for it; None when no analyzer reads it."""
     import tempfile
-    from pathlib import Path
     from reveal.registry import get_analyzer
 
-    suffix = Path(subpath).suffix
+    suffix = PurePosixPath(subpath).suffix
     # newline='': write the blob's own line ends; text mode would turn a CRLF blob's \r\n into
     # \r\r\n on Windows, which the analyzer reads as two line breaks (BACK-1736).
     with tempfile.NamedTemporaryFile(mode='w', newline='', suffix=suffix, delete=False,
@@ -168,9 +181,9 @@ def _analyze_blob_content(content: str, subpath: str) -> Tuple[Dict[str, Any], b
     try:
         analyzer_class = get_analyzer(temp_path, allow_fallback=False)
         if not analyzer_class:
-            return {}, False
-        structure = analyzer_class(temp_path).get_structure()
-        return cast(Dict[str, Any], structure.get('structure', structure)), True
+            return None
+        analyzer = analyzer_class(temp_path)
+        return analyzer, analyzer.get_structure()
     finally:
         os.unlink(temp_path)
 
@@ -870,8 +883,9 @@ def _element_source_at_commit(repo, commit, filepath):
     content, loss = _decode_blob(blob.data)
     if loss:
         raise ValueError(f'Cannot analyze semantic elements in undecodable source: {filepath}')
-    structure, available = _analyze_blob_content(content, filepath)
-    if not available or structure.get('_has_errors') or structure.get('error'):
+    read = _analyze_blob_content(content, filepath)
+    structure = read[1] if read else {}
+    if not read or structure.get('_has_errors') or structure.get('error'):
         raise ValueError(f'Cannot resolve semantic elements from unavailable or recovered analysis: {filepath}')
     return normalize_newlines(content), structure, content
 

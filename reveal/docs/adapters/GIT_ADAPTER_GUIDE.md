@@ -1062,17 +1062,21 @@ History items carry no per-commit file or line statistics.
   "type": "git_file_structure",
   "source": "src/app.py@v1.0",
   "source_type": "file",
+  "meta": {"blob_text": {"encoding": "utf-8", "decoding_loss": false}, "blob_analysis": {"available": true}, "warnings": [], "errors": []},
   "path": "src/app.py",
   "ref": "v1.0",
   "commit": "abc1234",
   "commit_info": {"hash": "abc1234", "author": "John Doe", "date": "2026-10-26", "message": "feat: Add new feature"},
   "size": 11315,
   "lines": 216,
-  "structure": {"type": "markdown_structure", "headings": [{"line": 1, "level": 1, "name": "Reveal", "size": 216}]}
+  "analyzer": {"type": "explicit", "language": "python"},
+  "structure": {"functions": [{"line": 12, "line_end": 20, "name": "main", "signature": "()", "line_count": 9}]}
 }
 ```
 
-`structure` is the file's own analyzer output (functions and classes for code, headings for Markdown).
+`analyzer`, `structure` and what `meta` says of the reading are those of `reveal src/app.py --format json` (functions and classes
+for code, headings for Markdown), except that a row has no `file` and `meta` no `extractable`. A file that does not parse at the ref
+gives its parse error as `error`, exit 3.
 
 ### 3b. git_file
 

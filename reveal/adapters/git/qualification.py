@@ -94,10 +94,9 @@ def qualify_source_evidence(result: dict) -> dict:
     reasons = []
     if any(w.get('type') == 'content_search_unavailable' for w in result.get('warnings', [])):
         reasons.append('required changed-content search was unavailable')
-    structure = result.get('structure', {})
-    if isinstance(structure, dict) and structure.get('_has_errors'):
-        reasons.append('structural analysis recovered from source errors')
     meta = result.get('meta', {})
+    if meta.get('parse_recovered'):
+        reasons.append('structural analysis recovered from source errors')
     if any(proof.get('failed') for proof in meta.get('ref_sources', {}).values()):
         reasons.append('enumerated refs could not be analyzed')
     if meta.get('blob_text', {}).get('decoding_loss'):

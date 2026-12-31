@@ -53,7 +53,7 @@ _SCHEMA_OUTPUT_TYPES = [
     _git_output_type('git_file_structure', 'File structure (functions, classes, imports) at specific ref', {
         'source_type': {'type': 'string', 'const': 'file'},
         'path': {'type': 'string'}, 'ref': {'type': 'string'}, 'commit': {'type': 'string'},
-        'size': {'type': 'integer'}, 'lines': {'type': 'integer'}, 'structure': {'type': 'object'}
+        'size': {'type': 'integer'}, 'lines': {'type': 'integer'}, 'analyzer': {'type': 'object'}, 'structure': {'type': 'object'}
     }),
     _git_output_type('git_file', 'File contents at specific ref (--detail raw)', {
         'source_type': {'type': 'string', 'const': 'file'},

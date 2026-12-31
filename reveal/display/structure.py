@@ -430,8 +430,9 @@ def _build_extractable_meta(structure: Dict[str, List[Dict[str, Any]]], file_pat
     }
 
 
-def _enrich_structure(structure: Dict[str, Any], file_path: str) -> Dict[str, Any]:
-    """The structure as JSON shows it: each item carries its 'file' (for --stdin)."""
+def _enrich_structure(structure: Dict[str, Any], file_path: Optional[str]) -> Dict[str, Any]:
+    """The structure as JSON shows it: each item carries its 'file' (for --stdin), when *file_path* gives it."""
+    where = {} if file_path is None else {'file': file_path}
     enriched_structure: Dict[str, Any] = {}
     for category, items in structure.items():
         if category == '_has_errors':  # published as meta.parse_recovered (BACK-1729)
@@ -441,9 +442,7 @@ def _enrich_structure(structure: Dict[str, Any], file_path: str) -> Dict[str, An
         # Special handling for frontmatter and stats (single dict, not a list)
         if category in ('frontmatter', 'stats'):
             if isinstance(items, dict):
-                enriched_item = items.copy()
-                enriched_item['file'] = file_path
-                enriched_structure[category] = enriched_item
+                enriched_structure[category] = {**items, **where}
             else:
                 enriched_structure[category] = items
             continue
@@ -458,13 +457,7 @@ def _enrich_structure(structure: Dict[str, Any], file_path: str) -> Dict[str, An
             enriched_structure[category] = items
             continue
 
-        enriched_items = []
-        for item in items:
-            # Copy item and add file field
-            enriched_item = item.copy()
-            enriched_item['file'] = file_path
-            enriched_items.append(enriched_item)
-        enriched_structure[category] = enriched_items
+        enriched_structure[category] = [{**item, **where} for item in items]
     return enriched_structure
 
 
@@ -481,16 +474,19 @@ _HEADER_SUFFIXES = ('.h', '.hh', '.hpp', '.hxx', '.h++')  # where the declaratio
 _OUTLINE_LIMITS: Dict[str, List[str]] = {'CAnalyzer': [_DECLARED_ONLY], 'CppAnalyzer': [_DECLARED_ONLY]}
 
 
-def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
+def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]],
+                       at_path: Optional[str] = None) -> Dict[str, Any]:
     """The JSON document ``reveal FILE --format json`` prints for *structure* (the envelope: ``type``,
     ``contract_version``, ``source``, ``meta``, ``structure``, ``error``, ``relationships``), before the invocation's
-    warnings are attached: built, never printed, so the Python API can return the CLI's own document (BACK-2325)."""
-    file_path = str(analyzer.path)
+    warnings are attached: built, never printed, so the Python API can return the CLI's own document (BACK-2325).
+    *at_path* is the file's name when the analyzer read a copy of it, a git blob (BACK-3544): the answer that holds the
+    outline names the file once, and a row without ``file`` is how ``diff`` knows a side that is one file."""
+    file_path = at_path or str(analyzer.path)
     content, own_meta = split_envelope(structure)
     result: Dict[str, Any] = {
         'file': file_path,
         'analyzer': analyzer_block(analyzer),
-        'structure': _enrich_structure(content, file_path)
+        'structure': _enrich_structure(content, None if at_path else file_path)
     }
     # The cuts are among the analyzer's own warnings (note_truncation writes there).
     meta = outline_meta(own_meta, _build_extractable_meta(content, file_path), _imports_failed_warnings(structure))
@@ -520,7 +516,7 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
     limits = _OUTLINE_LIMITS.get(analyzer.__class__.__name__)
     if limits and structure:
         meta['known_limits'] = list(limits)
-    return dict(ResultBuilder.create('file_structure', analyzer.path, data=result,
+    return dict(ResultBuilder.create('file_structure', at_path or analyzer.path, data=result,
                                      source_type='file', contract_version=CONTRACT_VERSION, meta=meta))
 
 

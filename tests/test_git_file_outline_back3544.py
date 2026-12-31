@@ -78,6 +78,10 @@ def test_the_outline_at_a_ref_is_the_files_own(ext):
         return
     document = json.loads(run(name, '--format', 'json').stdout)
     assert code == 0 and answer['type'] == 'git_file_structure'
+    for rows in document['structure'].values():  # the answer names its file once, in `path`
+        for row in rows if isinstance(rows, list) else [rows]:
+            if isinstance(row, dict):
+                row.pop('file', None)
     for key in ('analyzer', 'structure', 'relationships'):
         assert answer.get(key) == document.get(key), key
     assert ({key: value for key, value in answer['meta'].items() if key not in GIT_ONLY}

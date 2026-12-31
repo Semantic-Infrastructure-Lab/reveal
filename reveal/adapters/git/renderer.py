@@ -304,7 +304,7 @@ class GitRenderer:
         print()
 
         structure = result.get('structure', {})
-        if not structure:
+        if (result.get('meta') or {}).get('blob_analysis', {}).get('available') is False:
             print("(no structured analysis available for this file type — use --detail raw for contents)")
             return
 

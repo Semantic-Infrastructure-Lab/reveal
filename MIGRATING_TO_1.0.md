@@ -546,6 +546,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `analyzer.type` says `explicit` or `fallback`.
 - An outline's `structure` no longer repeats `contract_version`, `type`, `source`, `source_type`, `meta` and `error`. Read
   `meta.warnings`, `meta.confidence` and `meta.parse_mode`, not `structure.meta`, and `error`, not `structure.error`.
+- `reveal git FILE@REF --format json` follows both changes: `analyzer.language` is new, and `structure` had the same second envelope, with
+  a temp file as its `source`. `structure._has_errors` is `meta.parse_recovered`. A file that does not parse at the ref exits 3 and
+  gives the parse error as `error`; some (a broken `.docx` or `.csv`) exited 0 with the error only in `structure.error`.
 
 ## Python API
 
