@@ -98,8 +98,8 @@ def test_function_entries_carry_the_same_complexity_depth_calls(tmp_path):
     assert items['f']['calls'] == ['inner']
     # values the retired implementation reported for this sample (HEAD 18c02c80), except depth:
     # one `if` is depth 1 since BACK-2543 (its keyword token no longer nests a second level)
-    assert (items['f']['complexity'], items['f']['depth'], items['f']['code_line_count']) == (2, 1, 7)
-    assert (items['inner']['complexity'], items['inner']['depth'], items['inner']['code_line_count']) == (1, 0, 2)
+    assert (items['f']['complexity'], items['f']['nesting_depth'], items['f']['code_line_count']) == (2, 1, 7)
+    assert (items['inner']['complexity'], items['inner']['nesting_depth'], items['inner']['code_line_count']) == (1, 0, 2)
     assert items['g']['calls'] == ['f']
 
 
