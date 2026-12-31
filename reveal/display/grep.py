@@ -52,7 +52,7 @@ def _render_rows(result: Dict[str, Any]) -> None:
 
 
 def _json_groups(groups: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [{'name': g['name'], 'kind': g['kind'], 'lines': g['lines'], 'hits': g['hits']}
+    return [{'name': g['name'], 'kind': g['kind'], 'line': g['line'], 'lines': g['lines'], 'hits': g['hits']}
             for g in groups]
 
 

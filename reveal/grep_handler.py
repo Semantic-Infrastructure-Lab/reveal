@@ -192,7 +192,7 @@ def _group_by_element(
     elements: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
     """The hits (``{'line', 'text'}``) grouped by the element each is in, one group per definition: two of one name are
-    two groups (BACK-3202). The hits in no element are one group, without a name."""
+    two groups (BACK-3202), each with the ``line`` it starts on. The hits in no element are one group, without a name or a line."""
     groups: Dict[Optional[int], Dict[str, Any]] = {}
     for hit in hits:
         element = _innermost(elements, hit['line'])
@@ -200,7 +200,7 @@ def _group_by_element(
         if key not in groups:
             groups[key] = {**(element or {'name': None, 'label': None, 'kind': None, 'level': None, 'line': hit['line']}), 'hits': []}
         groups[key]['hits'].append(hit)
-    return [{'name': g['name'], 'label': g['label'], 'kind': g['kind'], 'level': g['level'],
+    return [{'name': g['name'], 'label': g['label'], 'kind': g['kind'], 'level': g['level'], 'line': g['line'] if g['name'] else None,
              'lines': [hit['line'] for hit in g['hits']], 'hits': g['hits']}
             for g in sorted(groups.values(), key=lambda g: g['line'])]
 

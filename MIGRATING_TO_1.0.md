@@ -601,6 +601,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `--grep PATTERN --format json` has one group per definition: hits in `A.run` and in `B.run`, or under two `### Fixed` headings,
   were one group, so `groups` is longer and `elements_matched` counts more. A hit in a struct, an interface, an enum or any other
   definition the outline lists has that `name` and `kind`, and one in no definition has null for both; it was given the function above it.
+  A group's `line` is the line its definition starts on, null for the hits in none: two groups of one `name` differ in it.
 - An nginx server's `structure.servers[].port` is a number, `443`, or null; it was text, `"443 (SSL)"`, and the last `listen`'s when
   there were two. It is the first `listen`'s, and `ports` lists the number of each. `is_ssl` is true when a `listen` has the `ssl`
   option or is on port 443; it was also true for `listen 4430`, for a socket with `ssl` in its path and for a server that only names
