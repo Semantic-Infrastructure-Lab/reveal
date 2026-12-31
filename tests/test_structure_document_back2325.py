@@ -11,6 +11,7 @@ import pytest
 
 from reveal.display.structure import _render_json_output, structure_document
 from reveal.registry import get_analyzer
+from reveal.utils.json_utils import json_answer
 
 pytestmark = [pytest.mark.unit]
 
@@ -33,7 +34,7 @@ def test_the_document_is_what_the_renderer_prints(files, capsys, name):
     document = structure_document(analyzer, structure)
     assert capsys.readouterr() == ('', '')  # built, never printed
     _render_json_output(analyzer, structure)
-    assert json.loads(capsys.readouterr().out) == json.loads(json.dumps(document))
+    assert json.loads(capsys.readouterr().out) == json.loads(json.dumps(json_answer(document)))
     assert {'source', 'contract_version', 'type', 'structure'} <= set(document)
 
 
@@ -58,7 +59,7 @@ def test_file_structure_document_is_what_the_file_renderer_prints_for_the_view(f
     document = file_structure_document(analyzer, structure, args)
     assert capsys.readouterr() == ('', '')
     _render_file_structure(analyzer, structure, 'json', args)
-    assert json.loads(capsys.readouterr().out) == json.loads(json.dumps(document))
+    assert json.loads(capsys.readouterr().out) == json.loads(json.dumps(json_answer(document)))
     assert ('tree' if '--typed' in flags else 'structure') in document
 
 

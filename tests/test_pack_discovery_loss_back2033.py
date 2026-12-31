@@ -170,7 +170,8 @@ def test_both_decorated_mcp_entrypoints_fail_with_the_directory_cause_when_nothi
     # D6 (BACK-2045): total candidate loss has no usable answer, so both tools fail with the
     # attributed incomplete-discovery cause instead of an ordinary packet.
     assert type(wire).__name__ == '_ToolFailure'
-    assert str(wire).count('missing file population is unknown') == 1
+    # The generic tool answers JSON here: the warning, and the meta.errors entry that codes it (BACK-3558).
+    assert str(wire).count('missing file population is unknown') == (2 if tool == 'generic' else 1)
 
 
 @pytest.mark.parametrize('tool', ['adapter', 'specialized'])

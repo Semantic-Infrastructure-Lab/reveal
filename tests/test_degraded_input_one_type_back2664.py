@@ -83,13 +83,13 @@ def test_check_exits_3_on_a_recovered_file(project):
 
 
 def test_no_noun_hand_types_a_loss_list():
-    """One list (utils.results.LOST_EVIDENCE); a second hand-typed set drifts, as about a dozen did."""
+    """One list (LOST_EVIDENCE, in utils.answer_errors and read as utils.results.LOST_EVIDENCE); a second hand-typed set drifts, as about a dozen did."""
     from reveal.utils.results import LOST_EVIDENCE
     package = Path(__file__).resolve().parent.parent / 'reveal'
     named = re.compile(r"'(%s)'" % '|'.join(sorted(LOST_EVIDENCE)))
     offenders = []
     for path in sorted(package.rglob('*.py')):
-        if path.name == 'results.py' and path.parent.name == 'utils':
+        if path.name == 'answer_errors.py' and path.parent.name == 'utils':
             continue
         text = path.read_text(encoding='utf-8')
         offenders += [f'{path.relative_to(package)}: {old}' for old in OLD_SPELLINGS if f"'{old}'" in text]

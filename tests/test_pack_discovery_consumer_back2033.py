@@ -162,7 +162,9 @@ def _check_decorated_tool(tmp_path, fault, tool, root_loss, generic):
     if root_loss:
         # D6 (BACK-2045): no candidate survived, so every tool fails with the cause.
         assert type(answer).__name__ == '_ToolFailure'
-        assert str(answer).count('identified directory enumeration(s) failed') == 1
+        # A JSON answer has the sentence twice: the warning, and the meta.errors entry that codes it (BACK-3558).
+        said = 2 if tool == 'generic-json' else 1
+        assert str(answer).count('identified directory enumeration(s) failed') == said
         return
     assert type(answer) is str
     if tool == 'generic-json':

@@ -47,7 +47,7 @@ from pathlib import Path, PurePath
 from typing import Dict, Any, Optional, List, Literal, Mapping, Sequence, Tuple, Union
 
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealMeta, RevealResult, WarningEntry
-from reveal.utils.answer_errors import note_errors
+from reveal.utils.answer_errors import LOST_EVIDENCE, PARSE_RECOVERED, note_errors
 
 
 _CONTRACT_FIELDS: frozenset = frozenset(
@@ -55,20 +55,6 @@ _CONTRACT_FIELDS: frozenset = frozenset(
 )
 
 Outcome = Literal['ok', 'truncated', 'not_applicable', 'failed']
-
-# The one warning type for a file the parser read only through error recovery: its tree has
-# syntax the grammar could not read, so what survived may be incomplete (COMMAND_MODEL
-# 'Degraded input', BACK-2664). Every noun spells it this way; a file never parsed at all
-# is ``analysis_failed`` instead.
-PARSE_RECOVERED = 'parse_recovered'
-
-# The warning types that mean required evidence is missing, so the answer is incomplete
-# (exit 3). One list for every noun (BACK-2664); a type a noun never emits costs nothing.
-LOST_EVIDENCE: frozenset = frozenset({
-    'analysis_failed', 'analysis_incomplete', PARSE_RECOVERED, 'worker_lost', 'scan_capped',
-    'check_rules_failed', 'file_measurement_failed',
-})
-
 
 def lost_evidence(warnings: Any) -> bool:
     """True when *warnings* (an answer's ``meta.warnings``) name any missing required evidence."""

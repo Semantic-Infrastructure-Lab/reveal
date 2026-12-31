@@ -11,10 +11,23 @@ from typing import Any, Dict, List, Sequence
 ANALYSIS = 'analysis'
 INVALID_REQUEST = 'invalid_request'
 
-# The warnings that mean a file was not read or not analyzed. Not ``parse_recovered`` (the file was read) and not
-# ``scan_capped`` (nothing failed): those leave an answer incomplete with no failure to name.
-_FAILED_READS = frozenset({'analysis_failed', 'check_rules_failed', 'file_measurement_failed', 'unparsed_files',
-                           'unreadable_files', 'worker_lost'})
+# The one warning type for a file the parser read only through error recovery: its tree has
+# syntax the grammar could not read, so what survived may be incomplete (COMMAND_MODEL
+# 'Degraded input', BACK-2664). Every noun spells it this way; a file never parsed at all
+# is ``analysis_failed`` instead.
+PARSE_RECOVERED = 'parse_recovered'
+
+# The warning types that mean required evidence is missing, so the answer is incomplete
+# (exit 3). One list for every noun (BACK-2664); a type a noun never emits costs nothing.
+LOST_EVIDENCE: frozenset = frozenset({
+    'analysis_failed', 'analysis_incomplete', PARSE_RECOVERED, 'worker_lost', 'scan_capped',
+    'check_rules_failed', 'file_measurement_failed',
+})
+
+# Of those, and the two a scanner names its files in, the ones that mean an input was not read or not analyzed. Not a
+# recovered parse (the file was read) and not a cap (nothing failed): an answer they leave incomplete has no failure to
+# name. ``analysis_incomplete`` counts when it names folders (``_lost_input``). A new loss type is a failure by default.
+_FAILED_READS = (LOST_EVIDENCE - {PARSE_RECOVERED, 'scan_capped', 'analysis_incomplete'}) | {'unparsed_files', 'unreadable_files'}
 
 
 def _lost_input(entry: Dict[str, Any]) -> bool:
