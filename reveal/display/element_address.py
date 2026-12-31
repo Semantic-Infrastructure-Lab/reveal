@@ -6,6 +6,7 @@ The element read and the element views share it, so one address is one definitio
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..errors import NavRequestValidationError
 from .outline_items import _element_nodes, _get_analyzer_structure, _node_for_item
 
 # Dominant category priority by file type
@@ -64,6 +65,9 @@ def _parse_element_syntax(element: str):
     Args:
         element: Element string to parse
 
+    Raises:
+        NavRequestValidationError: a ``:LINE`` address with a line 0; lines are numbered from 1 (BACK-3408)
+
     Returns:
         Dict with 'type' and parsed values:
         - ordinal: {'type': 'ordinal', 'ordinal': int, 'element_type': str or None}
@@ -92,14 +96,16 @@ def _parse_element_syntax(element: str):
     # Check for :LINE extraction syntax (e.g., ":73" or ":73-91")
     line_match = re.match(r'^:(\d+)(?:-(\d+))?$', element)
     if line_match:
+        if 0 in (int(line) for line in line_match.groups() if line):
+            raise NavRequestValidationError(f'{element} names no line: lines are numbered from 1. Give :N or :START-END.')
         return {
             'type': 'line',
             'start_line': int(line_match.group(1)),
             'end_line': int(line_match.group(2)) if line_match.group(2) else None
         }
 
-    # Check for bare integer (treat as line reference — editor/grep convention)
-    if re.match(r'^\d+$', element):
+    # Check for bare integer (treat as line reference — editor/grep convention). A bare 0 is a name (`## 0`).
+    if re.match(r'^0*[1-9]\d*$', element):
         return {
             'type': 'line',
             'start_line': int(element),

@@ -502,6 +502,8 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
 - `reveal DIR --type LANGUAGE --ext E` exits 2: give one of them. `--type typescript` lists `.mts` and `.cts` too, and every
   language reveal reads has a name (`--type cpp`). An element kind wins over an extension of the same name: `--type service`
   lists a .proto's services, and `--ext service` the files.
+- `reveal FILE :0` and `:5-0` exit 2, with a view such as `--scope` too: lines are numbered from 1. The first printed the start of the
+  file and the second the element at line 5. A bare `0` is a name.
 - The MCP tools refuse an argument they do not read: `reveal_structure(FILE, ext=...)`, or one a tool does not declare.
 
 ## Filters (`--where`)

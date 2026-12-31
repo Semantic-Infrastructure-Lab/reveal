@@ -120,7 +120,7 @@ A target that matches nothing is an invalid request, not an empty answer: a vari
 `--varflow`, `--keys`, `--narrow` or `--cross-calls` finds no read or write of in the selected
 lines, a line range or `--range`/`--callsites` range past the end of the file or holding no line
 of the named element, a reversed line
-range, `--callsites` with a value that is not a range, an empty variable name and a negative
+range, a line 0 (`:0`, `:5-0`; lines are numbered from 1), `--callsites` with a value that is not a range, an empty variable name and a negative
 `--around`. A variable that occurs with no events of the view's kind (no key access) is a
 genuine zero; `--narrow` on an unannotated variable answers with its decline as a JSON warning.
 A `--range`/`--callsites` range that reaches partly outside the element is cut to it, and a warning
