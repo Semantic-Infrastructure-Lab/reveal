@@ -203,9 +203,11 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'name': {
         'type': 'string',
-        'description': 'Element name; * is any run of characters and the pattern is the whole name',
+        'description': ('Element name; * is any run of characters and the pattern is the whole name. A term with a dot is an '
+                        'address, whole or its last parts: Box.save, Box.*; without one it is the name alone. In a regex the '
+                        r'dot is written \.'),
         'operators': ['==', '!=', '|', '~=', '!~'],
-        'examples': ['name=main', 'name=test_*', 'name=*helper*']
+        'examples': ['name=main', 'name=test_*', 'name=*helper*', 'name=Box.save']
     },
     'decorator': {
         'type': 'string',

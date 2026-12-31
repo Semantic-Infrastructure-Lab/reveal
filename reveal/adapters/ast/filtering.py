@@ -56,7 +56,7 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     metrics, calls and imports, so a query is eligible only when nothing it asks for lives in
     what is omitted: filter keys limited to ``name`` and ``type``, no import in play, and no
     sort on a metric. Import elements are named by their text, so an untyped exact ``name==X``
-    could still match one; *needle* is then X and a file whose text lacks it cannot. An
+    could still match one; *needle* is then the last part of X (an address, ``B.save``, is not in the text as such) and a file whose text lacks it cannot. An
     untyped glob drops imports itself (``apply_filters``). Anything else is not eligible and
     takes the full path, so the answer never differs from it.
     """
@@ -71,7 +71,7 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     if name.get('op') == 'glob':
         return True, None
     if name.get('op') == '==':
-        return True, name['value']
+        return True, _dotted(name['value']).rpartition('.')[2]
     return False, None
 
 
@@ -143,6 +143,30 @@ def sort_value(element: ASTElement, field: str) -> Any:
     return value
 
 
+def _dotted(name: Any) -> str:
+    """*name* with ``::`` as a dot, the way an element address is read."""
+    return str(name).replace('::', '.')
+
+
+def _meets_as_address(element: ASTElement, condition: Dict[str, Any]) -> bool:
+    """Whether a ``name`` condition that writes a dot (``B.save``, ``B.*``, the regex ``^B\\.``) names *element* by its address:
+    ``Outer.B.save``, or the last parts of it, as ``reveal FILE B.save`` reads one. A term without a dot is the name alone, so
+    ``name=B*`` does not list the members of ``B``. An import has no address."""
+    op, value = condition['op'], condition['value']
+    if op == '~=':
+        terms = [value] if '\\.' in value else []
+    elif op in ('==', 'in', 'glob'):
+        op = 'in'
+        terms = [term for term in map(_dotted, value if isinstance(value, list) else [value]) if '.' in term and '..' not in term]
+    else:
+        return False
+    if not terms or element.get('category') == 'imports':
+        return False
+    parts = _dotted(element.get('qualified_name') or element.get('name', '')).split('.')
+    addresses = ['.'.join(parts[start:]) for start in range(len(parts) - 1)]
+    return any(compare_value(addresses, {'op': op, 'value': term}) for term in terms)
+
+
 def _meets(element: ASTElement, key: str, condition: Dict[str, Any]) -> bool:
     """Whether *element* meets one condition of the filter that is no negation."""
     read = _FIELD_READERS.get(key)
@@ -154,7 +178,7 @@ def _meets(element: ASTElement, key: str, condition: Dict[str, Any]) -> bool:
         condition = normalize_type_condition(condition)
     elif key == 'decorator' and value:
         return matches_decorator(value, condition)
-    return compare_value(value, condition)
+    return compare_value(value, condition) or key == 'name' and _meets_as_address(element, condition)
 
 
 def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:

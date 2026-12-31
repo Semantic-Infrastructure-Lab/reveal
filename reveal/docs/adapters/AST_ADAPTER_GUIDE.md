@@ -306,7 +306,7 @@ Expression fields for `where`:
 | `complexity` | integer | McCabe cyclomatic complexity (>10 needs refactoring, >20 high risk) | `complexity>10`, `complexity<5` |
 | `nesting_depth` | integer | How deep the code in a function nests, the number C905 checks. Its old name `depth` exits 2, in `--where` and in `--sort` | `nesting_depth>4` |
 | `kind` | string | Element kind: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `kind=function`, `kind=method`, `kind=class\|function` |
-| `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_` |
+| `name` | string | Element name, with the `*` wildcard (any run of characters) or regex | `name=test_*`, `name~=^test_`, `name=AuthService.login` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
 | `calls` | string | Retired (exits 2): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
 | `callee_of` | string | Retired (exits 2): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
@@ -366,6 +366,11 @@ and the numbers: `complexity=null` lists classes and imports, which have no comp
 A `kind` value that no scanned element has and ast does not name (`kind!=functoin`) is answered with an `unknown_type_value`
 warning that lists the kinds found, exit 0. A regex, a wildcard or a range reads the category itself: `kind~=^enums$`, `kind=enum*`.
 A word beside a wildcard is still a word: `kind=enu*|struct` lists the enums and the structs.
+
+A `name` term that writes a dot is an address, as in `reveal FILE AuthService.login`: the whole one or its last parts
+(`Inner.deep` for `Outer.Inner.deep`), with `::` read as a dot. `name=AuthService.*` lists the members of `AuthService`, and
+`name=*.login` every member named `login`. A term without a dot reads the name alone, so `name=Auth*` does not list members of
+`AuthService`. In a regex a dot is any character, so write `\.` to read the address: `name~=^AuthService\.log`.
 
 A `name` term with a wildcard and no `--kind` leaves import rows out, so `name=al*` and `name!=al*` together miss an import
 whose text matches; add `--kind import` to search imports.

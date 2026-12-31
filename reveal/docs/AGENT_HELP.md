@@ -292,7 +292,7 @@ reveal ast ./src --where 'complexity>10' --where 'lines>50'
 **Why this works:** AST queries search across entire codebase without reading files. A metadata query returns names, locations and metrics without printing function bodies, so it uses few tokens.
 
 **Available filters:**
-- `name=pattern` - Wildcard matching (test_*, *helper*, *_internal, etc.)
+- `name=pattern` - Wildcard matching (test_*, *helper*, *_internal, etc.); with a dot, a member's address (`Box.save`, `Box.*`)
 - `complexity>N` - Cyclomatic complexity threshold
 - `complexity<N` - Low complexity (simple functions)
 - `lines>N` - Function line count
