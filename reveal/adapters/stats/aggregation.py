@@ -2,7 +2,7 @@
 
 import math
 from pathlib import Path
-from typing import Dict, Any, Iterable, List, Optional, Tuple
+from typing import Dict, Any, Iterable, List, Optional
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ...registry import file_extension, get_code_extensions
