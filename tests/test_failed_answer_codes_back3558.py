@@ -6,11 +6,14 @@ error entry, which is the control.
 """
 import json
 import os
+import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
+import reveal
 from reveal import api
 from reveal.errors import AnalysisFailedError
 
@@ -37,7 +40,6 @@ DENIED_REQUESTS.update({'calls': ['calls', 'denied', '--callers', 'a'], 'tree': 
                         'grep': ['denied', '--grep', 'a'], 'overview-scope': ['overview', 'denied', '--imports', 'off']})
 REQUESTS = {f'{where}:{label}': argv for where, table in (
     ('file', FILE_REQUESTS), ('folder', FOLDER_REQUESTS), ('denied', DENIED_REQUESTS)) for label, argv in table.items()}
-OWN_CODES = {'file:contracts', 'folder:contracts', 'denied:contracts', 'denied:overview', 'denied:surface'}
 
 
 @pytest.fixture
@@ -68,7 +70,7 @@ def _codes(payload):
 
 
 @UNREADABLE
-@pytest.mark.parametrize('label', sorted(set(REQUESTS) - OWN_CODES))
+@pytest.mark.parametrize('label', sorted(REQUESTS))
 def test_a_failed_read_is_analysis_on_every_noun(tree, label):
     code, payload = _answer(*REQUESTS[label])
     assert (code, _codes(payload)) == (3, {'analysis'}), payload['meta']
@@ -117,6 +119,34 @@ def test_a_recovered_parse_is_not_a_failed_read(tree):
     code, payload = _answer('ast', 'recovered.py')
     assert code == 3 and payload['meta']['errors'] == []
     assert 'parse_recovered' in {warning['type'] for warning in payload['meta']['warnings']}
+
+
+@UNREADABLE
+def test_a_composed_child_that_failed_is_analysis_and_names_it(tree):
+    """overview's import map is another noun's answer: its failure is this answer's, not a malformed answer of reveal's."""
+    code, payload = _answer('overview', 'denied')
+    (entry,) = payload['meta']['errors']
+    assert (code, payload['map_status'], entry['code'], entry['file']) == (3, 'failed', 'analysis', 'denied')
+    assert payload['error'] == 'Required analysis failed: no required input could be analyzed'
+
+
+@UNREADABLE
+@pytest.mark.parametrize('noun', ['contracts', 'surface'])
+def test_one_lost_file_and_nothing_read_stay_apart(tree, noun):
+    """The two once had two codes. ``error`` tells them apart, and it did not move: a scan that lists no folder failed,
+    and one that lost a file of several is incomplete."""
+    (tree / 'lone' / 'ok.py').write_text('def a():\n    pass\n', encoding='utf-8')
+    nothing, some = _answer(noun, 'denied'), _answer(noun, 'lone')
+    assert (nothing[0], some[0]) == (3, 3) and _codes(nothing[1]) == _codes(some[1]) == {'analysis'}
+    assert nothing[1]['error'] and not some[1].get('error')
+
+
+def test_no_code_the_source_writes_is_in_the_old_form():
+    """The rule on the source, for a failure no request here reaches: a code is one lower-case word or several."""
+    package = Path(reveal.__file__).parent
+    written = {code: path.name for path in package.rglob('*.py')
+               for code in re.findall(r"""['"]code['"]\s*:\s*['"](E_\w+)['"]""", path.read_text(encoding='utf-8'))}
+    assert written == {}
 
 
 def test_a_clean_answer_has_no_error(tree):

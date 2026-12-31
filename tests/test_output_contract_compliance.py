@@ -908,10 +908,11 @@ def test_the_envelope_invariant_bites(harness):
 
 
 def _code_faults(payload):
-    """What invariant 12 finds wrong: an ``error`` with no coded entry, or an entry with no code or no message."""
+    """What invariant 12 finds wrong: an ``error`` with no coded entry, or an entry with no lower-case code or no message."""
     entries = (payload.get('meta') or {}).get('errors') or []
     faults = ['error with an empty meta.errors'] if payload.get('error') and not entries else []
-    return faults + [f'incomplete entry {entry}' for entry in entries if not (entry.get('code') and entry.get('message'))]
+    return faults + [f'incomplete entry {entry}' for entry in entries
+                     if not (re.fullmatch('[a-z_]+', str(entry.get('code'))) and entry.get('message'))]
 
 
 @pytest.mark.parametrize('row', sorted(_ENVELOPE_ROWS))
@@ -934,7 +935,8 @@ def test_the_error_code_invariant_bites(harness):
     payload = harness.answer(FAILED_REQUESTS['help-topic'][0])[1]
     assert _code_faults(payload) == []
     assert _code_faults({**payload, 'meta': {'warnings': [], 'errors': []}}) == ['error with an empty meta.errors']
-    assert _code_faults({**payload, 'meta': {'errors': [{'message': 'm'}]}}) == ["incomplete entry {'message': 'm'}"]
+    for entry in ({'message': 'm', 'code': None}, {'message': 'm', 'code': 'E_COMPOSE'}, {'code': 'analysis'}):
+        assert _code_faults({**payload, 'meta': {'errors': [entry]}}) == [f'incomplete entry {entry}']
 
 
 @pytest.mark.parametrize('label', _cases('missing', sorted(MISSING_REQUESTS)))
