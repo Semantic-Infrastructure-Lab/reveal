@@ -643,7 +643,7 @@ class PptxAnalyzer(ZipXMLAnalyzer):
             return self._error_result('pptx_structure', self.parse_error)
 
         # Find all slide files
-        slide_paths = sorted([p for p in self.parts if p.startswith('ppt/slides/slide') and p.endswith('.xml')])
+        slide_paths = self._slide_paths()
 
         slides: List[Dict[str, Any]] = []
 
@@ -668,6 +668,12 @@ class PptxAnalyzer(ZipXMLAnalyzer):
             contract_version=CONTRACT_VERSION,
             confidence=1.0,
         )
+
+    def _slide_paths(self) -> List[str]:
+        """The slide parts by number: ``slide10.xml`` is the tenth, not the second."""
+        numbered = [(int(match.group(1)), part) for part in self.parts
+                    if (match := re.fullmatch(r'ppt/slides/slide(\d+)\.xml', part))]
+        return [part for _, part in sorted(numbered)]
 
     def _extract_shape_title(self, shape, ns_a: str, ns_p: str) -> Optional[str]:
         """Return the title text from a title/ctrTitle placeholder shape, or None."""
@@ -729,7 +735,7 @@ class PptxAnalyzer(ZipXMLAnalyzer):
             pass
 
         # Search by title
-        slide_paths = sorted([p for p in self.parts if p.startswith('ppt/slides/slide') and p.endswith('.xml')])
+        slide_paths = self._slide_paths()
 
         for idx, slide_path in enumerate(slide_paths):
             slide_info = self._analyze_slide(slide_path, idx + 1)
