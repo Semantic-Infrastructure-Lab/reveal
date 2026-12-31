@@ -790,10 +790,11 @@ reveal check src/
 **Problem:** Disabled rule still reports issues
 
 **Possible causes:**
-1. CLI flag overriding: `--select` ignores config
+1. The request names the rules, so the config's `disable` is not read (see 2)
 2. A `disable` in any layer (system, user, project, env) cannot be undone by a nearer layer: lists
-   are concatenated, not replaced, and `disable` is checked before `select`. Only CLI `--select`
-   overrides it; `--profile` does not.
+   are concatenated, not replaced, and `disable` is checked before `select`. A request that names its rules
+   overrides it: CLI `--select`, `reveal FILE.md --validate-schema NAME` (the F rules) and `reveal health nginx.conf`
+   (the N rules). `--profile` does not.
 3. An `overrides` pattern that does not match the file (see "Pattern Matching Not Working" below). A typo in the
    code itself is not a silent cause: it exits 2 naming the file and the key
 
