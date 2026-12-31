@@ -270,18 +270,16 @@ Environment adapter provides **current runtime environment**:
   "value": "***",
   "category": "Application",
   "sensitive": true,
-  "length": 87,
-  "raw_value": null
+  "length": 87
 }
 ```
 
 **Fields**:
 - `name` - Variable name
-- `value` - Variable value (redacted if sensitive)
+- `value` - Variable value, `***` if sensitive: no output discloses it (text, JSON, the Python API, MCP)
 - `category` - Auto-detected category
 - `sensitive` - Boolean flag for sensitivity
 - `length` - Character count (useful even when redacted)
-- `raw_value` - Always `null`: no output discloses a value (text, JSON, the Python API, MCP)
 
 ---
 

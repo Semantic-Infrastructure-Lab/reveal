@@ -408,7 +408,6 @@ class EnvAdapter(ResourceAdapter):
             'category': self._categorize(element_name),
             'sensitive': self._is_sensitive(element_name, value),
             'length': len(value),
-            'raw_value': None,  # always null: no output discloses a value (ENV_ADAPTER_GUIDE, BACK-2752)
         }
 
     def get_metadata(self) -> Dict[str, Any]:

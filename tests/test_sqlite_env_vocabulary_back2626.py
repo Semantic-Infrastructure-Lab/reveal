@@ -101,8 +101,8 @@ def test_sqlite_api_and_mcp(db):
 def test_env_variable_redacts_a_secret(variables):
     run, doc = _json(f'env://{TOKEN}')
     assert run.returncode == 0
-    assert (doc['type'], doc['name'], doc['value'], doc['sensitive'], doc['raw_value']) == (
-        'env_variable', TOKEN, '***', True, None)
+    assert (doc['type'], doc['name'], doc['value'], doc['sensitive']) == (
+        'env_variable', TOKEN, '***', True)
     assert 'fixture-secret-value' not in run.stdout + run.stderr
 
 
@@ -317,7 +317,7 @@ def test_env_listing_redacts_without_the_removed_control(variables):
     listed = {v['name']: v for rows in api.query('env://')['categories'].values() for v in rows}
     assert (listed[TOKEN]['value'], listed[PLAIN]['value']) == ('***', 'fixture-plain-value')
     variable = api.query(f'env://{TOKEN}')
-    assert (variable['value'], variable['raw_value']) == ('***', None)
+    assert variable['value'] == '***'
 
 
 def test_env_typed_api_binds_no_control(variables):
