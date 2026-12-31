@@ -101,18 +101,19 @@ This document defines the **Output Contract** for all Reveal adapters and analyz
 
 ---
 
-## Contract v1.0 Schema
+## Contract Schema
 
-### Required Fields (4)
+### Required Fields (5)
 
-Every adapter/analyzer output MUST include these fields:
+Every adapter/analyzer output MUST include these fields. `ResultBuilder.create()` writes them all:
 
 ```python
 {
-    'contract_version': '1.0',     # String: Contract version (semver)
+    'contract_version': '1.1',     # String: Contract version (semver)
     'type': str,                   # String: Output type (snake_case)
     'source': str,                 # String: Data source identifier
     'source_type': str,            # String: Source category
+    'meta': dict,                  # Dict: `warnings` and `errors` lists, and trust metadata (v1.1, below)
 }
 ```
 
@@ -120,15 +121,16 @@ Every adapter/analyzer output MUST include these fields:
 
 **`contract_version`** (required)
 - **Type**: String (semantic version)
-- **Format**: `"MAJOR.MINOR"` (e.g., `"1.0"`, `"2.1"`)
+- **Format**: `"MAJOR.MINOR"` (e.g., `"1.1"`, `"2.0"`)
 - **Purpose**: Identifies which contract version the output conforms to
-- **Example**: `"1.0"`
+- **Example**: `"1.1"`. An answer that says `"1.0"` promises no `meta`; build none
+  ([CONTRACT_VERSIONS.md](CONTRACT_VERSIONS.md))
 
 **`type`** (required)
 - **Type**: String
 - **Format**: `snake_case` (lowercase with underscores)
 - **Purpose**: Identifies the output schema variant
-- **Examples**: `"ast_query"`, `"mysql_server"`, `"environment"`, `"python_structure"`
+- **Examples**: `"ast_query"`, `"mysql_server"`, `"environment"`, `"file_structure"`
 - **Rules**:
   - Must start with lowercase letter
   - Only lowercase letters, numbers, underscores
@@ -412,10 +414,11 @@ and `cols`.
 **Example**: MySQL adapter with custom fields
 ```python
 {
-    'contract_version': '1.0',
+    'contract_version': '1.1',
     'type': 'mysql_server',
     'source': 'localhost:3306',
     'source_type': 'database',
+    'meta': {'warnings': [], 'errors': []},
     'metadata': {
         'total_tables': 45,
         'total_databases': 3
@@ -1036,7 +1039,7 @@ The following field names are reserved and MUST NOT be used for adapter-specific
 "ast_query"
 "mysql_server"
 "environment"
-"python_structure"
+"file_structure"
 
 # ❌ Incorrect
 "ast-query"        # No hyphens
@@ -1176,10 +1179,11 @@ could not look, so the findings are not all there are.
 Example output (transitional):
 ```python
 {
-    'contract_version': '1.0',
+    'contract_version': '1.1',
     'type': 'ast_query',
     'source': 'src/main.py',
     'source_type': 'file',
+    'meta': {'warnings': [], 'errors': []},
     'path': 'src/main.py',      # DEPRECATED: Use 'source' instead
     'results': [...]
 }
@@ -1194,18 +1198,19 @@ Example output (transitional):
 
 ## Migration Checklist
 
-For adapter/analyzer authors migrating to v1.0:
+For adapter/analyzer authors whose answers do not follow the contract yet:
 
 ### Step 1: Add Required Fields
 ```python
+from reveal.utils.results import ResultBuilder
+
 def get_structure(self, **kwargs):
-    return {
-        'contract_version': '1.0',           # ← Add this
-        'type': 'my_adapter_type',           # ← Add/update this
-        'source': self.source_path,          # ← Add this
-        'source_type': 'file',               # ← Add this
-        # ... rest of output
-    }
+    return ResultBuilder.create(             # adds 'contract_version' and 'meta'
+        result_type='my_adapter_type',       # ← 'type'
+        source=self.source_path,             # ← 'source'
+        source_type='file',                  # ← 'source_type'
+        data={},                             # ← the rest of the output
+    )
 ```
 
 ### Step 2: Standardize Type Naming
@@ -1237,7 +1242,7 @@ def get_structure(self, **kwargs):
 ### Step 4: Add Validation Tests
 ```python
 def test_output_contract_compliance(self):
-    """Verify adapter output conforms to v1.0 contract."""
+    """Verify adapter output conforms to the contract."""
     adapter = MyAdapter('test.py')
     result = adapter.get_structure()
 
@@ -1246,6 +1251,7 @@ def test_output_contract_compliance(self):
     assert 'type' in result
     assert 'source' in result
     assert 'source_type' in result
+    assert {'warnings', 'errors'} <= set(result['meta'])
 
     # Type naming
     assert re.match(r'^[a-z][a-z0-9_]*$', result['type'])
@@ -1276,10 +1282,11 @@ reveal check reveal/adapters/ --select V023
 
 ```python
 {
-    'contract_version': '1.0',
+    'contract_version': '1.1',
     'type': 'file_structure',
     'source': 'src/main.py',
-    'source_type': 'file'
+    'source_type': 'file',
+    'meta': {'warnings': [], 'errors': []}
 }
 ```
 
@@ -1287,10 +1294,16 @@ reveal check reveal/adapters/ --select V023
 
 ```python
 {
-    'contract_version': '1.0',
+    'contract_version': '1.1',
     'type': 'ast_query',
     'source': 'src/api/',
     'source_type': 'directory',
+    'meta': {
+        'parse_mode': 'tree_sitter_full',
+        'confidence': 1.0,
+        'warnings': [],
+        'errors': []
+    },
     'metadata': {
         'total_files': 12,
         'total_results': 47,
@@ -1336,13 +1349,14 @@ Element results (`help://ast`, `reveal 'reveal://<file>' <element>`) carry the e
 
 ## FAQ
 
-**Q: Why 4 required fields? Isn't that too rigid?**
+**Q: Why 5 required fields? Isn't that too rigid?**
 
-A: 4 fields is the minimum needed for:
+A: 5 fields is the minimum needed for:
 - Version tracking (`contract_version`)
 - Schema identification (`type`)
 - Data provenance (`source`)
 - Source categorization (`source_type`)
+- Telling a complete answer from one that lost something (`meta.warnings`, `meta.errors`)
 
 Everything else is optional, allowing flexibility.
 
