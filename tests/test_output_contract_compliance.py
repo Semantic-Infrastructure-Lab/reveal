@@ -52,6 +52,9 @@ cut. Invariants:
 11. ``envelope``: every answer, a success, a failure or a list document, has the current ``contract_version`` and a
    ``meta`` with a ``warnings`` and an ``errors`` list, so ``jq '.meta.warnings[]'`` runs on all of them. It reads every
    request of every table here; one view and the element diff had no ``meta`` (BACK-3493).
+12. ``error_code``: an answer with a top-level ``error`` has a ``meta.errors`` entry with a ``code`` and a ``message``, so
+   a script asks one place why (BACK-3558). The ``help://`` pages, codex without its database and the answers a noun
+   builds from a damaged file had an empty list.
 
 Plus the rule-line budget (BACK-2599, BACK-2685) and the reserved envelope field types (BACK-2887). Each invariant has
 a positive control (``*_bites``) showing it can fail on this fixture. Violations that exist today are listed in
@@ -315,6 +318,22 @@ DAMAGED_REQUESTS = {
     'xlsx-workbook': (['xlsx', 'damaged/parts.xlsx'], 'xlsx_workbook'),
 }
 
+# Invariant 12: failed answers a noun builds itself, and the code each must have. label -> (argv, code). A help:// name
+# that matches nothing is a miss, as help://nosuch is; an address that names nothing at all is an invalid request.
+FAILED_REQUESTS = {
+    **{label: (argv, 'analysis') for label, (argv, _) in DAMAGED_REQUESTS.items()},
+    'xlsx-not-a-zip': (['damaged/not_a_zip.xlsx'], 'invalid_request'),
+    'help-topic': (['help://nosuch'], 'element_not_found'),
+    'help-rule': (['help://rules/NOPE'], 'element_not_found'),
+    'help-language': (['help://languages/nope'], 'element_not_found'),
+    'help-schema': (['help://schemas/nope'], 'element_not_found'),
+    'help-schema-type': (['help://schemas/ast/nope'], 'element_not_found'),
+    'help-examples': (['help://examples/nope'], 'element_not_found'),
+    'help-section': (['help://ast/nope'], 'element_not_found'),
+    'help-capabilities-gone': (['help://capabilities/nope.py'], 'element_not_found'),
+    'help-capabilities-none': (['help://capabilities'], 'invalid_request'),
+}
+
 # Invariant 11 runs every table above and these: answers no noun request gives. label -> (the --stdin lines or None, argv).
 ENVELOPE_REQUESTS = {
     'nginx-global-audit': (None, ['conf/nginx.conf', '--global-audit']),
@@ -535,6 +554,7 @@ def _build_damaged_tree(damaged: Path) -> None:
                 archive.writestr(part, content)
 
     damaged.mkdir()
+    (damaged / 'not_a_zip.xlsx').write_text('text', encoding='utf-8')
     (damaged / 'notebook.ipynb').write_text('{not json', encoding='utf-8')
     workbook('parts.xlsx', {'xl/workbook.xml': '<workbook><unclosed>', 'xl/connections.xml': '<connections><unclosed>'})
     workbook('query.xlsx', {'xl/workbook.xml': '<workbook/>',  # 101 characters are not base64
@@ -885,6 +905,36 @@ def test_the_envelope_invariant_bites(harness):
     assert _envelope_faults({**payload, 'contract_version': '1.0'}) == ["contract_version '1.0'"]
     assert _envelope_faults({**payload, 'meta': None}) == ['no meta.warnings list', 'no meta.errors list']
     assert _envelope_faults({**payload, 'meta': {'warnings': []}}) == ['no meta.errors list']
+
+
+def _code_faults(payload):
+    """What invariant 12 finds wrong: an ``error`` with no coded entry, or an entry with no code or no message."""
+    entries = (payload.get('meta') or {}).get('errors') or []
+    faults = ['error with an empty meta.errors'] if payload.get('error') and not entries else []
+    return faults + [f'incomplete entry {entry}' for entry in entries if not (entry.get('code') and entry.get('message'))]
+
+
+@pytest.mark.parametrize('row', sorted(_ENVELOPE_ROWS))
+def test_every_error_has_its_code(harness, row):
+    """Invariant 12 on every noun request the harness makes; most are clean, the missing ones fail."""
+    assert _code_faults(harness.answer(_request(harness, row, _ENVELOPE_ROWS))[1]) == []
+
+
+@pytest.mark.parametrize('label', sorted(FAILED_REQUESTS))
+def test_a_failed_answer_has_the_right_code(harness, label):
+    """Invariant 12 on the failures a noun builds itself, the code asserted, not only its presence."""
+    argv, expected = FAILED_REQUESTS[label]
+    code, payload, _ = harness.answer(argv)
+    assert code == (3 if expected == 'analysis' else 2) and payload['error']
+    assert _code_faults(payload) == []
+    assert [entry['code'] for entry in payload['meta']['errors']] == [expected]
+
+
+def test_the_error_code_invariant_bites(harness):
+    payload = harness.answer(FAILED_REQUESTS['help-topic'][0])[1]
+    assert _code_faults(payload) == []
+    assert _code_faults({**payload, 'meta': {'warnings': [], 'errors': []}}) == ['error with an empty meta.errors']
+    assert _code_faults({**payload, 'meta': {'errors': [{'message': 'm'}]}}) == ["incomplete entry {'message': 'm'}"]
 
 
 @pytest.mark.parametrize('label', _cases('missing', sorted(MISSING_REQUESTS)))
