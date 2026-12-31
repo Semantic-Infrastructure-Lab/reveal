@@ -67,6 +67,7 @@ import shlex
 import shutil
 import sqlite3
 import subprocess
+import zipfile
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -205,10 +206,7 @@ FAILURE_EXEMPT = {
 
 # (invariant, label) -> the task or finding. Strict xfails: a fix makes the case XPASS until the entry is deleted.
 KNOWN_VIOLATIONS = {
-    # Built by checks.require_schema and cli/handlers/batch on the builder's old default version (BACK-3493).
-    ('envelope', 'stdin-schema'): 'BACK-3493',
-    ('envelope', 'stdin-schema-unknown'): 'BACK-3493',
-    ('envelope', 'schema-unknown'): 'BACK-3493',
+    # None today.
 }
 
 # Requests whose input names no path, so an absolute ``source`` is the configured store, not a leak of a relative input.
@@ -304,11 +302,24 @@ BATCH_REQUESTS = {
     'diff://json': ['diff://proj/data.json:proj/data.json'],
 }
 
+# Failed answers a noun builds itself from a file it cannot read: label -> (argv, the answer's type). The router builds the
+# other failures, and the missing requests read those.
+DAMAGED_REQUESTS = {
+    'metrics-file': (['metrics', 'damaged/notebook.ipynb'], 'metrics_file'),
+    'xlsx-connections': (['xlsx', 'damaged/parts.xlsx', '--connections', 'list'], 'xlsx_connections'),
+    'xlsx-names': (['xlsx', 'damaged/parts.xlsx', '--names', 'list'], 'xlsx_names'),
+    'xlsx-powerpivot': (['xlsx', 'damaged/model.xlsx', '--powerpivot', 'tables'], 'xlsx_powerpivot'),
+    'xlsx-powerquery': (['xlsx', 'damaged/query.xlsx', '--powerquery', 'list'], 'xlsx_powerquery'),
+    'xlsx-workbook': (['xlsx', 'damaged/parts.xlsx'], 'xlsx_workbook'),
+}
+
 # Invariant 11 runs every table above and these: answers no noun request gives. label -> (the --stdin lines or None, argv).
 ENVELOPE_REQUESTS = {
+    **{label: (None, argv) for label, (argv, _) in DAMAGED_REQUESTS.items()},
     'schema-unknown': (None, ['proj/README.md', '--validate-schema', MISSING]),
     'stdin': (['proj/app.py', 'metrics proj'], []),
     'stdin-schema': (['proj/README.md'], ['--validate-schema', 'session']),
+    'stdin-schema-none': ([], ['--validate-schema', 'session']),
     'stdin-schema-unknown': (['proj/README.md'], ['--validate-schema', MISSING]),
 }
 
@@ -498,6 +509,22 @@ def _build_wide_tree(wide: Path) -> None:
         pass
 
 
+def _build_damaged_tree(damaged: Path) -> None:
+    """The files DAMAGED_REQUESTS reads: a notebook that is not JSON, and workbooks whose part a view reads is broken."""
+    def workbook(name, parts):
+        with zipfile.ZipFile(damaged / name, 'w') as archive:
+            for part, content in parts.items():
+                archive.writestr(part, content)
+
+    damaged.mkdir()
+    (damaged / 'notebook.ipynb').write_text('{not json', encoding='utf-8')
+    workbook('parts.xlsx', {'xl/workbook.xml': '<workbook><unclosed>', 'xl/connections.xml': '<connections><unclosed>'})
+    workbook('query.xlsx', {'xl/workbook.xml': '<workbook/>',  # 101 characters are not base64
+                            'customXml/item1.xml': f"<DataMashup>{'A' * 101}</DataMashup>"})
+    workbook('model.xlsx', {'xl/workbook.xml': '<workbook/>', 'xl/model/item.data': b'',
+                            'customXml/item1.xml': '<Gemini><MetadataRecoveryInformation>'.encode('utf-16')})
+
+
 class _Harness:
     def __init__(self, root: Path):
         self.root = root
@@ -625,6 +652,7 @@ class _Harness:
 def harness(tmp_path_factory):
     root = tmp_path_factory.mktemp('contract_harness')
     _build_tree(root)
+    _build_damaged_tree(root / 'damaged')
     return _Harness(root)
 
 
@@ -779,6 +807,14 @@ def test_every_other_document_carries_the_whole_envelope(harness, label):
     assert _envelope_faults(payload) == [], f"{label}: type {payload.get('type')!r}"
     if payload['type'] == 'batch':
         assert [_envelope_faults(entry['data']) for entry in payload['results']] == [[]] * len(lines)
+
+
+@pytest.mark.parametrize('label', sorted(DAMAGED_REQUESTS))
+def test_a_damaged_request_is_the_nouns_own_failure(harness, label):
+    """Positive control for those rows: each is a failed answer of the type it names, so invariant 11 reads a failure."""
+    argv, answer_type = DAMAGED_REQUESTS[label]
+    code, payload, _ = harness.answer(argv)
+    assert (code, payload['type'], bool(payload.get('error'))) == (3, answer_type, True)
 
 
 def test_the_envelope_invariant_bites(harness):
