@@ -49,6 +49,9 @@ cut. Invariants:
    written with ``/`` on every OS (BACK-1586). Only Windows CI can produce a violation.
 10. ``warning_type``: every ``meta.warnings`` entry names its kind in a ``type`` key (``code`` is the optional catalog
    id beside it); an entry with only a ``code`` is invisible to ``outcome_of`` and the renderers (BACK-2282c).
+11. ``envelope``: every answer, a success, a failure or a list document, has the current ``contract_version`` and a
+   ``meta`` with a ``warnings`` and an ``errors`` list, so ``jq '.meta.warnings[]'`` runs on all of them. It reads every
+   request of every table here; one view and the element diff had no ``meta`` (BACK-3493).
 
 Plus the rule-line budget (BACK-2599, BACK-2685) and the reserved envelope field types (BACK-2887). Each invariant has
 a positive control (``*_bites``) showing it can fail on this fixture. Violations that exist today are listed in
@@ -101,12 +104,13 @@ FIXTURE_REQUESTS = {
     'pack': ['pack', 'proj'],
     'patches': ['patches', 'proj/tests'],
     'surface': ['surface', 'proj'],
-    # The views that replace the retired twins (RETIRED_TWIN_ROWS).
+    # Answers of their own type, and the views that replace the retired twins (RETIRED_TWIN_ROWS).
     'calls-callees': ['calls', 'proj', '--callees', 'main', '--depth', '2', '--detail', 'full'],
     'imports-circular': ['imports', 'proj', '--circular'],
     'imports-external': ['imports', 'proj', '--external'],
     'imports-importers': ['imports', 'proj', '--importers'],
     'imports-unused': ['imports', 'proj', '--unused'],
+    'diff-element': ['diff', 'proj/app_old.py', 'proj/app.py/main'],
     'metrics-provenance': ['metrics', 'proj', '--view', 'provenance'],
     'patches-pressure': ['patches', 'proj', '--view', 'pressure'],
     # Resources: the subcommand, and the URI it reads.
@@ -201,7 +205,10 @@ FAILURE_EXEMPT = {
 
 # (invariant, label) -> the task or finding. Strict xfails: a fix makes the case XPASS until the entry is deleted.
 KNOWN_VIOLATIONS = {
-    # Findings of the move to FIXTURE_REQUESTS (BACK-2966), which first ran these invariants on these requests.
+    # Built by checks.require_schema and cli/handlers/batch on the builder's old default version (BACK-3493).
+    ('envelope', 'stdin-schema'): 'BACK-3493',
+    ('envelope', 'stdin-schema-unknown'): 'BACK-3493',
+    ('envelope', 'schema-unknown'): 'BACK-3493',
 }
 
 # Requests whose input names no path, so an absolute ``source`` is the configured store, not a leak of a relative input.
@@ -295,6 +302,14 @@ STDIN_REQUESTS = {
 # Invariant 8 (--batch) runs these bare URIs as well: a resource that declines (diff compares code, and JSON has none).
 BATCH_REQUESTS = {
     'diff://json': ['diff://proj/data.json:proj/data.json'],
+}
+
+# Invariant 11 runs every table above and these: answers no noun request gives. label -> (the --stdin lines or None, argv).
+ENVELOPE_REQUESTS = {
+    'schema-unknown': (None, ['proj/README.md', '--validate-schema', MISSING]),
+    'stdin': (['proj/app.py', 'metrics proj'], []),
+    'stdin-schema': (['proj/README.md'], ['--validate-schema', 'session']),
+    'stdin-schema-unknown': (['proj/README.md'], ['--validate-schema', MISSING]),
 }
 
 _REQUIRED_FIELDS = ['contract_version', 'type', 'source', 'source_type']
@@ -675,8 +690,9 @@ def test_every_missing_request_matches_a_fixture_request():
 def test_known_violations_name_real_cases():
     for invariant, label in KNOWN_VIOLATIONS:
         assert invariant in ('contract', 'missing', 'error_exit', 'abs_path', 'subcommand', 'own_cap', 'own_cap_prefix',
-                             'own_cap_total', 'failure', 'stdin', 'batch', 'warning_type', 'rule_budget')
-        assert label in {**FIXTURE_REQUESTS, **MISSING_REQUESTS, **WARNING_REQUESTS, **_ERROR_EXIT_REQUESTS}
+                             'own_cap_total', 'failure', 'stdin', 'batch', 'warning_type', 'rule_budget', 'envelope')
+        assert label in {**FIXTURE_REQUESTS, **MISSING_REQUESTS, **WARNING_REQUESTS, **_ERROR_EXIT_REQUESTS,
+                         **ENVELOPE_REQUESTS}
 
 
 # -- invariants ------------------------------------------------------------------------
@@ -728,6 +744,50 @@ def test_contract(harness, label):
     declared = {ot['type'] for ot in schema.get('output_types', [])}
     if declared:
         assert payload['type'] in declared, f"{label}: type {payload['type']!r} is not in the schema's output_types"
+
+
+def _envelope_faults(payload):
+    """What the answer's envelope lacks: the current contract version, or a diagnostics list in ``meta``."""
+    meta = payload.get('meta')
+    meta = meta if isinstance(meta, dict) else {}
+    faults = [] if payload.get('contract_version') == CONTRACT_VERSION else [f"contract_version {payload.get('contract_version')!r}"]
+    return faults + [f'no meta.{key} list' for key in ('warnings', 'errors') if not isinstance(meta.get(key), list)]
+
+
+# Every noun request of every table, a (table, label) pair each: one label names different requests in two tables.
+_ENVELOPE_ROWS = {f'{table}:{label}': argv for table, rows in (
+    ('fixture', FIXTURE_REQUESTS), ('missing', MISSING_REQUESTS), ('cap', _OWN_CAP_ARGV), ('warning', WARNING_REQUESTS),
+    ('batch', BATCH_REQUESTS)) for label, argv in rows.items()}
+
+
+@pytest.mark.parametrize('row', sorted(_ENVELOPE_ROWS))
+def test_every_answer_carries_the_whole_envelope(harness, row):
+    """Invariant 11 on every noun request the harness makes, whatever its outcome."""
+    code, payload, err = harness.answer(_request(harness, row, _ENVELOPE_ROWS))
+    assert isinstance(payload, dict), f'{row}: exit {code} and no JSON object: {err[:300]}'
+    assert _envelope_faults(payload) == [], f"{row}: type {payload.get('type')!r}, exit {code}"
+
+
+@pytest.mark.parametrize('label', _cases('envelope', sorted(ENVELOPE_REQUESTS)))
+def test_every_other_document_carries_the_whole_envelope(harness, label):
+    """Invariant 11 on the documents no noun request prints, and on each answer inside a list's."""
+    lines, argv = ENVELOPE_REQUESTS[label]
+    if lines is None:
+        payload = harness.answer(argv)[1]
+    else:
+        payload = json.loads(harness.run_stdin(lines, *argv, '--format', 'json')[1])
+    assert _envelope_faults(payload) == [], f"{label}: type {payload.get('type')!r}"
+    if payload['type'] == 'batch':
+        assert [_envelope_faults(entry['data']) for entry in payload['results']] == [[]] * len(lines)
+
+
+def test_the_envelope_invariant_bites(harness):
+    """Positive control: an answer with an old version, no ``meta``, or a ``meta`` missing one list is a fault."""
+    payload = harness.answer(FIXTURE_REQUESTS['metrics'])[1]
+    assert _envelope_faults(payload) == []
+    assert _envelope_faults({**payload, 'contract_version': '1.0'}) == ["contract_version '1.0'"]
+    assert _envelope_faults({**payload, 'meta': None}) == ['no meta.warnings list', 'no meta.errors list']
+    assert _envelope_faults({**payload, 'meta': {'warnings': []}}) == ['no meta.errors list']
 
 
 @pytest.mark.parametrize('label', _cases('missing', sorted(MISSING_REQUESTS)))
