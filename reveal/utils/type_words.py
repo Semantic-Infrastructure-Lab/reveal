@@ -18,11 +18,11 @@ def type_word(value: Any) -> str:
 
 
 def _number_word(texts: List[str]) -> Optional[str]:
-    """The word of the first number type every text reads as, or None. ``all`` stops at a zero, so the texts after one
-    are not read (BACK-3205)."""
+    """The word of the first number type every text reads as, or None."""
     for read in (int, float):
         try:
-            all(read(text) for text in texts)
+            for text in texts:
+                read(text)
         except ValueError:
             continue
         return _TYPE_WORDS[read]
