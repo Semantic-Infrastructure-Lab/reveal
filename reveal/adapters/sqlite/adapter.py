@@ -88,11 +88,19 @@ _SCHEMA_OUTPUT_TYPES = [
                 'type': {'type': 'string', 'const': 'sqlite_database'},
                 'source': {'type': 'string'},
                 'source_type': {'type': 'string', 'const': 'database'},
-                'db_path': {'type': 'string'},
-                'size_bytes': {'type': 'integer'},
+                'path': {'type': 'string'},
+                'size': {'type': 'integer', 'description': 'File size in bytes'},
+                'sqlite_version': {'type': 'string'},
+                'configuration': {'type': 'object', 'properties': {
+                    'page_size': {'type': 'integer', 'description': 'Bytes in a page'},
+                    'page_count': {'type': 'integer'},
+                    'total_pages': {'type': 'integer', 'description': 'The same number as page_count'},
+                    'journal_mode': {'type': 'string'},
+                    'encoding': {'type': 'string'}
+                }},
+                'statistics': {'type': 'object'},
                 'tables': {'type': 'array'},
-                'indices': {'type': 'array'},
-                'version': {'type': 'string'}
+                'next_steps': {'type': 'array'}
             }
         },
         'example': {
@@ -100,11 +108,13 @@ _SCHEMA_OUTPUT_TYPES = [
             'type': 'sqlite_database',
             'source': '/path/to/app.db',
             'source_type': 'database',
-            'db_path': '/path/to/app.db',
-            'size_bytes': 524288,
-            'tables': ['users', 'posts', 'comments'],
-            'indices': ['idx_users_email', 'idx_posts_created'],
-            'version': '3.35.5'
+            'path': '/path/to/app.db',
+            'size': 524288,
+            'sqlite_version': '3.45.1',
+            'configuration': {'page_size': 4096, 'page_count': 128, 'total_pages': 128, 'journal_mode': 'wal',
+                              'encoding': 'UTF-8'},
+            'statistics': {'tables': 1, 'views': 0, 'total_rows': 150, 'foreign_keys': 0},
+            'tables': [{'name': 'users', 'type': 'table', 'rows': 150, 'columns': 5, 'indexes': 1}]
         }
     },
     {
@@ -540,7 +550,6 @@ class SQLiteAdapter(ResourceAdapter):
 
         # Get database file info
         db_size = os.path.getsize(self.db_path)
-        db_size_mb = db_size / (1024 * 1024)
 
         # Get SQLite version
         version_info = self._execute_single("SELECT sqlite_version() as version")
@@ -573,12 +582,12 @@ class SQLiteAdapter(ResourceAdapter):
             contract_version=CONTRACT_VERSION,
             data={
                 'path': self.db_path,
-                'size': f"{db_size_mb:.2f} MB" if db_size_mb >= 1 else f"{db_size / 1024:.2f} KB",
+                'size': db_size,
                 'sqlite_version': version_info['version'],
                 'configuration': {
-                    'page_size': f"{pragma_info['page_size']} bytes",
+                    'page_size': pragma_info['page_size'],
                     'page_count': pragma_info['page_count'],
-                    'total_pages': f"{pragma_info['page_count']} pages × {pragma_info['page_size']} bytes = {pragma_info['page_count'] * pragma_info['page_size'] / 1024 / 1024:.2f} MB",
+                    'total_pages': pragma_info['page_count'],
                     'journal_mode': pragma_info['journal_mode'],
                     'encoding': pragma_info['encoding'],
                 },

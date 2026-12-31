@@ -355,12 +355,12 @@ reveal sqlite:///app.db --format=json
   "source": "./app.db",
   "source_type": "database",
   "path": "./app.db",
-  "size": "36.00 KB",
+  "size": 36864,
   "sqlite_version": "3.37.2",
   "configuration": {
-    "page_size": "4096 bytes",
+    "page_size": 4096,
     "page_count": 9,
-    "total_pages": "9 pages × 4096 bytes = 0.04 MB",
+    "total_pages": 9,
     "journal_mode": "wal",
     "encoding": "UTF-8"
   },
@@ -382,8 +382,9 @@ reveal sqlite:///app.db --format=json
 }
 ```
 
-`columns` and `indexes` in `tables[]` are counts; a view has no `rows`. Per-table detail
-(column definitions, indices, foreign keys) is in the table view.
+`size` and `page_size` are numbers of bytes (the text output prints `36.00 KB` and `4096 bytes`), and `total_pages`
+is the same number as `page_count`. `columns` and `indexes` in `tables[]` are counts; a view has no `rows`. Per-table
+detail (column definitions, indices, foreign keys) is in the table view.
 
 ---
 

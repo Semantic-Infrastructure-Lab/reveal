@@ -10,16 +10,22 @@ class SqliteRenderer(TypeDispatchRenderer):
     """
 
     @staticmethod
+    def _size_text(size: int) -> str:
+        """The file's size for a reader: KB below one MB, MB from there."""
+        megabytes = size / (1024 * 1024)
+        return f"{megabytes:.2f} MB" if megabytes >= 1 else f"{size / 1024:.2f} KB"
+
+    @staticmethod
     def _render_sqlite_database(result: dict) -> None:
         """Render SQLite database overview."""
         print(f"SQLite Database: {result['path']}")
         print(f"Version: {result['sqlite_version']}")
-        print(f"Size: {result['size']}")
+        print(f"Size: {SqliteRenderer._size_text(result['size'])}")
         print()
 
         config = result['configuration']
         print("Configuration:")
-        print(f"  Page Size: {config['page_size']}")
+        print(f"  Page Size: {config['page_size']} bytes")
         print(f"  Page Count: {config['page_count']}")
         print(f"  Journal Mode: {config['journal_mode']}")
         print(f"  Encoding: {config['encoding']}")
