@@ -562,6 +562,20 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   still take them, with a warning), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
   which was `start_line`.
 - `reveal ast --format json` has no `show_mode`; it was always null.
+- `reveal check --format json` has one shape for a file, a directory and a list on stdin: read `.files[].detections` and
+  `.files[].total`. These old names now give null without an error:
+  - for one file, the copy at the top: `.detections`, `.total`, `.file`, `.severity_counts`, `.low_count`, `.warning`, `.errors`. Read
+    `.files[0]`; the loss of a file is `.status` with `.detail`, or `.rule_errors`. `.scan_disclosures` is `.summary.scan_disclosures`.
+  - for a directory, `.files[].issues`, which is `.files[].total`.
+  - for a list, what each entry repeated of the run: `.files[].coverage`, `.scan_disclosures`, `.summary`, `.low_count` and `.meta`. Read
+    the document's own `coverage`, `summary` and `meta`.
+  - in a finding, `file_path` (the entry's `file`) and `category` (the letter of `rule_code`).
+  - `meta.truncated`, `meta.total_available` and `meta.returned` of one file: read the `truncated` entry of `meta.warnings`. `total` counts
+    every finding under `--max-items` too; for a file and a list it counted those shown.
+- `reveal check DIR` lists a file whose only trouble is a crashed rule, and `check --stdin` lists a file it could not read.
+- `reveal FILE.md --validate-schema NAME --format json` follows that shape, and so does each of `.results[]` with `--stdin`: `source` is
+  `file`; `status` is there only when the file could not be validated (`error` is `status` `error` with `detail`), so an invalid file is
+  `select(.total > 0)`, not `select(.status == "invalid")`.
 
 ## Python API
 

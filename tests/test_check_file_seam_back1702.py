@@ -3,10 +3,8 @@
 BACK-1545 moved `check <dir>` onto emit_subcommand_result/note_truncation. The single-file
 form kept its own spelling of the --max-items cut (``meta.total_available`` and a
 ``… +N more issue(s) hidden`` footer) and a hand-built envelope. It now records the cut with
-note_truncation (``meta.warnings`` in JSON, one ``⚠ Truncated ...`` line in text). Kept for
-compatibility: ``meta.truncated/total_available/returned``, top-level ``total``, the
-0/1/2/3 exit contract, and --also-json being the document
---format json prints.
+note_truncation (``meta.warnings`` in JSON, one ``⚠ Truncated ...`` line in text), and since BACK-3495
+nowhere else. Kept: the 0/1/2/3 exit contract, and --also-json being the document --format json prints.
 """
 
 import json
@@ -40,14 +38,15 @@ class TestMaxItemsCutOnTheSeam:
         payload = json.loads(result.stdout)
         assert result.returncode == 1
         assert (payload["type"], payload["source_type"]) == ("check", "file")
-        assert payload["total"] == 2 and len(payload["detections"]) == 2
+        [entry] = payload["files"]
+        assert entry["total"] == 3 and len(entry["detections"]) == 2
         (cut,) = _cuts(payload)
         assert (cut["field"], cut["shown"], cut["total"], cut["cause"]) == ("detections", 2, 3, "max_items")
         assert cut["message"] == "detections: showing 2 of 3 — raise --max-items"
 
-    def test_json_keeps_the_compat_meta_fields(self, tmp_path):
+    def test_json_says_the_cut_once_in_meta(self, tmp_path):
         meta = json.loads(_check(_file(tmp_path), "--format", "json", "--max-items", "2").stdout)["meta"]
-        assert (meta["truncated"], meta["total_available"], meta["returned"]) == (True, 3, 2)
+        assert set(meta) == {"warnings", "errors"}
 
     def test_text_discloses_the_cut_once_through_the_seam(self, tmp_path):
         result = _check(_file(tmp_path), "--max-items", "2")
@@ -71,7 +70,7 @@ class TestUnchangedWithoutACut:
     def test_json_without_max_items_has_no_meta(self, tmp_path):
         payload = json.loads(_check(_file(tmp_path), "--format", "json").stdout)
         assert payload['meta'] == {'warnings': [], 'errors': []}
-        assert payload["total"] == 3
+        assert payload["files"][0]["total"] == 3
 
     def test_max_items_above_the_total_records_nothing(self, tmp_path):
         payload = json.loads(_check(_file(tmp_path), "--format", "json", "--max-items", "3").stdout)

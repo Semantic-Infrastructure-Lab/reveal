@@ -19,6 +19,7 @@ from ...display.formatting import print_result_control_notes
 from ...utils.json_utils import file_sinks
 from ...utils.request_cache import host_request
 from ...utils.request_masking import request_masking
+from ...utils.severity import check_fail_on
 
 if TYPE_CHECKING:
     from argparse import Namespace
@@ -31,7 +32,8 @@ def check_listed_files(args: 'Namespace') -> NoReturn:
     from reveal.checks import CheckSinkCollection
     with host_request(), request_masking((), late=True):
         run = CheckSinkCollection(CheckCaps(getattr(args, 'limit', None), getattr(args, 'max_items', None)),
-                                  stdout_json=args.format == 'json')
+                                  stdout_json=args.format == 'json',
+                                  gate=(getattr(args, 'severity', None) or 'medium', check_fail_on(args)))
         violations = 0
         for target in _listed(args):
             refusal = _refusal_of(target)
@@ -74,7 +76,8 @@ def _check_file(target: str, args: 'Namespace', run: 'CheckSinkCollection') -> i
     did not parse cleanly, or a rule raised (BACK-1099, BACK-2527)."""
     lost = _unanswered(target, args)
     if lost is not None:
-        run.incomplete = run.incomplete or lost
+        if lost:
+            run.lose(target, lost)
         return 0
     from reveal.file_handler import _get_analyzer_or_exit, _build_file_cli_overrides
     from reveal.checks import run_pattern_detection

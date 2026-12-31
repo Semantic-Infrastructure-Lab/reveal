@@ -104,7 +104,7 @@ def disclosure(messages):
 def test_modern_check_directory_loss_is_disclosed_and_incomplete_before_findings(tmp_path, fault, language, already_used):
     manifest, hidden, _helper, used, missing, _ext = project(tmp_path, language, already_used=already_used)
     clean = run('check', str(manifest), '--select', 'I007', '--severity', 'low', '--fail-on', 'findings', '--format', 'json')
-    assert clean.returncode == 0 and json.loads(clean.stdout)['total'] == 0
+    assert clean.returncode == 0 and json.loads(clean.stdout)['summary']['total_issues'] == 0
     dep._evict_root(tmp_path)  # explicitly fresh loss and repair controls, not a host-lifetime claim
     fault['mode'] = 'directory'
     lost = run('check', str(manifest), '--select', 'I007', '--severity', 'low', '--fail-on', 'findings', '--format', 'json')
@@ -113,12 +113,12 @@ def test_modern_check_directory_loss_is_disclosed_and_incomplete_before_findings
     observed = fault['builds'][-1][1]
     assert used in observed.names and observed.skipped == ()
     assert (missing in observed.names) == already_used
-    assert data['total'] == (0 if already_used else 1)
+    assert data['summary']['total_issues'] == (0 if already_used else 1)
     dep._evict_root(tmp_path); fault['mode'] = 'healthy'
     repaired = run('check', str(manifest), '--select', 'I007', '--severity', 'low', '--fail-on', 'findings', '--format', 'json')
     assert repaired.returncode == 0 and repaired.stdout == clean.stdout
     assert lost.returncode == 3
-    disclosure(data['scan_disclosures'])
+    disclosure(data['summary']['scan_disclosures'])
 
 
 @pytest.mark.parametrize('language', ['python', 'rust'])
@@ -206,7 +206,7 @@ def test_zero_declarations_no_scan_or_disclosure(tmp_path, fault, language):
     result = helper(tmp_path)
     response = run('check', str(manifest), '--select', 'I007', '--severity', 'low', '--fail-on', 'findings', '--format', 'json')
     assert result == (frozenset(), ()) and fault['events'] == fault['builds'] == []
-    assert response.returncode == 0 and json.loads(response.stdout)['total'] == 0
+    assert response.returncode == 0 and json.loads(response.stdout)['summary']['total_issues'] == 0
     assert get_scan_disclosures([manifest], ['I007'], None) == []
 
 
@@ -230,7 +230,7 @@ def test_skipped_source_only_existing_public_policy_is_separate_control(tmp_path
     assert str(hidden) in rule.outcomes[0]['reason']
     response = run('check', str(manifest), '--select', 'I007', '--severity', 'low', '--fail-on', 'findings', '--format', 'json')
     data = json.loads(response.stdout)
-    assert response.returncode == 3 and data['total'] == 1 and data['scan_disclosures'] == []  # unavailable (BACK-3200)
+    assert response.returncode == 3 and data['summary']['total_issues'] == 1 and data['summary']['scan_disclosures'] == []  # unavailable (BACK-3200)
     assert fault['events'] == [] and get_scan_disclosures([manifest], ['I007'], None) == []
 
 

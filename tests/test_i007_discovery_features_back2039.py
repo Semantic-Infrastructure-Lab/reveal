@@ -103,6 +103,6 @@ def test_existing_public_cuts_and_grep_boundaries_keep_incomplete_exit(tmp_path,
         assert result.stdout.count('missing file population is unknown') == 1
     else:
         data = json.loads(result.stdout)
-        assert len(data['scan_disclosures']) == 1
-        assert 'Python' in data['scan_disclosures'][0] and to_posix(tmp_path) in data['scan_disclosures'][0]
-        assert len(data['detections']) == (0 if view == 'cap-zero' else 1)
+        assert len(data['summary']['scan_disclosures']) == 1
+        assert 'Python' in data['summary']['scan_disclosures'][0] and to_posix(tmp_path) in data['summary']['scan_disclosures'][0]
+        assert len(data['files'][0]['detections']) == (0 if view == 'cap-zero' else 1)

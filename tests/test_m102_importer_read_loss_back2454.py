@@ -81,8 +81,8 @@ def test_native_source_only_read_loss_keeps_finding_but_exits_incomplete(tmp_pat
         assert summary['files_errored'] == summary['files_degraded'] == 0
         notes = summary['scan_disclosures']
     else:
-        assert len(data['detections']) == 1 and data['detections'][0]['rule_code'] == 'M102'
-        notes = data['scan_disclosures']
+        assert [finding['rule_code'] for finding in data['files'][0]['detections']] == ['M102']
+        notes = data['summary']['scan_disclosures']
     loss_note(notes, root, source)
     assert response.returncode == 3
 

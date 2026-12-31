@@ -317,9 +317,10 @@ find docs -name "*.md" | reveal --stdin --validate-schema hugo --format json
 ```
 
 JSON is one `schema_validation_batch` document with `schema`, per-file `results`
-and a `summary` of `total`, `valid`, `invalid` and `errors`. Each result records
-its source and status; an invalid file lists its detections and a file that could
-not be read carries an error. Text reports the same per-file outcomes.
+and a `summary` of `total`, `valid`, `invalid` and `errors`. Each result is the file
+entry `reveal check` gives: `file`, `total`, `detections` and `severity_counts`. A valid
+file has `total` 0; a file that could not be validated also has `status` with the reason in
+`detail`, or `rule_errors`. Text reports the same per-file outcomes.
 
 Exit 0 means every selected file validated; exit 1 means a file was invalid or
 could not be validated, or no files were selected. An unknown schema is one
@@ -338,31 +339,61 @@ reveal README.md --validate-schema session --format json
 **Output:**
 ```json
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "type": "check",
   "source": "README.md",
   "source_type": "file",
-  "file": "README.md",
-  "detections": [
+  "meta": {
+    "warnings": [],
+    "errors": []
+  },
+  "files": [
     {
-      "file_path": "README.md",
-      "line": 1,
-      "rule_code": "F003",
-      "message": "Required field 'session_id' missing from front matter",
-      "column": 1,
-      "suggestion": "Add 'session_id' to front matter",
-      "context": "Schema: Session/Workflow Schema",
-      "severity": "medium",
-      "category": "F"
+      "file": "README.md",
+      "total": 1,
+      "detections": [
+        {
+          "line": 1,
+          "column": 1,
+          "rule_code": "F003",
+          "message": "Required field 'session_id' missing from front matter",
+          "severity": "medium",
+          "suggestion": "Add 'session_id' to front matter",
+          "context": "Schema: Session/Workflow Schema"
+        }
+      ],
+      "severity_counts": {
+        "low": 0,
+        "medium": 1,
+        "high": 0,
+        "critical": 0
+      }
     }
   ],
-  "total": 1,
-  "scan_disclosures": []
+  "summary": {
+    "files_checked": 1,
+    "files_with_issues": 1,
+    "files_errored": 0,
+    "files_degraded": 0,
+    "total_issues": 1,
+    "severity_counts": {
+      "low": 0,
+      "medium": 1,
+      "high": 0,
+      "critical": 0
+    },
+    "low_count": 0,
+    "fail_on": "findings",
+    "gated_issues": 1,
+    "exit_code": 1,
+    "scan_disclosures": [],
+    "scan_budgets": [],
+    "items_truncated": false
+  }
 }
 ```
 
-A single-file result has no `summary`; detections name their rule in `rule_code` (not `code`).
-The stdin batch form below carries a `summary`.
+This is the shape of `reveal check FILE --format json`; a detection names its rule in `rule_code` (not `code`).
 
 ### Grep Format (Pipeable)
 Minimal output for scripting:
@@ -572,11 +603,11 @@ reveal note.md --validate-schema obsidian --ignore F002
 ```bash
 # Find all issues, output as JSON, filter with jq
 reveal README.md --validate-schema session --format json | \
-  jq '.detections[] | select(.severity == "medium")'
+  jq '.files[].detections[] | select(.severity == "medium")'
 
 # Count issues by rule code
 reveal README.md --validate-schema session --format json | \
-  jq '.detections | group_by(.rule_code) | map({code: .[0].rule_code, count: length})'
+  jq '.files[0].detections | group_by(.rule_code) | map({code: .[0].rule_code, count: length})'
 ```
 
 ---

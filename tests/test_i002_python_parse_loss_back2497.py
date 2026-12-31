@@ -57,7 +57,7 @@ def _tree(root, files):
 def _file_check(path):
     run = _run_reveal_direct('check', str(path), '--select', 'I002', '--format', 'json')
     data = json.loads(run.stdout)
-    return run.returncode, data.get('scan_disclosures') or []
+    return run.returncode, data['summary']['scan_disclosures']
 
 
 def _dir_check(root):

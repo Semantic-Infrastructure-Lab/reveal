@@ -221,7 +221,7 @@ def test_front_matter_that_cannot_be_read_is_not_valid(run, tmp_path, front, sai
     code, out, _ = run('a.md', '--validate-schema', 'mkdocs', *flags)
     assert code == 1 and said in out and 'No issues found' not in out
     rows = json.loads(run('--stdin', '--validate-schema', 'mkdocs', *flags, '--format', 'json', stdin='a.md\ngood.md\n')[1])['results']
-    assert [row['status'] for row in rows] == ['invalid', 'valid']
+    assert [(row['file'], bool(row['total'])) for row in rows] == [('a.md', True), ('good.md', False)]
 
 
 @pytest.mark.parametrize('front, said, fix', [

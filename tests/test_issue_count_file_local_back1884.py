@@ -87,8 +87,8 @@ def test_the_cross_file_rules_still_detect_under_check(tmp_path):
     root = project(tmp_path)
     cycle = json.loads(run('check', str(root / 'pkg' / 'a.py'), '--select', 'I002', '--format', 'json').stdout)
     literal = json.loads(run('check', str(root / 'pkg' / 'lit_c.py'), '--select', 'D005', '--format', 'json').stdout)
-    assert [d['rule_code'] for d in cycle['detections']] == ['I002']
-    assert [d['rule_code'] for d in literal['detections']] == ['D005']
+    assert [d['rule_code'] for d in cycle['files'][0]['detections']] == ['I002']
+    assert [d['rule_code'] for d in literal['files'][0]['detections']] == ['D005']
 
 
 def test_stats_and_hotspots_agree_on_one_file(tmp_path):

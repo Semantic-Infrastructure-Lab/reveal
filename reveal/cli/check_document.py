@@ -51,20 +51,51 @@ def unloaded_rules_warning(unloaded: List[Dict[str, Any]]) -> Optional[Dict[str,
     }
 
 
+@dataclass
+class CheckedFile:
+    """One file's check result with display rows and unfiltered severity counts: the data every
+    render of a check is built from (BACK-1534). *status* is ``checks.parse_status``'s."""
+
+    relative: str
+    detections: list
+    status: dict
+    severity_totals: Optional[Dict[str, int]] = None
+
+    @property
+    def state(self) -> str:
+        return str(self.status.get("status", "ok"))
+
+    @property
+    def incomplete(self) -> bool:
+        return self.state != "ok" or bool(self.status.get("rule_errors"))
+
+    @property
+    def reportable(self) -> bool:
+        """Has findings or was not fully checked, so a directory's JSON lists it."""
+        return bool(self.detections) or self.incomplete
+
+    @property
+    def counts(self) -> Dict[str, int]:
+        """Findings per severity, those --severity hides included."""
+        return self.severity_totals or severity_counts(self.detections)
+
+
 def file_entry(
-    path: str,
+    checked: CheckedFile,
     rendered: list,
-    status: dict,
     no_snippets: bool = False,
     max_snippet_chars: Optional[int] = None,
 ) -> dict:
-    """One ``files[]`` entry: the file, its findings as rows, and why it was not fully checked.
+    """The one ``files[]`` entry, for a named file, a directory, a list and a front matter validation (BACK-3495).
 
-    Every form of the check builds its entry here, so a JSON file written beside a text report has the shape
-    ``--format json`` prints (BACK-1248).
+    ``total`` counts the findings --severity lists; ``detections`` holds *rendered*, those --max-items left of them; and
+    ``severity_counts`` counts every finding. A file that was not fully checked says so: ``status`` (``warning``: its
+    findings may be wrong; ``error``: it was not checked; ``skipped``) with ``detail``, and ``rule_errors``, the rules
+    that raised.
     """
     entry = {
-        "file": path,
+        "file": checked.relative,
+        "total": len(checked.detections),
         "detections": [
             {
                 "line": d.line,
@@ -83,40 +114,16 @@ def file_entry(
                 }),
             }
             for d in rendered
-        ]
+        ],
+        "severity_counts": checked.counts,
     }
-    st = status.get("status", "ok")
-    if st != "ok":
-        entry["status"] = st
-        if status.get("detail"):
-            entry["detail"] = status["detail"]
-    if status.get("rule_errors"):
-        entry["rule_errors"] = status["rule_errors"]
+    if checked.state != "ok":
+        entry["status"] = checked.state
+        if checked.status.get("detail"):
+            entry["detail"] = checked.status["detail"]
+    if checked.status.get("rule_errors"):
+        entry["rule_errors"] = checked.status["rule_errors"]
     return entry
-
-
-@dataclass
-class CheckedFile:
-    """One file's check result with display rows and unfiltered severity counts: the data every
-    render of a directory check is built from (BACK-1534)."""
-
-    relative: str
-    detections: list
-    status: dict
-    severity_totals: Optional[Dict[str, int]] = None
-
-    @property
-    def state(self) -> str:
-        return str(self.status.get("status", "ok"))
-
-    @property
-    def incomplete(self) -> bool:
-        return self.state != "ok" or bool(self.status.get("rule_errors"))
-
-    @property
-    def reportable(self) -> bool:
-        """Has issues or a non-ok status, so it gets a JSON ``files[]`` entry."""
-        return bool(self.detections) or self.state != "ok"
 
 
 @dataclass
@@ -127,7 +134,7 @@ class CheckTally:
     files_with_issues: int = 0
     files_errored: int = 0
     files_degraded: int = 0
-    severity_totals: Dict[str, int] = field(default_factory=dict)
+    severity_totals: Dict[str, int] = field(default_factory=lambda: severity_counts([]))
     # The files behind files_errored/files_degraded, for the answer's meta.warnings (BACK-2682).
     recovered: List[str] = field(default_factory=list)
     failed: List[Tuple[str, str]] = field(default_factory=list)
@@ -138,9 +145,8 @@ class CheckTally:
     def add(self, checked: CheckedFile) -> None:
         if checked.status.get("skip"):
             self.skipped[checked.status["skip"]] += 1
-        # A rule that raised left its file only partly checked, exactly the single-file
-        # check's ``errors`` (exit 3, health FAILED); its status stays "ok" because the
-        # analyzer/parse pipeline itself succeeded (BACK-1828).
+        # A rule that raised left its file only partly checked (exit 3, health FAILED); its status
+        # stays "ok" because the analyzer/parse pipeline itself succeeded (BACK-1828).
         if checked.state == "error" or checked.status.get("rule_errors"):
             self.files_errored += 1
         elif checked.state == "warning":
@@ -153,8 +159,7 @@ class CheckTally:
             self.recovered.append(checked.relative)
         if checked.status.get("rule_errors"):
             self.rules_failed.append(checked.relative)
-        counts = checked.severity_totals or severity_counts(checked.detections)
-        for level, count in counts.items():
+        for level, count in checked.counts.items():
             self.severity_totals[level] = self.severity_totals.get(level, 0) + count
         if checked.detections:
             self.total_issues += len(checked.detections)
@@ -174,6 +179,9 @@ def check_report(
     coverage: Optional[dict] = None,
     rule_load_failures: Optional[List[dict]] = None,
     discovery_loss: Optional[WarningEntry] = None,
+    hidden: Optional[Dict[str, Any]] = None,
+    scan_budgets: Optional[List[dict]] = None,
+    exit_code: Optional[int] = None,
 ) -> dict:
     """check's result as plain data; the subcommand seam (emit_subcommand_result /
     subcommand_json) adds the Output Contract envelope (BACK-1545).
@@ -202,10 +210,15 @@ def check_report(
             files_errored/files_degraded (those are per-file); this is
             rule-wide — e.g. "I002 skipped, tree too large" doesn't map to
             any single file. [] means confirmed complete, not omitted.
+        hidden: the run's ``findings_hidden`` warning (``hidden_gate_warning``).
+        scan_budgets: what the shared indexes read (``get_scan_budgets``), roots as the user spelled them.
+        exit_code: the command's own exit where the scan does not decide it alone (a list with refused lines, a
+            front matter validation).
         coverage: BACK-2137 -- per-rule outcomes across the files checked (``CoverageTally.report``):
             which rules ran, were not applicable to some files, or were unavailable. Without it a
             rule that could not run reads exactly like a clean pass.
     """
+    gated = check_gate_count(tally.severity_totals, tally.total_issues, fail_on)
     result: dict = {}
     if file_results is not None:
         result["files"] = file_results
@@ -218,12 +231,12 @@ def check_report(
         "severity_counts": tally.severity_totals,
         "low_count": tally.severity_totals.get("low", 0),
         "fail_on": fail_on,
-        "gated_issues": check_gate_count(tally.severity_totals, tally.total_issues, fail_on),
+        "gated_issues": gated,
         "exit_code": check_exit_code(
-            check_gate_count(tally.severity_totals, tally.total_issues, fail_on),
-            tally.files_errored, tally.files_degraded, exit_zero=exit_zero,
-            scan_incomplete=scan_incomplete, fail_on=fail_on),
+            gated, tally.files_errored, tally.files_degraded, exit_zero=exit_zero,
+            scan_incomplete=scan_incomplete, fail_on=fail_on) if exit_code is None else exit_code,
         "scan_disclosures": scan_disclosures or [],
+        "scan_budgets": scan_budgets or [],
         "items_truncated": caps.truncated,
     }
     if scope is not None:
@@ -239,5 +252,6 @@ def check_report(
         # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
         # loss above is that warning already; note_completeness keeps it rather than adding a second.
         note_completeness(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
+    note_warning(result, hidden)
     caps.note_items(result)
     return result

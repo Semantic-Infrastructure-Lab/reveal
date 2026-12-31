@@ -45,7 +45,7 @@ def _check(tmp_path, text, *extra):
 def test_an_unterminated_server_is_not_reported_clean(tmp_path):
     done = _check(tmp_path, 'server {\n  listen 443 ssl;\n  location / { return 200; }\n')
     assert done.returncode == 3, done.stdout
-    assert json.loads(done.stdout)['warning']
+    assert json.loads(done.stdout)['files'][0]['status'] == 'warning'
 
 
 def test_the_outline_says_what_is_wrong_in_nginx_terms(tmp_path):
@@ -69,7 +69,7 @@ def test_a_balanced_config_is_complete(tmp_path):
 ])
 def test_n010_reads_live_directives_only(tmp_path, header, found):
     done = _check(tmp_path, f'server {{\n  listen 80;\n  {header}\n}}\n', '--select', 'N010', '--severity', 'low')
-    assert len(json.loads(done.stdout)['detections']) == found
+    assert len(json.loads(done.stdout)['files'][0]['detections']) == found
 
 
 @pytest.mark.parametrize('text', [

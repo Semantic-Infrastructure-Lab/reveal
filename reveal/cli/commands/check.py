@@ -144,9 +144,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         '--max-items', type=nonnegative_count, metavar='N', dest='max_items',
         help='Stop after N violations total (budget mode), over all the files. Totals and the exit '
-             'code still count every violation, and the cut is disclosed (a directory or a list: a '
+             'code still count every violation, and the cut is disclosed (a '
              '"truncated" meta.warnings entry plus summary.items_truncated in JSON, a '
-             '"⚠ Truncated" line in text; a single file: total_available).',
+             '"⚠ Truncated" line in text).',
     )
     parser.add_argument(
         '--max-snippet-chars', type=nonnegative_count, metavar='N', dest='max_snippet_chars',

@@ -36,10 +36,8 @@ def project(tmp_path, monkeypatch):
 
 
 def findings(answer):
-    if 'files' in answer:
-        return {row['file'] for row in answer['files']
-                if any(d['rule_code'] == 'M102' for d in row['detections'])}
-    return {d['file_path'] for d in answer.get('detections', []) if d['rule_code'] == 'M102'}
+    return {row['file'] for row in answer['files']
+            if any(d['rule_code'] == 'M102' for d in row['detections'])}
 
 
 def checked(path, *flags):

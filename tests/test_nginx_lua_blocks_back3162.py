@@ -63,7 +63,7 @@ def _answers(root, text):
     outline = json.loads(_run_reveal_in(root, 'a.conf', '--format', 'json').stdout)
     check = _run_reveal_in(root, 'check', 'a.conf', '--format', 'json')
     health = _run_reveal_in(root, 'health', 'a.conf')
-    rows = [(row['rule_code'], row['line']) for row in json.loads(check.stdout)['detections']]
+    rows = [(row['rule_code'], row['line']) for row in json.loads(check.stdout)['files'][0]['detections']]
     element = _run_reveal_in(root, 'a.conf', 'a.test')
     return outline, (check.returncode, rows), (health.returncode, health.stdout), element.stdout.partition('\n')[0]
 

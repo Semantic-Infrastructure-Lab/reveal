@@ -125,13 +125,13 @@ class TestCrlfPython:
     def test_check_finds_same_issue_on_same_line(self, tmp_path):
         out = _both(tmp_path, 'g.py', PY_CHECK_SRC, '--format', 'json', check=True)
         crlf = json.loads(out['crlf'])
-        hits = [d for d in crlf['detections'] if d['rule_code'] == 'B001']
+        hits = [d for d in crlf['files'][0]['detections'] if d['rule_code'] == 'B001']
         assert [(d['line'], d['context']) for d in hits] == [(4, 'except:')]
-        assert crlf['detections'] == json.loads(out['lf'])['detections']
+        assert crlf['files'][0]['detections'] == json.loads(out['lf'])['files'][0]['detections']
 
     def test_check_clean_control(self, tmp_path):
         out = _both(tmp_path, 'ok.py', PY_SRC, '--format', 'json', check=True)
-        assert [d for d in json.loads(out['crlf'])['detections']
+        assert [d for d in json.loads(out['crlf'])['files'][0]['detections']
                 if d['rule_code'] == 'B001'] == []
 
 
@@ -155,7 +155,7 @@ class TestCrlfMarkdown:
     def test_check_broken_link_line(self, tmp_path):
         out = _both(tmp_path, 'c.md', MD_CHECK_SRC, '--format', 'json', check=True)
         crlf = json.loads(out['crlf'])
-        broken = [d for d in crlf['detections'] if 'Broken internal link' in d['message']]
+        broken = [d for d in crlf['files'][0]['detections'] if 'Broken internal link' in d['message']]
         assert [(d['line'], d['message']) for d in broken] == [
             (3, 'Broken internal link: missing.md')]
-        assert crlf['detections'] == json.loads(out['lf'])['detections']
+        assert crlf['files'][0]['detections'] == json.loads(out['lf'])['files'][0]['detections']

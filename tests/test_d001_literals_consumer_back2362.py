@@ -27,7 +27,7 @@ def test_public_check_does_not_equate_distinct_literal_values(tmp_path, first, s
     assert api.check(str(path), select=['D001']) == []
     answer = run('check', str(path), '--select', 'D001', '--format', 'json')
     assert answer.returncode == 0, (answer.stdout, answer.stderr)
-    assert 'D001' not in [d['rule_code'] for d in json.loads(answer.stdout).get('detections', [])]
+    assert 'D001' not in [d['rule_code'] for d in json.loads(answer.stdout)['files'][0]['detections']]
 
 
 def test_genuine_duplicate_comments_hooks_and_scope_controls(tmp_path):

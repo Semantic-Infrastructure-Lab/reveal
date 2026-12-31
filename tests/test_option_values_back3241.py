@@ -102,7 +102,7 @@ def test_equal_values_are_one_and_a_repeatable_option_adds(tree, words, answer):
 def _found(tree, *words):
     run = _run_reveal_in(tree, 'check', 'a.py', *words, '--format', 'json')
     assert run.returncode in (0, 1), run.stderr
-    return run.returncode, sorted(d['rule_code'] for d in json.loads(run.stdout)['detections'])
+    return run.returncode, sorted(d['rule_code'] for d in json.loads(run.stdout)['files'][0]['detections'])
 
 
 @pytest.mark.parametrize('repeated,joined', [

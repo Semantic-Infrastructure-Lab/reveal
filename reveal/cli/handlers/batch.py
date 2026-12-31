@@ -154,22 +154,23 @@ def _passed_over(target: str, args: 'Namespace') -> bool:
     return False
 
 
-def _unanswered(target: str, args: 'Namespace') -> Optional[bool]:
-    """None when a path line of a text list is a file to answer; else it was left out with a warning, and True says the
-    answer lacks it.
+def _unanswered(target: str, args: 'Namespace') -> Optional[str]:
+    """None when a path line of a text list is a file to answer; else it was left out with a warning, and a text that is
+    not empty says why the answer lacks it.
 
     An unreadable file is skipped, but unlike a missing one it is required input the answer lacks: the run is
     incomplete (exit 3) without ending the whole list (BACK-1424, BACK-2527).
     """
     if _passed_over(target, args):
-        return False
+        return ''
+    why = None
     if not os.access(target, os.R_OK):
-        _note_skipped(f"{target} is not readable, skipping", lost=True)
-        return True
-    if _over_limit(Path(target)):
-        _note_skipped(f"{target} is over the {FileAnalyzer.MAX_INPUT_SIZE:,}-byte limit, skipping", lost=True)
-        return True
-    return None
+        why = f'{target} is not readable'
+    elif _over_limit(Path(target)):
+        why = f'{target} is over the {FileAnalyzer.MAX_INPUT_SIZE:,}-byte limit'
+    if why:
+        _note_skipped(f'{why}, skipping', lost=True)
+    return why
 
 
 def _request_lines() -> Iterator[str]:
@@ -346,33 +347,34 @@ def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional
 
 
 def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:
-    """One file's validation; a missing, unreadable or failed input is an error row."""
-    from ...checks import collect_schema_detections, _detections_result
+    """One file's validation, as the entry ``reveal check`` gives a file (BACK-3543 point 7); a missing, unreadable or
+    failed input is an ``error`` entry."""
+    from ..check_document import CheckedFile, file_entry
+    from ...checks import collect_schema_detections, parse_status
     from ...registry import get_analyzer, get_markdown_extensions
     from ...utils.path_utils import to_posix
 
-    entry: Dict[str, Any] = {'source': to_posix(target), 'status': 'error'}
+    detections: List[Any] = []
+    problem = None
+    status: dict = {}
     try:
         path = Path(target)
+        analyzer_class = None
         if not path.is_file():
-            entry['error'] = 'Input is not a readable file'
-            return entry
-        if path.suffix.lower() not in get_markdown_extensions():
-            entry['error'] = 'Schema validation requires a Markdown file'
-            return entry
-        analyzer_class = get_analyzer(target, allow_fallback=getattr(args, 'fallback', None) is not False)
-        if analyzer_class is None:
-            entry['error'] = 'No analyzer available for input'
-            return entry
-        detections, degraded, errors = collect_schema_detections(analyzer_class(target), target, schema, args)
-        entry.update(_detections_result(target, detections, source_degraded=degraded, rule_errors=errors))
-        if degraded or errors:
-            entry['error'] = 'Validation incomplete: parse or rule failure'
+            problem = 'Input is not a readable file'
+        elif path.suffix.lower() not in get_markdown_extensions():
+            problem = 'Schema validation requires a Markdown file'
         else:
-            entry['status'] = 'invalid' if detections else 'valid'
+            analyzer_class = get_analyzer(target, allow_fallback=getattr(args, 'fallback', None) is not False)
+            problem = None if analyzer_class else 'No analyzer available for input'
+        if analyzer_class is not None:
+            detections, degraded, errors = collect_schema_detections(analyzer_class(target), target, schema, args)
+            status = parse_status(degraded, None, None, errors)
     except (OSError, ValueError) as exc:
-        entry['error'] = failure_of(exc).cause
-    return entry
+        problem = failure_of(exc).cause
+    if problem:
+        status = {'status': 'error', 'detail': problem}
+    return file_entry(CheckedFile(to_posix(target), detections, status), detections)
 
 
 def _handle_schema_batch(args: 'Namespace') -> None:
@@ -381,7 +383,7 @@ def _handle_schema_batch(args: 'Namespace') -> None:
     from ...checks import require_schema
     from ...reveal_types import CONTRACT_VERSION
     from ...utils.results import ResultBuilder
-    from ...rendering.schema import schema_batch_text
+    from ...rendering.schema import schema_batch_text, validation_outcome
     from ..routing.path_reads import refusal_of
     from ..routing.subcommand import emit_subcommand_result
 
@@ -397,10 +399,9 @@ def _handle_schema_batch(args: 'Namespace') -> None:
     results = [_schema_batch_entry(target, schema, args)
                for line in _request_lines() if (target := line.strip())
                and _passes_ext_filter(target, getattr(args, 'ext', None))]
-    summary = {'total': len(results),
-               'valid': sum(r['status'] == 'valid' for r in results),
-               'invalid': sum(r['status'] == 'invalid' for r in results),
-               'errors': sum(r['status'] == 'error' for r in results)}
+    outcomes = [validation_outcome(row) for row in results]
+    summary = {'total': len(results), 'valid': outcomes.count('valid'), 'invalid': outcomes.count('invalid'),
+               'errors': outcomes.count('error')}
     result = dict(ResultBuilder.create(
         'schema_validation_batch', 'stdin', source_type='runtime',
         data={'schema': schema_name, 'results': results, 'summary': summary}))

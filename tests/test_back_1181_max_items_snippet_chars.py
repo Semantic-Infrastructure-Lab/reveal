@@ -86,7 +86,7 @@ class TestCheckMaxItems:
         f = _write_py(tmp_path, "bad.py", _B006_CODE)
         result = _run_reveal_direct("check", str(f), "--format", "json", "--max-items", "0")
         assert '"detections": []' in result.stdout
-        assert '"total_available": 1' in result.stdout
+        assert '"total": 1' in result.stdout
 
     def test_directory_caps_rendered_but_not_total_issues(self, tmp_path):
         _write_py(tmp_path, "a.py", _B006_CODE)

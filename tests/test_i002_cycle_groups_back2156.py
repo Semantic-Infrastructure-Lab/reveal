@@ -172,6 +172,6 @@ def test_a_partial_index_still_exits_3(tmp_path):
     out = _run_reveal_direct('check', root / 'a.py', '--select', 'I002', '--format', 'json')
     data = json.loads(out.stdout)
     assert out.returncode == 3
-    assert data['detections'] == []
+    assert data['files'][0]['detections'] == []
     assert any(line.startswith('I002: 1 file(s) under ') and 'parsed with errors' in line
-               for line in data['scan_disclosures'])
+               for line in data['summary']['scan_disclosures'])

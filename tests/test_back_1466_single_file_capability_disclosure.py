@@ -52,8 +52,8 @@ class TestSingleFileCheck:
 
     def test_json_carries_scan_disclosures(self, java_file, capsys):
         doc = json.loads(_check(java_file, "json", capsys))
-        assert doc["total"] == 0
-        assert any("W-CAP-2" in d for d in doc["scan_disclosures"])
+        assert doc["summary"]["total_issues"] == 0
+        assert any("W-CAP-2" in d for d in doc["summary"]["scan_disclosures"])
 
     def test_python_file_has_empty_disclosures(self, tmp_path, capsys):
         p = tmp_path / "clean.py"
@@ -61,7 +61,7 @@ class TestSingleFileCheck:
         doc = json.loads(_check(p, "json", capsys))
         # BACK-2853: single-file check discloses project-wide I002 scope skip;
         # no language-capability (W-CAP) disclosures should appear for Python.
-        assert not any("W-CAP" in d for d in doc["scan_disclosures"])
+        assert not any("W-CAP" in d for d in doc["summary"]["scan_disclosures"])
 
     def test_rules_outside_the_selection_are_not_disclosed(self, java_file, capsys):
         out = _check(java_file, "text", capsys, select="C901")

@@ -697,7 +697,7 @@ Some rules read more than the file you check: T006 (TypedDict suggestions), I007
 dependencies) and M102 (orphan modules) build a project-wide index of Python (and, for I007,
 Rust) imports. When a directory or an importer file of that index cannot be read, the rule says
 so in a note naming the project root (and, for M102, up to five unreadable files), in text, JSON
-`scan_disclosures` and MCP alike, and the scan is incomplete: exit 3 unless `--exit-zero`, even
+`summary.scan_disclosures` and MCP alike, and the scan is incomplete: exit 3 unless `--exit-zero`, even
 when the file you checked is clean. Read its findings with that in mind: a dependency I007 calls
 unused or a module M102 calls an orphan may be used in a file it could not read, and a missing
 T006 suggestion does not prove no matching type exists. The next run reads the project again,

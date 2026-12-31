@@ -16,7 +16,6 @@ from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
 from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
-from ..utils.results import note_warning
 from .check_caps import CheckCaps
 from .check_document import CheckedFile, CheckTally, check_report, file_entry
 from .routing.ledger import complete, mark
@@ -508,20 +507,10 @@ def check_and_collect_file(
             test_layout=layout,
         )
 
-        status: dict = {"status": "ok"}
-        from ..checks import _analyzer_error_position, parse_error_description, structure_parse_degraded
-        if structure_parse_degraded(structure):
-            status = {
-                "status": "warning",
-                "detail": f"{parse_error_description(_analyzer_error_position(analyzer), structure.get('error'))}; "
-                          "results may be incomplete or incorrect",
-            }
-            if structure.get('error'):
-                # The analyzer's own parser failed (a notebook that is not JSON): analysis_failed with this
-                # cause, not a recovered parse (BACK-2682). Not a files[] field; the tally reads it.
-                status["reason"] = str(structure['error'])
-        if rule_errors:
-            status["rule_errors"] = rule_errors
+        from ..checks import _analyzer_error_position, parse_status, structure_parse_degraded
+        degraded = structure_parse_degraded(structure)
+        status = parse_status(degraded, _analyzer_error_position(analyzer) if degraded else None,
+                              structure.get('error') if degraded else None, rule_errors)
         # The rule-outcome ledger rides the status dict across the process pool (plain, picklable
         # data); _results_in_sorted_order folds it into the run's CoverageTally (BACK-2137).
         status["coverage"] = ledger
@@ -551,24 +540,13 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
     from .routing.subcommand import emit_subcommand_result
     mark(args, *vars(args))  # nothing to check: there is nothing for an option to hide, cap or fail on
     scope_hidden = None if changed else hidden_entries_warning(hidden or {}, 0)
-    result: Dict[str, Any] = {
-        "files": [],
-        "summary": {
-            "files_checked": 0,
-            "files_with_issues": 0,
-            "total_issues": 0,
-            "exit_code": 0,
-            "severity_counts": severity_counts([]),
-            "low_count": 0,
-        }
-    }
+    result = check_report(CheckTally(), 0, CheckCaps(), [], fail_on=check_fail_on(args),
+                          hidden=dict(scope_hidden) if scope_hidden else None)
     skipped = skips.sentence() if skips else None
     if skips and skipped:
         result['scope'] = skips.scope_fields()
     if changed:
         result.setdefault('scope', {})['changed'] = changed
-    if scope_hidden:
-        result['meta'] = {'warnings': [scope_hidden]}
     result = attach_provenance(result)
     message = (f"No files left to analyze in {to_posix(directory)}: {hidden_entries_phrase(scope_hidden['hidden'])}"
                if scope_hidden else _no_files_message(directory, changed))
@@ -615,10 +593,7 @@ def _json_file_entries(
     artifact is the document --format json prints."""
     caps = CheckCaps(limit, max_items)
     entries = [
-        {'file': checked.relative, 'issues': len(checked.detections), **file_entry(
-            checked.relative, caps.take(checked.detections),
-            checked.status, no_snippets=no_snippets, max_snippet_chars=max_snippet_chars,
-        )}
+        file_entry(checked, caps.take(checked.detections), no_snippets=no_snippets, max_snippet_chars=max_snippet_chars)
         for checked in checked_files
         if checked.reportable and caps.admit(len(checked.detections), incomplete=checked.incomplete)
     ]
@@ -1012,17 +987,16 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
             coverage=coverage,
             rule_load_failures=rule_load_failures,
             discovery_loss=traversal_failed_warning(collection.traversal_failures, directory),
+            hidden=_hidden_gate(tally, args),
+            scan_budgets=[{**row, 'root': as_spelled(row['root'], getattr(args, 'path', '.') or '.')}
+                          for row in get_scan_budgets(files, select, ignore)],
         )
-        note_warning(result, _hidden_gate(tally, args))
         if file_results is not None:  # the text report prints this cut as its footer
             caps.note_files(result)
         if 'scope' in result:
             result['scope'].update(collection.skips.plus(tally.skipped).scope_fields())
             if collection.changed:
                 result['scope']['changed'] = collection.changed
-        result['summary']['scan_budgets'] = [
-            {**row, 'root': as_spelled(row['root'], getattr(args, 'path', '.') or '.')}
-            for row in get_scan_budgets(files, select, ignore)]
         return result
     return report
 

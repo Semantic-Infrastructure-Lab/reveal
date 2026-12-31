@@ -69,7 +69,7 @@ def test_real_source_loss_qualifies_check_and_keeps_surviving_graph(tmp_path, mo
         assert sum(map(len, graph.dependencies.values())) == 1
         assert result.returncode == 3
         payload = json.loads(result.stdout)
-        assert any('directory' in note and 'PermissionError' in note for note in payload['scan_disclosures'])
+        assert any('directory' in note and 'PermissionError' in note for note in payload['summary']['scan_disclosures'])
         assert graph.traversal_failures
 
 
@@ -279,4 +279,4 @@ def test_all_graph_sources_lost_are_incomplete_without_inventing_file_failures(t
     assert graph.get_import_count() == 0
     assert graph.failed_files == graph.lost_files == []
     assert graph.scan_budget['analyzed_files'] == 0 and graph.scan_budget['exact'] is False
-    assert any('missing file population is unknown' in reason for reason in json.loads(result.stdout)['scan_disclosures'])
+    assert any('missing file population is unknown' in reason for reason in json.loads(result.stdout)['summary']['scan_disclosures'])

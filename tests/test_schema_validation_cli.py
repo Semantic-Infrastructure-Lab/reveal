@@ -402,7 +402,7 @@ class TestOutputFormats:
         # Should be valid JSON
         try:
             data = json.loads(result.stdout)
-            assert 'structure' in data or 'detections' in data or 'frontmatter' in data
+            assert data['files'][0]['total'] == len(data['files'][0]['detections']) > 0
         except json.JSONDecodeError:
             pytest.fail("Output is not valid JSON")
 

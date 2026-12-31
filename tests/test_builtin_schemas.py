@@ -257,8 +257,8 @@ description: "Static page without date"
             # Should be valid JSON
             import json
             data = json.loads(result.stdout)
-            assert 'detections' in data or isinstance(data, list)
-            assert data['total'] == 0  # No detections
+            [entry] = data['files']
+            assert entry['total'] == 0 and entry['detections'] == []
         finally:
             Path(temp_path).unlink()
 

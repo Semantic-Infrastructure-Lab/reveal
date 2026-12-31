@@ -240,7 +240,7 @@ def test_a_trusted_projects_own_code_runs(project, monkeypatch):
     monkeypatch.setenv('REVEAL_TRUST_PROJECT_PLUGINS', str(project))
     _configure(project, {'rules': {'select': ['X900']}})
     run = _run('check', 'a.py', '--format', 'json')
-    assert _about_x900(run) == [] and [d['rule_code'] for d in json.loads(run.stdout)['detections']] == ['X900']
+    assert _about_x900(run) == [] and [d['rule_code'] for d in json.loads(run.stdout)['files'][0]['detections']] == ['X900']
 
 
 def test_an_own_rule_that_does_not_load_is_not_blamed_on_the_config(project, monkeypatch):

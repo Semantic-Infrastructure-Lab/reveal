@@ -97,11 +97,11 @@ def test_batch_json_is_one_document_with_per_file_outcomes(docs):
     result = json.loads(proc.stdout)
     assert result['type'] == 'schema_validation_batch'
     assert result['source_type'] == 'runtime'
-    assert [row['source'] for row in result['results']] == ['bad.md', 'good.md', 'missing.md', 'bad2.md']
-    assert [row['status'] for row in result['results']] == ['invalid', 'valid', 'error', 'invalid']
+    assert [row['file'] for row in result['results']] == ['bad.md', 'good.md', 'missing.md', 'bad2.md']
+    assert [row.get('status') for row in result['results']] == [None, None, 'error', None]
     assert result['summary'] == {'total': 4, 'valid': 1, 'invalid': 2, 'errors': 1}
     assert result['results'][0]['detections']
-    assert result['results'][2]['error']
+    assert result['results'][2]['detail'] == 'Input is not a readable file'
 
 
 @pytest.mark.parametrize('stdin', ['missing.md\n', '', '.\n'])
@@ -116,4 +116,5 @@ def test_non_markdown_input_is_not_a_clean_schema_check(docs):
     proc = _reveal(docs, '--stdin', '--validate-schema', 'hugo', '--format', 'json', stdin='code.py\ngood.md\n')
     result = json.loads(proc.stdout)
     assert proc.returncode == 1
-    assert [row['status'] for row in result['results']] == ['error', 'valid']
+    assert [row.get('status') for row in result['results']] == ['error', None]
+    assert result['summary'] == {'total': 2, 'valid': 1, 'invalid': 0, 'errors': 1}

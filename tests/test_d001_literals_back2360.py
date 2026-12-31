@@ -44,8 +44,8 @@ def _check(tmp_path, source, suffix='.py', *, fresh_process=False):
         response = _run_reveal_in(ROOT, *args)
     answer = json.loads(response.stdout)
     assert answer['coverage']['failed'] == answer['coverage']['unavailable'] == 0
-    assert answer['scan_disclosures'] == []
-    return response, answer['detections']
+    assert answer['summary']['scan_disclosures'] == []
+    return response, answer['files'][0]['detections']
 
 
 @pytest.mark.integration
@@ -176,14 +176,15 @@ def test_fresh_process_preserves_complete_cli_answer(tmp_path, first, second, ex
     assert answer == json.loads(in_process.stdout)
     assert fresh.returncode == in_process.returncode == expected_exit
     assert fresh.stderr == in_process.stderr == ''
+    [entry] = answer['files']
+    assert Path(entry['file']) == tmp_path / 'sample.py'
     if expected_exit == 0:
-        assert answer['detections'] == []
+        assert entry['detections'] == []
     else:
-        (finding,) = answer['detections']
-        assert Path(finding['file_path']) == tmp_path / 'sample.py'
-        assert {key: value for key, value in finding.items() if key != 'file_path'} == {
+        (finding,) = entry['detections']
+        assert finding == {
             'line': 4, 'rule_code': 'D001', 'column': 1,
             'message': "Duplicate function detected: 'second' identical to 'first' (line 1)",
             'suggestion': 'Refactor to share implementation with first',
-            'context': '24 chars, hash 7cde631dbca7b67d', 'severity': 'medium', 'category': 'D',
+            'context': '24 chars, hash 7cde631dbca7b67d', 'severity': 'medium',
         }

@@ -67,7 +67,7 @@ def test_check_finds_the_bare_except_in_a_bom_file(tmp_path, prefix):
     _write(tmp_path, 'load.py', prefix, SOURCE)
     proc = _reveal(tmp_path, 'check', 'load.py', '--select', 'B001', '--format', 'json')
     assert PARSE_FAILED not in proc.stderr
-    lines = [d['line'] for d in json.loads(proc.stdout)['detections']]
+    lines = [d['line'] for d in json.loads(proc.stdout)['files'][0]['detections']]
     assert lines == [BARE_EXCEPT_LINE], 'the BOM is not a line: B001 cites the same line'
 
 

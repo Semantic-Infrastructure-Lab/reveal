@@ -181,12 +181,12 @@ def test_single_file_cut_zero_json_and_artifact_keep_evidence_loss_status(tmp_pa
     assert fault['events'] == [hidden]
     assert response.returncode == (0 if exit_zero else 3), response.stdout
     result = json.loads(response.stdout)
-    assert result['scan_disclosures'] and 'PermissionError' in result['scan_disclosures'][0]
+    assert result['summary']['scan_disclosures'] and 'PermissionError' in result['summary']['scan_disclosures'][0]
     artifact = tmp_path / 'answer.json'
     text = run(*args, '--output', f'json={artifact}')
     assert text.returncode == (0 if exit_zero else 3) and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
-    assert saved['scan_disclosures'] == result['scan_disclosures']
+    assert saved['summary']['scan_disclosures'] == result['summary']['scan_disclosures']
     assert 'No issues found' not in text.stdout and 'incomplete' in text.stdout.lower()
 
 

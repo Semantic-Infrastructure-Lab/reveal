@@ -50,13 +50,13 @@ def test_a_file_answers_or_raises_as_the_command_exits(tmp_path, monkeypatch, na
     monkeypatch.chdir(folder)
     assert (code == 3) == (name in BROKEN), document
     if code != 3:
-        assert _rows(finding.to_dict() for finding in api.check(name)) == _rows(document['detections'])
+        assert _rows(finding.to_dict() for finding in api.check(name)) == _rows(document['files'][0]['detections'])
         return
     with pytest.raises(AnalysisFailedError, match=f'^{name}: .') as failed:
         api.check(name)
     held = failed.value.result
     assert (held['type'], held['source'], held['summary']['exit_code']) == ('check', name, 3)
-    assert _rows(held['detections']) == _rows(document['detections'])
+    assert _rows(held['files'][0]['detections']) == _rows(document['files'][0]['detections'])
     assert {w['type'] for w in held['meta']['warnings']} >= {w['type'] for w in document['meta']['warnings']}
 
 
@@ -140,7 +140,7 @@ def test_a_project_scan_that_lost_a_file_is_not_the_whole_answer(tmp_path, monke
     monkeypatch.chdir(folder)
     with pytest.raises(AnalysisFailedError, match='D005') as failed:
         api.check('high.py')
-    assert 'B001' in {row['rule_code'] for row in failed.value.result['detections']}
+    assert 'B001' in {row['rule_code'] for row in failed.value.result['files'][0]['detections']}
     assert [finding.rule_code for finding in api.check('high.py', select=['B'])] == ['B001']
     assert 'B001' in {finding.rule_code for finding in api.check('high.py', ignore=['D005'])}  # as the docstring says
 

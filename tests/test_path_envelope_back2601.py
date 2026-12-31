@@ -141,6 +141,6 @@ def test_file_check_has_files_and_summary_like_directory_check(tree):
     a, b = json.loads(single.stdout), json.loads(directory.stdout)
     envelope(a, 'a.py')
     assert isinstance(a['files'], list) and isinstance(b['files'], list)
-    assert a['files'][0]['detections'] == a['detections']
+    assert [(entry['file'], entry['detections']) for entry in a['files']] == [('a.py', [])]
     assert a['summary']['files_checked'] == 1
-    assert a['summary']['total_issues'] == a['total'] == 0
+    assert a['summary']['total_issues'] == a['files'][0]['total'] == 0

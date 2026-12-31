@@ -156,7 +156,7 @@ def test_what_the_users_own_folder_loads_does_not_depend_on_where_reveal_runs(tm
         if not rel.startswith('adapters/'):
             assert ran.count(rel) == times, (rel, ran)
     answer = json.loads(done.stdout)
-    assert [d['rule_code'] for d in answer['detections']] == ['Z901'], 'one rule, one finding'
+    assert [d['rule_code'] for d in answer['files'][0]['detections']] == ['Z901'], 'one rule, one finding'
     codes = [w.get('code') for w in answer['meta']['warnings']]
     assert 'project_plugins_untrusted' not in codes, "the user's own folder is no untrusted project"
 

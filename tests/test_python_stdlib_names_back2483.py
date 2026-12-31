@@ -72,7 +72,7 @@ def test_imports_classifies_shadowed_stdlib_names_as_stdlib(project):
 def test_i004_flags_files_named_like_newly_recognised_stdlib_modules(project):
     result = _run_reveal_in(project, 'check', '.', '--select', 'I004', '--format', 'json')
     flagged = {item['file'] for item in json.loads(result.stdout)['files']
-               if item['issues']}
+               if item['total']}
     assert {'zoneinfo.py', 'ensurepip.py', 'opcode.py', 'asyncore.py'} <= flagged
     # negative control: util.py shadows nothing
     assert 'util.py' not in flagged

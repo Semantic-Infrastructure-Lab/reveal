@@ -151,20 +151,20 @@ def test_native_matches_lost_only_in_evidence_walk_are_not_clean(tmp_path, fault
     checked, hidden = _project(tmp_path / 'project', survivor)
     healthy, _ = _project(tmp_path / 'sibling', survivor)
     baseline = run('check', healthy, '--select', 'T006', '--severity', 'low', '--format', 'json')
-    assert json.loads(baseline.stdout)['total'] == (2 if survivor else 1)
+    assert json.loads(baseline.stdout)['summary']['total_issues'] == (2 if survivor else 1)
     fault.update(denied={checked.parent.resolve()} if population == 'root' else set(hidden),
                  unknown=population == 'unknown', events=[], reached=[], parsed=[])
     response = run('check', checked, '--select', 'T006', '--severity', 'low', '--format', 'json')
     data = json.loads(response.stdout)
-    assert fault['events'] and data['total'] == (1 if population == 'partial' else 0)
+    assert fault['events'] and data['summary']['total_issues'] == (1 if population == 'partial' else 0)
     assert checked.resolve() in fault['reached'] or population == 'root'
-    assert len(data['detections']) == data['total']
+    assert len(data['files'][0]['detections']) == data['files'][0]['total']
     assert response.returncode == 3, data
-    note = _directory_note(data['scan_disclosures'])
+    note = _directory_note(data['summary']['scan_disclosures'])
     if population == 'unknown':
         assert '0 identified' in note and '1 enumeration error event(s)' in note
     if population == 'partial':
-        assert any('Visible' in detection['message'] for detection in data['detections'])
+        assert any('Visible' in detection['message'] for detection in data['files'][0]['detections'])
         assert fault['parsed'] == [str(checked.parent / 'types_.py')]
 
 
@@ -204,10 +204,10 @@ def test_actual_loss_before_later_ceiling_retains_both_diagnostics(tmp_path, fau
     fault['denied'] = set(hidden)
     response = run('check', checked, '--select', 'T006', '--severity', 'low', '--format', 'json')
     data = json.loads(response.stdout)
-    assert fault['events'] == hidden and response.returncode == 3 and data['total'] == 0
-    assert any('REVEAL_T006_MAX_FILES' in note for note in data['scan_disclosures'])
+    assert fault['events'] == hidden and response.returncode == 3 and data['summary']['total_issues'] == 0
+    assert any('REVEAL_T006_MAX_FILES' in note for note in data['summary']['scan_disclosures'])
     assert pickle.dumps(rule._EMPTY_FACTS) == empty_before
-    _directory_note(data['scan_disclosures'])
+    _directory_note(data['summary']['scan_disclosures'])
 
 
 def test_local_match_and_invocation_partial_memo_survive_loss(tmp_path, fault):
@@ -227,10 +227,10 @@ def test_disclosures_scope_to_the_reached_root(tmp_path, fault):
     checked, hidden = _project(tmp_path / 'project', False)
     sibling, _ = _project(tmp_path / 'sibling', False)
     clean = run('check', sibling, '--select', 'T006', '--severity', 'low', '--format', 'json')
-    assert json.loads(clean.stdout)['total'] == 1
+    assert json.loads(clean.stdout)['summary']['total_issues'] == 1
     fault['denied'] = set(hidden)
     response = run('check', checked, '--select', 'T006', '--severity', 'low', '--format', 'json')
-    assert fault['events'] == hidden and json.loads(response.stdout)['total'] == 0
+    assert fault['events'] == hidden and json.loads(response.stdout)['summary']['total_issues'] == 0
     _directory_note(scan_caches.get_scan_disclosures([checked], ['T006'], None))
     assert not scan_caches.get_scan_disclosures([sibling], ['T006'], None)
     assert not scan_caches.get_scan_disclosures([checked], ['T005'], None)
@@ -318,7 +318,7 @@ def test_hard_noise_not_attempted_and_clean_default_facts_unchanged(tmp_path, fa
     fault['denied'] = {noise.resolve()}
     response = run('check', checked, '--select', 'T006', '--severity', 'low', '--format', 'json')
     data = json.loads(response.stdout)
-    assert response.returncode == 0 and data['total'] == 0 and not data['scan_disclosures']
+    assert response.returncode == 0 and data['summary']['total_issues'] == 0 and not data['summary']['scan_disclosures']
     assert not fault['events'] and not _notes(checked)
 
 
@@ -328,8 +328,8 @@ def test_cap_only_existing_incomplete_contract_and_empty_singleton_not_contamina
     monkeypatch.setenv('REVEAL_T006_MAX_FILES', '1')
     response = run('check', checked, '--select', 'T006', '--severity', 'low', '--format', 'json')
     data = json.loads(response.stdout)
-    assert response.returncode == 3 and len(data['scan_disclosures']) == 1
-    assert 'REVEAL_T006_MAX_FILES' in data['scan_disclosures'][0]
+    assert response.returncode == 3 and len(data['summary']['scan_disclosures']) == 1
+    assert 'REVEAL_T006_MAX_FILES' in data['summary']['scan_disclosures'][0]
     assert not fault['events'] and pickle.dumps(rule._EMPTY_FACTS) == before
 
 

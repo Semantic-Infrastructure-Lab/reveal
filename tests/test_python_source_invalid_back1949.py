@@ -75,12 +75,9 @@ def test_checks_disclose_source_invalidity_and_preserve_partial_findings(
     if directory:
         assert payload['summary']['files_degraded'] == 1
         assert payload['summary']['files_errored'] == 0
-        (entry,) = payload['files']
-        assert entry['status'] == 'warning'
-        assert REASON in entry['detail']
-    else:
-        entry = payload
-        assert REASON in entry['warning']
+    (entry,) = payload['files']
+    assert entry['status'] == 'warning'
+    assert REASON in entry['detail']
     assert [(d['rule_code'], d['line'], d['column']) for d in entry['detections']] == findings
     text = _run_reveal_direct('check', target, *flags)
     assert text.returncode == 3
@@ -126,7 +123,7 @@ def test_valid_source_preserves_unicode_extraction_and_parse_work(tmp_path, coun
     with capture_parses(tmp_path) as checked_capture:
         checked = _run_reveal_direct('check', path, '--select', 'B001', '--format', 'json')
     assert checked.returncode == 0
-    assert json.loads(checked.stdout)['detections'] == []
+    assert json.loads(checked.stdout)['files'][0]['detections'] == []
     assert [(e.parser, e.domain) for e in checked_capture.events
             if e.event == 'request' and e.scope == 'target'] == [('python.ast', 'fullsource')]
     assert len([e for e in checked_capture.events
@@ -173,7 +170,7 @@ def test_ordinary_syntax_recovery_remains_recovery(tmp_path):
     assert json.loads(shown.stdout)['meta']['parse_recovered'] is True
     checked = _run_reveal_direct('check', path, '--select', 'B001', '--format', 'json')
     assert checked.returncode == 3
-    warning = json.loads(checked.stdout)['warning']
+    warning = json.loads(checked.stdout)['files'][0]['detail']
     assert 'did not parse cleanly' in warning
     assert 'UTF-8 BOM' not in warning
 

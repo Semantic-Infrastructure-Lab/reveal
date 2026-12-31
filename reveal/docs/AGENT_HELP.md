@@ -498,7 +498,7 @@ reveal check Dockerfile                # Docker best practices (S701)
 **List all rules (including opt-in):** `reveal help://rules`
 **Explain specific rule:** `reveal help://rules/B001`
 
-**Rules that can't run are disclosed, not silently passed.** When a selected rule doesn't apply to a file's language, `check` (single-file and recursive) prints a disclosure before the verdict, and JSON carries it in `scan_disclosures` (`[]` when every selected rule applied):
+**Rules that can't run are disclosed, not silently passed.** When a selected rule doesn't apply to a file's language, `check` (single-file and recursive) prints a disclosure before the verdict, and JSON carries it in `summary.scan_disclosures` (`[]` when every selected rule applied):
 ```
 sample.java: ⚠️  W-CAP-1: T006 analyzes Python only; 1 file(s) in other languages were not checked by it: java (1).
 sample.java: ⚠️  W-CAP-2: I001 has no unused-import detection for these languages; 1 file(s) were not checked by it: .java (1).
@@ -532,7 +532,12 @@ src/auth.py:6:9 ⚠️  B006 Broad exception handler with no visible failure sig
             pass
 ```
 
-**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status; `--limit N` and `--max-items N` cap the list as they cap a directory. A list of URIs is checked for health with `reveal health --stdin`. Any other list (paths, URIs, command lines such as `calls src --callers main`) is `reveal --stdin --format json`: one `batch` document, each line's own answer under `results[].data` with the exit that request has alone in `results[].exit_code`, per-exit counts in `summary.by_exit`, and `overall_exit`, the exit of the command (`--only-failures` keeps the entries that exited non-zero, `--summary` drops the entries). The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
+**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document and exits with the aggregate status; `--limit N` and `--max-items N` cap the list as they cap a directory. A list of URIs is checked for health with `reveal health --stdin`. Any other list (paths, URIs, command lines such as `calls src --callers main`) is `reveal --stdin --format json`: one `batch` document, each line's own answer under `results[].data` with the exit that request has alone in `results[].exit_code`, per-exit counts in `summary.by_exit`, and `overall_exit`, the exit of the command (`--only-failures` keeps the entries that exited non-zero, `--summary` drops the entries). The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
+
+**One JSON shape for a file, a directory and a list:** `files[]` holds `file`, `total`, `detections` and `severity_counts` for each file, `summary` the run's totals and `exit_code`, and `coverage` what each rule did. A finding has `line`, `column`, `rule_code`, `message`, `severity`, `suggestion` and `context`. A file that was not fully checked also has `status` with `detail`, or `rule_errors` when a rule crashed. A file you name is always listed; a directory lists the files with findings or a loss, and has `scope`:
+```bash
+reveal check src/ --format json | jq '.files[] | select(.total > 0) | {file, total}'
+```
 
 **Pipeline usage:**
 ```bash
@@ -3958,7 +3963,7 @@ Fires on params annotated `dict`/`Dict[...]`/`Mapping`/`Any`/a dict alias whose 
 module, 4+ for one elsewhere. Loop variables and locals don't fire — see
 `reveal ast <path> --view dict-schemas` for those. The project scan is capped by
 `REVEAL_T006_MAX_FILES` (default 5000); past it, only same-module TypedDicts match and the
-skip is reported in `scan_disclosures`.
+skip is reported in `summary.scan_disclosures`.
 
 ---
 

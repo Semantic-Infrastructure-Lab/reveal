@@ -28,7 +28,7 @@ def test_single_file_check_skips_i002_by_scope_and_exits_0(tmp_path, monkeypatch
     run = _run_reveal_direct('check', str(target), '--format', 'json')
     assert run.returncode == 0, run.stderr
     doc = json.loads(run.stdout)
-    disclosures = doc.get('scan_disclosures', [])
+    disclosures = doc['summary']['scan_disclosures']
     assert any('skipped for single-file targets' in d for d in disclosures), disclosures
     assert not any('cycle-detection threshold' in d for d in disclosures), disclosures
     i002_cov = [r for r in doc['coverage'].get('rules', []) if r.get('rule') == 'I002']
@@ -51,7 +51,7 @@ def test_single_file_check_explicit_select_i002_still_runs_it(tmp_path, monkeypa
     run = _run_reveal_direct('check', str(target), '--select', 'I002', '--format', 'json')
     assert run.returncode == 3, (run.returncode, run.stderr)
     doc = json.loads(run.stdout)
-    assert any('cycle-detection threshold' in d for d in doc.get('scan_disclosures', []))
+    assert any('cycle-detection threshold' in d for d in doc['summary']['scan_disclosures'])
 
 
 def test_single_file_check_non_cycle_language_omits_i002_scope_note(tmp_path):
@@ -60,4 +60,4 @@ def test_single_file_check_non_cycle_language_omits_i002_scope_note(tmp_path):
     run = _run_reveal_direct('check', str(doc_file), '--format', 'json')
     assert run.returncode == 0, run.stderr
     doc = json.loads(run.stdout)
-    assert not any('skipped for single-file targets' in d for d in doc.get('scan_disclosures', []))
+    assert not any('skipped for single-file targets' in d for d in doc['summary']['scan_disclosures'])

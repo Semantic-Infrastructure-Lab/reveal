@@ -34,7 +34,7 @@ def det(rule, line, message='m'):
 
 
 def record(file, *dets, **extra):
-    return {'file': file, 'issues': len(dets), 'detections': list(dets), **extra}
+    return {'file': file, 'total': len(dets), 'detections': list(dets), **extra}
 
 
 def report(*records, files_checked=10, **summary):

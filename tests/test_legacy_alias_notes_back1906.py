@@ -47,7 +47,7 @@ def test_check_subcommand_answers_without_a_retirement_note(source, has_issue):
     assert current.returncode == int(has_issue), current.stderr
     doc, retired = _answer(current.stdout)
     assert doc['type'] == 'check' and retired == [] and 'deprecated' not in current.stderr
-    assert [d['rule_code'] for d in doc['detections']] == (['B001'] if has_issue else [])
+    assert [d['rule_code'] for d in doc['files'][0]['detections']] == (['B001'] if has_issue else [])
     assert doc['coverage']['rules'][0]['rule'] == 'B001' and doc['coverage']['rules'][0]['status'] == 'run'
 
 

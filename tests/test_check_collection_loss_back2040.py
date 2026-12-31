@@ -143,7 +143,7 @@ def test_original_collection_facts_survive_presentation_and_exit_zero(project, c
     disclosure(data, project)
     if view == 'cut_zero':
         assert data['summary']['items_truncated']
-        assert len(data['files']) == 1 and data['files'][0]['issues'] == 1
+        assert len(data['files']) == 1 and data['files'][0]['total'] == 1
         assert data['files'][0]['detections'] == []
     if view == 'provenance':
         assert 'execution' in data

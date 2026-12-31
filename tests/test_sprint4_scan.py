@@ -119,7 +119,7 @@ def test_project_parse_loss_is_disclosed_for_an_individually_clean_file(tmp_path
     (tmp_path / 'broken.py').write_text('def broken(\n', encoding='utf-8')
     result = _run_reveal_direct('check', str(clean), '--select', 'I002', '--format', 'json')
     assert result.returncode == 3
-    assert any('parsed with errors' in d for d in json.loads(result.stdout)['scan_disclosures'])
+    assert any('parsed with errors' in d for d in json.loads(result.stdout)['summary']['scan_disclosures'])
 
 
 # BACK-1823: the suite runs serially (conftest sets REVEAL_MAX_WORKERS=1), where every index is

@@ -59,7 +59,7 @@ def _check(root, *args):
 
 
 def _flagged(result):
-    return sorted(entry['file'] for entry in result['files'] if entry.get('issues') or entry.get('detections'))
+    return sorted(entry['file'] for entry in result['files'] if entry['total'])
 
 
 def test_changed_scopes_the_rule_pass_to_the_range(tmp_path):

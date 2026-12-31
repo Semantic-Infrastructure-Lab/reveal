@@ -56,8 +56,13 @@ errors, and `parse_mode` and `confidence` when it gives them) is in the top-leve
 `error`; `structure` holds only what is in the file. `reveal git FILE@REF` gives the same `analyzer`, `structure` and `meta` facts
 inside its own answer.
 Navigation keeps its selection in `meta` and its results in `findings`.
-Check JSON uses `files` and `summary` for both file and directory targets; a
-single-file answer also carries `detections`, `total` and `file`. Imports keeps analysis counts and trust diagnostics together in `meta`;
+Check JSON has one shape for a named file, a directory and a list on stdin: `files[]`, `summary` and `coverage`, and `scope` for a
+directory alone. A file entry has `file`, `total` (the findings `--severity` lists, those `--max-items` cut included), `detections`
+and `severity_counts` (every finding); one that was not fully checked adds `status` (`warning`, `error` or `skipped`) with `detail`, or
+`rule_errors` for the rules that crashed. A finding has `line`, `column`, `rule_code`, `message`, `severity`, `suggestion` and `context`
+(absent with `--snippets off`). `summary` has the same keys in each. A named file is always listed; a directory lists the files
+with findings or a loss. `reveal FILE.md --validate-schema NAME` answers in the same shape, and `results[]` of its `--stdin`
+document (`schema_validation_batch`) holds the same entries. Imports keeps analysis counts and trust diagnostics together in `meta`;
 its `metadata` alias of that object was removed before 1.0 froze payload keys:
 read `meta`. These shape changes do not establish analysis completeness:
 the producer's execution facts still determine failures and exit codes.
@@ -581,8 +586,8 @@ Every other noun keeps the `plugin_warning` alone and its exit code.
 `reveal check` names the files it could not fully check in `meta.warnings` like every other noun:
 `parse_recovered` for a file read only through parser recovery, `analysis_failed` with the
 cause for a file its analyzer could not read (a notebook that is not JSON), and `check_rules_failed` for a
-file where a rule raised. `summary.files_degraded`, `summary.files_errored` and each `files[]` entry's
-`status` and `detail` are unchanged.
+file where a rule raised. `summary.files_degraded` and `summary.files_errored` count them, and each one's `files[]` entry
+says why (`status` and `detail`, or `rule_errors`).
 
 ### Nothing beside a JSON answer
 

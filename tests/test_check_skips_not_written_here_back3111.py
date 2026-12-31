@@ -71,7 +71,7 @@ def test_a_named_folder_is_checked(root, target, expected):
 
 @pytest.mark.parametrize('name', ['third_party/z.py', 'gen.py'])
 def test_a_named_file_is_checked(root, name):
-    assert answer(root / name, '--select', 'B001')['total'] == 1
+    assert answer(root / name, '--select', 'B001')['summary']['total_issues'] == 1
 
 
 def test_a_run_with_nothing_skipped_says_nothing(root):
