@@ -55,12 +55,11 @@ def test_non_python_implementers_are_not_called_dataclasses(tmp_path):
     assert [r['name'] for r in doc['implementers']] == ['T'] and doc['dataclasses'] == []
 
 
-def test_polyglot_nests_the_same_keys_under_by_language(tmp_path):
+def test_polyglot_lists_the_same_keys_at_the_top(tmp_path):
     for language in ('go', 'python'):
         name, text = SOURCES[language]
         (tmp_path / name).write_text(text, encoding='utf-8')
     doc = _contracts(tmp_path)
-    assert set(doc['by_language']) == {'go', 'python'}
-    for group in doc['by_language'].values():
-        assert KEYS <= set(group) and 'language' not in group
+    assert KEYS <= set(doc) and 'by_language' not in doc
+    assert {row['language'] for row in doc['interfaces'] + doc['abstract_classes']} == {'go', 'python'}
     assert _underscore_keys(doc) == []
