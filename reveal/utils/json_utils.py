@@ -1,8 +1,10 @@
 """JSON utilities for reveal."""
 
+import base64
 import contextlib
 import io
 import json
+import math
 import os
 import sys
 from datetime import datetime, date
@@ -20,10 +22,47 @@ class DateTimeEncoder(json.JSONEncoder):
 
 
 def safe_json_dumps(obj, **kwargs):
-    """Safely dump JSON with support for datetime/date objects."""
+    """*obj* as JSON that a strict parser (RFC 8259) reads, whatever a scanned file's YAML or JSON held (BACK-3451).
+
+    Dates are ISO text. A value JSON has no form for is written by ``_json_value``; the copy is made only when the
+    encoder met one, so an ordinary document costs nothing more.
+    """
     kwargs.setdefault('cls', DateTimeEncoder)
     kwargs.setdefault('indent', 2)
-    return json.dumps(obj, **kwargs)
+    kwargs.setdefault('allow_nan', False)
+    try:
+        return json.dumps(obj, **kwargs)
+    except (TypeError, ValueError):
+        return json.dumps(_json_value(obj, ()), **kwargs)
+
+
+def _json_value(value, inside):
+    """A copy of *value* with each part JSON has no form for replaced: NaN and the infinities are null, a set is a
+    sorted list (its own order changes from run to run), bytes are base64 text as YAML's ``!!binary`` spells them, and
+    a date used as a key is ISO text. Any other object is left for the encoder to refuse. *inside* holds the ids of the
+    containers around it: a value that holds itself is the encoder's own error."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(value).decode('ascii')
+    if not isinstance(value, (dict, list, tuple, set, frozenset)):
+        return value
+    if id(value) in inside:
+        raise ValueError('Circular reference detected')
+    inside = (*inside, id(value))
+    if isinstance(value, dict):
+        return {_json_key(key): _json_value(item, inside) for key, item in value.items()}
+    items = [_json_value(item, inside) for item in value]
+    return sorted(items, key=str) if isinstance(value, (set, frozenset)) else items
+
+
+def _json_key(key):
+    """A key is text: the ``NaN`` the encoder quotes as a key is JSON, and stays."""
+    if isinstance(key, (datetime, date)):
+        return key.isoformat()
+    if isinstance(key, float) and not math.isfinite(key):
+        return json.dumps(key)
+    return _json_value(key, ()) if isinstance(key, (bytes, bytearray)) else key
 
 
 _provenance_enabled = False

@@ -490,6 +490,9 @@ reveal README.md --frontmatter --format json
 }
 ```
 
+A YAML value JSON has no form for is written as one it has: a date is ISO text, also as a key; `.nan` and `.inf` are
+`null`; `!!binary` is its base64 text; a `!!set` is a sorted list. `raw` is the block as written.
+
 **Text format behavior**:
 ```bash
 # Text format shows document structure, not frontmatter data

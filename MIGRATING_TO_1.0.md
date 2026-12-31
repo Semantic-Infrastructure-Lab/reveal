@@ -534,6 +534,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal metrics DIR --view provenance --format json` and an element diff (`reveal diff a.py b.py/NAME --format json`)
   carry `meta` with a `warnings` and an `errors` list, as the other nouns' answers do; they had none when nothing was lost. The
   provenance view's `contract_version` is `1.1`, not `1.0`.
+- `NaN` and `Infinity` are `null`: `reveal json FILE --format json` printed the bare words for a `.json` file that holds them, and
+  so did front matter with `.nan` or `.inf`, which a strict JSON parser refuses. Front matter with a date as a key,
+  `!!binary` or `!!set` exited 3 with nothing printed; the date is ISO text, the binary its base64 text, the set a sorted list.
 
 ## Python API
 
