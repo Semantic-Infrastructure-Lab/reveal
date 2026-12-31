@@ -169,15 +169,9 @@ def _render_rows(results: List[Dict[str, Any]]) -> None:
 
 
 def _row_name(elem: Dict[str, Any]) -> str:
-    """The name a row prints: a member's address (``Outer.Inner.deep``, BACK-2719), else its own name.
-
-    A shadowed free function's ``qualified_name`` is a ``:START-END`` address (BACK-2913), which names no one: the
-    row prints the function's own name, and the line beside it is the address that reads it back (BACK-3215).
-    """
-    qualified = elem.get('qualified_name')
-    if qualified and not str(qualified).startswith(':'):
-        return str(qualified)
-    return str(elem.get('name', ''))
+    """The name a row prints: a member's address (``Outer.Inner.deep``, BACK-2719), else its own name. Where two
+    definitions share it, the line beside it is the address that reads each back (BACK-3215)."""
+    return str(elem.get('qualified_name') or elem.get('name', ''))
 
 
 def _render_ast_element(elem: ASTElement, *, with_file: bool = False) -> None:

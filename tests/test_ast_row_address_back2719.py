@@ -119,7 +119,8 @@ def test_a_free_function_shadowed_by_a_method_reads_back_as_itself(tmp_path, mon
     _write(tmp_path, monkeypatch, 'm.py', 'class Formatter:\n    def format(self, record):\n        return record\n\n\n'
                                           'def format(record):\n    return record\n')
     [row] = [row for row in _rows('m.py') if row['name'] == 'format' and not row.get('owner')]
-    read = api.element('m.py', row.get('qualified_name', row['name']))
+    assert 'qualified_name' not in row  # its name is shared: the line is what addresses it (BACK-3510)
+    read = api.element('m.py', f":{row['line']}")
     assert read['line_start'] == row['line'] and not read.get('candidates')
 
 
