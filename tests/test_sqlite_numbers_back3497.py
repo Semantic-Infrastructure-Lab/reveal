@@ -56,8 +56,17 @@ def test_the_sizes_are_the_file_s_own_numbers(folder, name):
     doc = _answer(name)
     config = doc['configuration']
     assert doc['size'] == os.path.getsize(name)
-    assert type(config['page_size']) is int and type(config['total_pages']) is int
-    assert config['total_pages'] == config['page_count'] == doc['size'] // config['page_size']
+    assert type(config['page_size']) is int and type(config['page_count']) is int
+    assert config['page_count'] == doc['size'] // config['page_size']
+
+
+def test_the_number_of_pages_has_one_name(folder):
+    """``total_pages`` repeated ``page_count`` (BACK-3543 point 20); the answer, its schema and its example name it once."""
+    from reveal.adapters.sqlite.adapter import SQLiteAdapter
+    declared = next(entry for entry in SQLiteAdapter.get_schema()['output_types'] if entry['type'] == 'sqlite_database')
+    for config in (_answer('app.db')['configuration'], declared['schema']['properties']['configuration']['properties'],
+                   declared['example']['configuration']):
+        assert set(config) == {'page_size', 'page_count', 'journal_mode', 'encoding'}
 
 
 def test_the_schema_declares_the_keys_the_overview_has(folder):
