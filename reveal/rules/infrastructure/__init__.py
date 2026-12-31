@@ -7,7 +7,7 @@ import os
 import re
 from typing import Iterator, List, NamedTuple, Optional
 
-from ...utils.nginx_conf import ConfBlock, directives, find_blocks, iter_blocks, top_level_statements
+from ...utils.nginx_conf import ConfBlock, directives, find_blocks, iter_blocks, listen_port, top_level_statements
 
 # Nginx configuration file patterns
 # Used by N001, N002, N003 rules
@@ -79,16 +79,13 @@ def nginx_server_name(block: ConfBlock) -> Optional[str]:
 
 
 def nginx_listens(block: ConfBlock) -> List[NginxListen]:
-    """The server's `listen` directives. The port follows the last colon of `address:port`;
-    an address alone listens on 80."""
+    """The server's `listen` directives."""
     found = []
     for directive in directives(block.body):
         words = directive.args.split()
         if directive.name != 'listen' or directive.depth or not words:
             continue
-        tail = words[0].rpartition(':')[2]
-        port = None if words[0].startswith('unix:') else int(tail) if tail.isdecimal() else 80
-        found.append(NginxListen(directive.args, block.body_line + directive.line, port,
+        found.append(NginxListen(directive.args, block.body_line + directive.line, listen_port(words[0]),
                                  [word.lower() for word in words[1:]]))
     return found
 
