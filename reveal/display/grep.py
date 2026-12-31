@@ -8,6 +8,7 @@ Every hit is shown with its line's text, under the element it falls in (BACK-160
       _format_file_dependents()
         1594: note_truncation(result, 'dependents', len(shown), total)
 
+A function or class is ``Owner.name()``, any other definition ``Name (kind)``, a heading ``## Title``.
 A hit outside any element is listed under "(top level)"; a flat file's hits have no label. The header counts every
 hit; when the hits shown were cut, the router prints the ``⚠ Truncated hits: ...`` line after
 this (``print_result_control_notes``), so no renderer here says it.
@@ -39,13 +40,13 @@ def render_grep(result: Dict[str, Any], output_format: str) -> None:
 
 
 def _render_rows(result: Dict[str, Any]) -> None:
-    """``path:line:text`` per hit, as ``ast://`` and ``check`` render grep (BACK-2530). Warnings go to
-    stderr so every stdout line stays a row."""
+    """``path:line:text`` per hit, as ``ast://`` and ``check`` render grep (BACK-2530), a file's hits in line order
+    however they are grouped. Warnings go to stderr so every stdout line stays a row."""
     files = result['files'] if 'files' in result else [result]
     for entry in files:
-        for group in entry.get('groups', []):
-            for hit in group['hits']:
-                print(f"{entry['path']}:{hit['line']}:{hit['text']}")
+        hits = [hit for group in entry.get('groups', []) for hit in group['hits']]
+        for hit in sorted(hits, key=lambda hit: hit['line']):
+            print(f"{entry['path']}:{hit['line']}:{hit['text']}")
     for line in meta_warning_lines(result):
         print(line, file=sys.stderr)
 
@@ -65,9 +66,11 @@ def _json_view(result: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _label(group: Dict[str, Any]) -> str:
-    if group.get('kind') == 'section':
-        return f"{'#' * (group.get('level') or 1)} {group['name']}"
-    return f"{group['name']}()"
+    if group['level']:
+        return f"{'#' * group['level']} {group['name']}"
+    if group['kind'] in ('function', 'class'):
+        return f"{group['label']}()"
+    return f"{group['label']} ({group['kind']})"
 
 
 def _print_groups(groups: List[Dict[str, Any]]) -> None:

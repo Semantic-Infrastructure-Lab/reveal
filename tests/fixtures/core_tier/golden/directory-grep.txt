@@ -23,7 +23,7 @@ File: go/sample.go
     20: result, err := validate(order)
 
 File: java/sample.java
-  processOrder()
+  OrderProcessor.processOrder()
     18: int result = validate(order);
 
 File: javascript/sample.js
@@ -55,7 +55,7 @@ File: rust/sample.rs
     14: let mut result = validate(order)?;
 
 File: scala/sample.scala
-  processOrder()
+  Sample.processOrder()
     14: var result = validate(order)
 
 File: typescript/sample.ts

@@ -418,7 +418,7 @@ reveal file.py --grep LIVE_SIGNALS        # ← finds every line containing the 
 ```bash
 # Find text in a file — each hit's line, grouped by enclosing element
 reveal doc.md --grep 'EX-12h'       # hits grouped by heading (table cells, body text, anywhere)
-reveal file.py --grep 'escape'       # hits grouped by function/class
+reveal file.py --grep 'escape'       # hits grouped by the innermost definition
 reveal file.txt --grep 'error'       # hits only (no structure to group by)
 
 # Case-insensitive
@@ -436,11 +436,14 @@ reveal src/ --type service            # an element kind wins over an extension o
 ```
 
 Each hit is printed as `LINE: text` (the line stripped, cut to 120 characters around
-the match) under the function, class or heading it falls in, so the matched text needs
-no second call. The text view shows the first 100 hits and ends with
+the match) under the innermost definition or the heading it falls in (`Owner.name()`,
+`Config (struct)`, `## Title`), so the matched text needs no second call. Each definition is
+its own group, two of one name too; a line in none is under `(top level)`. The text view shows the first 100 hits and ends with
 `⚠ Truncated hits: showing 100 of N`; `--all` shows every hit, `--max-items N` sets the
 cap, and `--head/--tail/--range` pick hits. `--format json` gives every group's `hits`
-(`[{line, text}]`) and is not capped unless you pass `--max-items`.
+(`[{line, text}]`) with the definition's `name` and `kind` (`function`, `struct`, `section`; both
+null for the lines in none), and is not capped unless you pass `--max-items`. `--format grep`
+prints `PATH:LINE:TEXT`, a file's hits in line order.
 
 **`--name` vs `--grep`:**
 

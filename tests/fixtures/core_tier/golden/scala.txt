@@ -94,7 +94,7 @@ $ reveal scala/sample.scala --grep result
 Text search: scala/sample.scala  —  pattern: result
 4 hits in 1 element
 
-  processOrder()
+  Sample.processOrder()
     14: var result = validate(order)
     17: writer.write(result.toString)
     22: result = result * 2

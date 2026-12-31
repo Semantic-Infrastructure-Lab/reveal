@@ -61,6 +61,11 @@ _CATEGORY_MAP = {
 }
 
 
+def category_kind(category: str) -> str:
+    """What one element of an outline's *category* is called: ``functions`` lists a ``function``, ``headings`` a ``section``."""
+    return _CATEGORY_MAP.get(category, singularize(category))
+
+
 def _parse_import_name(content: str) -> str:
     """Extract module name from import statement.
 
@@ -228,7 +233,7 @@ class TypedStructure:
                 continue
 
             # Map plural key to singular category
-            category = _CATEGORY_MAP.get(key, singularize(key))
+            category = category_kind(key)
 
             # Skip if items is not a list
             if not isinstance(items, list):

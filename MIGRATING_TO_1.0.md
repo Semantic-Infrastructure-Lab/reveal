@@ -577,6 +577,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `file`; `status` is there only when the file could not be validated (`error` is `status` `error` with `detail`), so an invalid file is
   `select(.total > 0)`, not `select(.status == "invalid")`. The `--stdin` document's `source_type` is `stdin`; it was `runtime`. A schema that
   cannot run is an `invalid_request` in `meta.errors`, which was empty.
+- `--grep PATTERN --format json` has one group per definition: hits in `A.run` and in `B.run`, or under two `### Fixed` headings,
+  were one group, so `groups` is longer and `elements_matched` counts more. A hit in a struct, an interface, an enum or any other
+  definition the outline lists has that `name` and `kind`, and one in no definition has null for both; it was given the function above it.
 
 ## Python API
 

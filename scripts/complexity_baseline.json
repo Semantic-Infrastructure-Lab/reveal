@@ -95,7 +95,6 @@
   "reveal/display/formatting.py::_build_analyzer_kwargs": 19,
   "reveal/display/formatting.py::_format_html_overview": 18,
   "reveal/display/formatting.py::select_fields": 17,
-  "reveal/grep_handler.py::_group_by_element": 16,
   "reveal/introspection.py::_build_full_support_info": 16,
   "reveal/introspection.py::_find_language_by_name": 18,
   "reveal/rendering/adapters/markdown_query.py::_render_result_row": 19,

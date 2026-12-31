@@ -2,7 +2,7 @@
 
 Groups matching lines by their enclosing structural element:
   - Markdown  → nearest preceding heading
-  - Code       → enclosing function or class
+  - Code       → the innermost definition that holds the line, of any kind the outline lists
   - Flat files → bare line numbers
 
 This module builds the result; ``reveal.display.grep`` renders it and
@@ -16,11 +16,15 @@ a capped search of a large tree parses only the files it shows.
 import functools
 import logging
 import re
+import sys
 from pathlib import Path
 from argparse import Namespace
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
+from .core.definition_names import element_label
 from .defaults import DisplayDefaults
+from .display.outline_items import listed_item_line
+from .structure import category_kind
 from .utils.lines import split_lines
 from .utils.parallel import note_parse, read_files
 from .utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, failure_execution_facts,
@@ -28,6 +32,8 @@ from .utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, 
 from .utils.path_utils import analysis_skipped_warning, failure_of, traversal_failed_warning
 
 logger = logging.getLogger(__name__)
+
+_END_OF_FILE = sys.maxsize
 
 _BINARY_EXTENSIONS = frozenset({
     '.pyc', '.pyo', '.pyd', '.so', '.dylib', '.dll', '.exe', '.bin', '.o', '.a',
@@ -150,99 +156,53 @@ def _get_structural_elements(path: str) -> List[Dict[str, Any]]:
                        path, type(e).__name__, e)
         return []
 
+    return _outline_elements(structure)
+
+
+def _outline_elements(structure: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Every row of the outline a line can be inside: one with a name, a first line and a last one.
+
+    A heading's text runs to the next heading. A row that does not say where it ends (a YAML key, an nginx server) can
+    hold no hit, so a hit there has no element. An import names another file's definition.
+    """
     elements: List[Dict[str, Any]] = []
-
-    # Markdown headings
-    for h in structure.get('headings', []):
-        elements.append({
-            'name': h['name'],
-            'line': h['line'],
-            'line_end': None,
-            'kind': 'section',
-            'level': h.get('level', 1),
-        })
-
-    # Fill heading line_end = next heading line - 1 (last heading owns rest of file)
-    heading_elements = [e for e in elements if e['kind'] == 'section']
-    for idx, elem in enumerate(heading_elements):
-        if idx + 1 < len(heading_elements):
-            elem['line_end'] = heading_elements[idx + 1]['line'] - 1
-        else:
-            elem['line_end'] = 10 ** 9
-
-    # Code: functions and classes
-    for func in structure.get('functions', []):
-        elements.append({
-            'name': func['name'],
-            'line': func['line'],
-            'line_end': func.get('line_end', func['line']),
-            'kind': 'function',
-        })
-    for cls in structure.get('classes', []):
-        elements.append({
-            'name': cls['name'],
-            'line': cls['line'],
-            'line_end': cls.get('line_end', cls['line']),
-            'kind': 'class',
-        })
-
-    elements.sort(key=lambda e: e['line'])
+    for category, rows in structure.items():
+        if category == 'imports' or not isinstance(rows, list):
+            continue
+        listed = [row for row in rows if isinstance(row, dict) and row.get('name') and listed_item_line(row)]
+        starts = [listed_item_line(row) or 0 for row in listed]
+        ends: List[Optional[int]] = [row.get('line_end') for row in listed]
+        if category == 'headings':
+            ends = [*(start - 1 for start in starts[1:]), _END_OF_FILE]
+        elements.extend({
+            'name': row['name'], 'label': element_label(row), 'kind': category_kind(category), 'level': row.get('level'),
+            'line': start, 'line_end': end,
+        } for row, start, end in zip(listed, starts, ends) if end)
     return elements
+
+
+def _innermost(elements: List[Dict[str, Any]], line: int) -> Optional[Dict[str, Any]]:
+    """The smallest element whose lines hold *line*, the first listed of two that are equal; None when none does."""
+    holding = [element for element in elements if element['line'] <= line <= element['line_end']]
+    return min(holding, key=lambda element: element['line_end'] - element['line']) if holding else None
 
 
 def _group_by_element(
     hits: List[Dict[str, Any]],
     elements: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    """Map each hit (``{'line', 'text'}``) to its nearest enclosing element; return grouped list."""
-    if not hits:
-        return []
-
-    # Key: (name, kind) to preserve insertion order per element
-    seen: Dict[tuple, Dict[str, Any]] = {}
-    ungrouped: List[Dict[str, Any]] = []
-
+    """The hits (``{'line', 'text'}``) grouped by the element each is in, one group per definition: two of one name are
+    two groups (BACK-3202). The hits in no element are one group, without a name."""
+    groups: Dict[Optional[int], Dict[str, Any]] = {}
     for hit in hits:
-        line = hit['line']
-        best: Optional[Dict[str, Any]] = None
-
-        # Prefer tightest containing range (largest start-line that still covers hit)
-        for elem in elements:
-            end = elem['line_end'] if elem['line_end'] is not None else elem['line']
-            if elem['line'] <= line <= end:
-                if best is None or elem['line'] > best['line']:
-                    best = elem
-
-        # Markdown fallback: nearest preceding heading even if no line_end match
-        if best is None:
-            for elem in reversed(elements):
-                if elem['line'] <= line:
-                    best = elem
-                    break
-
-        if best is None:
-            ungrouped.append(hit)
-        else:
-            key = (best['name'], best['kind'])
-            if key not in seen:
-                seen[key] = {
-                    'name': best['name'],
-                    'kind': best['kind'],
-                    'level': best.get('level'),
-                    'elem_line': best['line'],
-                    'hits': [],
-                }
-            seen[key]['hits'].append(hit)
-
-    all_groups = list(seen.values())
-    if ungrouped:
-        all_groups.append({
-            'name': None, 'kind': None, 'level': None,
-            'elem_line': ungrouped[0]['line'], 'hits': ungrouped,
-        })
-    for g in all_groups:
-        g['lines'] = [h['line'] for h in g['hits']]
-    return sorted(all_groups, key=lambda g: g['elem_line'])
+        element = _innermost(elements, hit['line'])
+        key = None if element is None else id(element)
+        if key not in groups:
+            groups[key] = {**(element or {'name': None, 'label': None, 'kind': None, 'level': None, 'line': hit['line']}), 'hits': []}
+        groups[key]['hits'].append(hit)
+    return [{'name': g['name'], 'label': g['label'], 'kind': g['kind'], 'level': g['level'],
+             'lines': [hit['line'] for hit in g['hits']], 'hits': g['hits']}
+            for g in sorted(groups.values(), key=lambda g: g['line'])]
 
 
 def _groups_for(fpath: Path, line_numbers: List[int], compiled: 're.Pattern[str]',
