@@ -56,7 +56,8 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     metrics, calls and imports, so a query is eligible only when nothing it asks for lives in
     what is omitted: filter keys limited to ``name`` and ``type``, no import in play, and no
     sort on a metric. Import elements are named by their text, so an untyped exact ``name==X``
-    could still match one; *needle* is then the last part of X (an address, ``B.save``, is not in the text as such) and a file whose text lacks it cannot. An
+    could still match one; *needle* is then X and a file whose text lacks it cannot. An address
+    (``B.save``) needs no more: the outline has it for every definition, and an import has none. An
     untyped glob drops imports itself (``apply_filters``). Anything else is not eligible and
     takes the full path, so the answer never differs from it.
     """
@@ -71,7 +72,7 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
     if name.get('op') == 'glob':
         return True, None
     if name.get('op') == '==':
-        return True, _dotted(name['value']).rpartition('.')[2]
+        return True, name['value']
     return False, None
 
 
