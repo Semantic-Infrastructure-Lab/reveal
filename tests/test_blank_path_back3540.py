@@ -95,6 +95,34 @@ def test_a_path_read(tree, rest, blank):
 
 
 @pytest.mark.parametrize('blank', BLANKS)
+@pytest.mark.parametrize('options', [[], ['--view', 'boundary'], ['--format', 'json']], ids=['read', 'view', 'json'])
+def test_a_blank_element_is_refused_and_not_the_outline(tree, options, blank):
+    """``reveal a.py "$NAME"`` with NAME unset printed the whole outline, exit 0."""
+    run = _run_reveal_in(tree, 'a.py', blank, *options)
+    assert run.returncode == 2, run.stdout[:300]
+    if options[-1:] == ['json']:
+        answer = json.loads(run.stdout)
+        assert answer['error'] == 'ELEMENT is blank: give it a value'
+        assert [error['code'] for error in answer['meta']['errors']] == ['invalid_request']
+    else:
+        assert 'ELEMENT is blank: give it a value' in run.stderr and run.stdout == ''
+
+
+@pytest.mark.parametrize('blank', BLANKS)
+def test_a_blank_element_in_python_and_mcp(tree, monkeypatch, blank):
+    monkeypatch.chdir(tree)
+    with pytest.raises(RequestValidationError, match='ELEMENT is blank: give it a value'):
+        api.element('a.py', blank)
+    assert 'ELEMENT is blank: give it a value' in mcp_server.reveal_element('a.py', blank)
+
+
+def test_control_an_element_left_out_is_the_outline_and_a_named_one_is_read(tree):
+    outline, read = _run_reveal_in(tree, 'a.py'), _run_reveal_in(tree, 'a.py', 'f')
+    assert (outline.returncode, read.returncode) == (0, 0)
+    assert 'Functions (1)' in outline.stdout and 'return os.sep' in read.stdout
+
+
+@pytest.mark.parametrize('blank', BLANKS)
 def test_the_python_api_and_mcp(tree, monkeypatch, blank):
     monkeypatch.chdir(tree)
     for ask in (lambda: api.query('imports', blank), lambda: api.query('env', blank), lambda: api.analyze(blank),
