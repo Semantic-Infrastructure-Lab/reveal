@@ -666,11 +666,13 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - The outline of a `.csv`, `.ini` or `.xml` file names a value's type with those words too: `number` where it said `float`, and `array`
   where an `.ini` said `list` (`structure.schema[].type`, `structure.sections[].keys[].type`, `text_type`; the text of a `.csv` as well).
   The values `1` and `0` are `integer` in an `.ini` or `.xml` too; they were `boolean` there. `true`, `yes` and an `.ini`'s `on` stay `boolean`.
+  Two words are not JSON Schema's: `unknown` is a `.csv` column with no values, and `empty` an `.ini` key with no value.
 - `reveal FILE.ini SECTION.KEY --format json` has the `type` `code_element`, as every element read has, and the type of the value in
   `value_type`; it was in `type`.
 - `reveal sqlite DB --format json` gives `size` and `configuration.page_size` as numbers of bytes; they were text (`"8.00 KB"`,
   `"4096 bytes"`). `configuration.total_pages`, a sentence, is gone: the number of pages is `configuration.page_count`.
-- `reveal git REPO --view history --format json` (and `git REPO@REF`) lists its rows under `commits`, as a file's history does; it was
+- `reveal git REPO --view history --format json` (and `git REPO@REF`, the history from a branch, tag or commit; `git REPO@HEAD` is the
+  repository's answer, as `git REPO`, whose `commits` is an object) lists its rows under `commits`, as a file's history does; it was
   `history`. `jq '.history[]'` now fails, and `.history` is null: use `.commits[]`.
 - `reveal git REPO --view diff` and `--view blame` exit 2: name a file (`reveal git PATH/FILE --view blame`), or for `diff` a
   directory. They answered with the repository's history.
@@ -679,7 +681,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   was `rule`.
 - `reveal git REPO --format json`: `branches.recent[].date` and `tags.recent[].date` are the full time, `"2026-01-03 04:00:00 -0800"`, as
   `commits.recent[].date` is; they were the day, which is `.date[:10]`.
-- `reveal git REPO --view history --format json` (and `git REPO@REF`) has the commit it starts at under `commit_info`; it was
+- `reveal git REPO --view history --format json` (and `git REPO@REF`, not `@HEAD`) has the commit it starts at under `commit_info`; it was
   `commit`, so `.commit.full_hash` is now null without an error. The same holds for each hunk of `reveal git FILE --view blame`
   (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it. For a file at a ref (`reveal git FILE@REF`)
   `commit_info.date` is the time with its offset, `2026-01-03 04:00:00 -0800`, as everywhere else; it was the day.

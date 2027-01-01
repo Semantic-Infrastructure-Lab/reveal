@@ -330,7 +330,7 @@ quality and confidence fields remain optional and require their own evidence.
       'message': str,      # Human-readable error
       'file': str,         # (optional) The one file or folder it is about
       'type': str,         # (optional) The kind of loss, a `meta.warnings` `type`: of the warning it restates, or
-                           # `analysis_failed` for a project-wide scan of `check` (its words are in `summary.scan_disclosures`)
+                           # `analysis_failed` for the project-wide rules of `check` (`summary.scan_disclosures` says what each lost)
       'unit': str          # (optional) `directories`: the loss is folders that could not be listed, as in that warning
   }
   ```
@@ -1105,8 +1105,14 @@ A row of a list (a file outline's `structure`, a finding, a row of `ast` or `cal
 ```
 
 An answer that holds the source text itself says which lines it is with `line_start` and `line_end`: an element read
-(`reveal FILE NAME`), a `--code` block, front matter, and the `meta` of an element view. So do two kinds of row: those of
-`--view flow` and `--scope`, and those of `metrics` `issues.*[]`.
+(`reveal FILE NAME`), a `--code` block, front matter, and the `meta` of an element view. So do these rows:
+those of `--view flow` and `--scope`, the loops of `--view effects --in-loops`, the frames of `--varflow VAR --cross-calls`,
+and those of `metrics` `issues.*[]`.
+
+**The type of a value** in a data file is one of JSON Schema's seven words: `object`, `array`, `string`, `integer`, `number`,
+`boolean`, `null` (`value_type` of `reveal json`; the outlines of `.csv`, `.ini` and `.xml`). Two of them have one word more,
+for a value that is not there: `unknown`, a `.csv` column with no values, and `empty`, an `.ini` key with no value. (A blank
+`.xml` element has no `text_type`.)
 
 ---
 
