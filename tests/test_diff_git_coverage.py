@@ -106,7 +106,7 @@ def git_repo(tmp_path, monkeypatch):
 class TestResolveGitRef:
     def test_not_in_git_repo_raises_valueerror(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        with pytest.raises(ValueError, match='Not in a git repository'):
+        with pytest.raises(ValueError, match='Not a git repository'):
             resolve_git_ref('HEAD', 'file.py')
 
     def test_path_not_found_raises_valueerror(self, git_repo):

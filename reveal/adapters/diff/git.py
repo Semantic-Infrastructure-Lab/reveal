@@ -8,7 +8,7 @@ from typing import Dict, Any, Optional, Tuple, cast
 
 from ...analyzers._plain_text import reads_as_text
 from ...diff.structure_diff import element_categories
-from ...errors import MissingResourceError, RequestValidationError
+from ...errors import MissingResourceError, NotApplicableError, RequestValidationError
 from ...registry import get_analyzer
 from ...utils.invocation_log import json_answer_running
 from ...utils.lines import normalize_newlines
@@ -19,8 +19,13 @@ from ...utils.causes import failure_cause
 logger = logging.getLogger(__name__)
 
 
-def _open_repo():
-    """Open the pygit2 repository containing the current working directory.
+def _no_repository(path: str) -> RequestValidationError:
+    """A git side with no repository to read is the request's fault, in both spellings (BACK-3577)."""
+    return RequestValidationError(f"Not a git repository: {path or '.'}")
+
+
+def _open_repo(path: str = '.'):
+    """Open the pygit2 repository containing the current working directory, for the side that names *path*.
 
     Raises:
         ImportError: If pygit2 is not installed.
@@ -36,7 +41,7 @@ def _open_repo():
 
     repo_path = pygit2.discover_repository('.')
     if not repo_path:
-        raise RequestValidationError("Not in a git repository")
+        raise _no_repository(path)
     return pygit2.Repository(repo_path)
 
 
@@ -141,7 +146,7 @@ def resolve_git_ref(git_ref: str, path: str) -> Dict[str, Any]:
     Raises:
         ValueError: If the ref/path can't be resolved
     """
-    repo = _open_repo()
+    repo = _open_repo(path)
     commit = _resolve_commit(repo, git_ref)
 
     if _tree_entry_is_directory(commit, git_ref, path):
@@ -213,6 +218,8 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
     except RequestValidationError:
         # An unknown ref or a path not at the ref is the request's fault, exit 2, as git:// says it (BACK-2824).
         raise
+    except NotApplicableError as e:  # the plain read's "no repository here", which a side of a pair cannot answer
+        raise _no_repository(resource.rsplit('@', 1)[0]) from e
     except Exception as e:  # boundary-ok: broad-except -- re-raised at once as the documented ValueError with the cause chained; the body runs GitAdapter and an arbitrary analyzer, and callers (diff resolution) report a ValueError as the failed comparison
         raise ValueError(f"Failed to resolve git:// adapter URI: {e}") from e
 

@@ -722,7 +722,7 @@ class TestGitDiff(unittest.TestCase):
             adapter = DiffAdapter('git://HEAD/test.py:test.py')
             with self.assertRaises(ValueError) as ctx:
                 adapter.get_structure()
-            self.assertIn("Not in a git repository", str(ctx.exception))
+            self.assertIn("Not a git repository", str(ctx.exception))
         finally:
             safe_rmtree(temp_not_git)
 
