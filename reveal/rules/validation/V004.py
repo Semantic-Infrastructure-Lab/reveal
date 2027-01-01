@@ -61,6 +61,10 @@ class V004(BaseRule):
         # class-field mixin shared by JavaScriptAnalyzer/TypeScriptAnalyzer -- exercised
         # by test_js_function_values.py (singly-underscored, as above).
         '_js_function_values': 'test_js_function_values.py',
+        # BACK-3554: not a registered analyzer itself, the helper that gives MarkdownAnalyzer's
+        # ``related`` rows their line -- exercised by the ``--related`` rows of
+        # test_every_grep_line_is_a_row_back3554.py (they fail with its line replaced).
+        '_related_lines': 'test_every_grep_line_is_a_row_back3554.py',
     }
 
     def check(self,
