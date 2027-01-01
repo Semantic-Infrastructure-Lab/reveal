@@ -13,6 +13,14 @@ from reveal.structure import TypedStructure
 pytestmark = pytest.mark.component
 
 
+@pytest.fixture(autouse=True)
+def _registry_restored(monkeypatch):
+    """The registry is the process's: a test here that empties it must not leave a later typed read on the same worker with
+    no containment (BACK-3574)."""
+    for table in ('_types', '_by_extension', '_by_scheme'):
+        monkeypatch.setattr(TypeRegistry, table, dict(getattr(TypeRegistry, table)))
+
+
 class TestEntityDef:
     """Tests for EntityDef dataclass."""
 
