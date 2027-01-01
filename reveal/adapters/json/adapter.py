@@ -16,7 +16,7 @@ from .params import (PARAM_SPECS, VIEW, WHERE, DETAIL, result_type, uri_result_t
 # Import modular functions
 from .renderer import JsonRenderer
 from .help import get_help, get_schema
-from .parsing import parse_path, split_path, load_json, nesting_refused
+from .parsing import parse_path, split_path, load_json, nesting_refused, require_writable
 from ...utils.query_eval import ABSENT, find_unknown_filter_fields, unknown_filter_field_warning, value_at
 from .queries import (
     filter_array,
@@ -175,6 +175,7 @@ class JsonAdapter(ResourceAdapter):
 
         # Process array values with filters/sorting
         value, metadata = self._process_value(value)
+        require_writable(value)
 
         # Build and return result
         return self._build_success_result(value, metadata)

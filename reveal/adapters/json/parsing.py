@@ -99,6 +99,11 @@ def parse_json_path(nav_path: str) -> Tuple[List[str | int], Optional[Tuple[Opti
     return json_path, slice_spec
 
 
+# How deep a value may nest and still be written: the JSON writer takes a stack frame per level, of Python's 1,000, and
+# the command, a --stdin batch or an MCP server around it takes the rest.
+_WRITABLE_DEPTH = 900
+
+
 @contextmanager
 def nesting_refused(file_path: Path) -> Iterator[None]:
     """A walk of the file's own nesting, by the parser or by a view, that ran out of depth is the input's fault (BACK-3558)."""
@@ -106,6 +111,18 @@ def nesting_refused(file_path: Path) -> Iterator[None]:
         yield
     except RecursionError as e:
         raise InputParseError(f"{file_path.name} is nested too deep to read: it is past Python's depth limit.") from e
+
+
+def require_writable(value: Any) -> None:
+    """Raise RecursionError, which ``nesting_refused`` answers, for a *value* nested deeper than an answer can hold. The
+    writer fails on it after the answer was made, which left exit 3 and no document (BACK-3573)."""
+    level = [value]
+    for _ in range(_WRITABLE_DEPTH):
+        parts = (held.values() if type(held) is dict else held for held in level if type(held) in (dict, list))
+        level = [item for part in parts for item in part if type(item) in (dict, list)]
+        if not level:
+            return
+    raise RecursionError(f'nested more than {_WRITABLE_DEPTH} deep')
 
 
 def load_json(file_path: Path) -> Any:
