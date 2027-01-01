@@ -21,10 +21,10 @@ NESTED = ('def flat():\n    return 1\n\n\n'
           'def deep(x):\n    if x:\n        for i in x:\n            while i:\n                if i:\n'
           '                    with i:\n                        return i\n\n\n'
           'class Box:\n    def lid(self, x):\n        if x:\n            return x\n')
-# SQL, and a Kotlin function read out of a parse error, build their rows by hand.
+# SQL, and a Kotlin function read out of a parse error, build their rows by hand. The functions that are measured:
 BY_HAND = {
-    'q.sql': ('CREATE FUNCTION f(a int) RETURNS int AS $$ SELECT a $$ LANGUAGE sql;\n', False),
-    'r.kt': ('fun healthy(): Int { return 1 }\n\nfun damaged(\n', True),
+    'q.sql': ('CREATE FUNCTION f(a int) RETURNS int AS $$ SELECT a $$ LANGUAGE sql;\n', set()),
+    'r.kt': ('fun healthy(): Int { return 1 }\n\nfun damaged(\n', {'healthy'}),
 }
 
 _C = '{ if (a) { while (a) { if (a) { if (a) { g(); } } } } }'
@@ -140,7 +140,7 @@ def test_rows_an_analyzer_builds_by_hand(tmp_path, monkeypatch, name):
     (tmp_path / name).write_text(source, encoding='utf-8')
     monkeypatch.chdir(tmp_path)
     functions = api.analyze(name)['structure']['functions']
-    assert functions and all(_names_nesting(row, measured) for row in functions), functions
+    assert functions and all(_names_nesting(row, row['name'] in measured) for row in functions), functions
 
 
 def test_metrics_names_it_too(nested):

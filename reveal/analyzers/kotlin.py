@@ -122,13 +122,11 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
                 'name': name,
                 'recovered_from_error': True,
             }
-            if keyword == 'fun':
+            if keyword == 'fun':  # no complexity or nesting_depth: nothing measured them
                 entry.update({
                     'signature': '',
                     'line_count': line_end - line + 1,
                     'code_line_count': 0,
-                    'nesting_depth': 0,
-                    'complexity': 0,
                     'decorators': [],
                     'calls': [],
                 })

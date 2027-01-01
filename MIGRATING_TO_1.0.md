@@ -595,7 +595,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   names the new word, as `--where 'depth>3'` does; so does `--sort=type`, which is `kind`. The `depth` of a `--typed` node (its
   place in the tree) and of a `calls` walk keep their name.
   A function of Elixir, Haskell, SQL or Zig has no `nesting_depth`: it is not measured there, and its `depth` was 0 (Zig's outline had
-  none) however deep the code nests.
+  none) however deep the code nests. Nor has a Kotlin function recovered from a parse error (`recovered_from_error`), whose outline row
+  has no `complexity` either; both were 0.
 - In `reveal metrics --format json`, the numbers `quality.long_functions` and `quality.deep_nesting` are
   `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
   exit 2 and name the new one, for `quality.check_issues` too, now `quality.local_check_issues`), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,
