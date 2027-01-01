@@ -52,7 +52,7 @@ _TEMPLATE_TAG = re.compile(r'\{%.*?%\}|\{#.*?#\}|\[%[-+]?\s*[A-Z]{2,}\b.*?%\]|^[
 _BLOCK_LINE = re.compile(r'^[ \t]*(?=(?:http|server|location|upstream|map)\b)', re.MULTILINE)
 
 
-_LUA_BLOCK = re.compile(r'\w+_by_lua_block(?:\s+\$\w+)?\s*\{')  # set_by_lua_block names its variable first
+_LUA_BLOCK = re.compile(r'\b\w+_by_lua_block(?:\s+\$\w+)?\s*\{')  # set_by_lua_block names its variable first
 _LUA_TOKEN = re.compile(r'''--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]''', re.DOTALL)
 
 
