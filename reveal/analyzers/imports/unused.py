@@ -16,9 +16,10 @@ if TYPE_CHECKING:  # types.py imports this module for ImportGraph.find_unused_im
 # Imports that bring names into scope without a bindable local name, so usage of
 # the imported items never shows up as the import's own name (BACK-420), and JS
 # imports that bind nothing at all: `import './x.css'`, bare `require('./x')`,
-# and an `import('x')` expression, which is itself the use (BACK-1395).
+# and an `import('x')` expression, which is itself the use (BACK-1395). Go's `import _ "embed"` says
+# "side effects only" by the language's own rule (BACK-3231).
 UNJUDGED_IMPORT_TYPES = frozenset({
-    'star_import', 'glob_use', 'dot_import',
+    'star_import', 'glob_use', 'dot_import', 'blank_import',
     'side_effect_import', 'side_effect_require', 'dynamic_import', 'type_import',
 })
 

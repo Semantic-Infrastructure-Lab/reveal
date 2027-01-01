@@ -31,7 +31,8 @@ def _go_package_name_candidates(package_path: str) -> List[str]:
     The name is whatever the target's `package` clause says, which the path only
     suggests: `k8s.io/klog/v2` is `klog` but `k8s.io/api/core/v1` is `v1`, and
     `github.com/mattn/go-sqlite3` is `sqlite3` (BACK-1397). A use of any of them
-    counts, so a wrong guess can no longer flag a used import.
+    counts, so a wrong guess can no longer flag a used import. Package names carry no
+    underscore by convention: `.../api_cache` is `apicache` (BACK-3231).
     """
     segments = package_path.split('/')
     last = segments[-1]
@@ -41,7 +42,7 @@ def _go_package_name_candidates(package_path: str) -> List[str]:
         raw = [_GOPKG_IN_VERSION_SUFFIX.sub('', last)]
     names: List[str] = []
     for name in raw:
-        for variant in (name, re.sub(r'^go-|[-.]go$', '', name)):
+        for variant in (name, re.sub(r'^go-|[-.]go$', '', name), name.replace('_', '')):
             if variant not in names:
                 names.append(variant)
     return names
@@ -264,6 +265,7 @@ class GoExtractor(LanguageExtractor):
         # as falsely unused (BACK-420). Blank imports ('_') bind no name; dot
         # imports ('.') pull names into scope directly (skipped by I001 anyway).
         alt_names: tuple = ()
+        name_unknown = False
         if alias == '_':
             imported_names = []
         elif alias and alias not in ('.', '_'):
@@ -272,6 +274,9 @@ class GoExtractor(LanguageExtractor):
             candidates = _go_package_name_candidates(package_path)
             imported_names = [candidates[0]]
             alt_names = tuple(candidates[1:])
+            # No candidate can be a package name (`k8s.io/mount-utils`, `.../semconv/v1.41.0`): only the target's
+            # package clause says what the file calls it, so its use cannot be judged (BACK-3231).
+            name_unknown = not any(name.isidentifier() for name in candidates)
 
         return ImportStatement(
             file_path=file_path,
@@ -283,6 +288,7 @@ class GoExtractor(LanguageExtractor):
             alias=alias,
             source_line=source_line,
             alt_names=alt_names,
+            skip_unused=name_unknown,
         )
 
     def _is_usage_context(self, node) -> bool:
