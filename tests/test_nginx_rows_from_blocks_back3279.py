@@ -35,7 +35,7 @@ CASES = {
     'a location in a location': (
         '  server {\n    server_name b.example;\n    location /b {\n      location ~\n        \\.php$ {\n        root /srv/p;\n      }\n    }\n  }\n',
         {'servers': A + [('b.example', 9, 17)],
-         'locations': [IN_A, ('/b', 11, 16, 'b.example', 'static: /srv/p'), ('~ \\.php$', 12, 15, 'b.example', 'static: /srv/p')]}),
+         'locations': [IN_A, ('/b', 11, 16, 'b.example', None), ('~ \\.php$', 12, 15, 'b.example', 'static: /srv/p')]}),
     'a map over two lines': ('  map $a\n      $b {\n    default 1;\n  }\n  map "$a $c" $d { default 2; }\n',
                              {'servers': A, 'locations': [IN_A], 'maps': [('$a → $b', 9, 12), ('"$a $c" → $d', 13, 13)]}),
 }
