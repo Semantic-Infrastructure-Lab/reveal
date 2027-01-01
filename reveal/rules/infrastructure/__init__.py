@@ -7,7 +7,7 @@ import os
 import re
 from typing import Iterator, List, Optional
 
-from ...utils.nginx_conf import ConfBlock, NginxListen, directives, find_blocks, iter_blocks, nginx_listens, top_level_statements
+from ...utils.nginx_conf import ConfBlock, NginxListen, conf_words, directives, find_blocks, iter_blocks, nginx_listens, top_level_statements
 
 # Nginx configuration file patterns
 # Used by N001, N002, N003 rules
@@ -61,7 +61,7 @@ def nginx_directive_line(block: ConfBlock, name: str) -> int:
 
 def nginx_server_name(block: ConfBlock) -> Optional[str]:
     """The first name of the server's own `server_name`, or None when it has none or it is empty."""
-    names = next((d.args.split() for d in directives(block.body) if d.name == 'server_name' and not d.depth), [])
+    names = next((conf_words(d.args) for d in directives(block.body) if d.name == 'server_name' and not d.depth), [])
     return names[0] if names else None
 
 

@@ -41,7 +41,15 @@ class ConfDirective(NamedTuple):
     depth: int       # 0 is outside every block of that text
 
 
-_VARIABLE = re.compile(r'\$\{\w+\}')  # its braces open no block
+_VARIABLE = re.compile(r'\$\{\w+\}|\{\{.*?\}\}')  # its braces open no block, nor do a template's ``{{ name }}``
+
+
+# What only steers a template: Jinja's and Liquid's {% if x %} and {# note #}, Template Toolkit's [% IF x %] or a line of its tags,
+# and a line of Kong's > if x then
+_TEMPLATE_TAG = re.compile(r'\{%.*?%\}|\{#.*?#\}|\[%[-+]?\s*[A-Z]{2,}\b.*?%\]|^[ \t]*(?:\[%.*%\][ \t\r]*|>.*)$', re.MULTILINE)
+
+
+_BLOCK_LINE = re.compile(r'^[ \t]*(?=(?:http|server|location|upstream|map)\b)', re.MULTILINE)
 
 
 _LUA_BLOCK = re.compile(r'\w+_by_lua_block(?:\s+\$\w+)?\s*\{')  # set_by_lua_block names its variable first
@@ -68,16 +76,19 @@ _QUOTED = re.compile(r'''(["'])(?:\\.|(?!\1)[^\\])*(?:\1|\\?\Z)''', re.DOTALL)  
 def _runs(text: str) -> Iterator[Tuple[int, int, str]]:
     """``(start, end, state)`` of the stretches of *text*, in order: ``QUOTE`` (text no brace or
     ``;`` in which is structure: a quoted string, quotes included, or a brace of ``${var}``),
-    ``COMMENT`` (a ``#`` through the end of the line), ``LUA`` (the body of a ``*_by_lua_block``) or
+    ``COMMENT`` (a ``#`` through the end of the line, a template's tag), ``LUA`` (the body of a ``*_by_lua_block``) or
     ``CODE``. As in nginx, a quote or a ``#`` means that only where a word starts: ``it's`` and
     ``a#b`` are plain text (BACK-3089)."""
-    literal = {at for found in _VARIABLE.finditer(text) for at in (found.start() + 1, found.end() - 1)}
+    literal = {at for found in _VARIABLE.finditer(text) for at in range(*found.span()) if text[at] in '{};'}
+    tags = {found.start(): found.end() for found in _TEMPLATE_TAG.finditer(text)}
     lua_blocks = {found.start(): found.end() for found in _LUA_BLOCK.finditer(text)}
     at = 0
     while at < len(text):
         word_start = at == 0 or text[at - 1] in _WORD_BREAKS
         end, state = at + 1, QUOTE if at in literal else CODE
-        if word_start and at in lua_blocks:
+        if at in tags:
+            end, state = tags[at], COMMENT
+        elif word_start and at in lua_blocks:
             yield at, lua_blocks[at], CODE
             at = lua_blocks[at]
             end, state = _lua_end(text, at), LUA
@@ -145,6 +156,14 @@ def _one_line(text: str) -> str:
     return re.sub(r'\s*\n\s*', ' ', text.strip())
 
 
+_WORD = re.compile(r'(?:\{\{.*?\}\}|\[%.*?%\]|\S)+')
+
+
+def conf_words(args: str) -> List[str]:
+    """The words of a directive's *args*; a template's ``{{ name }}`` or ``[% name %]`` is part of one."""
+    return _WORD.findall(args)
+
+
 def conf_blocks(text: str) -> List[ConfBlock]:
     """Every ``name ... { ... }`` block of *text* at any depth, in the order they open."""
     newlines = [i for i, ch in enumerate(text) if ch == '\n']
@@ -163,6 +182,8 @@ def conf_blocks(text: str) -> List[ConfBlock]:
             continue
         if ch == '{':
             code = strip_comments(text[stmt_start:i])
+            # What stands above the line of a server, location, ... lacks its ``;`` or is no nginx
+            code = code[max((line.start() for line in _BLOCK_LINE.finditer(code)), default=0):]
             words = code.split(None, 1) or ['']
             # Counted from the end: a comment before the name may hold the same word.
             opened.append((i + 1, words[0], _one_line(''.join(words[1:])), code[code.index(words[0]):].count('\n')))
@@ -254,7 +275,7 @@ class NginxListen(NamedTuple):
 
 def read_listen(args: str, line: int = 0) -> NginxListen:
     """The ``listen`` directive whose arguments are *args*."""
-    address, *options = args.split() or ['']
+    address, *options = conf_words(args) or ['']
     return NginxListen(args, line, listen_port(address), [word.lower() for word in options])
 
 

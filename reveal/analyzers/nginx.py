@@ -10,7 +10,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.nginx_conf import (
-    ConfBlock, ConfDirective, conf_blocks, directives, is_balanced, nginx_listens, own_body, without_lua)
+    ConfBlock, ConfDirective, conf_blocks, conf_words, directives, is_balanced, nginx_listens, own_body, without_lua)
 from ..utils.results import ResultBuilder, WarningEntry
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -144,7 +144,7 @@ class NginxAnalyzer(FileAnalyzer):
     @staticmethod
     def _server_names(block: ConfBlock) -> List[str]:
         return [name for directive in directives(block.body) if directive.name == 'server_name' and not directive.depth
-                for name in directive.args.split()]
+                for name in conf_words(directive.args)]
 
     def _server_name(self, block: Optional[ConfBlock]) -> str:
         """The name an answer gives the server *block*: its first ``server_name``."""
@@ -158,7 +158,7 @@ class NginxAnalyzer(FileAnalyzer):
         listens = nginx_listens(block)
         ports = [listen.port for listen in listens if listen.port is not None]
         domains = self._server_names(block)
-        label = listens[0].args.split()[0] if listens else 'unknown'
+        label = conf_words(listens[0].args)[0] if listens else 'unknown'
         return {
             'line': block.line,
             'line_end': block.end_line,
@@ -326,7 +326,12 @@ class NginxAnalyzer(FileAnalyzer):
     def _upstream_row(block: ConfBlock) -> Dict[str, Any]:
         """An upstream: each ``server`` with its ``params``, and its other directives with a value as ``settings``."""
         own = [directive for directive in directives(block.body) if not directive.depth and directive.args]
-        servers = [dict(zip(('address', 'params'), directive.args.split(None, 1))) for directive in own if directive.name == 'server']
+        servers = []
+        for directive in own:
+            if directive.name == 'server':
+                address = conf_words(directive.args)[0]
+                params = directive.args[len(address):].strip()
+                servers.append({'address': address, **({'params': params} if params else {})})
         more = f", +{len(servers) - 1} more" if len(servers) > 1 else ''
         return {
             'line': block.line,
@@ -439,6 +444,12 @@ class NginxAnalyzer(FileAnalyzer):
         filtered['_domain_filter'] = domain
         return filtered
 
+    @staticmethod
+    def _is_live_name(domain: str) -> bool:
+        """Whether a live check can ask for *domain*: it has a dot, and is no wildcard, IP address or template's value."""
+        return ('.' in domain and not domain.startswith('*.') and not re.match(r'^\d+\.\d+\.\d+\.\d+$', domain)
+                and '{{' not in domain and '[%' not in domain)
+
     def extract_ssl_domains(self, canonical_only: bool = False) -> List[str]:
         """Extract all SSL-enabled domains from nginx config.
 
@@ -450,50 +461,13 @@ class NginxAnalyzer(FileAnalyzer):
         Returns:
             List of unique domain names from SSL server blocks.
             Filters out: localhost, _, wildcards (*.example.com),
-            IP addresses, and non-FQDN values.
+            IP addresses, non-FQDN values and a template's placeholders.
         """
-        structure = self.get_structure()
-        domains: List[str] = [] if canonical_only else []
-        seen: set = set()
-
-        for server in structure.get('servers', []):
-            # Only process SSL-enabled server blocks
-            if not server.get('is_ssl'):
-                continue
-
-            if canonical_only:
-                # Take only the first valid domain per server block
-                for domain in server.get('domains', []):
-                    if not domain or domain == '_' or domain == 'localhost':
-                        continue
-                    if domain.startswith('*.'):
-                        continue
-                    if re.match(r'^\d+\.\d+\.\d+\.\d+$', domain):
-                        continue
-                    if '.' not in domain:
-                        continue
-                    if domain not in seen:
-                        seen.add(domain)
-                        domains.append(domain)
-                    break  # first valid domain only
-            else:
-                for domain in server.get('domains', []):
-                    # Skip non-domain values
-                    if not domain or domain == '_' or domain == 'localhost':
-                        continue
-                    # Skip wildcards (can't SSL check *.example.com)
-                    if domain.startswith('*.'):
-                        continue
-                    # Skip IP addresses
-                    if re.match(r'^\d+\.\d+\.\d+\.\d+$', domain):
-                        continue
-                    # Skip non-FQDN (no dot)
-                    if '.' not in domain:
-                        continue
-                    if domain not in seen:
-                        seen.add(domain)
-                        domains.append(domain)
-
+        domains: set = set()
+        for server in self.get_structure()['servers']:
+            if server['is_ssl']:
+                names = [name for name in server['domains'] if self._is_live_name(name)]
+                domains.update(names[:1] if canonical_only else names)
         return sorted(domains)
 
     def extract_ssl_cert_paths(self) -> List[Dict[str, Any]]:
