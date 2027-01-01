@@ -55,7 +55,9 @@ def test_every_pair_of_sides(folder, left):
         code, document = answered(left, right)
         kinds = [SIDES[left], SIDES[right]]
         invalid = [kind for kind in kinds if kind not in (COMPARED, DECLINED)]
-        if invalid:
+        if not invalid and (left == '.') != (right == '.') and 'env://' not in (left, right):
+            assert code == 2 and 'a folder against a file' in document['error'], (left, right)  # BACK-3578
+        elif invalid:
             assert (code, [error['code'] for error in document['meta']['errors']]) == (2, ['invalid_request']), (left, right)
             assert invalid[0] in document['error'] and 'applicable' not in document, (left, right)
         elif DECLINED in kinds:
