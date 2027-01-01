@@ -647,8 +647,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   an `ssl_certificate`, and `--extract domains` listed those servers.
   The label in text and `--format grep` (`name [8081]`) is the first `listen` too; it said `[80]` for any port that starts with 80.
   A `servers`, `locations`, `upstreams` or `maps` row has `line_end`, the line of its `}`; a `maps` row's first line is `line`, as in
-  the others, where it was `line_start`. A server's `name` and `domains` are its own block's; one on a single line, or without a
-  `server_name`, was given the next server's. `reveal nginx.conf NAME` reads the server whose first `server_name` is NAME, whole; the start of a name
+  the others, where it was `line_start`. A server's `name` and `domains` are its own block's; one on a single line was given
+  the next server's. `reveal nginx.conf NAME` reads the server whose first `server_name` is NAME, whole; the start of a name
   matched too, and a server a few lines above the right one could be printed for it.
 - The outline of an nginx config has a row for each `server`, `location`, `upstream` and `map` block, wherever its `{` stands: a block
   with its `{` on the next line, or inside another on one line, had none, and its locations had the `server` above. A location's
