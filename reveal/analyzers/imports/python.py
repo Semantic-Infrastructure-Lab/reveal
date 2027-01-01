@@ -355,46 +355,6 @@ class PythonExtractor(LanguageExtractor):
                     stack.append((children[idx], ntype, idx == 0))
         return symbols
 
-    def _is_usage_context(self, node) -> bool:
-        """Check if identifier node is in a usage context (not definition).
-
-        Filters out:
-        - Function/class definitions
-        - Parameter names
-        - Assignment targets
-        - Import names
-        """
-        parent = node.parent
-        if not parent:
-            return True
-
-        parent_type = parent.type
-
-        # Fast path: common definition/import contexts at immediate parent level.
-        # import_from_name covers `from x import NAME` identifiers;
-        # dotted_name covers module path identifiers; aliased_import covers aliases.
-        if parent_type in ('function_definition', 'class_definition', 'parameters',
-                           'dotted_name', 'aliased_import', 'import_from_name'):
-            return False
-
-        # Check for import statement ancestor. Import identifiers are at most
-        # 2-3 levels below their containing import_statement, so bound the walk.
-        current = parent
-        for _ in range(3):
-            if current.type in ('import_statement', 'import_from_statement'):
-                return False
-            current = current.parent
-            if current is None:
-                break
-
-        # For assignments and keyword args, only filter the target/key (left side),
-        # not the value (right side) which is a genuine usage context.
-        if parent_type in ('assignment', 'keyword_argument'):
-            if parent.child_count > 0 and parent.child(0).start_byte == node.start_byte:
-                return False
-
-        return True
-
     def _get_root_identifier(self, attribute_node, analyzer) -> Optional[str]:
         """Extract root identifier from attribute chain.
 
