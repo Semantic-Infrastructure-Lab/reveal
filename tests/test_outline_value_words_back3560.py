@@ -76,6 +76,30 @@ def test_the_words_that_were_json_words_do_not_move(folder, key, word):
     assert {words(name, answer(name)['structure'])[key] for name in ('t.csv', 't.ini', 't.xml')} == {word}
 
 
+# One value and its word, whatever file it is in (BACK-3570): 1 and 0 were ``boolean`` in an .ini and an .xml.
+VALUES = {'1': 'integer', '0': 'integer', '-1': 'integer', '12': 'integer', '1.0': 'number', 'true': 'boolean', 'false': 'boolean', 'word': 'string'}
+
+
+@pytest.mark.parametrize('text,word', VALUES.items())
+def test_one_value_has_one_word_in_every_format(folder, text, word):
+    (folder / 'v.csv').write_text(f'a,k\nx,{text}\n', encoding='utf-8')
+    (folder / 'v.ini').write_text(f'[s]\nk = {text}\n', encoding='utf-8')
+    (folder / 'v.properties').write_text(f'k={text}\n', encoding='utf-8')
+    (folder / 'v.xml').write_text(f'<r>\n  <k>{text}</k>\n</r>\n', encoding='utf-8')
+    (folder / 'v.json').write_text('{"k": %s}\n' % ('"word"' if text == 'word' else text), encoding='utf-8')
+    said = {name: words(name, answer(name)['structure'])['k'] for name in ('v.csv', 'v.ini', 'v.properties', 'v.xml')}
+    said['an .ini key read alone'] = answer('v.ini', 's.k')['value_type']
+    said['v.json'] = answer('json', 'v.json/k')['value_type']
+    assert said == dict.fromkeys(said, word)
+
+
+@pytest.mark.parametrize('text,ini,xml', [('yes', 'boolean', 'boolean'), ('NO', 'boolean', 'boolean'), ('on', 'boolean', 'string'), ('off', 'boolean', 'string')])
+def test_control_the_words_for_true_and_false_stay(folder, text, ini, xml):
+    (folder / 'v.ini').write_text(f'[s]\nk = {text}\n', encoding='utf-8')
+    (folder / 'v.xml').write_text(f'<r><k>{text}</k></r>\n', encoding='utf-8')
+    assert [words(name, answer(name)['structure'])['k'] for name in ('v.ini', 'v.xml')] == [ini, xml]
+
+
 def value_types(value):
     """Every type word an outline gives beside a value: a row with a value or sample values, and an XML text's."""
     if isinstance(value, dict):
