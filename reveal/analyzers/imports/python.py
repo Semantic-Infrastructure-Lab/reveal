@@ -330,7 +330,7 @@ class PythonExtractor(LanguageExtractor):
         without climbing ``Node.parent`` (BACK-2916)."""
         skip_parents = frozenset({
             'function_definition', 'class_definition', 'parameters',
-            'dotted_name', 'aliased_import', 'import_from_name',
+            'aliased_import', 'import_from_name',
         })
         first_child_skip = frozenset({'assignment', 'keyword_argument'})
         import_nodes = frozenset({'import_statement', 'import_from_statement'})
@@ -340,6 +340,13 @@ class PythonExtractor(LanguageExtractor):
             node, parent_type, is_first = stack.pop()
             ntype = node.type
             if ntype in import_nodes:
+                continue
+            if ntype == 'dotted_name':
+                # Outside an import only a `case` pattern writes one: `Color.RED` and `Point(...)` read their first
+                # name, a bare name directly under the pattern binds it (BACK-3232).
+                names = _children(node)
+                if names and (len(names) > 1 or parent_type != 'case_pattern'):
+                    symbols.add(analyzer._get_node_text(names[0]))
                 continue
             if ntype == 'identifier':
                 if parent_type not in skip_parents and not (is_first and parent_type in first_child_skip):
