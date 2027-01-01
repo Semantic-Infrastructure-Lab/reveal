@@ -741,7 +741,7 @@ apply after this legacy outcome handling:
 
   | `type` | Meaning | Order of the rows |
   |---|---|---|
-  | `unknown_sort_field` | no result has the field | source order |
+  | `unknown_sort_field` | no result has the field, or none has a value for it (the `message` says which) | source order |
   | `sort_failed` | the field holds only values with no order, such as objects (json, markdown, metrics) | source order |
   | `sort_mixed` | the field holds values of several kinds (json, markdown) | sorted: numbers, then text, then values with no order, then nulls |
 

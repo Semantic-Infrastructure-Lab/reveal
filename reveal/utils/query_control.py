@@ -180,6 +180,12 @@ def current_sort_field(text: str, where: ParamSpec) -> str:
     return text
 
 
+def _scalar_keys(items: List[Any]) -> set[str]:
+    """The keys the first 200 *items* hold a number or text under: what a sort can order them by."""
+    return {k for item in items[:200] if isinstance(item, dict) for k, v in item.items()
+            if isinstance(v, (int, float, str)) and not k.startswith('_')}
+
+
 def unknown_sort_field_warning(field: Optional[str], items: List[Any],
                                get: Optional[Callable[[Any, str], Any]] = None,
                                sortable: Optional[Iterable[str]] = None) -> Optional[Dict[str, Any]]:
@@ -191,7 +197,8 @@ def unknown_sort_field_warning(field: Optional[str], items: List[Any],
 
     ``get(item, field)`` reads a field the way the adapter's sort does (dotted paths,
     aliases); by default a field is a key of the item. ``sortable`` names the fields to
-    suggest; by default, the scalar keys of the items.
+    suggest; by default, the scalar keys of the items. One of those, or a key that is null in
+    every item, is a field of the results and only has no value in these.
     """
     if not field or not items:
         return None
@@ -200,15 +207,13 @@ def unknown_sort_field_warning(field: Optional[str], items: List[Any],
             return None
     elif any(get(item, field) is not None for item in items):
         return None
-    if sortable is None:
-        sortable = {k for item in items[:200] if isinstance(item, dict) for k, v in item.items()
-                    if isinstance(v, (int, float, str)) and not k.startswith('_')}
-    return {
-        'type': 'unknown_sort_field',
-        'field': field,
-        'message': (f"sort field '{field}' is not a field of any result, so results are "
-                    f"unsorted. Sortable: {', '.join(sorted(sortable))}"),
-    }
+    sortable = _scalar_keys(items) if sortable is None else set(sortable)
+    if field in sortable or any(isinstance(item, dict) and field in item for item in items):
+        message = f"no result has a value for '{field}', so results are unsorted"
+    else:
+        message = (f"sort field '{field}' is not a field of any result, so results are "
+                   f"unsorted. Sortable: {', '.join(sorted(sortable))}")
+    return {'type': 'unknown_sort_field', 'field': field, 'message': message}
 
 
 def sort_nulls_last(items: List[Any], value: Callable[[Any], Any], descending: bool = False) -> List[Any]:
