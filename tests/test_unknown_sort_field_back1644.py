@@ -96,3 +96,31 @@ def test_helper_reads_fields_the_way_the_sort_does():
     assert warning['field'] == 'typo' and warning['message'].endswith('Sortable: lines')
     assert unknown_sort_field_warning('typo', [], get) is None
     assert unknown_sort_field_warning(None, rows) is None
+
+
+@pytest.fixture
+def unmeasured(tmp_path):
+    """Rows whose sort field the noun knows, with no value in any of them."""
+    (tmp_path / 'z.zig').write_text('fn b() void {}\nfn a() void {}\n', encoding='utf-8')
+    (tmp_path / 'nulls.json').write_text('[{"a": null, "b": 2}, {"a": null, "b": 1}]', encoding='utf-8')
+    return tmp_path
+
+
+_NO_VALUE = [(('ast', 'z.zig', '--sort=nesting_depth'), 'nesting_depth'), (('ast', 'z.zig', '--sort=-decorator'), 'decorator'),
+             (('json', 'nulls.json', '--sort=a'), 'a')]
+
+
+@pytest.mark.parametrize('argv, field', _NO_VALUE, ids=lambda value: value if isinstance(value, str) else value[0])
+def test_a_field_with_no_value_in_any_result_is_not_called_unknown(unmeasured, argv, field):
+    """The message named the field as no field of any result, and then listed it under Sortable (BACK-3573)."""
+    said = f"no result has a value for '{field}', so results are unsorted"
+    warnings = json.loads(_cli(*argv, '--format', 'json', cwd=unmeasured).stdout)['meta']['warnings']
+    assert [(w['field'], w['message']) for w in warnings if w['type'] == 'unknown_sort_field'] == [(field, said)]
+    text = _cli(*argv, cwd=unmeasured)
+    assert (text.returncode, text.stdout.count(said)) == (0, 1), text.stderr
+
+
+def test_control_a_field_with_a_value_in_one_result_sorts(unmeasured):
+    (unmeasured / 'nulls.json').write_text('[{"a": null}, {"a": 1}]', encoding='utf-8')
+    answer = json.loads(_cli('json', 'nulls.json', '--sort=a', '--format', 'json', cwd=unmeasured).stdout)
+    assert (answer['value'], answer['meta']['warnings']) == ([{'a': 1}, {'a': None}], [])
