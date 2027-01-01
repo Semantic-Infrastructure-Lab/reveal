@@ -93,3 +93,46 @@ def test_the_audit_answers_on_a_main_config_with_no_server(tmp_path):
     result = run(_write(tmp_path, 'nginx.conf', NGINX['http on two lines']).as_posix(), '--global-audit', '--format', 'json')
     assert result.returncode == 1, result.stderr
     assert {row['id'] for row in json.loads(result.stdout)['findings'] if row['present']} == {'server_tokens', 'gzip'}
+
+
+# What nginx does not read says nothing, however long it is: the detector's window is over what it does read
+SAMPLE = '# server {\n#     listen 80;\n#     location / { proxy_pass http://old; }\n# }\n'
+SITE = 'server {\n  listen 443 ssl;\n  server_name real.test;\n}\n'
+LONG_HEADERS = {
+    'comments': SAMPLE * 100,
+    'indented comments': '    # a note on this site\n\t# and one more\n' * 200,
+    'blank lines': '\n' * 6000,
+    'blank lines of spaces': ('  ' * 40 + '\n') * 100,
+    'comments and blank lines': '# a note\n\n' * 1000,
+    'comments after the first directive': 'user www;\n' + SAMPLE * 100,
+    'very many comments': SAMPLE * 2500,
+}
+
+
+@pytest.mark.parametrize('case', LONG_HEADERS)
+def test_a_long_comment_header_does_not_hide_the_server(tmp_path, case):
+    assert len(LONG_HEADERS[case]) > 4096
+    assert get_analyzer(str(_write(tmp_path, 'site.conf', LONG_HEADERS[case] + SITE))).__name__ == 'NginxAnalyzer'
+
+
+@pytest.mark.parametrize('case', LONG_HEADERS)
+def test_control_a_long_comment_header_does_not_make_an_ini_file_nginx(tmp_path, case):
+    header = LONG_HEADERS[case].replace('user www;', 'user = www')
+    assert get_analyzer(str(_write(tmp_path, 'app.conf', header + NOT_NGINX['ini']))).__name__ == 'IniAnalyzer'
+
+
+@pytest.mark.parametrize('before, analyzer', [(3900, 'NginxAnalyzer'), (4200, 'IniAnalyzer')])
+def test_the_window_is_4_kb_of_what_nginx_reads(tmp_path, before, analyzer):
+    """Directives that are not nginx's alone, then a server: within 4 KB it is seen, past it the file is not read on."""
+    directives = ('env A=1;\n' * 600)[:before - before % 9]
+    assert get_analyzer(str(_write(tmp_path, 'main.conf', directives + SITE))).__name__ == analyzer
+
+
+@pytest.mark.cli
+def test_a_site_under_a_long_comment_header_has_its_outline_and_domains(tmp_path):
+    path = _write(tmp_path, 'site.conf', LONG_HEADERS['comments'] + SITE).as_posix()
+    outline = json.loads(run(path, '--format', 'json').stdout)
+    assert outline['analyzer']['language'] == 'nginx'
+    assert [(row['name'], row['line']) for row in outline['structure']['servers']] == [('real.test', 401)]
+    domains = run(path, '--extract', 'domains')
+    assert (domains.returncode, domains.stdout.splitlines()) == (0, ['ssl://real.test'])
