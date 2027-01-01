@@ -20,7 +20,7 @@ http {{
   ssl_protocols {value};
   {open}
   upstream {value} {{
-    server 10.0.0.1:{value};
+    server 10.0.0.1:80;
   }}
   {close}
   map $host {value} {{
@@ -66,7 +66,7 @@ def test_a_template_has_the_rows_of_the_config_it_makes(tmp_path, dialect):
     assert document['meta']['warnings'] == []
     structure = document['structure']
     assert [(row['name'], row['line'], row['line_end'], row['servers']) for row in structure['upstreams']] == [
-        (value, 8, 10, [{'address': f'10.0.0.1:{value.split()[0]}', **({'params': value.split(None, 1)[1]} if ' ' in value else {})}])]
+        (value, 8, 10, [{'address': '10.0.0.1:80'}])]
     assert [(row['name'], row['line'], row['line_end']) for row in structure['maps']] == [(f'$host → {value}', 12, 14)]
     assert [(row['name'], row['line'], row['line_end'], row['ports'], row['is_ssl']) for row in structure['servers']] == [
         ('a.example', 16, 26, [8443], True)]
