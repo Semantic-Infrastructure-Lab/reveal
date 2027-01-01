@@ -47,6 +47,7 @@ DIALECTS = {  # a tag that opens a condition, one that closes it, a value
     'Jinja, a note in the tag': ('{%- if x # the first -%}', '{% endif # x %}', '{{v1}}'),
     'Jinja, a comment': ('{# if x { #}', '{# ; #}', 'v1'),
     'Template Toolkit': ('[% IF x %]', '[% END %]', '[%v1%]'),
+    'Template Toolkit, text after the tag': ('[%- IF x -%]', '[%- END -%] tcp_nodelay on;', '[% v.1 %]'),
     'Kong': ('> if x then', '> end', '${{v1}}'),
 }
 
@@ -87,3 +88,11 @@ def test_control_a_percent_or_an_angle_in_a_value_is_no_tag(tmp_path):
             '  location /b {\n    root /srv/b;\n  }\n}\n')
     structure = json.loads(run(write(tmp_path, text), '--format', 'json').stdout)['structure']
     assert [(row['name'], row['line'], row['line_end']) for row in structure['locations']] == [('~ "^/a{2}%"', 4, 6), ('/b', 7, 9)]
+
+
+@pytest.mark.parametrize('dialect', DIALECTS)
+def test_a_placeholder_is_no_domain_to_check(tmp_path, dialect):
+    opens, closes, value = DIALECTS[dialect]
+    result = run(write(tmp_path, BODY.format(open=opens, close=closes, value=value)), '--extract', 'domains')
+    own = ['ssl://v1.example'] if value == 'v1' else []
+    assert (result.returncode, [line for line in result.stdout.splitlines() if 'v1.' in line or 'b.' in line]) == (0, ['ssl://b.example'] + own)
