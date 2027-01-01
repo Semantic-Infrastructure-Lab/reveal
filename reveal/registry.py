@@ -257,10 +257,10 @@ def register(*extensions, name: str = '', icon: str = '', category: str = 'code'
 
 
 def _is_nginx_content(path: str) -> bool:
-    """Whether the first 4 KB of the file at *path* read as an nginx config."""
+    """Whether the start of the file at *path* reads as an nginx config."""
     try:
         with open(path, 'r', encoding='utf-8', errors='ignore') as f:
-            return reads_as_nginx(f.read(4096))
+            return reads_as_nginx(f.read(256 * 1024))  # room for a long comment header, which it skips
     except OSError:
         return False
 

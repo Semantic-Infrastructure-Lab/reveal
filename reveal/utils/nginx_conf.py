@@ -206,9 +206,15 @@ _ASSIGNED = re.compile(r'^\s*[\w.-]+\s*[=:]', re.MULTILINE)  # ``port = 80``, wh
 _OWN_DIRECTIVES = frozenset(('listen', 'proxy_pass', 'ssl_certificate', 'ssl_certificate_key'))  # a file nginx includes may have no block
 
 
+_UNREAD_LINE = re.compile(r'^[ \t]*(?:#.*)?\n', re.MULTILINE)  # a blank line or a comment
+_WINDOW = 4096
+
+
 def reads_as_nginx(text: str) -> bool:
     """Whether *text*, which may be cut short, is an nginx config: it has a block of nginx's (``_OPENERS``), wherever its ``{``
-    stands, or a directive no other format ends with ``;``. A word in a comment or an INI value says nothing."""
+    stands, or a directive no other format ends with ``;``. A word in a comment or an INI value says nothing. Only the first
+    4 KB are read, blank lines and lines of comment not counted: a header may be longer than that (BACK-3279)."""
+    text = _UNREAD_LINE.sub('', text)[:_WINDOW]
     return any(
         block.name in _OPENERS and _OPENERS[block.name].fullmatch(block.header)
         and (directives(block.body) or not _ASSIGNED.search(block.body))
