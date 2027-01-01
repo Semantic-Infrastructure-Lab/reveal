@@ -90,6 +90,14 @@ def test_control_a_percent_or_an_angle_in_a_value_is_no_tag(tmp_path):
     assert [(row['name'], row['line'], row['line_end']) for row in structure['locations']] == [('~ "^/a{2}%"', 4, 6), ('/b', 7, 9)]
 
 
+@pytest.mark.parametrize('line', ['gzip off;', '{{ includes }}', '{{ includes }} {{ more }}', '[% includes %]'], ids=['control', 'Jinja', 'two', 'Template Toolkit'])
+def test_a_line_of_placeholders_is_not_the_start_of_the_next_directive(tmp_path, line):
+    text = f'http {{\n  {line}\n  sendfile on;\n  server {{\n    {line}\n    listen 81;\n  }}\n}}\n'
+    structure = json.loads(run(write(tmp_path, text), '--format', 'json').stdout)['structure']
+    assert structure['directives'] == {**({'gzip': 'off'} if line == 'gzip off;' else {}), 'sendfile': 'on'}
+    assert [(row['line'], row['line_end'], row['port']) for row in structure['servers']] == [(4, 7, 81)]
+
+
 @pytest.mark.parametrize('dialect', DIALECTS)
 def test_a_placeholder_is_no_domain_to_check(tmp_path, dialect):
     opens, closes, value = DIALECTS[dialect]
