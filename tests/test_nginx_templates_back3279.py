@@ -1,0 +1,89 @@
+"""The braces of a template in an nginx config open no block (BACK-3279).
+
+``{{ name }}`` was a block in a block, so the row of ``upstream {{ name }} {`` was called ``{`` and held nothing; ``{% endif # note %}`` was
+a brace that never closes, so what followed it was in no server and ``check`` called the file broken. A line of ``[% IF x %]`` or ``> if x
+then`` was the start of the directive below it.
+"""
+import json
+
+import pytest
+
+from conftest import _run_reveal_direct as run
+
+pytestmark = pytest.mark.cli
+
+BODY = '''worker_processes 2;
+http {{
+  {open}
+  gzip on;
+  {close}
+  ssl_protocols {value};
+  {open}
+  upstream {value} {{
+    server 10.0.0.1:{value};
+  }}
+  {close}
+  map $host {value} {{
+    default 1;
+  }}
+  {open}
+  server {{
+    {open}
+    listen 8443 ssl;
+    {close}
+    server_name a.example;
+    {open}
+    location /{value} {{
+      proxy_pass http://{value};
+    }}
+    {close}
+  }}
+  {close}
+}}
+'''
+DIALECTS = {  # a tag that opens a condition, one that closes it, a value
+    'none': ('', '', 'v1'),
+    'Jinja': ('{% if x == "a" %}', '{% endif %}', '{{ v1 }}'),
+    'Jinja, a note in the tag': ('{%- if x # the first -%}', '{% endif # x %}', '{{v1}}'),
+    'Jinja, a comment': ('{# if x { #}', '{# ; #}', 'v1'),
+    'Template Toolkit': ('[% IF x %]', '[% END %]', '[%v1%]'),
+    'Kong': ('> if x then', '> end', '${{v1}}'),
+}
+
+
+def write(tmp_path, text):
+    path = tmp_path / 'nginx.conf'
+    path.write_text(text, encoding='utf-8', newline='\n')
+    return path.as_posix()
+
+
+@pytest.mark.parametrize('dialect', DIALECTS)
+def test_a_template_has_the_rows_of_the_config_it_makes(tmp_path, dialect):
+    opens, closes, value = DIALECTS[dialect]
+    result = run(write(tmp_path, BODY.format(open=opens, close=closes, value=value)), '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    document = json.loads(result.stdout)
+    assert document['meta']['warnings'] == []
+    structure = document['structure']
+    assert [(row['name'], row['line'], row['line_end'], row['servers']) for row in structure['upstreams']] == [
+        (value, 8, 10, [{'address': f'10.0.0.1:{value.split()[0]}', **({'params': value.split(None, 1)[1]} if ' ' in value else {})}])]
+    assert [(row['name'], row['line'], row['line_end']) for row in structure['maps']] == [(f'$host → {value}', 12, 14)]
+    assert [(row['name'], row['line'], row['line_end'], row['ports'], row['is_ssl']) for row in structure['servers']] == [
+        ('a.example', 16, 26, [8443], True)]
+    assert [(row['name'], row['line'], row['line_end'], row['server'], row['target']) for row in structure['locations']] == [
+        (f'/{value}', 22, 24, 'a.example', f'http://{value}')]
+
+
+@pytest.mark.parametrize('dialect', DIALECTS)
+def test_the_audit_finds_what_a_template_sets(tmp_path, dialect):
+    opens, closes, value = DIALECTS[dialect]
+    result = run(write(tmp_path, BODY.format(open=opens, close=closes, value=value)), '--global-audit', '--format', 'json')
+    assert result.returncode == 1, result.stderr
+    assert {row['id'] for row in json.loads(result.stdout)['findings'] if row['present']} == {'gzip', 'ssl_protocols', 'worker_processes'}
+
+
+def test_control_a_percent_or_an_angle_in_a_value_is_no_tag(tmp_path):
+    text = ('server {\n  server_name a.example;\n  log_format x "{% a" \'> b\';\n  location ~ "^/a{2}%" {\n    return 200 "{{";\n  }\n'
+            '  location /b {\n    root /srv/b;\n  }\n}\n')
+    structure = json.loads(run(write(tmp_path, text), '--format', 'json').stdout)['structure']
+    assert [(row['name'], row['line'], row['line_end']) for row in structure['locations']] == [('~ "^/a{2}%"', 4, 6), ('/b', 7, 9)]
