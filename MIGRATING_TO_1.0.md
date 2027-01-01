@@ -599,7 +599,11 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   place in the tree) and of a `calls` walk keep their name.
   A function of Elixir, Haskell, SQL or Zig has no `nesting_depth`: it is not measured there, and its `depth` was 0 (Zig's outline had
   none) however deep the code nests. Nor has a Kotlin function recovered from a parse error (`recovered_from_error`), whose outline row
-  has no `complexity` either; both were 0.
+  has no `complexity` either; both were 0. `reveal check` C901 judges that function by the estimate `reveal ast` gives as its
+  `complexity`, so it can report it; at 0 it never did. `reveal metrics` leaves it out of a file's `complexity`, as before.
+- In `reveal diff A B --format json` a changed function's `complexity_before` or `complexity_after` is null when that side has no
+  measure (such a Kotlin function, a label of a batch file), and `complexity_delta` is then null; they were 0 and the other side's
+  number. So are `old`, `new` and `delta` in `changes.complexity`. In `jq` null is less than 0: write `(.complexity_delta // 0) < 0`.
 - In `reveal metrics --format json`, the numbers `quality.long_functions` and `quality.deep_nesting` are
   `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
   exit 2 and name the new one, for `quality.check_issues` too, now `quality.local_check_issues`), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,

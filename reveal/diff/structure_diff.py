@@ -290,8 +290,7 @@ def diff_functions(left_funcs: List[Dict],
         if function_changed(left_func, right_func):
             modified_count += 1
             changes = _compute_function_changes(left_func, right_func)
-            cx_before = left_func.get('complexity', 0)
-            cx_after = right_func.get('complexity', 0)
+            cx_before, cx_after = left_func.get('complexity'), right_func.get('complexity')
             details.append(_located({
                 'change': 'modified',
                 'name': name,
@@ -300,7 +299,7 @@ def diff_functions(left_funcs: List[Dict],
                 'right': right_func,
                 'complexity_before': cx_before,
                 'complexity_after': cx_after,
-                'complexity_delta': cx_after - cx_before,
+                'complexity_delta': _delta(cx_before, cx_after),
             }, key))
 
     summary = {
@@ -310,6 +309,11 @@ def diff_functions(left_funcs: List[Dict],
     }
 
     return summary, details
+
+
+def _delta(before: Optional[int], after: Optional[int]) -> Optional[int]:
+    """How much a measure moved: None when a side has none (a function recovered from a parse error), not a move from 0."""
+    return None if before is None or after is None else after - before
 
 
 def function_changed(left: Dict, right: Dict) -> bool:
@@ -327,20 +331,12 @@ def function_changed(left: Dict, right: Dict) -> bool:
         return True
 
     # Compare complexity (significant change = ±2 or more)
-    left_cx = left.get('complexity', 0)
-    right_cx = right.get('complexity', 0)
-    if abs(left_cx - right_cx) >= 2:
+    if abs(_delta(left.get('complexity'), right.get('complexity')) or 0) >= 2:
         return True
 
     # Compare line count (significant change = ±10% or more)
-    left_lines = left.get('line_count', 0)
-    right_lines = right.get('line_count', 0)
-    if left_lines > 0:
-        change_pct = abs(right_lines - left_lines) / left_lines
-        if change_pct >= 0.10:
-            return True
-
-    return False
+    left_lines = left.get('line_count') or 0
+    return left_lines > 0 and abs(_delta(left_lines, right.get('line_count')) or 0) / left_lines >= 0.10
 
 
 def _compute_function_changes(left: Dict, right: Dict) -> Dict[str, Any]:
@@ -362,25 +358,10 @@ def _compute_function_changes(left: Dict, right: Dict) -> Dict[str, Any]:
             'new': right.get('signature')
         }
 
-    # Complexity change
-    left_cx = left.get('complexity', 0)
-    right_cx = right.get('complexity', 0)
-    if left_cx != right_cx:
-        changes['complexity'] = {
-            'old': left_cx,
-            'new': right_cx,
-            'delta': right_cx - left_cx
-        }
-
-    # Line count change
-    left_lines = left.get('line_count', 0)
-    right_lines = right.get('line_count', 0)
-    if left_lines != right_lines:
-        changes['line_count'] = {
-            'old': left_lines,
-            'new': right_lines,
-            'delta': right_lines - left_lines
-        }
+    for measure in ('complexity', 'line_count'):
+        before, after = left.get(measure), right.get(measure)
+        if before != after:
+            changes[measure] = {'old': before, 'new': after, 'delta': _delta(before, after)}
 
     # Line number change
     if left.get('line') != right.get('line'):

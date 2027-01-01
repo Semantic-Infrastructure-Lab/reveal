@@ -253,7 +253,7 @@ Default penalties:
 - `imports` - Import statements
 
 **Complexity**:
-- `average` - Mean cyclomatic complexity across all functions
+- `average` - Mean cyclomatic complexity across all functions; one recovered from a parse error was not measured and is not counted
 - `max` - Highest complexity function in file
 - `min` - Lowest complexity function in file
 

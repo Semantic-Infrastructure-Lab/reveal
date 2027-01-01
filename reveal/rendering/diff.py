@@ -154,9 +154,7 @@ def _render_function_change(func: Dict[str, Any]) -> None:
     if change_type == 'added':
         print(f"  + {name}{_in_file(func)}")
         _render_function_metadata(func)
-        line_count = func.get('line_count', '?')
-        complexity = func.get('complexity', '?')
-        print(f"      [NEW - {lines_label(line_count)}, complexity {complexity}]")
+        print(f"      [NEW - {lines_label(_shown(func.get('line_count')))}, complexity {_shown(func.get('complexity'))}]")
         print()
 
     elif change_type == 'removed':
@@ -181,6 +179,17 @@ def _render_function_metadata(func: Dict[str, Any]) -> None:
         print(f"      {sig}")
 
 
+def _shown(measure: Optional[int]) -> Any:
+    """A measure as text has it: ``?`` for one nobody took."""
+    return '?' if measure is None else measure
+
+
+def _render_measure(label: str, change: Dict[str, Any]) -> None:
+    """Render one measure that changed; with no delta when a side was not measured."""
+    delta = '' if change['delta'] is None else f" ({change['delta']:+})"
+    print(f"      {label}: {_shown(change['old'])} → {_shown(change['new'])}{delta}")
+
+
 def _render_function_modifications(changes: Dict[str, Any]) -> None:
     """Render function modifications."""
     if 'signature' in changes:
@@ -189,18 +198,10 @@ def _render_function_modifications(changes: Dict[str, Any]) -> None:
         print(f"        + {changes['signature']['new']}")
 
     if 'complexity' in changes:
-        old_cx = changes['complexity']['old']
-        new_cx = changes['complexity']['new']
-        delta = changes['complexity']['delta']
-        sign = '+' if delta > 0 else ''
-        print(f"      Complexity: {old_cx} → {new_cx} ({sign}{delta})")
+        _render_measure('Complexity', changes['complexity'])
 
     if 'line_count' in changes:
-        old_lines = changes['line_count']['old']
-        new_lines = changes['line_count']['new']
-        delta = changes['line_count']['delta']
-        sign = '+' if delta > 0 else ''
-        print(f"      Lines: {old_lines} → {new_lines} ({sign}{delta})")
+        _render_measure('Lines', changes['line_count'])
 
     if 'line' in changes:
         print(f"      Line: {changes['line']['old']} → {changes['line']['new']}")

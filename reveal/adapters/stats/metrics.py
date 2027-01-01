@@ -103,8 +103,8 @@ def extract_complexity_metrics(functions: List[StructureItem], content: str, fil
     long_threshold, depth_threshold = _get_check_thresholds(file_path)
 
     for func in functions:
-        # Get complexity if available
-        complexity = estimate_complexity(func, content)
+        # A function recovered from a parse error was not read: it has no complexity to average (BACK-3573)
+        complexity = None if func.get('recovered_from_error') else estimate_complexity(func, content)
         if complexity:
             complexities.append(complexity)
 
