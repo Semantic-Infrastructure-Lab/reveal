@@ -96,3 +96,13 @@ def test_a_placeholder_is_no_domain_to_check(tmp_path, dialect):
     result = run(write(tmp_path, BODY.format(open=opens, close=closes, value=value)), '--extract', 'domains')
     own = ['ssl://v1.example'] if value == 'v1' else []
     assert (result.returncode, [line for line in result.stdout.splitlines() if 'v1.' in line or 'b.' in line]) == (0, ['ssl://b.example'] + own)
+
+
+@pytest.mark.parametrize('first, second, found', [
+    ('10.0.0.1:80', '10.0.0.1:80', ["Upstream 'b' shares backend 10.0.0.1:80 with 'a'"]), ('10.0.0.1:80', '10.0.0.2:80', []),
+    ('10.0.0.1:{{ x.port }}', '10.0.0.1:{{ y.port }}', []), ('{{ip}}:80', '{{ip}}:80', []), ('[% ip %]:80', '[% ip %]:80', []),
+], ids=['control: one address', 'control: two addresses', 'two placeholders', 'one placeholder', 'Template Toolkit'])
+def test_two_upstreams_share_a_backend_only_where_the_address_is_known(tmp_path, first, second, found):
+    path = write(tmp_path, f'upstream a {{\n  server {first};\n}}\nupstream b {{\n  server {second};\n}}\n')
+    document = json.loads(run('check', path, '--select', 'N001', '--format', 'json').stdout)
+    assert [row['message'] for row in document['files'][0]['detections']] == found
