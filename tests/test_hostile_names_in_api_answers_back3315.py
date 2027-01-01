@@ -3,6 +3,7 @@
 A path that text prints quoted is marked by its type inside reveal. The mark left with the answer: ``yaml.safe_dump`` of a
 ``reveal.query`` result raised ``RepresenterError``. And two hints looked for the file under its quoted name.
 """
+import os
 import subprocess
 import sys
 
@@ -59,16 +60,44 @@ def test_an_answer_holds_plain_strings(folder, ask):
 
 
 def test_findings_hold_plain_strings(folder):
-    found = reveal.check(NAME, select=['B001', 'M102'])
-    assert {each.rule_code for each in found} >= {'B001'}
-    assert [marked(vars(each)) + marked(each.to_dict()) for each in found] == [[] for _ in found]
+    """M102 names a module by its folders, in the finding's excerpt."""
+    package = folder / 'sub\tfolder'
+    package.mkdir()
+    for name in ('__init__.py', 'c.py'):
+        (package / name).write_text('def g():\n    return 1\n' if name == 'c.py' else '', encoding='utf-8')
+    found = reveal.check('sub\tfolder/c.py', select=['M102'])
+    assert [each.rule_code for each in found] == ['M102'] and 'sub\tfolder' in found[0].context
+    assert marked(vars(found[0])) + marked(found[0].to_dict()) == []
 
 
+@pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='root reads every file')
 def test_the_answer_a_failure_carries_holds_plain_strings(folder):
     from reveal.errors import AnalysisFailedError
-    with pytest.raises(AnalysisFailedError) as failed:
-        reveal.check('../bad\x1b.py')
-    assert failed.value.result and marked(failed.value.result) == []
+    (folder / 'lost').mkdir()
+    locked = folder / 'lost' / NAME
+    locked.write_text('x = 1\n', encoding='utf-8')
+    locked.chmod(0)
+    try:
+        with pytest.raises(AnalysisFailedError) as failed:
+            reveal.query('ast', 'lost')
+    finally:
+        locked.chmod(0o600)
+    assert NAME in str(failed.value.result) or 'esc\\x1b.py' in repr(failed.value.result)
+    assert marked(failed.value.result) == []
+
+
+@pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='root reads every file')
+def test_the_cause_of_a_file_that_was_not_read_is_a_plain_string(folder):
+    """A second private mark, on the text of a failure, left with every answer that could not read a file, whatever its name."""
+    locked = folder / 'locked.py'
+    locked.write_text('x = 1\n', encoding='utf-8')
+    locked.chmod(0)
+    try:
+        answer = reveal.query('ast', '.')
+    finally:
+        locked.chmod(0o600)
+    assert 'PermissionError' in str(answer['meta']['warnings'])
+    assert marked(answer) == [] and yaml.safe_dump(answer, allow_unicode=True)
 
 
 def test_a_text_answer_after_the_api_still_quotes(folder):

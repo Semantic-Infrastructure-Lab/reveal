@@ -13,6 +13,7 @@ from reveal.reveal_types import ASTElement
 from reveal.utils import print_json_result
 from reveal.utils.formatting import lines_label
 from reveal.utils.grep_rows import grep_row
+from reveal.utils.shown_names import name_of
 
 # Maps bare shorthand names users commonly try to the correct filter syntax
 _FILTER_SHORTHANDS = {
@@ -296,7 +297,7 @@ def _suggest_reveal_type_if_variable(query: str, path: str) -> None:
     # Other predicates can exclude a real named element; zero is not name absence.
     if not query or query == 'none' or not path or ' AND ' in query:
         return
-    file_path = Path(path)
+    file_path = Path(name_of(path))
     if not file_path.is_file():
         return
     match = re.search(r'\bname[~=!]+=?\s*(\S+)', query)

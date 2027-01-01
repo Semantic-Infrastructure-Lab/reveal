@@ -9,6 +9,7 @@ from reveal.utils import print_json_result
 from reveal.utils.warning_render import meta_warning_lines, rule_text_lines
 from reveal.utils.formatting import lines_label
 from reveal.utils.lines import split_lines
+from reveal.utils.shown_names import name_of, quoted_name
 
 
 def render_diff(diff_result: Dict[str, Any], format: str = 'text',
@@ -425,7 +426,7 @@ def _render_diff_breadcrumbs(left: Dict[str, Any], right: Dict[str, Any],
 
     left_uri = left.get('uri', '')
     right_uri = right.get('uri', '')
-    path = right.get('file') or _local_path(right_uri)
+    path = right.get('file') or quoted_name(_local_path(name_of(right_uri)))
     is_dir = 'directory' in str(right.get('type', '')) or 'directory' in str(left.get('type', ''))
 
     # Detect code review workflow (using git refs)

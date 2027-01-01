@@ -12,11 +12,12 @@ is content and is printed as it is.
   names this request noted. Only the answer's own sentences are read so (:func:`_sentence_at`), and what goes to stderr;
 - a printer that holds the path itself (a listing, an outline, ``--grep``) calls ``utils.posix.shown_path``.
 
-JSON holds the name itself: its strings escape already, and the Python API returns it as a plain ``str`` (:func:`plain_names`).
-A run that meets no such name notes nothing, and all of these return what they were given. It imports nothing of reveal's.
+JSON holds the name itself: its strings escape already, and the Python API returns it as a plain ``str`` (:func:`plain_strings`).
+A run that meets no such name notes nothing, and its text is printed as it was given. This module imports nothing of reveal's.
 """
 import logging
 import re
+from enum import Enum
 from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple, TypeVar
 
 # C0, DEL and C1; the characters that embed, override or isolate a text direction; and a byte that is not UTF-8 (which Python
@@ -51,8 +52,9 @@ class _NotedName(str):
 
 
 class ShownName(str):
-    """A name in the quoted form. It begins with a quote, so without this mark a second printer would quote it again."""
-    __slots__ = ()
+    """A name in the quoted form. It begins with a quote, so without this mark a second printer would quote it again.
+    ``name`` is the name itself, for a printer that decides on the file (:func:`name_of`)."""
+    name: str
 
 
 def _is_quoted(name: str) -> bool:
@@ -101,7 +103,14 @@ def quoted_name(name: str) -> str:
     a quote. As in git, the escapes are C's, an octal for each byte where C has no letter; other text beyond ASCII stays as it is."""
     if name.isprintable() and not name.startswith('"') or isinstance(name, ShownName) or not _is_quoted(name):
         return name
-    return ShownName(f'"{_ESCAPED.sub(_escape, name)}"')
+    shown = ShownName(f'"{_ESCAPED.sub(_escape, name)}"')
+    shown.name = name
+    return shown
+
+
+def name_of(shown: str) -> str:
+    """The name a printer was handed as *shown*, quoted or not."""
+    return shown.name if isinstance(shown, ShownName) else shown
 
 
 def shown_names(value: _T) -> _T:
@@ -111,6 +120,18 @@ def shown_names(value: _T) -> _T:
     _note_again(value)
     view: _T = _view(value, _sentence_at(value))
     return view
+
+
+def plain_strings(value: Any) -> Any:
+    """A copy of *value*, an answer that leaves reveal (the Python API), in which every text is exactly a ``str``: a name's mark, and
+    any other a text carries inside (``causes.EnvironmentalCause``), is a subclass, which YAML refuses to write."""
+    if isinstance(value, str):
+        return value if type(value) is str or isinstance(value, Enum) else value[:]  # a slice is a plain str
+    if isinstance(value, dict):
+        return {plain_strings(key): plain_strings(item) for key, item in value.items()}
+    if type(value) in (list, tuple):
+        return type(value)(plain_strings(item) for item in value)
+    return value
 
 
 def _note_again(value: Any) -> None:

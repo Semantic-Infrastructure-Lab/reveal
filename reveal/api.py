@@ -31,6 +31,7 @@ import errno
 import functools
 import os
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, TypeVar, Union, cast
 
@@ -41,13 +42,19 @@ def _api_exit(entry: _Entry) -> _Entry:
     """The API's exit for a spelling retired at the error stage (BACK-2803): the CLI exits 2 with the row's text, so the
     caller gets ``RequestValidationError`` with that text, as for every other exit 2, the ``RetiredSpellingError`` its
     cause. Mapped here, after the request: ``RetiredSpellingError`` is not a ``ValueError``, so no ``except ValueError``
-    inside the request (the one around ``request_note``) takes the cut for a request that may go on."""
+    inside the request (the one around ``request_note``) takes the cut for a request that may go on.
+
+    And for the mark of a file's name that text prints quoted: the caller's answer holds plain ``str`` (``plain_strings``, BACK-3315)."""
     @functools.wraps(entry)
     def answer(*args: Any, **kwargs: Any) -> Any:
         from .cli.invocation import RetiredSpellingError
-        from .errors import RequestValidationError
+        from .errors import AnalysisFailedError, RequestValidationError
+        from .utils.shown_names import plain_strings
         try:
-            return entry(*args, **kwargs)
+            return plain_strings(entry(*args, **kwargs))
+        except AnalysisFailedError as failed:
+            failed.result = plain_strings(failed.result)
+            raise
         except RetiredSpellingError as retired:
             raise RequestValidationError(str(retired)) from retired
     return cast(_Entry, answer)
@@ -642,6 +649,7 @@ def check(
     from .registry import not_analyzed
     from .utils.causes import failure_cause
     from .utils.request_cache import host_request
+    from .utils.shown_names import plain_strings
 
     if not str(path).strip():
         raise RequestValidationError('PATH is blank: give it a value')
@@ -667,7 +675,7 @@ def check(
             raise AnalysisFailedError(f'{path_str}: {failure_cause(error)}') from error
         if checked.incomplete:
             raise AnalysisFailedError(checked.why_incomplete(), file_check_answer(checked))
-        return checked.detections
+        return [replace(found, **plain_strings(vars(found))) for found in checked.detections]
 
 
 def _rules_named(given: Union[str, Sequence[str], None]) -> Optional[List[str]]:
