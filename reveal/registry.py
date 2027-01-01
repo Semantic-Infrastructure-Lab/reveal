@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import FrozenSet, NamedTuple, Optional, Dict, Any
 
 from .utils.causes import failure_cause
-from .utils.nginx_conf import has_nginx_block
+from .utils.nginx_conf import reads_as_nginx
 from .utils.plugin_trust import project_plugin_dir, project_plugins_trusted, untrusted_warning
 from .utils.plugin_warnings import DiscoveryNotes, plugin_warning
 
@@ -257,32 +257,11 @@ def register(*extensions, name: str = '', icon: str = '', category: str = 'code'
 
 
 def _is_nginx_content(path: str) -> bool:
-    """Detect nginx config by content patterns.
-
-    Args:
-        path: File path to check
-
-    Returns:
-        True if file contains nginx config patterns
-    """
+    """Whether the first 4 KB of the file at *path* read as an nginx config."""
     try:
         with open(path, 'r', encoding='utf-8', errors='ignore') as f:
-            # Read first 4KB for detection
-            content = f.read(4096)
-
-        # Nginx-specific patterns (unlikely in INI files)
-        nginx_patterns = [
-            'server {',       # Server block
-            'server{',        # Compact style
-            'location /',     # Location block
-            'upstream ',      # Upstream block
-            'listen ',        # Listen directive
-            'proxy_pass ',    # Proxy directive
-            'ssl_certificate',  # SSL config
-        ]
-
-        return any(pattern in content for pattern in nginx_patterns) or has_nginx_block(content)
-    except (IOError, OSError):
+            return reads_as_nginx(f.read(4096))
+    except OSError:
         return False
 
 
@@ -346,9 +325,8 @@ def _try_conf_detection(path: str, file_path: Path, ext: str) -> Optional[type]:
 
 
 # C++-only constructs, none of which are valid C. Their presence in a `.h`
-# header means it is a C++ header, not a C one. Matched as a pragmatic
-# substring/regex sniff (same spirit as _is_nginx_content) — a comment or string
-# containing one of these is a rare, low-cost false positive; the alternative
+# header means it is a C++ header, not a C one. Matched as a pragmatic regex
+# sniff — a comment or string containing one of these is a rare, low-cost false positive; the alternative
 # (routing every `.h` to the C grammar, BACK-421) hides C++ classes declared in
 # headers, which is the overwhelmingly common real-world C++ layout.
 _CPP_HEADER_MARKERS = (

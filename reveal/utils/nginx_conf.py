@@ -203,12 +203,17 @@ _OPENERS = {name: re.compile(header) for name, header in {
 _ASSIGNED = re.compile(r'^\s*[\w.-]+\s*[=:]', re.MULTILINE)  # ``port = 80``, which HOCON has in an ``http {`` of its own
 
 
-def has_nginx_block(text: str) -> bool:
-    """Whether *text*, which may be cut short, has a block of nginx's (``_OPENERS``), wherever its ``{`` stands."""
-    return '{' in text and any(
+_OWN_DIRECTIVES = frozenset(('listen', 'proxy_pass', 'ssl_certificate', 'ssl_certificate_key'))  # a file nginx includes may have no block
+
+
+def reads_as_nginx(text: str) -> bool:
+    """Whether *text*, which may be cut short, is an nginx config: it has a block of nginx's (``_OPENERS``), wherever its ``{``
+    stands, or a directive no other format ends with ``;``. A word in a comment or an INI value says nothing."""
+    return any(
         block.name in _OPENERS and _OPENERS[block.name].fullmatch(block.header)
         and (directives(block.body) or not _ASSIGNED.search(block.body))
-        for block in conf_blocks(text))
+        for block in conf_blocks(text)
+    ) or any(found.name in _OWN_DIRECTIVES and not found.args.startswith('=') for found in directives(text))
 
 
 def iter_blocks(text: str, name: str) -> List[ConfBlock]:
