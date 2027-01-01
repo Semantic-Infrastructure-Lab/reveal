@@ -262,6 +262,13 @@ reveal /etc/nginx/nginx.conf
 reveal /etc/nginx/conf.d/users/myuser.conf
 ```
 
+A `.conf` file is read as nginx's when it holds one of nginx's blocks (`http`, `events`, `server`, `location`, `upstream`, `stream`,
+`map` and the like) or a directive such as `listen 80;`, or when a folder on its path is named `nginx`; any other is read as INI.
+
+Blocks and directives are read as nginx reads them: a `;` ends a directive and a newline does not, so a block may open on the next
+line or stand on one line. The tags of a Jinja, Liquid, Template Toolkit or Kong template are skipped, and a value such as `{{ name }}`
+is shown as written.
+
 The analyzer covers two modes:
 - **Structure display** — show servers, locations, upstreams, directives
   (in `--format json` a server's `port` is the number of its first `listen` and `ports` the number of each, a range such as

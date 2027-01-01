@@ -649,6 +649,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `target` is its own, not a nested location's. `structure.main_directives`, `directives` and `events_directives` hold each directive
   up to its `;`: `events { worker_connections 1024; }` on one line gave the `http` block's directives as the events', and
   `server_tokens off; gzip on;` was one value. A template's `{{ name }}`, `{% if x %}` and `[% IF x %]` open no block.
+- A `.conf` file is read as nginx's for its blocks and directives, or for a folder named `nginx` on its path. One that holds only `http`,
+  `events`, `stream` or `map` blocks was read as INI, so its outline was empty and `--global-audit` refused it; one of another kind that
+  holds the words `listen ` or `upstream ` anywhere (redis, postgresql, php-fpm) was read as nginx's and now has an INI outline
+  (`analyzer.language` is `ini`).
 - `reveal nginx.conf --global-audit` exits 1 when a directive is missing (it exited 2, which means an invalid request), and 3 when the
   braces do not balance, for what is in which block is then a guess. A directive counts wherever nginx reads it: after
   another on its line, or with its value or the `{` of `http` on the next, it was called missing. A `.conf` file

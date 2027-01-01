@@ -1112,6 +1112,9 @@ An answer that holds the source text itself says which lines it is with `line_st
 those of `--view flow` and `--scope`, the loops of `--view effects --in-loops`, the frames of `--varflow VAR --cross-calls`,
 and those of `metrics` `issues.*[]`.
 
+A `.csv` or `.tsv` outline's `schema` and `sample_rows` have no `line`: they describe the data. As an element, in `--typed` and
+`ast`, a column is at the header's line. An `.xml` outline's `namespaces` are counts over the whole file and have no `line` either.
+
 **The type of a value** in a data file is one of JSON Schema's seven words: `object`, `array`, `string`, `integer`, `number`,
 `boolean`, `null` (`value_type` of `reveal json`; the outlines of `.csv`, `.ini` and `.xml`). Two of them have one word more,
 for a value that is not there: `unknown`, a `.csv` column with no values, and `empty`, an `.ini` key with no value. (A blank
