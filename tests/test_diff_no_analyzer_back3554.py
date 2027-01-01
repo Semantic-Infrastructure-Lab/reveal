@@ -77,6 +77,15 @@ def test_plain_text_is_declined_as_json_is(folder, name, form):
         assert f'diff:// compares functions, classes and imports; {declined} (' in doc['reason'], sides
 
 
+def test_plain_text_of_another_repository_is_declined_too(folder, tmp_path_factory, monkeypatch):
+    """``git://PATH@REF`` reads the repository PATH is in, not the one the command runs in."""
+    (folder / 'sub').mkdir()
+    for start, side in ((tmp_path_factory.mktemp('elsewhere'), (folder / 'README').as_posix()), (folder / 'sub', '../README')):
+        monkeypatch.chdir(start)
+        run = _run_reveal_direct('diff', f'git://{side}@HEAD', f'git://{side}@HEAD', '--format', 'json')
+        assert (run.returncode, json.loads(run.stdout).get('applicable')) == (0, False), run.stderr
+
+
 @pytest.mark.parametrize('form', ['{}', 'git://HEAD/{}', 'git://{}@HEAD'])
 def test_text_that_is_not_utf_8_is_refused_by_both(folder, form):
     """Control: the bytes decide, not a decoded copy of them."""

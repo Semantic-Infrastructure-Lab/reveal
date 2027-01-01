@@ -1091,13 +1091,12 @@ class TestDiffAdapterEdgeCases(unittest.TestCase):
         self.assertIn("No analyzer found", str(ctx.exception))
 
     def test_mixed_file_types(self):
-        """Should handle comparing Python file with non-analyzable file."""
+        """Should refuse a Python file against a binary one no analyzer reads."""
         path1 = self.create_file("def foo(): pass", "code.py")
-        path2 = self.create_file("Hello World", "text.txt")
+        path2 = self.create_file("Hello\0World", "blob.bin")
 
         adapter = DiffAdapter(f'{path1}:{path2}')
 
-        # Non-Python file should raise ValueError
         with self.assertRaises(ValueError) as ctx:
             adapter.get_structure()
         self.assertIn("No analyzer found", str(ctx.exception))

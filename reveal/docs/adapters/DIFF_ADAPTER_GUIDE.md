@@ -363,9 +363,9 @@ The URI `diff://LEFT:RIGHT[/ELEMENT]` names the same pair as one resource, with 
 - **RIGHT**: Second resource to compare
 - **ELEMENT** (optional): Specific element to compare (function, class, method), after the right side
 
-A side that does not exist exits 2, and so do a side that is a file no analyzer reads (a picture: `No analyzer found for
+A side that does not exist exits 2, and so do a side that is a file `reveal FILE` refuses (a picture: `No analyzer found for
 file: logo.png`) and an element neither side has (the answer lists the names both sides have). The left side is read first:
-one with no functions, classes or imports (JSON, Markdown) declines the pair, exit 0, before the right side is read. diff takes one option, `--exclude PATTERN`, which prunes a directory pair's walk on both sides.
+one with no functions, classes or imports (JSON, Markdown, plain text such as a `README` or `Makefile`) declines the pair, exit 0, before the right side is read. diff takes one option, `--exclude PATTERN`, which prunes a directory pair's walk on both sides.
 
 ---
 

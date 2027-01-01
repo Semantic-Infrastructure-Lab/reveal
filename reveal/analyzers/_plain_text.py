@@ -16,13 +16,17 @@ _SNIFF_BYTES = 8192
 
 
 def is_plain_text(path: str) -> bool:
-    """Whether *path* reads as UTF-8 text (BOM allowed) with no NUL byte in its first 8 KB. A read error is not text:
-    the caller's own read reports it."""
+    """Whether the file at *path* ``reads_as_text``. A read error is not text: the caller's own read reports it."""
     try:
         with open(path, 'rb') as handle:
-            head = handle.read(_SNIFF_BYTES)
+            return reads_as_text(handle.read(_SNIFF_BYTES))
     except OSError:
         return False
+
+
+def reads_as_text(data: bytes) -> bool:
+    """Whether a file's bytes are UTF-8 text (BOM allowed) with no NUL byte in the first 8 KB."""
+    head = data[:_SNIFF_BYTES]
     if b'\x00' in head:
         return False
     try:

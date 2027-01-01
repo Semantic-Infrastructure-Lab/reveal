@@ -139,10 +139,9 @@ class TestResolveGitFile:
         with pytest.raises(ValueError):
             resolve_git_file('HEAD', 'missing.py')
 
-    def test_no_analyzer_raises_valueerror(self, git_repo):
+    def test_text_without_an_analyzer_has_no_elements(self, git_repo):
         with patch('reveal.adapters.diff.git.get_analyzer', return_value=None):
-            with pytest.raises(ValueError, match='No analyzer found'):
-                resolve_git_file('HEAD', 'file.py')
+            assert resolve_git_file('HEAD', 'file.py') == {'type': 'text'}
 
     def test_success_returns_structure(self, git_repo):
         result = resolve_git_file('HEAD', 'file.py')

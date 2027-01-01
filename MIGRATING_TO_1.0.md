@@ -708,8 +708,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   (`element_not_found`). A script that reads `meta.errors == []` as "nothing was lost" now sees the loss.
 - `reveal pack --format json` names a file in `files[].file`, as in `content[].file`; it was `files[].relative`. For `reveal pack FILE`
   it is the file's name, which was `.`, and `lines` counts a last line that has no newline.
-- `reveal diff A B` where a side is a file no analyzer reads (a picture) exits 2 with the `meta.errors[].code` `invalid_request`, as
-  `reveal FILE` does; it exited 3 with `adapter_error`, or 0 as not applicable where the side was `git://FILE@REF`.
+- `reveal diff A B` where a side is a file `reveal FILE` refuses (a picture) exits 2 with the `meta.errors[].code` `invalid_request`,
+  as `reveal FILE` does; it exited 3 with `adapter_error`, or 0 as not applicable where the side was `git://FILE@REF`. A plain text
+  file (`README`, `Makefile`), which `reveal FILE` reads, has nothing to compare and is declined as JSON is: exit 0 with
+  `applicable: false`; it exited 3 too, except as `git://FILE@REF`.
 - A row of `reveal diff A B --format json` (`diff.functions[]`, `classes`, `imports` and the others) says what happened in `change`
   (`added`, `removed`, `modified`), as the diff of one element does; it was `type`. `jq 'select(.type == "added")'` now selects
   nothing without an error.

@@ -107,7 +107,7 @@ _SCHEMA_EXAMPLE_QUERIES = [
 _SCHEMA_NOTES = [
     'reveal diff LEFT RIGHT (diff://LEFT:RIGHT): each side a path or a reveal URI that resolves to a comparable structure',
     'One element across both sides: reveal diff LEFT RIGHT/ELEMENT (diff://LEFT:RIGHT/ELEMENT); a name neither side has exits 2 listing the names both sides have',
-    'A side that does not exist, or a file no analyzer reads (a picture), exits 2; diff takes one control, --exclude (a directory pair walks both sides)',
+    'A side that does not exist, or a file `reveal FILE` refuses (a picture), exits 2; diff takes one control, --exclude (a directory pair walks both sides)',
     'A file a side could not analyze, or whose syntax tree-sitter could only read through error recovery, is named in a warning per side and exits 3: the elements that survived are still compared',
     'Automatically detects resource types and adapts comparison strategy',
     'Element-specific diffs extract and compare individual functions/classes',

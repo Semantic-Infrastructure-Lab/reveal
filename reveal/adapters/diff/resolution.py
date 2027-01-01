@@ -5,9 +5,10 @@ import posixpath
 from pathlib import Path
 from typing import Dict, Any, Callable, List, Optional, Iterator, cast
 
-from .analysis import file_structure, no_analyzer
+from .analysis import file_structure, no_analyzer, structure_without_analyzer
 from .git import resolve_git_ref, resolve_git_adapter, read_git_text
 from ..base import get_adapter_class
+from ...analyzers._plain_text import is_plain_text
 from ...diff.structure_diff import element_categories, element_label
 from ...errors import NotApplicableError, PathNotFoundError, RequestValidationError
 from ...registry import get_analyzer
@@ -114,7 +115,7 @@ def _resolve_structure(uri: str) -> Dict[str, Any]:
         # Single file - use analyzer
         analyzer_class = get_analyzer(resource, allow_fallback=True)
         if not analyzer_class:
-            raise no_analyzer(resource)
+            return structure_without_analyzer(resource, is_plain_text(resource))
         try:
             analyzer = analyzer_class(resource)
             return cast(Dict[str, Any], analyzer.get_structure())
