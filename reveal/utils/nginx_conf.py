@@ -68,6 +68,7 @@ def _lua_end(text: str, start: int) -> int:
 
 
 _WORD_BREAKS = frozenset(' \t\r\n;{}')  # what a new word follows
+_PLAIN = re.compile(r'[^\s;{}"\'#\[]+')   # none of it breaks a word, or starts a comment, a string or a template's tag
 
 
 _QUOTED = re.compile(r'''(["'])(?:\\.|(?!\1)[^\\])*(?:\1|\\?\Z)''', re.DOTALL)  # to its closing quote, else to the end of the text
@@ -90,7 +91,8 @@ def _runs(text: str) -> Iterator[Tuple[int, int, str]]:
     at = 0
     while at < len(text):
         word_start = at == 0 or text[at - 1] in _WORD_BREAKS
-        end, state = at + 1, QUOTE if at in literal else CODE
+        plain = _PLAIN.match(text, at)
+        end, state = plain.end() if plain else at + 1, QUOTE if at in literal else CODE
         if at in tags:
             end, state = tags[at], COMMENT
         elif word_start and at in lua_blocks:
@@ -116,7 +118,7 @@ def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
 def strip_comments(text: str) -> str:
     """*text* without comments, newlines kept so line numbers do not move. A ``#`` inside a
     quoted string stays."""
-    return ''.join(ch for _, ch, state in _scan(text) if state != COMMENT)
+    return ''.join(text[start:end] for start, end, state in _runs(text) if state != COMMENT)
 
 
 def without_lua(text: str) -> str:
@@ -221,7 +223,7 @@ def directives(text: str) -> List[ConfDirective]:
     """Every directive of *text* at any depth, in order, comments ignored."""
     code = strip_comments(text)
     found: List[ConfDirective] = []
-    depth = start = 0
+    depth = start = line = counted = 0  # *line* is that of the offset *counted*
     for i, ch, state in _scan(code):
         if state != CODE or ch not in '{};':
             continue
@@ -229,8 +231,8 @@ def directives(text: str) -> List[ConfDirective]:
         words = statement.split(None, 1)
         if ch == ';' and words:
             offset = start + len(statement) - len(statement.lstrip())
-            found.append(ConfDirective(words[0], _one_line(words[1]) if len(words) > 1 else '',
-                                       code.count('\n', 0, offset), depth))
+            line, counted = line + code.count('\n', counted, offset), offset
+            found.append(ConfDirective(words[0], _one_line(words[1]) if len(words) > 1 else '', line, depth))
         depth += (ch == '{') - (ch == '}')
         start = i + 1
     return found
