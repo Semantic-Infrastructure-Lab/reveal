@@ -18,7 +18,7 @@ from ...utils.invocation_log import record_warning
 from ...utils.nginx_conf import directives, is_balanced, strip_comments
 from ...utils.path_utils import failure_of
 from ...utils.posix import to_posix
-from ...utils.shown_names import names_quoted_in
+from ...utils.shown_names import names_quoted_in, noted_name
 from ...utils.uri import lower_scheme
 from ...utils.request_masking import note_request, request_masking
 
@@ -170,7 +170,7 @@ def _run_health(args: Namespace) -> None:
             result = HealthResult(2, f"error: {exc}", "failed")
         # The entry's exit_code is this target's own under health's contract, never the child's legacy code; how bad a
         # finding is (the child's warning or failure) is its severity (BACK-3051).
-        results.append({'target': target, **asdict(result), 'severity': _severity(result),
+        results.append({'target': noted_name(target), **asdict(result), 'severity': _severity(result),
                         'exit_code': _overall_exit([result], requested_fail_on(args))})
         checked.append(result)
     overall_exit = _overall_exit(checked, requested_fail_on(args))

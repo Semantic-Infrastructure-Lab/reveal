@@ -64,14 +64,15 @@ def text_evidence(loss):
 
 def portable_repository_paths(result, spelling):
     from ...utils.path_utils import as_spelled
+    from ...utils.shown_names import noted_name
     path = result.get('path')
-    if isinstance(path, str) and os.path.isabs(path):
-        result['path'] = as_spelled(path, spelling)
+    if isinstance(path, str):
+        result['path'] = as_spelled(path, spelling) if os.path.isabs(path) else noted_name(path)
     source = result.get('source')
     if isinstance(source, str):
         target, at, ref = source.rpartition('@') if '@' in source and result.get('type') != 'git_repository' else (source, '', '')
         if os.path.isabs(target):
-            result['source'] = str(as_spelled(target, spelling)) + at + ref
+            result['source'] = noted_name(as_spelled(target, spelling) + at + ref)
     return result
 
 

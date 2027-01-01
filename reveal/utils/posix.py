@@ -21,7 +21,8 @@ def to_posix(path: Union[str, PurePath]) -> str:
     A path *relative* to a root serializes cleanly; pass the ``relative_to()``
     result. Absolute Windows paths keep their drive (``C:/foo/bar``).
 
-    A name that is printed quoted (``quoted_name``) is returned as it is, and noted: text prints it quoted (``shown_names``, BACK-3315).
+    A name that is printed quoted (``quoted_name``) keeps its text and is marked by its type: text prints it quoted (``shown_names``,
+    BACK-3315). ``str()``, ``+`` and a slice of it lose the mark, so what is made of a path passes here again.
     """
     if isinstance(path, PurePath):
         return noted_name(path.as_posix())

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, MutableMapping, Optional, Tuple, TypeVar, Union
 
 _Root = TypeVar('_Root', str, Path)
-_RESETTERS: Dict[str, Callable[[], None]] = {}
+_RESETTERS: Dict[str, Tuple[Callable[[], None], bool]] = {}
 _VALIDATED: Dict[str, Tuple[MutableMapping[Any, Any], Callable[[Any], None]]] = {}
 _STAMPS: Dict[Tuple[str, Union[str, Path]], str] = {}
 # Serializes host requests (MCP tools, reveal.api) across threads; re-entrant, so a request
@@ -31,9 +31,17 @@ _request_depth = 0
 _request_thread: Optional[int] = None
 
 
-def register_request_cache(name: str, reset: Callable[[], None]) -> None:
-    """Give a cache owner one explicit place to declare its request lifetime."""
-    _RESETTERS[name] = reset
+def register_request_cache(name: str, reset: Callable[[], None], *, last: bool = False) -> None:
+    """Give a cache owner one explicit place to declare its request lifetime.
+
+    *last*: a walk of a tree fills it, so it is reset after the trees are stamped, when a request begins and when it ends."""
+    _RESETTERS[name] = (reset, last)
+
+
+def _reset_registered(last: bool) -> None:
+    for reset, is_last in tuple(_RESETTERS.values()):
+        if is_last == last:
+            reset()
 
 
 def register_validated_cache(name: str, cache: MutableMapping[_Root, Any],
@@ -77,8 +85,7 @@ def reset_request_caches() -> None:
     A validated entry is kept only when its recorded stamp equals the tree's current
     stamp; an entry with no stamp (built outside a request) is dropped.
     """
-    for reset in tuple(_RESETTERS.values()):
-        reset()
+    _reset_registered(last=False)
     seen: Dict[Path, Optional[str]] = {}
     for name, (cache, evict) in tuple(_VALIDATED.items()):
         for root in tuple(cache):
@@ -91,6 +98,7 @@ def reset_request_caches() -> None:
                 _STAMPS.pop((name, root), None)
         for key in [k for k in _STAMPS if k[0] == name and k[1] not in cache]:
             del _STAMPS[key]
+    _reset_registered(last=True)
 
 
 def drop_unstamped_validated() -> None:
@@ -148,6 +156,7 @@ def host_request() -> Iterator[None]:
             if outer:
                 _request_thread = None
                 seal_request_caches(started_ns)
+                _reset_registered(last=True)
 
 
 def in_host_request() -> bool:

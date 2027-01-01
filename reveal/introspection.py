@@ -21,7 +21,7 @@ from .capabilities import (
     CONFORMANCE_UNTESTED, get_capability,
 )
 from .utils.path_utils import failure_of, to_posix
-from .utils.shown_names import quoted_name
+from .utils.shown_names import noted_name, quoted_name
 
 _CAPABILITY_METHODS = [
     ('get_functions', 'Functions'),
@@ -623,7 +623,7 @@ def get_capabilities(path: str) -> Dict[str, Any]:
     """
     file_path = Path(path)
     result: Dict[str, Any] = {
-        "file": str(path),
+        "file": noted_name(str(path)),
         "exists": file_path.exists(),
     }
 

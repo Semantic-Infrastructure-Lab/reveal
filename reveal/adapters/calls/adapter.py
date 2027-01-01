@@ -45,6 +45,7 @@ from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
+from ...utils.shown_names import noted_name
 from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, FailureCause, ResultBuilder, note_known_limits, note_warning, note_truncation
 
 
@@ -700,7 +701,7 @@ class CallsAdapter(ResourceAdapter):
         self._shorthand_conflict = resource if name and _selected_modes(self.query_params) else None
         if name and not self._shorthand_conflict:
             self.query_params.set_normalized(_CALLERS, _CALLERS.validate(name))
-        self.path = path
+        self.path = noted_name(path)
 
     @staticmethod
     def result_type_for(params: Any) -> str:

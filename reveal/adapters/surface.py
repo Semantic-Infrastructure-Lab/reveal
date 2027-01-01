@@ -18,6 +18,7 @@ from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..errors import NotApplicableError
 from ..utils.answer_errors import fails_whole_answer
+from ..utils.shown_names import noted_name
 from ..utils.results import TEXT_ROWS
 from ..rendering.adapters.surface import (  # noqa: F401 -- _SURFACE_LABELS and the notes are re-exported
     SurfaceRenderer,
@@ -215,7 +216,7 @@ def _rollup_by_dir(surfaces: Dict[str, List[Dict[str, Any]]], depth: int = 0) ->
             parts = PurePosixPath(str(entry.get('file') or '.').replace(os.sep, '/')).parent.parts
             if depth > 0:
                 parts = parts[:depth]
-            counts = rollup.setdefault('/'.join(parts) or '.', {})
+            counts = rollup.setdefault(noted_name('/'.join(parts) or '.'), {})
             counts[category] = counts.get(category, 0) + 1
     rows = [{'dir': d, 'total': sum(c.values()), 'counts': c} for d, c in rollup.items()]
     return sorted(rows, key=lambda r: (-r['total'], r['dir']))
@@ -547,7 +548,7 @@ class SurfaceAdapter(ResourceAdapter):
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):
-        self.path = str(Path(resource).expanduser())
+        self.path = noted_name(str(Path(resource).expanduser()))
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
 
     def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:

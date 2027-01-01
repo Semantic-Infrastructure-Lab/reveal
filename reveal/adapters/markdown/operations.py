@@ -13,6 +13,7 @@ from ...core import disk_cache
 from ...utils.parallel import grep_files, worker_lost_warning
 from ...utils.query import unknown_sort_field_warning
 from ...utils.query_eval import find_unknown_filter_fields, unknown_filter_field_warning
+from ...utils.shown_names import noted_name
 from ...utils.results import note_known_limits, note_warning
 from ...utils.path_utils import (HiddenTally, failure_of, hidden_entries_warning, to_posix, traversal_failed_warning,
                                  named_path_candidates, to_relative_display)
@@ -400,7 +401,7 @@ def build_link_graph(base_path: Path) -> Dict[str, Any]:
     unreadable: List[List[str]] = []
     for md_path in all_files:
         try:
-            rel = str(md_path.resolve().relative_to(base_resolved)).replace('\\', '/')
+            rel = to_posix(md_path.resolve().relative_to(base_resolved))
         except ValueError as exc:
             unreadable.append([to_posix(md_path), str(exc)])
             continue
@@ -583,9 +584,9 @@ def lint_frontmatter(base_path: Path, required_fields: Optional[list] = None) ->
 
     for path in all_files:
         try:
-            rel = str(path.resolve().relative_to(base_resolved)).replace('\\', '/')
+            rel = to_posix(path.resolve().relative_to(base_resolved))
         except ValueError:
-            rel = str(path)
+            rel = noted_name(str(path))
 
         try:
             content = path.read_text(encoding='utf-8')

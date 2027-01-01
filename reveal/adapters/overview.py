@@ -28,6 +28,7 @@ from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamVa
                                   exclude_param, nonempty_scalar, nonnegative_display_limit, param_schema,
                                   split_exclude_param, param_cli_flags, respect_gitignore_flag)
 from ..utils.query_parser import peek_query_items
+from ..utils.shown_names import noted_name
 from ..utils.results import ResultBuilder, lost_evidence, note_truncation
 
 logger = logging.getLogger(__name__)
@@ -491,7 +492,7 @@ class OverviewAdapter(ResourceAdapter):
                        **respect_gitignore_flag()}
 
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):
-        self.path = str(Path(resource).expanduser())
+        self.path = noted_name(str(Path(resource).expanduser()))
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
         self.exclude_patterns = split_exclude_param(self.query_params.get('exclude'))
         self.respect_gitignore = respect_gitignore_param(self.query_params)

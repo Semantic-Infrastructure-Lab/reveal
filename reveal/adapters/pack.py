@@ -39,6 +39,7 @@ from ..utils.path_utils import (
 from ..utils.query_binding import bound_constructor_params, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param,
                                   legacy_slices, param_schema, required_value, split_exclude_param, respect_gitignore_flag)
+from ..utils.shown_names import noted_name
 from ..utils.results import LOST_EVIDENCE, PARSE_RECOVERED, AnalysisCompleteness, ResultBuilder, result_execution_facts
 from reveal.utils.lines import split_lines
 from ..utils.causes import failure_cause
@@ -986,7 +987,7 @@ class PackAdapter(ResourceAdapter):
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):
-        self.path = str(Path(resource).expanduser())
+        self.path = noted_name(str(Path(resource).expanduser()))
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
         # Populated by get_structure(); CLI needs this for its stderr warning,
         # but it's not part of the JSON contract (only meta.since is).

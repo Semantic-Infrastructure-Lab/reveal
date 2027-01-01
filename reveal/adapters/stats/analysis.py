@@ -5,7 +5,8 @@ from typing import Callable, Dict, Any, Optional, List, Iterator, cast
 
 from ...errors import ConfigValidationError
 from ...registry import DECLARATION_ONLY_EXTENSIONS, get_analyzer, not_analyzed
-from ...utils.path_utils import OnHidden, _walk_code_files
+from ...utils.path_utils import OnHidden, _walk_code_files, to_posix
+from ...utils.shown_names import noted_name
 from ...utils.results import PARSE_RECOVERED, outcome_of
 
 
@@ -168,8 +169,8 @@ def get_file_display_path(file_path: Path, base_path: Path) -> str:
         Display-friendly path string
     """
     if base_path.is_file() and file_path == base_path:
-        return file_path.name
+        return noted_name(file_path.name)
     elif file_path.is_relative_to(base_path):
-        return file_path.relative_to(base_path).as_posix()
+        return to_posix(file_path.relative_to(base_path))
     else:
-        return str(file_path)
+        return noted_name(str(file_path))

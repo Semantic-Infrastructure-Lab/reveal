@@ -100,3 +100,12 @@ def test_a_value_is_quoted_by_its_type():
     name = to_posix(f'd/{WORD}.py')
     assert shown_names.shown_names({'file': name, 'text': f'd/{WORD}.py', name: 1, f'{WORD}.py': 2}) == {
         'file': r'"d/a\tb.py"', 'text': f'd/{WORD}.py', r'"d/a\tb.py"': 1, f'{WORD}.py': 2}
+
+
+def test_a_row_of_an_earlier_request_brings_its_name_to_the_sentence():
+    from reveal.utils.posix import to_posix
+    name = to_posix('d/esc\x1b.py')
+    shown_names.forget_names()
+    entry = {'files': [name], 'message': 'could not read d/esc\x1b.py (esc\x1b)'}
+    assert shown_names.shown_names({'meta': {'warnings': [entry]}})['meta']['warnings'] == [
+        {'files': [r'"d/esc\033.py"'], 'message': r'could not read "d/esc\033.py" ("esc\033")'}]

@@ -12,7 +12,8 @@ from ...analyzers._plain_text import is_plain_text
 from ...diff.structure_diff import element_categories, element_label
 from ...errors import NotApplicableError, PathNotFoundError, RequestValidationError
 from ...registry import get_analyzer
-from ...utils.path_utils import HiddenTally, OnHidden, _walk_code_files, failure_of
+from ...utils.shown_names import noted_name
+from ...utils.path_utils import HiddenTally, OnHidden, _walk_code_files, failure_of, to_posix
 from reveal.utils.lines import split_lines
 
 
@@ -166,18 +167,18 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
             except Exception as e:  # boundary-ok: broad-except -- one file the analyzer (arbitrary per-language parser code) or its read cannot handle must not end a whole-tree comparison; recorded in skipped_files, which the answer's analysis_failed warning discloses
                 failure = failure_of(e).cause
             if failure is not None:
-                skipped[rel_path.as_posix()] = failure
+                skipped[to_posix(rel_path)] = failure
                 continue
             file_count += 1
-            files.append(rel_path.as_posix())
+            files.append(to_posix(rel_path))
             if struct.get('_has_errors'):
-                recovered.append(rel_path.as_posix())  # syntax tree-sitter could not read (BACK-2680)
+                recovered.append(to_posix(rel_path))  # syntax tree-sitter could not read (BACK-2680)
 
             # Add file context to each element
             for category in element_categories(struct):
                 for item in struct[category]:
                     if isinstance(item, dict):
-                        item['file'] = rel_path.as_posix()
+                        item['file'] = to_posix(rel_path)
                     aggregated.setdefault(category, []).append(item)
 
     return {
@@ -286,7 +287,7 @@ def extract_metadata(structure: Dict[str, Any], uri: str) -> Dict[str, str]:
         Metadata dict with uri and type
     """
     return {
-        'uri': uri,
+        'uri': noted_name(uri),
         'type': structure.get('type', 'unknown')
     }
 

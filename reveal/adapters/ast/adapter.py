@@ -27,6 +27,7 @@ from ...utils.query import (
     ResultControl
 )
 from ...utils.query_eval import find_unknown_filter_fields, unknown_filter_field_warning
+from ...utils.shown_names import noted_name
 from ...utils.results import ResultBuilder, note_truncation
 from ...errors import RequestValidationError
 from ...utils.path_utils import failure_of
@@ -416,7 +417,7 @@ class AstAdapter(ResourceAdapter):
         """
         path, query_string = resource, query
         # Expand ~ to home directory
-        self.path = os.path.expanduser(path)
+        self.path = noted_name(os.path.expanduser(path))
 
         # Detect multi-file colon syntax (e.g. file1.py:file2.py) which is unsupported.
         # Colons in valid paths: Windows drive letters (C:\), or schemes (://). On Linux/Mac

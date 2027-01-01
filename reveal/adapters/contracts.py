@@ -34,6 +34,7 @@ from ..utils.path_utils import (
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec,
                                   exclude_param, nonnegative_display_limit, param_schema, respect_gitignore_flag)
+from ..utils.shown_names import noted_name
 from ..utils.results import LIMIT_HINT, PARSE_RECOVERED, ResultBuilder, cap_list
 from ..rendering.adapters.contracts import CONTRACT_KINDS, LANGUAGE_ORDER, ContractsRenderer, rows_by_language
 from ..reveal_types import PathFailure
@@ -337,7 +338,7 @@ def _scan_contracts(
     reports = _reports_by_language(active, family, _run)
     return _with_analysis_skipped({
         '_scope_hidden': None if active else scope_hidden,
-        'path': str(path),
+        'path': noted_name(str(path)),
         **_merged(reports),
         'unsupported_language': unsupported_language,
         'coverage': coverage_dict,
@@ -539,7 +540,7 @@ def _scan_contracts_ruby(
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
     for file_path in _recorded(_collect_files(path, _is_ruby_file, on_error=on_error), read):
-        scanned = scan_file_contracts_ruby(str(file_path), on_error=partial(_record_scan_error, skipped))
+        scanned = scan_file_contracts_ruby(to_posix(file_path), on_error=partial(_record_scan_error, skipped))
         modules.extend(scanned['modules'])
         classes.extend(scanned['classes'])
         unparsed.extend(scanned.get(UNPARSED_KEY, []))
@@ -591,7 +592,7 @@ def _scan_contracts_go(
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
     for file_path in _recorded(_collect_files(path, _is_go_file, on_error=on_error), read):
-        scanned = scan_file_contracts_go(str(file_path), on_error=partial(_record_scan_error, skipped))
+        scanned = scan_file_contracts_go(to_posix(file_path), on_error=partial(_record_scan_error, skipped))
         interfaces.extend(scanned['interfaces'])
         structs.extend(scanned['structs'])
         unparsed.extend(scanned.get(UNPARSED_KEY, []))
@@ -675,7 +676,7 @@ def _scan_contracts_rust(
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
     for file_path in _recorded(_collect_files(path, _is_rust_file, on_error=on_error), read):
-        scanned = scan_file_contracts_rust(str(file_path), on_error=partial(_record_scan_error, skipped))
+        scanned = scan_file_contracts_rust(to_posix(file_path), on_error=partial(_record_scan_error, skipped))
         traits.extend(scanned['interfaces'])
         impls.extend(scanned['impls'])
         unparsed.extend(scanned.get(UNPARSED_KEY, []))
@@ -736,7 +737,7 @@ def _scan_contracts_cpp(
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
     for file_path in _recorded(_collect_files(path, _is_cpp_file, on_error=on_error), read):
-        scanned = scan_file_contracts_cpp(str(file_path), on_error=partial(_record_scan_error, skipped))
+        scanned = scan_file_contracts_cpp(to_posix(file_path), on_error=partial(_record_scan_error, skipped))
         classes.extend(scanned['classes'])
         unparsed.extend(scanned.get(UNPARSED_KEY, []))
         recovered.extend(scanned.get(RECOVERED_KEY, []))
@@ -989,7 +990,7 @@ class ContractsAdapter(ResourceAdapter):
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):
-        self.path = str(Path(resource).expanduser())
+        self.path = noted_name(str(Path(resource).expanduser()))
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
 
     @staticmethod

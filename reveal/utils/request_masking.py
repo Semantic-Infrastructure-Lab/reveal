@@ -20,7 +20,7 @@ from .request_cache import register_request_cache
 from .secrets import url_logins
 from .shown_names import MessageStream, forget_names, noted_name
 
-register_request_cache('shown_names', forget_names)
+register_request_cache('shown_names', forget_names, last=True)
 
 _spelled: FrozenSet[Tuple[str, str]] = frozenset()  # what the requests now running spell, and what is printed for it
 

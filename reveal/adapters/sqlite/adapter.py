@@ -12,6 +12,7 @@ from ...utils.query_binding import bound_constructor_params, boolean_value
 from ...utils.sqlite_readonly import connect_readonly
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                    param_schema, parse_query_params, peek_query_items)
+from ...utils.shown_names import noted_name
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, ResultBuilder,
                               result_execution_facts)
 from .renderer import SqliteRenderer
@@ -319,7 +320,7 @@ class SQLiteAdapter(ResourceAdapter):
         self.connection_string = connection_string
         self._connection: Optional[sqlite3.Connection] = None
         db_path, self.table = _split_connection_string(connection_string)
-        self.db_path: Optional[str] = db_path
+        self.db_path: Optional[str] = noted_name(db_path) if db_path else db_path
 
     def _get_connection(self) -> sqlite3.Connection:
         """Get or create SQLite connection.

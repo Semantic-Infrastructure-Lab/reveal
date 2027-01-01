@@ -48,6 +48,7 @@ from typing import Dict, Any, Optional, List, Literal, Mapping, Sequence, Tuple,
 
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealMeta, RevealResult, WarningEntry
 from reveal.utils.answer_errors import LOST_EVIDENCE, PARSE_RECOVERED, note_errors
+from reveal.utils.shown_names import noted_name
 
 
 _CONTRACT_FIELDS: frozenset = frozenset(
@@ -1000,7 +1001,7 @@ def _source_text(source: Union[str, PurePath]) -> str:
     A path object goes through as_posix(); a string is kept as given, since
     synthetic sources (``path@ref``, ``network``) are not filesystem paths.
     """
-    return source.as_posix() if isinstance(source, PurePath) else str(source)
+    return noted_name(source.as_posix() if isinstance(source, PurePath) else str(source))
 
 
 def add_cli_contract_fields(

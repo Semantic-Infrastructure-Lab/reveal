@@ -148,8 +148,10 @@ U+2069) or a byte that is not UTF-8, and when it begins with `"`.
 - JSON holds the name itself; its strings escape control characters already.
 - A script that splits a row at the first `:` reads the quoted string first when the row begins with `"`: no name printed as it is
   begins so. Use JSON when names are hostile and exact names matter.
-- This covers names, not content: the text of a file, an import's path as the source spells it or a link's target is printed as the
-  file has it, control characters included.
+- This covers names, not content: the text of a file, an import's path as the source spells it, a link's target or a commit's
+  message is printed as the file or the repository has it, control characters included, also where it is spelled like a file's name.
+- Reveal's own sentences (an error, a warning, a next step) are searched for the names the request met, so a word of one that is
+  spelled like such a name is quoted too.
 
 ## Security Features
 

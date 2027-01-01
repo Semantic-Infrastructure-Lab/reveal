@@ -30,6 +30,7 @@ from ..defaults import (
 from ..reveal_types import FailureRecord, PathFailure, WarningEntry
 from .causes import failure_cause
 from .config_root import PROJECT_CONFIG_FILES, config_file_is_root, project_config_read, selected_config_root
+from .shown_names import noted_name
 from .posix import shown_path, to_posix  # noqa: F401 -- the one path serializer, kept importable from here
 from .request_cache import register_request_cache
 from ..registry import _is_cpp_header_content, display_name_for_extension, file_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
@@ -597,7 +598,7 @@ def to_relative_display(file_str: Union[str, PurePath], base_path: Union[str, Pa
         if rel == '.':
             try:
                 if resolved_base.is_file():
-                    return resolved_base.name
+                    return noted_name(resolved_base.name)
             except OSError:
                 # Optional display prettification must not hide a root access failure.
                 return rel
@@ -621,7 +622,7 @@ def as_spelled(path: Union[str, PurePath], spelling: Union[str, PurePath]) -> st
     with POSIX separators. Call it on paths the answer found in the user's tree; a value
     that only looks like one (a home-dir data store) is not this helper's to rewrite.
     """
-    spelled = to_posix(spelling).rstrip('/') or '/'
+    spelled = noted_name(to_posix(spelling).rstrip('/') or '/')
     try:
         base = Path(spelling).expanduser().resolve()
         found = Path(path).expanduser()
@@ -632,10 +633,10 @@ def as_spelled(path: Union[str, PurePath], spelling: Union[str, PurePath]) -> st
         rel = found.relative_to(base).as_posix()
         if rel == '.':
             return spelled
-        return rel if spelled in ('.', '') else f"{spelled}/{rel}"
+        return noted_name(rel if spelled in ('.', '') else f"{spelled}/{rel}")
     if not Path(spelling).expanduser().is_absolute():
         try:
-            return Path(os.path.relpath(found, Path.cwd().resolve())).as_posix()
+            return to_posix(Path(os.path.relpath(found, Path.cwd().resolve())))
         except ValueError:  # another drive on Windows
             pass
     return to_posix(path)

@@ -26,6 +26,7 @@ from ...utils.path_utils import (
     classify_path_provenance,
     is_vendor_dir,
     looks_vendored_by_banner,
+    to_posix,
     failure_of,
 )
 from ...utils.results import ResultBuilder
@@ -113,7 +114,7 @@ def classify_directory(directory: Path, respect_gitignore: Optional[bool] = None
         if provenance == 'first_party' and looks_vendored_by_banner(file_path):
             provenance = 'vendor'
         rows.append({
-            'file': rel.as_posix(),
+            'file': to_posix(rel),
             'provenance': provenance,
         })
     apply_locale_fanout(rows)
