@@ -36,7 +36,7 @@ class SQLAnalyzer(TreeSitterAnalyzer):
         return None
 
     def _node_to_function_dict(self, node, name: str) -> StructureItem:
-        """Convert a tree-sitter node to a function dict."""
+        """Convert a tree-sitter node to a function dict. No ``nesting_depth``: SQL nesting is not measured (BACK-3573)."""
         line_start = node.start_point.row + 1
         line_end = node.end_point.row + 1
         return {
@@ -45,7 +45,6 @@ class SQLAnalyzer(TreeSitterAnalyzer):
             'name': name,
             'signature': '(...)',
             'line_count': line_end - line_start + 1,
-            'nesting_depth': 0,
             'complexity': 1,
             'decorators': [],
         }

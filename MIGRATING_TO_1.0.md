@@ -594,6 +594,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `jq 'select(.depth > 3)'` now selects nothing without an error: use `.nesting_depth`. `reveal ast --sort=-depth` exits 2 and
   names the new word, as `--where 'depth>3'` does; so does `--sort=type`, which is `kind`. The `depth` of a `--typed` node (its
   place in the tree) and of a `calls` walk keep their name.
+  A function of Elixir, Haskell, SQL or Zig has no `nesting_depth`: it is not measured there, and its `depth` was 0 (Zig's outline had
+  none) however deep the code nests.
 - In `reveal metrics --format json`, the numbers `quality.long_functions` and `quality.deep_nesting` are
   `quality.long_functions_count` and `quality.deep_nesting_count` (`jq` reads null under the old names; `--where` and `--sort`
   exit 2 and name the new one, for `quality.check_issues` too, now `quality.local_check_issues`), and a row of `issues.long_functions` or `issues.deep_nesting` starts at `line_start`,

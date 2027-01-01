@@ -14,6 +14,7 @@ from .reveal_types import StructureItem
 from .core.callees import callee_name_from_node, extract_by_kind, is_misparsed_call, one_line_callee, CHAIN_FULL
 from .complexity import (
     calculate_complexity_and_depth,
+    measures_nesting,
     is_nesting,
     is_decision,
 )
@@ -1095,6 +1096,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
         nests leading attributes inside the declaration node, e.g. Rust >=1.29)."""
         return int(node.start_point.row) + 1
 
+    @functools.cached_property
+    def _nesting_measured(self) -> bool:
+        return self.tree is not None and measures_nesting(self.tree.language)
+
     def _build_function_dict(self, node, name: str, decorators: List[str],
                             decorated_node=None) -> StructureItem:
         """Build function dictionary with metrics.
@@ -1148,7 +1153,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             'signature': self._get_signature(node),
             'line_count': line_end - line_start + 1,
             'code_line_count': self._code_line_count(body_node, line_start, line_end),
-            'nesting_depth': depth,
+            **({'nesting_depth': depth} if self._nesting_measured else {}),
             'complexity': complexity,
             'decorators': decorators,
             'calls': calls,

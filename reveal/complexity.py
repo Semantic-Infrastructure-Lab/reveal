@@ -403,6 +403,13 @@ def is_nesting(kind: str, node) -> bool:
     return kind in _NESTING_TYPES and bool(node.is_named)
 
 
+def measures_nesting(grammar: Any) -> bool:
+    """Whether *grammar* (a tree's ``language``) has any node kind that ``is_nesting`` counts. Without one (Elixir, where
+    ``if`` is a macro call; Haskell) every depth would read 0 however deep the code nests: not measured (BACK-3573)."""
+    return any(grammar.node_kind_is_named(kind) and grammar.node_kind_for_id(kind) in _NESTING_TYPES
+               for kind in range(grammar.node_kind_count))
+
+
 def calculate_complexity_and_depth(node, is_opaque=None, node_text=None) -> tuple:
     """Compute cyclomatic complexity and max nesting depth in one iterative pass.
 
