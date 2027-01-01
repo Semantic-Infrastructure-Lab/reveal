@@ -722,6 +722,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   as `reveal FILE` does; it exited 3 with `adapter_error`, or 0 as not applicable where the side was `git://FILE@REF`. A plain text
   file (`README`, `Makefile`), which `reveal FILE` reads, has nothing to compare and is declined as JSON is: exit 0 with
   `applicable: false`; it exited 3 too, except as `git://FILE@REF`.
+- Both sides of `reveal diff A B` are judged before the pair is declined: a side that does not exist, or that `reveal FILE` refuses,
+  exits 2 whichever side it is, and one that could not be read exits 3. `reveal diff data.json nosuch` was declined, exit 0.
 - A row of `reveal diff A B --format json` (`diff.functions[]`, `classes`, `imports` and the others) says what happened in `change`
   (`added`, `removed`, `modified`), as the diff of one element does; it was `type`. `jq 'select(.type == "added")'` now selects
   nothing without an error.

@@ -107,13 +107,13 @@ _SCHEMA_EXAMPLE_QUERIES = [
 _SCHEMA_NOTES = [
     'reveal diff LEFT RIGHT (diff://LEFT:RIGHT): each side a path or a reveal URI that resolves to a comparable structure',
     'One element across both sides: reveal diff LEFT RIGHT/ELEMENT (diff://LEFT:RIGHT/ELEMENT); a name neither side has exits 2 listing the names both sides have',
-    'A side that does not exist, or a file `reveal FILE` refuses (a picture), exits 2; diff takes one control, --exclude (a directory pair walks both sides)',
+    'A side that does not exist, or a file `reveal FILE` refuses (a picture), exits 2, whichever side it is and whatever the other one holds; diff takes one control, --exclude (a directory pair walks both sides)',
     'A file a side could not analyze, or whose syntax tree-sitter could only read through error recovery, is named in a warning per side and exits 3: the elements that survived are still compared',
     'Automatically detects resource types and adapts comparison strategy',
     'Element-specific diffs extract and compare individual functions/classes',
     'Compares every element category the analyzer emits: functions, classes and imports, plus interfaces, structs, enums, types and the rest by element name (summary and diff gain one key per category either side has)',
     'Never a silent clean: a pair of files that differ in nothing compared (e.g. a Python module-level constant), or in a category whose items have no name, carries a meta.warnings entry of type not_compared',
-    'A resource whose structure has no functions, classes or imports (env://, sqlite://, mysql://, JSON/YAML files) is declined as not applicable (exit 0, applicable=false); compare those with the shell diff of each adapter\'s own output',
+    'A resource whose structure has no functions, classes or imports (env://, sqlite://, mysql://, JSON/YAML files) is declined as not applicable (exit 0, applicable=false) when the other side can be read; compare those with the shell diff of each adapter\'s own output',
     'Git sides use path@ref format: git://file.py@HEAD~1 (the ref follows the @)',
     'Git ref format matches git adapter syntax, not git CLI show command'
 ]

@@ -73,8 +73,8 @@ def test_a_direct_structure_keyword_is_refused(project, scheme, resource):
 def test_diff_does_not_hand_its_keywords_to_a_side():
     # A side that takes no keyword crashed with a raw TypeError; it declines as it does without the keyword (the
     # declined document, as the CLI's exit 0, since the element form takes the CLI's join: BACK-2813).
-    assert api.query('diff://env://:env:///PATH')['applicable'] is False
-    assert api.query('diff://env://:env:///PATH', exclude='x')['applicable'] is False
+    assert api.query('diff://env://:env://PATH')['applicable'] is False
+    assert api.query('diff://env://:env://PATH', exclude='x')['applicable'] is False
 
 
 def test_diff_element_answers_with_an_api_keyword(project):

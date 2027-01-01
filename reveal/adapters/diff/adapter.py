@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from reveal.errors import ElementNotFoundError, RequestValidationError
+from reveal.errors import ElementNotFoundError, NotApplicableError, RequestValidationError
 from typing import Dict, Any, Optional, Tuple, cast
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.path_utils import failure_records, hidden_entries_warning, traversal_failed_warning
@@ -19,6 +19,10 @@ from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder,
                               result_execution_facts)
 from ..ast.analysis import recovered_files_warning
 from ...utils.query_parser import respect_gitignore_flag
+
+
+def _failure_rank(error: Exception) -> int:
+    return 0 if isinstance(error, RequestValidationError) else 2 if isinstance(error, NotApplicableError) else 1
 
 
 @register_adapter('diff')
@@ -188,6 +192,21 @@ class DiffAdapter(ResourceAdapter):
         """
         return _get_help()
 
+    def _sides(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """Both sides' structures. Each is judged before the pair is answered for either (BACK-3573): a side that is not
+        there, or that reveal refuses, is the request's fault whatever the other one is; then a side that could not be
+        read; and only a pair of readable sides is declined because one has nothing to compare."""
+        structures, failures = [], []
+        for uri in (self.left_uri, self.right_uri):
+            try:
+                structures.append(resolve_uri(uri))
+            except Exception as error:  # boundary-ok: broad-except -- held while the other side is judged, and one is raised below: a side is any adapter's or analyzer's answer
+                failures.append(error)
+        if failures:
+            raise min(failures, key=_failure_rank)  # the left one of two alike
+        left, right = structures
+        return left, right
+
     def get_structure(self) -> Dict[str, Any]:
         """Get diff summary between two resources.
 
@@ -222,8 +241,7 @@ class DiffAdapter(ResourceAdapter):
             return element
 
         # Resolve both URIs using existing adapter infrastructure
-        left_struct = resolve_uri(self.left_uri)
-        right_struct = resolve_uri(self.right_uri)
+        left_struct, right_struct = self._sides()
 
         # Compute semantic diff
         diff_result = compute_structure_diff(left_struct, right_struct)
@@ -383,8 +401,7 @@ class DiffAdapter(ResourceAdapter):
         """
         from ...diff import compute_element_diff
 
-        left_struct = resolve_uri(self.left_uri)
-        right_struct = resolve_uri(self.right_uri)
+        left_struct, right_struct = self._sides()
 
         left_elem = find_element(left_struct, element_name)
         right_elem = find_element(right_struct, element_name)
@@ -405,9 +422,8 @@ class DiffAdapter(ResourceAdapter):
 
     def list_elements(self) -> list:
         """Element names on either side, left first: what a not-found lookup offers instead."""
-        left = element_names(resolve_uri(self.left_uri))
-        right = element_names(resolve_uri(self.right_uri))
-        return list(dict.fromkeys(left + right))
+        left, right = self._sides()
+        return list(dict.fromkeys(element_names(left) + element_names(right)))
 
     def _compare_bodies(self, result: Dict[str, Any], left: Tuple[Dict[str, Any], Dict[str, Any]],
                         right: Tuple[Dict[str, Any], Dict[str, Any]]) -> None:
