@@ -1,8 +1,10 @@
-"""A file's name that holds a control character is printed in git's quoted form (BACK-3315).
+"""A file's name that could pass for something else is printed in git's quoted form (BACK-3315).
 
 A name may hold any byte but ``/`` and NUL. Printed as it is, an ESC reached the terminal and a newline began a line that
 reads as a row of its own (``forged.py:1:def fake()``) in the listing, in ``--grep`` and in ``--format grep``. The name is
 printed as git prints it, ``"esc\\033[31mred.py"``, and only when it needs that; JSON escapes already and holds the name.
+So are U+0080 to U+009F, which a terminal may act on (U+009B as on ESC ``[``), the characters that turn the direction of the text
+after them, and a name that begins with ``"``, which read as a quoted one.
 
 Every command that reads a path is asked, in text and in every other line format it prints: a command that is not in the
 table fails ``test_every_command_is_asked``. Windows cannot create these names, so there only the spelling and the pool's rows are tested.
@@ -25,7 +27,11 @@ posix_names = pytest.mark.skipif(sys.platform == 'win32', reason='Windows refuse
 
 ESC = 'test_esc\x1b[31mred.py'
 NEWLINE = 'test_nl\nforged.py:1:def fake(): pass #.py'
-QUOTED = {ESC: r'"test_esc\033[31mred.py"', NEWLINE: r'"test_nl\nforged.py:1:def fake(): pass #.py"'}
+C1 = 'test_csi\x9b31mred.py'
+TURNED = 'test_\u202eyp.exe.py'
+LEADING = '"test_q" x.py'
+QUOTED = {ESC: r'"test_esc\033[31mred.py"', NEWLINE: r'"test_nl\nforged.py:1:def fake(): pass #.py"',
+          C1: r'"test_csi\302\23331mred.py"', TURNED: r'"test_\342\200\256yp.exe.py"', LEADING: r'"\"test_q\" x.py"'}
 BODY = '''import os, json
 from abc import ABC, abstractmethod
 from unittest import mock
@@ -51,8 +57,8 @@ def test_x():
 '''
 FORGED = re.compile(r'^\W*forged\.py', re.MULTILINE)
 
-BOTH = (ESC, NEWLINE)
-# (request, the names it must show, exit). ESC and NEWLINE stand for the names; an answer that shows none tests nothing.
+BOTH = tuple(QUOTED)
+# (request, the names it must show, exit); an answer that shows none tests nothing.
 DIRECTORY = [
     (['.'], BOTH, 0), (['.', '--files'], BOTH, 0), (['.', '--type', 'function'], BOTH, 0), (['.', '--grep', 'needle'], BOTH, 0),
     (['.', '--grep', 'needle', '--format', 'grep'], BOTH, 0),
@@ -91,14 +97,15 @@ def shown(run):
 
 def assert_clean(run):
     text = shown(run)
-    assert not re.search('[\x00-\x08\x0b-\x1f\x7f]', text), ascii(text[:600])
+    assert not re.search('[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]', text), ascii(text[:600])
+    assert not re.search(r'(?<![\\/])"test_q|\\\\\\"test_q', text), text[:600]  # raw, or quoted twice
     assert not FORGED.search(text), text[:600]
 
 
 @pytest.fixture(scope='module')
 def tree(tmp_path_factory):
     root = tmp_path_factory.mktemp('names')
-    for name in ('plain.py', ESC, NEWLINE):
+    for name in ('plain.py', *QUOTED):
         (root / name).write_text(BODY, encoding='utf-8')
     (root / 'docs').mkdir()
     (root / DOCUMENT).write_text('---\nrelated: ["b\\x1b.md"]\n---\n# needle\n[x](gone.md)\n', encoding='utf-8')
@@ -130,7 +137,7 @@ def test_a_tree(tree, request_, names, code):
 
 
 @posix_names
-@pytest.mark.parametrize('name', BOTH, ids=['esc', 'newline'])
+@pytest.mark.parametrize('name', BOTH, ids=['esc', 'newline', 'c1', 'turned', 'leading'])
 @pytest.mark.parametrize('request_, code', FILE, ids=lambda value: ' '.join(value) if isinstance(value, list) else '')
 def test_a_file(tree, request_, code, name):
     run = _run_reveal_in(tree, *[word.format(name) for word in request_])
@@ -169,16 +176,17 @@ def test_a_document(tree, rest):
 
 @posix_names
 def test_a_file_at_a_revision(tree):
-    for request in ([f'git://{ESC}@HEAD'], ['git', f'git://{ESC}@HEAD']):
-        run = _run_reveal_in(tree, *request)
-        assert_clean(run)
-        assert QUOTED[ESC] in shown(run), shown(run)[:600]
+    for name in BOTH:
+        for request in ([f'git://{name}@HEAD'], ['git', f'git://{name}@HEAD']):
+            run = _run_reveal_in(tree, *request)
+            assert_clean(run)
+            assert QUOTED[name] in shown(run), shown(run)[:600]
 
 
 @posix_names
 def test_a_list_of_files(tree):
     for request in (['--stdin'], ['--stdin', '--grep', 'needle'], ['check', '--stdin'], ['--stdin', '--validate-schema', 'beth']):
-        run = _run_reveal_in(tree, *request, stdin=f'{ESC}\n{DOCUMENT}\nzz\x1b.py\n')
+        run = _run_reveal_in(tree, *request, stdin=f'{ESC}\n{C1}\n{TURNED}\n{LEADING}\n{DOCUMENT}\nzz\x1b.py\n')
         assert_clean(run)
         assert r'a\033.md' in shown(run) and r'zz\033.py' in shown(run), shown(run)[:600]
 
@@ -203,9 +211,9 @@ def test_a_file_of_a_folder_is_quoted_whole(tmp_path):
 @posix_names
 def test_control_json_holds_the_name_itself(tree):
     rows = json.loads(_run_reveal_in(tree, 'ast', '.', '--format', 'json').stdout)['results']
-    assert {ESC, NEWLINE, 'plain.py'} == {row['file'] for row in rows}
+    assert {*QUOTED, 'plain.py'} == {row['file'] for row in rows}
     entries = json.loads(_run_reveal_in(tree, '.', '--format', 'json').stdout)['entries']
-    assert {ESC, NEWLINE} <= {entry['name'] for entry in entries}
+    assert set(QUOTED) <= {entry['name'] for entry in entries}
     failed = json.loads(_run_reveal_in(tree, ESC, 'nosuch', '--format', 'json').stdout)
     assert failed['source'] == ESC and ESC in failed['error']
 
@@ -242,12 +250,24 @@ def test_a_name_a_pool_worker_found_is_quoted_by_the_parent():
 
 
 @pytest.mark.parametrize('name, printed', [
-    ("a b'c.py", "a b'c.py"), ('café.py', 'café.py'), ('a"b.py', 'a"b.py'), ('\u202e.py', '\u202e.py'),
+    ("a b'c.py", "a b'c.py"), ('café.py', 'café.py'), ('a"b.py', 'a"b.py'), ('מ\u200f.py', 'מ\u200f.py'), ('a/"b.py', 'a/"b.py'),
+    ('"b.py', r'"\"b.py"'), ('"', r'"\""'), ('\x80\x9f', r'"\302\200\302\237"'), ('\xa0.py', '\xa0.py'),
+    ('\u202a\u202e.py', r'"\342\200\252\342\200\256.py"'), ('\u2066\u2069', r'"\342\201\246\342\201\251"'),
     ('a\x1b[0m.py', r'"a\033[0m.py"'), ('\x7f\x01', r'"\177\001"'), ('\a\b\t\n\v\f\r', r'"\a\b\t\n\v\f\r"'),
     ('é"\n', r'"é\"\n"'), ('bad\udcff.py', r'"bad\377.py"'), ('\n\\', r'"\n\\"')], ids=ascii)
 def test_the_form_is_gits(name, printed):
     from reveal.utils.shown_names import quoted_name
     assert quoted_name(name) == printed
+    assert quoted_name(quoted_name(name)) == printed  # a printer may be handed a name that is quoted already
+
+
+@posix_names
+def test_a_sentence_that_quotes_another_word_is_left_alone(tmp_path):
+    """A name that begins with a quote is looked for in messages as a whole: ``"b`` is not the start of ``"bin"``."""
+    (tmp_path / '"b').mkdir()
+    (tmp_path / '"b' / 'a.py').write_text('def f():\n    pass\n', encoding='utf-8')
+    run = _run_reveal_in(tmp_path, 'ast', '.', '--where', 'zz="bin"')
+    assert '"bin"' in shown(run) and r'\"b' not in shown(run), shown(run)
 
 
 @posix_names
