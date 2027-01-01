@@ -3,6 +3,7 @@
 Shared by ``reveal check --changed RANGE`` and ``reveal pack --against REF``, so a range is validated
 and expanded in one place (BACK-2068 slice 3b, BACK-3157).
 """
+import stat
 import subprocess
 from functools import partial
 from pathlib import Path
@@ -90,6 +91,17 @@ def changed_paths(git_range: str, top: Path) -> List[Path]:
     return [(top / name).resolve() for name in done.stdout.split('\0') if name]
 
 
+def _may_be_a_file(path: Path) -> bool:
+    """Whether *path* is a file, or is where this user may not look: that loss is the walk's to report, and the
+    file is counted (``Path.is_file`` raises there, and from Python 3.14 answers False; BACK-3572)."""
+    try:
+        return stat.S_ISREG(path.stat().st_mode)
+    except PermissionError:
+        return True
+    except (OSError, ValueError):  # gone, a loop of links, a name this system cannot hold
+        return False
+
+
 def changed_files(git_range: str) -> List[Path]:
     """The files a git range changed in the current directory's repository that still exist on disk, wherever in it
     the command runs. Deleted files are omitted (nothing to quality-check). Replaces the old whole-tree
@@ -97,4 +109,4 @@ def changed_files(git_range: str) -> List[Path]:
     top = git_toplevel()
     if top is None:
         raise AnalysisFailedError(f'git diff {git_range} failed: not inside a git repository')
-    return [path for path in changed_paths(git_range, top) if path.is_file()]
+    return [path for path in changed_paths(git_range, top) if _may_be_a_file(path)]
