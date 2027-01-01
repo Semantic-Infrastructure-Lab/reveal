@@ -181,146 +181,16 @@ class NginxAnalyzer(FileAnalyzer):
             row['target'] = target.args if target.name == 'proxy_pass' else f"static: {target.args}"
         return row
 
-    @staticmethod
-    def _accumulate_pending(
-        stripped: str, pending_key: str, pending_parts: List[str], directives: Dict[str, str]
-    ) -> tuple:
-        """Accumulate one continuation line into a multi-line directive.
+    def _directives_in(self, block_name: Optional[str] = None) -> List[ConfDirective]:
+        """The directives with a value that stand directly in the first ``block_name`` block, or outside every block."""
+        text = '\n'.join(self._conf_lines)
+        if block_name:
+            text = next((block.body for block in self._blocks if block.name == block_name), '')
+        return [directive for directive in directives(text) if not directive.depth and directive.args]
 
-        Returns (pending_key, pending_parts) — both reset to (None, []) when ';' terminates.
-        """
-        pending_parts.append(stripped.rstrip(';').rstrip())
-        if ';' in stripped:
-            directives[pending_key] = ' '.join(pending_parts)
-            return None, []
-        return pending_key, pending_parts
-
-    @staticmethod
-    def _try_capture_direct_directive(
-        stripped: str, depth: int, directives: Dict[str, str], pending_key: Optional[str], pending_parts: List[str]
-    ) -> tuple:
-        """Capture a direct-child directive at depth 1, starting multi-line if needed.
-
-        Returns updated (pending_key, pending_parts).
-        """
-        if depth != 1 or stripped.count('{') > 0 or stripped.startswith('}'):
-            return pending_key, pending_parts
-        m = re.match(r'^([\w_-]+)\s+(.+)', stripped)
-        if not m:
-            return pending_key, pending_parts
-        key, rest = m.group(1), m.group(2)
-        if ';' in stripped:
-            directives[key] = rest.rstrip(';').rstrip()
-        else:
-            pending_key = key
-            pending_parts = [rest.rstrip()]
-        return pending_key, pending_parts
-
-    def _parse_block_directives(self, block_name: str) -> Dict[str, str]:
-        """Parse key-value directives from a top-level named block (e.g. http, events).
-
-        Collects only direct-child directives (depth 1 inside the block),
-        skipping nested blocks like server{}, map{}, upstream{}.
-        Handles multi-line directives (e.g. log_format spanning multiple lines).
-
-        Returns:
-            Dict mapping directive name -> value string (without trailing semicolon).
-        """
-        directives: Dict[str, str] = {}
-        depth = 0
-        in_block = False
-        block_pattern = re.compile(r'^' + re.escape(block_name) + r'\s*\{')
-        pending_key: Optional[str] = None
-        pending_parts: List[str] = []
-
-        for line in self._conf_lines:
-            stripped = line.strip()
-            if not stripped or stripped.startswith('#'):
-                continue
-
-            if not in_block and depth == 0 and block_pattern.match(stripped):
-                in_block = True
-                depth += stripped.count('{') - stripped.count('}')
-                continue
-
-            if not in_block:
-                continue
-
-            if pending_key is not None:
-                pending_key, pending_parts = self._accumulate_pending(stripped, pending_key, pending_parts, directives)
-                continue
-
-            pending_key, pending_parts = self._try_capture_direct_directive(
-                stripped, depth, directives, pending_key, pending_parts
-            )
-            depth += stripped.count('{') - stripped.count('}')
-            if depth <= 0:
-                break
-
-        return directives
-
-    def _try_capture_main_directive(
-        self, stripped: str, opens: int, directives: Dict[str, str]
-    ) -> Tuple[Optional[str], List[str]]:
-        """Capture a top-level directive at main context (depth 0).
-
-        Returns (pending_key, pending_parts) if a multi-line directive was started,
-        else (None, []).
-        """
-        if opens != 0:
-            return None, []
-        if ';' in stripped:
-            match = re.match(r'^([\w_-]+)\s+(.+?)\s*;', stripped)
-            if match:
-                directives[match.group(1)] = match.group(2)
-            return None, []
-        # Multi-line start
-        match = re.match(r'^([\w_-]+)\s+(.+)', stripped)
-        if match:
-            return match.group(1), [match.group(2).rstrip()]
-        return None, []
-
-    def _parse_main_directives(self) -> Dict[str, str]:
-        """Parse key-value directives at the main (outermost) context — depth 0.
-
-        Captures directives like user, worker_processes, error_log, pid in
-        nginx.conf, and ssl_protocols, client_max_body_size, etc. in vhost
-        include files. Skips block openers (events{}, http{}, map{}, etc.)
-
-        Returns:
-            Dict mapping directive name -> value string (without trailing semicolon).
-        """
-        directives: Dict[str, str] = {}
-        depth = 0
-        pending_key: Optional[str] = None
-        pending_parts: List[str] = []
-
-        for line in self._conf_lines:
-            stripped = line.strip()
-            if not stripped or stripped.startswith('#'):
-                continue
-
-            if pending_key is not None:
-                # Continuation of multi-line directive
-                pending_parts.append(stripped.rstrip(';').rstrip())
-                depth += stripped.count('{') - stripped.count('}')
-                if ';' in stripped:
-                    directives[pending_key] = ' '.join(pending_parts)
-                    pending_key = None
-                    pending_parts = []
-                continue
-
-            opens = stripped.count('{')
-            closes = stripped.count('}')
-
-            if depth == 0 and not stripped.startswith('}'):
-                pending_key, pending_parts = self._try_capture_main_directive(
-                    stripped, opens, directives
-                )
-
-            depth += opens - closes
-
-        return directives
+    def _parse_block_directives(self, block_name: Optional[str] = None) -> Dict[str, str]:
+        """What :meth:`_directives_in` finds, as name -> value; of two of one name, the last."""
+        return {directive.name: directive.args for directive in self._directives_in(block_name)}
 
     @staticmethod
     def _upstream_row(block: ConfBlock) -> Dict[str, Any]:
@@ -387,7 +257,7 @@ class NginxAnalyzer(FileAnalyzer):
 
         rows = self._rows()
         unbalanced = self.balance_warnings()
-        main_directives = self._parse_main_directives()
+        main_directives = self._parse_block_directives()
         http_directives = self._parse_block_directives('http')
         events_directives = self._parse_block_directives('events')
 
@@ -723,7 +593,7 @@ class NginxAnalyzer(FileAnalyzer):
         vhost configs the error_log is not present inline; callers should fall
         back to common paths such as /var/log/nginx/error.log.
         """
-        main = self._parse_main_directives()
+        main = self._parse_block_directives()
         raw = main.get('error_log', '')
         if not raw:
             return None
@@ -846,13 +716,6 @@ class NginxAnalyzer(FileAnalyzer):
         ('gzip', 'gzip on', 'info'),
     ]
     _GLOBAL_AUDIT_MAIN_CHECKS = [('worker_processes', 'worker_processes', 'info')]
-
-    def _directives_in(self, block_name: Optional[str] = None) -> List[ConfDirective]:
-        """The directives with a value that stand directly in the first ``block_name`` block, or outside every block."""
-        text = '\n'.join(self._conf_lines)
-        if block_name:
-            text = next((block.body for block in self._blocks if block.name == block_name), '')
-        return [directive for directive in directives(text) if not directive.depth and directive.args]
 
     def audit_global_directives(self) -> List[Dict[str, Any]]:
         """Audit the http{} block and main context for security/operational directives.

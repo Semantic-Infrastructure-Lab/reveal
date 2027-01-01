@@ -909,7 +909,7 @@ server {
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestNginxMainDirectives:
-    """Tests for _parse_main_directives — depth-0 directive extraction."""
+    """Tests for _parse_block_directives() with no block — depth-0 directive extraction."""
 
     def _make_analyzer(self, config: str):
         import tempfile, os
@@ -934,7 +934,7 @@ events {
 }
 """
         a = self._make_analyzer(config)
-        d = a._parse_main_directives()
+        d = a._parse_block_directives()
         assert d['user'] == 'nobody'
         assert d['worker_processes'] == 'auto'
         assert d['worker_rlimit_nofile'] == '200000'
@@ -954,7 +954,7 @@ http {
 }
 """
         a = self._make_analyzer(config)
-        d = a._parse_main_directives()
+        d = a._parse_block_directives()
         assert d == {'worker_processes': '4'}
         assert 'worker_connections' not in d
         assert 'keepalive_timeout' not in d
@@ -973,7 +973,7 @@ server {
 }
 """
         a = self._make_analyzer(config)
-        d = a._parse_main_directives()
+        d = a._parse_block_directives()
         assert d['ssl_protocols'] == 'TLSv1.2 TLSv1.3'
         assert d['ssl_prefer_server_ciphers'] == 'on'
         assert d['client_max_body_size'] == '200m'
@@ -986,7 +986,7 @@ include /etc/nginx/conf.d/modules/*.conf;
 user nobody;
 """
         a = self._make_analyzer(config)
-        d = a._parse_main_directives()
+        d = a._parse_block_directives()
         assert d['include'] == '/etc/nginx/conf.d/modules/*.conf'
         assert d['user'] == 'nobody'
 
@@ -999,7 +999,7 @@ server {
 }
 """
         a = self._make_analyzer(config)
-        d = a._parse_main_directives()
+        d = a._parse_block_directives()
         assert d == {}
 
     def test_main_directives_in_get_structure(self):
