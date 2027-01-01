@@ -13,7 +13,7 @@ Example of violation:
 import re
 from typing import List, Dict, Any, FrozenSet, Iterator, Optional, Set, Tuple
 
-from ...utils.nginx_conf import directives, iter_blocks
+from ...utils.nginx_conf import directives, iter_blocks, own_body
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from . import NGINX_FILE_PATTERNS, nginx_resolve_include, nginx_strip_comments
 
@@ -68,11 +68,7 @@ class N003(BaseRule):
         A location answers for its own directives, not a nested location's, and
         inherits the headers around it only when it sets none itself, as nginx does."""
         for block in iter_blocks(text, 'location'):
-            own, end = '', 0
-            for inner in iter_blocks(block.body, 'location'):
-                own += block.body[end:inner.body_start] + '\n' * inner.body.count('\n')
-                end = inner.body_start + len(inner.body)
-            own += block.body[end:]
+            own = own_body(block)
             headers = frozenset(self._find_proxy_headers(own, file_path)) or inherited
             first_line = before + block.body_line
             proxy = next((d for d in directives(own) if d.name == 'proxy_pass'), None)

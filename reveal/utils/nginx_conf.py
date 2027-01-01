@@ -182,6 +182,16 @@ def iter_blocks(text: str, name: str) -> List[ConfBlock]:
     return [block for block in found if block.closed]
 
 
+def own_body(block: ConfBlock) -> str:
+    """The body of *block* without the bodies of the ``name`` blocks in it, every line kept: a location answers for its own
+    directives, not for a nested location's."""
+    own, end = '', 0
+    for inner in iter_blocks(block.body, block.name):
+        own += block.body[end:inner.body_start] + '\n' * inner.body.count('\n')
+        end = inner.body_start + len(inner.body)
+    return own + block.body[end:]
+
+
 def find_blocks(text: str, name: str) -> List[Tuple[str, str]]:
     """``(header, body)`` of every outermost ``name ... { ... }`` block in *text*, comments
     ignored (`iter_blocks`)."""
