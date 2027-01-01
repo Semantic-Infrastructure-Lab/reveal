@@ -12,10 +12,12 @@ from ...utils.results import (FINDINGS_GATES, AnalysisCompleteness, ExecutionFac
 from ..routing.ledger import complete, mark
 from ..routing.subcommand import emit_subcommand_result
 from ...errors import ConfigValidationError
+from ...utils.answer_errors import ANALYSIS
 from ...utils.env_settings import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
 from ...utils.nginx_conf import directives, is_balanced, strip_comments
 from ...utils.path_utils import failure_of
+from ...utils.posix import to_posix
 from ...utils.shown_names import names_quoted_in
 from ...utils.uri import lower_scheme
 from ...utils.request_masking import note_request, request_masking
@@ -177,7 +179,8 @@ def _run_health(args: Namespace) -> None:
 
     # 'runtime': a report of live state across targets of any kind; OUTPUT_CONTRACT's enum has no 'multi' (BACK-2979).
     # summary counts every target, so a row --only-failures or --summary leaves out is still disclosed.
-    emit_subcommand_result({'results': shown, 'summary': counts, 'overall_exit': overall_exit}, args,
+    emit_subcommand_result({'results': shown, 'summary': counts, 'overall_exit': overall_exit,
+                            'meta': {'warnings': [], 'errors': _lost_entries(results)}}, args,
                            name='health', source=','.join(targets), source_type='runtime',
                            render=lambda report: _render_results(results, shown, counts))
 
@@ -187,6 +190,15 @@ def _run_health(args: Namespace) -> None:
 
 # Verdicts that mean the requested check did not complete (D6: required analysis failed or is incomplete).
 _LOST_VERDICTS = ('unavailable', 'incomplete', 'failed')
+
+
+def _lost_entries(results: List[dict]) -> List[dict]:
+    """The answer's ``meta.errors``: each target of *results* whose check was lost, which makes the exit 3, in the words
+    of its row. --summary and --only-failures leave rows out, never an entry (BACK-3573)."""
+    return [{'code': ANALYSIS,
+             'message': row['summary'] if row['target'] in row['summary'] else f"{row['target']}: {row['summary']}",
+             **({} if '://' in row['target'] else {'file': to_posix(row['target'])})}
+            for row in results if row['verdict'] in _LOST_VERDICTS]
 
 
 def _severity(result: HealthResult) -> Optional[str]:

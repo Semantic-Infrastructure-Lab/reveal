@@ -344,6 +344,8 @@ quality and confidence fields remain optional and require their own evidence.
   | `adapter_error` | An exception reveal did not expect (exit 3) |
   | `invalid_adapter_answer`, `invalid_adapter_warning` | An adapter's answer that breaks this contract (exit 3) |
 
+  `reveal health` has an entry for each target it could not check (`unavailable`, `incomplete` or `failed` in its row), the ones that
+  make it exit 3.
   Hosting-operations nouns use the same codes and exit 1 on some of them. Not every exit 3 has an entry: syntax reveal
   recovered from and a scan that stopped at its cap are warnings only (`parse_recovered`, `scan_capped`).
 - **Examples**:

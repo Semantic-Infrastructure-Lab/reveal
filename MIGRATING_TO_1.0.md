@@ -710,7 +710,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - Every JSON answer with an `error` has an entry in `meta.errors`, and so has an incomplete one (exit 3) that could not read a file or
   a folder. The list was empty for `ast`, `imports`, `metrics`, `surface`, `overview`, `pack`, `calls`, `check DIR` and others on an
   unreadable file, for `reveal codex` with no database (`invalid_request`), and for a `help://` page that does not exist
-  (`element_not_found`). A script that reads `meta.errors == []` as "nothing was lost" now sees the loss.
+  (`element_not_found`). `reveal health` has one for each target it could not check. A script that reads `meta.errors == []` as "nothing was lost" now sees the loss.
 - `reveal pack --format json` names a file in `files[].file`, as in `content[].file`; it was `files[].relative`. For `reveal pack FILE`
   it is the file's name, which was `.`, and `lines` counts a last line that has no newline.
 - `reveal diff A B` where a side is a file `reveal FILE` refuses (a picture) exits 2 with the `meta.errors[].code` `invalid_request`,
