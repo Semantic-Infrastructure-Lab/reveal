@@ -408,6 +408,13 @@ def same_package_families() -> Tuple[str, ...]:
     return tuple(sorted(f for f, c in _CONVENTIONS.items() if c.same_package_visibility))
 
 
+def is_builtin_call(callee: str, family: str) -> bool:
+    """Whether a call written *callee* calls a builtin of the language *family*: the builtin's own name, or that name
+    read from the ``builtins`` module. ``self.filter``, ``q.filter`` and ``re.compile`` call a member of their receiver,
+    never the builtin of that name (BACK-3227, BACK-3234). The one rule for ``ast`` and ``calls`` alike."""
+    return callee.removeprefix('builtins.') in conventions_for(family).builtins
+
+
 def is_builtin_anywhere(name: str) -> bool:
     """True if *name* is a builtin in at least one registered family (cheap pre-filter)."""
     return name in _ALL_BUILTIN_NAMES

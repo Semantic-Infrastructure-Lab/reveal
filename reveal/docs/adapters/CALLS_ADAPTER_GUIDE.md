@@ -295,7 +295,7 @@ reveal calls src/ --callees validate_item --builtins
 reveal calls src/ --callees handle_request
 ```
 
-Python builtins (`len`, `str`, `sorted`, `ValueError`, `open`, `print`, etc.) are hidden by default — they add noise without revealing project structure. Use `--builtins` when you specifically want to audit dangerous builtins like `eval`, `exec`, or `open`.
+Python builtins (`len`, `str`, `sorted`, `ValueError`, `open`, `print`, etc.) are hidden by default — they add noise without revealing project structure. Only a call of the builtin itself is one: `self.filter(q)`, `q.filter(1)` and `re.compile(p)` are listed, and a walk follows a project method that shares a builtin's name. Use `--builtins` when you specifically want to audit dangerous builtins like `eval`, `exec`, or `open`.
 
 `FILE:NAME` picks the definitions in one file (`--callees pkg/util.py:fmt`); a relative `FILE`
 matches the trailing path parts.
@@ -366,7 +366,7 @@ reveal calls src/ --callees handle_request --detail full --format=json   # each 
 
 ### `rank`
 
-Rank the functions, methods and classes defined under the path by how many unique callers they have (in-degree coupling metric). Zero new infrastructure — uses the same cached index as `--callers`, and each count is what `--callers NAME` reports for that name. Called names the scan does not define (library methods such as `dict.get` or `list.append`, stdlib classes, builtins) are counted in `undefined_callees` and not ranked; `builtins=true` ranks every name the index records instead, under each spelling it is keyed by. Matching is by name, so a defined method named like a library method (`get`) also collects that library method's calls, except where an import says otherwise: a call whose qualifier or bare name is bound only by imports that reach no file defining the name (`json.loads`, `ts.createProgram`, `join` from `os.path`) is no caller of the project's `loads`, `createProgram` or `join`. It stays under its own text, or a bare one under its import's spelling (`os.path.join`), which `builtins=true` lists; callee resolution reads the same rule.
+Rank the functions, methods and classes defined under the path by how many unique callers they have (in-degree coupling metric). Zero new infrastructure — uses the same cached index as `--callers`, and each count is what `--callers NAME` reports for that name, less the calls of a builtin itself (`open(path)` is no call of a project's `Box.open`). Called names the scan does not define (library methods such as `dict.get` or `list.append`, stdlib classes, builtins) are counted in `undefined_callees` and not ranked; `builtins=true` ranks every name the index records instead, under each spelling it is keyed by. Matching is by name, so a defined method named like a library method (`get`) also collects that library method's calls, except where an import says otherwise: a call whose qualifier or bare name is bound only by imports that reach no file defining the name (`json.loads`, `ts.createProgram`, `join` from `os.path`) is no caller of the project's `loads`, `createProgram` or `join`. It stays under its own text, or a bare one under its import's spelling (`os.path.join`), which `builtins=true` lists; callee resolution reads the same rule.
 
 ```bash
 # Top 10 most-called functions

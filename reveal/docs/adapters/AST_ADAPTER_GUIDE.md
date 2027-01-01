@@ -292,7 +292,7 @@ Declared controls (CLI flags use the same names):
 | `where` | repeated expression | AND constraints using the fields below |
 | `kind` | string | Element kind, including `function`, `method`, `class` and `struct` |
 | `view` | string | `dict-heatmap` or `dict-schemas` (Python only) |
-| `builtins` | boolean | Include builtin calls in each row's `calls` |
+| `builtins` | boolean | Include calls of a builtin itself (`len(x)`, `open(p)`) in each row's `calls`; a method that shares the name (`q.filter(1)`, `re.compile(p)`) is always listed |
 | `reveal-type` | string | Python type evidence for a named variable |
 | `sort` | string | Any field `where` takes, prefixed with `-` for descending |
 | `limit` | integer | Page size; `0` = no cap (every result); omitted keeps the automatic 200-result cap |

@@ -32,7 +32,7 @@ from ...utils.request_cache import in_host_request, register_request_cache, regi
 from ..ast.call_graph import (
     ClassAliasSpan, class_attribute_alias, file_aliases,
 )
-from ...conventions import conventions_for, decorator_names, family_for_path, is_builtin_anywhere
+from ...conventions import decorator_names, family_for_path, is_builtin_anywhere, is_builtin_call
 from ...defaults import TEST_FRAMEWORK_CALLEE_NAMES
 from ...utils.causes import is_environmental
 from ...utils.gitignore import gitignore_enabled
@@ -637,10 +637,9 @@ def find_callees(
         target: Function/method name to look up.
         include_builtins: When False (default), Python builtins (``len``,
             ``str``, ``sorted``, ``isinstance``, exception types, etc.) are
-            stripped from the call list of Python-file matches only — other
-            languages' calls (e.g. Scala/Ruby ``.map``/``.filter``) are never
-            filtered, since PYTHON_BUILTINS names can collide with other
-            languages' real methods.  Pass True to see the raw list.
+            stripped from the call list (``conventions.is_builtin_call``:
+            ``filter(f, xs)`` is one, ``self.filter(q)`` and another language's
+            ``xs.map`` are not).  Pass True to see the raw list.
         source: ``callee_source(<the directory>)`` the caller already holds (the
             callee walk reads the same one), used instead of collecting again.
 
@@ -661,9 +660,8 @@ def find_callees(
             continue
         calls = list(definition.calls)
         call_lines = definition.call_lines or {}
-        builtins = conventions_for(definition.family).builtins
-        if not include_builtins and builtins:
-            filtered = [c for c in calls if c.split('.')[-1] not in builtins]
+        if not include_builtins:
+            filtered = [c for c in calls if not is_builtin_call(c, definition.family)]
             builtins_hidden += len(calls) - len(filtered)
             calls = filtered
         matches.append({
@@ -936,9 +934,8 @@ def _walk_index(source: CalleeSource) -> Tuple[List[Dict[str, Any]], Dict[str, L
 def _walked_calls(record: Dict[str, Any], include_builtins: bool) -> List[str]:
     """A definition's call sites, de-duplicated by call text, builtins hidden unless asked."""
     calls = record['calls']
-    builtins = conventions_for(record['family']).builtins
-    if not include_builtins and builtins:
-        calls = [c for c in calls if c.split('.')[-1] not in builtins]
+    if not include_builtins:
+        calls = [c for c in calls if not is_builtin_call(c, record['family'])]
     return list(dict.fromkeys(calls))
 
 
@@ -1214,8 +1211,8 @@ def _parent_hint_scan_is_cheap(parent: str) -> bool:
 
 
 _RANK_RULE = ('unique callers of each function, method or class defined under the path, matched by name as '
-              '--callers NAME counts them (a name shared with a library method also counts its calls); names '
-              'defined elsewhere are not ranked (--builtins ranks them)')
+              '--callers NAME counts them (a name shared with a library method also counts its calls; a call of a '
+              'builtin itself is left out); names defined elsewhere are not ranked (--builtins ranks them)')
 _RANK_RULE_ALL = ('unique callers of every called name the callers index records, builtins and library '
                   'methods included, under each spelling it is keyed by (bare and receiver-qualified)')
 
@@ -1225,13 +1222,9 @@ def _rank_entry(callee_name: str, caller_records: List[Dict[str, Any]], include_
     """One ranking row: the name's unique (file, caller) records, or None when filtered out."""
     bare_callee = callee_name.split('.')[-1]
     if not include_builtins and is_builtin_anywhere(bare_callee):
-        # Builtin names collide with real methods in other languages
-        # (Scala/Ruby `.map`, `.filter`, ...) — only drop the callers whose
-        # own language treats the name as a builtin, keep the rest (BACK-748).
-        caller_records = [
-            r for r in caller_records
-            if bare_callee not in conventions_for(_lang_family(r['file'])).builtins
-        ]
+        # The name is also a method's, in this language or another (Scala/Ruby `.map`, BACK-748; a project's own
+        # `self.filter`, BACK-3234): only a call of the builtin itself is no caller of it.
+        caller_records = [r for r in caller_records if not is_builtin_call(r['call_expr'], _lang_family(r['file']))]
         if not caller_records:
             return None
     if not include_test_framework and bare_callee in TEST_FRAMEWORK_CALLEE_NAMES:
@@ -1266,8 +1259,8 @@ def rank_by_callers(
         path: Root directory (or file) to analyse.
         top: Maximum number of entries to return (default 10; 0 or less means all).
         include_builtins: If False (default), rank only names the scan defines and skip
-            Python-file callers of Python builtins; callers of a defined same-named method
-            in another language (e.g. a Ruby ``map``) are kept. True ranks every index key,
+            calls of a language builtin itself (``open(path)``); callers of a defined method of
+            that name (``box.open()``, a Ruby ``map``) are kept. True ranks every index key,
             builtins and library methods included (the graph invariants read it so).
         include_test_framework: If False (default), suppress test-framework symbols
             (expect, describe, it, vi, jest, cy, etc.) that dominate TS rankings

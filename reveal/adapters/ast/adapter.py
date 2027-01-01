@@ -18,7 +18,7 @@ from .filtering import (apply_filters, compare_value, KIND_CATEGORIES, kind_term
 from .help import get_help as _get_help, get_schema as _get_schema
 from .renderer import AstRenderer
 from ..base import ResourceAdapter, Stability, register_adapter, register_renderer
-from ...conventions import conventions_for, family_for_path
+from ...conventions import family_for_path, is_builtin_call
 from ...core import suppress_treesitter_warnings
 from ...registry import get_code_extensions
 from ...utils.query import (
@@ -578,16 +578,13 @@ class AstAdapter(ResourceAdapter):
 
     def _annotate_results(self, controlled: List[Dict[str, Any]]) -> None:
         """Per-result fields added after the query ran."""
-        # Filter builtins from calls lists unless ?builtins=true. Python-file
-        # elements only -- PYTHON_BUILTINS names (map/filter/sorted/...) can
-        # collide with real methods in other languages (Scala/Ruby `.map`,
-        # `.filter`), same cross-language bug class as BACK-748's calls://
-        # adapter fix; this ast:// copy of the filter was missed there.
+        # Calls of a language builtin are left out unless --builtins asks for them (conventions.is_builtin_call,
+        # the rule calls reads too).
         if not self.include_builtins:
             for elem in controlled:
-                builtins = conventions_for(family_for_path(elem.get('file', ''))).builtins
-                if elem.get('calls') and builtins:
-                    elem['calls'] = [c for c in elem['calls'] if c.split('.')[-1] not in builtins]
+                if elem.get('calls'):
+                    family = family_for_path(elem.get('file', ''))
+                    elem['calls'] = [c for c in elem['calls'] if not is_builtin_call(c, family)]
 
         # BACK-1258: tag each result test/vendor/minified, the same field
         # hotspots:// and overview:// already carry (read by _unfiltered_ranking_warning).

@@ -469,7 +469,8 @@ _SCHEMA: Dict[str, Any] = {
         'Every callers and callees answer carries walk_rule (its counting rule; text is the Rule: line); '
         'callers measure levels 1 and 2, callees level 1.',
         '--callees X scans all definitions of X — useful when the name appears in multiple files.',
-        '--callees hides Python builtins by default (len, str, sorted, ValueError, etc.); --builtins includes them.',
+        '--callees hides calls of a Python builtin by default (len, str, sorted, ValueError, etc.; not self.filter or re.compile); '
+        '--builtins includes them.',
         '--root (removed; --callees X --depth N is the same walk): every call site of an expanded definition is an '
         'edge with call_expr; expanded is false when its '
         'target was already reached at a shallower or earlier level. total_edges = total_resolved + total_unresolved; '

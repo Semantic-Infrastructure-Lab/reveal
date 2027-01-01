@@ -5,7 +5,7 @@ import pytest
 
 from reveal.adapters.calls.index import _get_decorator_names, rank_by_callers
 from reveal.conventions import (
-    EMPTY, PYTHON_BUILTINS, conventions_for, family_for_path, is_builtin_anywhere,
+    EMPTY, PYTHON_BUILTINS, conventions_for, family_for_path, is_builtin_anywhere, is_builtin_call,
 )
 
 # BACK-1149: component-layer test -- no subprocess/CLI/MCP
@@ -33,6 +33,13 @@ class TestProfiles:
         assert family_for_path('a/b.tsx') == 'js'
         assert family_for_path('x.cpp') == family_for_path('x.c') == 'c'
         assert family_for_path('x.unknownext') == ''
+
+    def test_is_builtin_call(self):
+        # The builtin's own name, or through its module; never a member of something else (BACK-3234).
+        assert is_builtin_call('open', 'python') and is_builtin_call('builtins.open', 'python')
+        for call in ('self.open', 'os.open', 'a.b().open', 'my.builtins.open', 'opener'):
+            assert not is_builtin_call(call, 'python'), call
+        assert not is_builtin_call('open', 'ruby') and not is_builtin_call('open', '')
 
     def test_is_builtin_anywhere(self):
         assert is_builtin_anywhere('len') and not is_builtin_anywhere('fmt_println')
