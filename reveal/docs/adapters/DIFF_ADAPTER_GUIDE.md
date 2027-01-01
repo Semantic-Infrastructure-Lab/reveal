@@ -270,6 +270,10 @@ Every function entry in `.diff.functions` now carries top-level complexity field
 On an added function `complexity_delta` is its whole complexity, so a "complexity increase" filter
 also fires on any new function above the threshold; add `.change == "modified"` to compare like with like.
 
+A side whose function has no measure (one recovered from a parse error, a label of a batch file) is `null`, and so is
+`complexity_delta`. In `jq` null is less than 0, so a filter for functions that got simpler is written
+`(.complexity_delta // 0) < 0`.
+
 **Filter by complexity spike in JSON output**:
 ```bash
 # Functions that got >5 more complex (CI gate pattern)
@@ -1179,7 +1183,7 @@ reveal diff git://main/app.py git://feature/app.py/process_data
 
 # Step 4: Verify complexity improvements
 reveal diff git://main/. git://feature/. --format json | \
-  jq '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0)'
+  jq '.diff.functions[] | select(.change == "modified" and (.complexity_delta // 0) < 0)'
 
 # Step 5: Generate review report
 {
@@ -1190,7 +1194,7 @@ reveal diff git://main/. git://feature/. --format json | \
   echo ""
   echo "## Complexity Improvements"
   reveal diff git://main/. git://feature/. --format json | \
-    jq -r '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0) | "- \(.name): complexity \(.complexity_before) → \(.complexity_after)"'
+    jq -r '.diff.functions[] | select(.change == "modified" and (.complexity_delta // 0) < 0) | "- \(.name): complexity \(.complexity_before) → \(.complexity_after)"'
 } > review-report.md
 ```
 
@@ -1296,7 +1300,7 @@ reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
   echo ""
   echo "## Improvements"
   reveal diff git://v1.0.0/. git://v1.1.0/. --format json | \
-    jq -r '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0) | "- \(.name): complexity reduced by \(-1 * .complexity_delta)"'
+    jq -r '.diff.functions[] | select(.change == "modified" and (.complexity_delta // 0) < 0) | "- \(.name): complexity reduced by \(-1 * .complexity_delta)"'
 } > RELEASE_NOTES.md
 ```
 
@@ -1509,7 +1513,7 @@ reveal diff git://HEAD/app.py app.py
 
 # Verify complexity improved
 reveal diff git://HEAD/app.py app.py --format json | \
-  jq '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0)'
+  jq '.diff.functions[] | select(.change == "modified" and (.complexity_delta // 0) < 0)'
 ```
 
 **Why**: Semantic diff shows if refactoring actually improved code
@@ -1648,7 +1652,7 @@ reveal diff app.py old.py --format json | \
 **Count complexity improvements**:
 ```bash
 reveal diff app.py old.py --format json | \
-  jq '[.diff.functions[] | select(.change == "modified" and .complexity_delta < 0)] | length'
+  jq '[.diff.functions[] | select(.change == "modified" and (.complexity_delta // 0) < 0)] | length'
 ```
 
 **Find functions with high complexity increase**:
@@ -1788,7 +1792,7 @@ fi
   echo ""
   echo "## Improvements"
   reveal diff git://$FROM_TAG/. git://$TO_TAG/. --format json | \
-    jq -r '.diff.functions[] | select(.change == "modified" and .complexity_delta < 0) | "- **\(.name)**: complexity reduced by \(-1 * .complexity_delta)"'
+    jq -r '.diff.functions[] | select(.change == "modified" and (.complexity_delta // 0) < 0) | "- **\(.name)**: complexity reduced by \(-1 * .complexity_delta)"'
   echo ""
   echo "## Breaking Changes"
   reveal diff git://$FROM_TAG/. git://$TO_TAG/. --format json | \
