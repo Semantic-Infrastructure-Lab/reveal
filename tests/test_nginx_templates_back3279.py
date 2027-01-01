@@ -106,6 +106,21 @@ def test_a_placeholder_is_no_domain_to_check(tmp_path, dialect):
     assert (result.returncode, result.stdout.splitlines()) == (0, ['ssl://b.example'] + own)
 
 
+@pytest.mark.parametrize('names, printed', [
+    ('a.example www.a.example', ['a.example', 'www.a.example']), ('b\u00fccher.example under_score.example', ['b\u00fccher.example', 'under_score.example']),
+    ('${DOMAIN}.test real.example', ['real.example']), ('@HOST@.x real.example', ['real.example']), ('$hostname.x real.example', ['real.example']),
+    (r'~^www\.x$ real.example', ['real.example']), (r'"~^a\.(b|c){2}$" real.example', ['real.example']),
+    ('*.a.example www.a.* 10.0.0.1 localhost _ real.example', ['real.example']),
+    ('"q.example" \'r.example\'', ['q.example', 'r.example']), ('.dot.example', ['dot.example']),
+], ids=['control: two names', 'control: other letters', 'shell', 'at signs', 'variable', 'regex', 'quoted regex', 'wildcards', 'quoted', 'a domain and its own'])
+def test_only_a_name_a_live_check_can_ask_for_is_printed(tmp_path, names, printed):
+    """``--extract domains`` is piped into ``reveal health --stdin``."""
+    path = write(tmp_path, f'server {{\n  listen 443 ssl;\n  server_name {names};\n}}\n')
+    result = run(path, '--extract', 'domains')
+    assert (result.returncode, result.stdout.splitlines()) == (0, [f'ssl://{name}' for name in printed])
+    assert run(path, '--extract', 'domains', '--canonical-only').stdout.splitlines() == [f'ssl://{printed[0]}']
+
+
 @pytest.mark.parametrize('first, second, found', [
     ('10.0.0.1:80', '10.0.0.1:80', ["Upstream 'b' shares backend 10.0.0.1:80 with 'a'"]), ('10.0.0.1:80', '10.0.0.2:80', []),
     ('10.0.0.1:{{ x.port }}', '10.0.0.1:{{ y.port }}', []), ('{{ip}}:80', '{{ip}}:80', []), ('[% ip %]:80', '[% ip %]:80', []),
