@@ -193,7 +193,7 @@ reveal diff://git://main/.:git://HEAD/. --format json | \
   jq '.diff.functions[] | select(.complexity_delta > 5)'
 ```
 
-**What the two commands give you:** `check --changed` runs the quality rules on the changed files, and the `diff://` adapter reports the structural change (exit 0 whether or not anything changed; 1 on a bad ref or path). Every changed function carries `complexity_before`, `complexity_after`, and `complexity_delta`.
+**What the two commands give you:** `check --changed` runs the quality rules on the changed files, and the `diff://` adapter reports the structural change (exit 0 whether or not anything changed; 2 on a bad ref or path; 3 when a file could not be read or parsed). Every changed function carries `complexity_before`, `complexity_after`, and `complexity_delta`.
 
 ---
 

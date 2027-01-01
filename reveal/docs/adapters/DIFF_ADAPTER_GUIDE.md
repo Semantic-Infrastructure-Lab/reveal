@@ -1491,9 +1491,9 @@ reveal old.py handle_request
 
 ---
 
-#### "(diff://) not applicable: diff:// compares functions, classes and imports; ..."
+#### "(diff_comparison://) not applicable: diff:// compares functions, classes and imports; ..."
 
-Not an error: exit 0, and JSON `{"type": "diff", "applicable": false, "reason": "..."}`.
+Not an error: exit 0, and JSON `{"type": "diff_comparison", "applicable": false, "reason": "..."}`.
 
 **Meaning**: A side has no functions, classes or imports (JSON, YAML, Markdown, `env://`, `sqlite://`, ...)
 
