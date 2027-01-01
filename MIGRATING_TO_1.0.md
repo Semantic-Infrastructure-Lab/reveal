@@ -737,6 +737,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `applicable: false`; it exited 3 too, except as `git://FILE@REF`.
 - Both sides of `reveal diff A B` are judged before the pair is declined: a side that does not exist, or that `reveal FILE` refuses,
   exits 2 whichever side it is, and one that could not be read exits 3. `reveal diff data.json nosuch` was declined, exit 0.
+- `reveal diff FOLDER FILE` exits 2 and names both kinds: it reported one function as added and removed, exit 0. Compare two files,
+  or two folders. A `git://` side outside every repository exits 2 in both spellings, `Not a git repository: app.py`;
+  `git://app.py@HEAD` exited 3.
 - A row of `reveal diff A B --format json` (`diff.functions[]`, `classes`, `imports` and the others) says what happened in `change`
   (`added`, `removed`, `modified`), as the diff of one element does; it was `type`. `jq 'select(.type == "added")'` now selects
   nothing without an error.

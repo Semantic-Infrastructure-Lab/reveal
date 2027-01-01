@@ -369,7 +369,9 @@ The URI `diff://LEFT:RIGHT[/ELEMENT]` names the same pair as one resource, with 
 
 A side that does not exist exits 2, and so do a side that is a file `reveal FILE` refuses (a picture: `No analyzer found for
 file: logo.png`) and an element neither side has (the answer lists the names both sides have). Both sides are judged, so it does
-not matter which side that is or what the other one holds. Then a side that could not be read exits 3. Only when both sides can
+not matter which side that is or what the other one holds. Then a side that could not be read exits 3. A folder against a file
+exits 2 and names both kinds: compare two files, or two folders (`reveal diff src/ app.py/NAME` still compares one element, which
+is found by its name on each side). Only when both sides can
 be read does one with no functions, classes or imports (JSON, Markdown, plain text such as a `README` or `Makefile`) decline the
 pair, exit 0. diff takes one option, `--exclude PATTERN`, which prunes a directory pair's walk on both sides.
 
@@ -1445,6 +1447,28 @@ reveal diff /home/user/app.py /home/user/backup/app.py
 # Verify git ref
 git rev-parse HEAD~1
 ```
+
+---
+
+#### Error: "diff does not compare a folder against a file: src is a folder, app.py is a file"
+
+Printed with exit 2.
+
+**Meaning**: One side is a folder and the other one a file; their elements cannot be matched
+
+**Solutions**:
+```bash
+# Name the file inside the folder
+reveal diff src/app.py app.py
+```
+
+---
+
+#### Error: "Not a git repository: app.py"
+
+Printed as `Error (reveal diff): Not a git repository: <path>` (exit 2), for `git://app.py@HEAD` and `git://HEAD/app.py` alike.
+
+**Meaning**: A git side was named in a folder that is in no git repository
 
 ---
 

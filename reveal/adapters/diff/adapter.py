@@ -8,7 +8,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.path_utils import failure_records, hidden_entries_warning, traversal_failed_warning
 
 from .parsing import parse_diff_uris, split_trailing_element
-from .resolution import (resolve_uri, extract_metadata, find_element, element_names,
+from .resolution import (resolve_uri, require_comparable, require_one_kind, extract_metadata, find_element, element_names,
                          directory_file_uri, element_source_uri, is_directory_side, read_element_source,
                          read_source_text)
 from .help import PARAM_SPECS, RESOURCE_SPEC, get_schema as _get_schema, get_help as _get_help
@@ -192,10 +192,11 @@ class DiffAdapter(ResourceAdapter):
         """
         return _get_help()
 
-    def _sides(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def _sides(self, whole: bool = False) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """Both sides' structures. Each is judged before the pair is answered for either (BACK-3573): a side that is not
         there, or that reveal refuses, is the request's fault whatever the other one is; then a side that could not be
-        read; and only a pair of readable sides is declined because one has nothing to compare."""
+        read; then, where the *whole* sides are compared, a folder against a file (one element is found by its name,
+        whatever file holds it); and only then is a pair declined because a side has nothing to compare."""
         structures, failures = [], []
         for uri in (self.left_uri, self.right_uri):
             try:
@@ -205,7 +206,9 @@ class DiffAdapter(ResourceAdapter):
         if failures:
             raise min(failures, key=_failure_rank)  # the left one of two alike
         left, right = structures
-        return left, right
+        if whole:
+            require_one_kind((self.left_uri, left), (self.right_uri, right))
+        return require_comparable(left, self.left_uri), require_comparable(right, self.right_uri)
 
     def get_structure(self) -> Dict[str, Any]:
         """Get diff summary between two resources.
@@ -241,7 +244,7 @@ class DiffAdapter(ResourceAdapter):
             return element
 
         # Resolve both URIs using existing adapter infrastructure
-        left_struct, right_struct = self._sides()
+        left_struct, right_struct = self._sides(whole=True)
 
         # Compute semantic diff
         diff_result = compute_structure_diff(left_struct, right_struct)

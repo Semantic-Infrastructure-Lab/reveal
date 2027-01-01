@@ -70,7 +70,7 @@ def test_plain_text_is_declined_as_json_is(folder, name, form):
     """``reveal README`` reads the file, so it is no invalid request: it has no functions to compare (BACK-3573)."""
     assert _run_reveal_direct(name).returncode == 0
     side = form.format(name)
-    for sides, declined in (((side, side), side), (('app.py', side), side), (('.', side), side), (('data.json', side), 'data.json')):
+    for sides, declined in (((side, side), side), (('app.py', side), side), (('data.json', side), 'data.json')):
         run = _run_reveal_direct('diff', *sides, '--format', 'json')
         doc = json.loads(run.stdout)
         assert (run.returncode, doc.get('applicable'), doc['meta']['errors']) == (0, False, []), sides

@@ -3,7 +3,7 @@
 import inspect
 import posixpath
 from pathlib import Path
-from typing import Dict, Any, Callable, List, Optional, Iterator, cast
+from typing import Dict, Any, Callable, List, Optional, Iterator, Tuple, cast
 
 from .analysis import file_structure, no_analyzer, structure_without_analyzer
 from .git import resolve_git_ref, resolve_git_adapter, read_git_text
@@ -44,16 +44,25 @@ def require_comparable(structure: Dict[str, Any], uri: str) -> Dict[str, Any]:
         f"Diff each side's own output with the shell diff instead.")
 
 
+def _side_kind(uri: str, structure: Dict[str, Any]) -> Optional[str]:
+    """``'folder'`` or ``'file'``; None for a side that is neither (``env://``, a repository's own view)."""
+    if is_directory_side(structure):
+        return 'folder'
+    scheme = uri.split('://', 1)[0] if '://' in uri else 'file'
+    return 'file' if scheme in ('file', 'git') and structure.get('type') not in ('git_repository', 'git_ref') else None
+
+
+def require_one_kind(left: Tuple[str, Dict[str, Any]], right: Tuple[str, Dict[str, Any]]) -> None:
+    """Refuse a folder against a file, each side a ``(uri, structure)``: a folder's elements are keyed by their file and a
+    file's are not, so one function on both sides read as added and removed (BACK-3578)."""
+    kinds = [_side_kind(*side) for side in (left, right)]
+    if set(kinds) == {'folder', 'file'}:
+        raise RequestValidationError(
+            f"diff does not compare a folder against a file: {noted_name(left[0])} is a {kinds[0]}, "
+            f"{noted_name(right[0])} is a {kinds[1]}. Name two files, or two folders")
+
+
 def resolve_uri(uri: str) -> Dict[str, Any]:
-    """Resolve a URI to its structure, declining what diff:// cannot compare.
-
-    Raises NotApplicableError for a resource with no functions, classes or imports
-    (see ``require_comparable``).
-    """
-    return require_comparable(_resolve_structure(uri), uri)
-
-
-def _resolve_structure(uri: str) -> Dict[str, Any]:
     """Resolve a URI to its structure using existing adapters.
 
     This is the key composition point - we delegate to existing
