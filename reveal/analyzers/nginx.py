@@ -10,7 +10,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.nginx_conf import (
-    ConfBlock, block_header, block_statements, brace_delta, conf_blocks, directives, is_balanced, line_statements, nginx_listens,
+    ConfBlock, ConfDirective, block_header, block_statements, brace_delta, conf_blocks, directives, is_balanced, line_statements, nginx_listens,
     strip_comments, without_lua)
 from ..utils.results import ResultBuilder, WarningEntry
 from reveal.reveal_types import CONTRACT_VERSION
@@ -1034,76 +1034,26 @@ class NginxAnalyzer(FileAnalyzer):
     # Global directive audit (BACK-091)
     # ------------------------------------------------------------------
 
+    # (id, directive, severity); the directive's name, and its first argument where one value of it is asked for
     _GLOBAL_AUDIT_HTTP_CHECKS = [
-        # (id, label, severity, regex_pattern)
-        # Regex tested against each line in the http{} block at depth 1.
-        ('server_tokens', 'server_tokens off',               'medium',
-         r'^\s*server_tokens\s+off\s*;'),
-        ('hsts',          'add_header Strict-Transport-Security', 'high',
-         r'^\s*add_header\s+Strict-Transport-Security\b'),
-        ('xcto',          'add_header X-Content-Type-Options', 'medium',
-         r'^\s*add_header\s+X-Content-Type-Options\b'),
-        ('xfo',           'add_header X-Frame-Options',       'medium',
-         r'^\s*add_header\s+X-Frame-Options\b'),
-        ('ssl_protocols', 'ssl_protocols',                    'medium',
-         r'^\s*ssl_protocols\s+'),
-        ('resolver',      'resolver',                         'low',
-         r'^\s*resolver\s+'),
-        ('limit_req_zone','limit_req_zone',                   'low',
-         r'^\s*limit_req_zone\s+'),
-        ('client_max_body_size', 'client_max_body_size',      'low',
-         r'^\s*client_max_body_size\s+'),
-        ('gzip',          'gzip on',                          'info',
-         r'^\s*gzip\s+on\s*;'),
+        ('server_tokens', 'server_tokens off', 'medium'),
+        ('hsts', 'add_header Strict-Transport-Security', 'high'),
+        ('xcto', 'add_header X-Content-Type-Options', 'medium'),
+        ('xfo', 'add_header X-Frame-Options', 'medium'),
+        ('ssl_protocols', 'ssl_protocols', 'medium'),
+        ('resolver', 'resolver', 'low'),
+        ('limit_req_zone', 'limit_req_zone', 'low'),
+        ('client_max_body_size', 'client_max_body_size', 'low'),
+        ('gzip', 'gzip on', 'info'),
     ]
+    _GLOBAL_AUDIT_MAIN_CHECKS = [('worker_processes', 'worker_processes', 'info')]
 
-    _GLOBAL_AUDIT_MAIN_CHECKS = [
-        # (id, label, severity, regex_pattern) — tested against main-context lines (depth 0)
-        ('worker_processes', 'worker_processes', 'info',
-         r'^\s*worker_processes\s+'),
-    ]
-
-    def _extract_block_lines(self, block_name: str) -> List[str]:
-        """Return lines that are direct children (depth 1) of the named top-level block."""
-        lines: List[str] = []
-        depth = 0
-        in_block = False
-        block_pattern = re.compile(r'^' + re.escape(block_name) + r'\s*[\{;]')
-
-        for line in self._conf_lines:
-            stripped = line.strip()
-            if not stripped or stripped.startswith('#'):
-                continue
-
-            if not in_block and depth == 0 and block_pattern.match(stripped):
-                in_block = True
-                depth += stripped.count('{') - stripped.count('}')
-                continue
-
-            if not in_block:
-                continue
-
-            depth += stripped.count('{') - stripped.count('}')
-            if depth <= 0:
-                break
-
-            if depth == 1:
-                lines.append(line)
-
-        return lines
-
-    def _extract_main_lines(self) -> List[str]:
-        """Return lines at the main context (depth 0, outside all blocks)."""
-        lines: List[str] = []
-        depth = 0
-        for line in self._conf_lines:
-            stripped = line.strip()
-            if not stripped or stripped.startswith('#'):
-                continue
-            if depth == 0 and not stripped.startswith('}'):
-                lines.append(line)
-            depth += stripped.count('{') - stripped.count('}')
-        return lines
+    def _directives_in(self, block_name: Optional[str] = None) -> List[ConfDirective]:
+        """The directives with a value that stand directly in the first ``block_name`` block, or outside every block."""
+        text = '\n'.join(self._conf_lines)
+        if block_name:
+            text = next((block.body for block in self._blocks if block.name == block_name), '')
+        return [directive for directive in directives(text) if not directive.depth and directive.args]
 
     def audit_global_directives(self) -> List[Dict[str, Any]]:
         """Audit the http{} block and main context for security/operational directives.
@@ -1115,31 +1065,11 @@ class NginxAnalyzer(FileAnalyzer):
             present   – bool: True if the directive was found
             context   – 'http{}' or 'main'
         """
-        http_lines = self._extract_block_lines('http')
-        main_lines = self._extract_main_lines()
-
         results: List[Dict[str, Any]] = []
-
-        for check_id, label, severity, pattern in self._GLOBAL_AUDIT_HTTP_CHECKS:
-            compiled = re.compile(pattern)
-            present = any(compiled.search(ln) for ln in http_lines)
-            results.append({
-                'id': check_id,
-                'label': label,
-                'severity': severity,
-                'present': present,
-                'context': 'http{}',
-            })
-
-        for check_id, label, severity, pattern in self._GLOBAL_AUDIT_MAIN_CHECKS:
-            compiled = re.compile(pattern)
-            present = any(compiled.search(ln) for ln in main_lines)
-            results.append({
-                'id': check_id,
-                'label': label,
-                'severity': severity,
-                'present': present,
-                'context': 'main',
-            })
-
+        for context, block_name, checks in (('http{}', 'http', self._GLOBAL_AUDIT_HTTP_CHECKS), ('main', None, self._GLOBAL_AUDIT_MAIN_CHECKS)):
+            # By name alone and with the first argument; neither a header's name nor on/off has a case
+            written = {name for directive in self._directives_in(block_name)
+                       for name in (directive.name, f"{directive.name} {directive.args.split()[0]}".replace('"', '').replace("'", '').lower())}
+            results.extend({'id': check_id, 'label': label, 'severity': severity, 'present': label.lower() in written, 'context': context}
+                           for check_id, label, severity in checks)
         return results

@@ -283,8 +283,8 @@ class TestAuditGlobalDirectivesFullConfig(unittest.TestCase):
         self.assertEqual(set(findings.keys()), expected)
 
 
-class TestExtractBlockLines(unittest.TestCase):
-    """Unit tests for NginxAnalyzer._extract_block_lines()."""
+class TestDirectivesInABlock(unittest.TestCase):
+    """Unit tests for NginxAnalyzer._directives_in()."""
 
     def _analyzer(self, lines):
         path = _make_config(lines)
@@ -298,18 +298,15 @@ class TestExtractBlockLines(unittest.TestCase):
             '    server { listen 80; }',
             '}',
         ])
-        http_lines = analyzer._extract_block_lines('http')
-        joined = ''.join(http_lines)
-        self.assertIn('gzip', joined)
-        self.assertNotIn('worker_connections', joined)
+        self.assertEqual([(d.name, d.args) for d in analyzer._directives_in('http')], [('gzip', 'on')])
 
     def test_empty_block_returns_nothing(self):
         analyzer = self._analyzer(['http {', '}'])
-        self.assertEqual(analyzer._extract_block_lines('http'), [])
+        self.assertEqual(analyzer._directives_in('http'), [])
 
     def test_missing_block_returns_nothing(self):
         analyzer = self._analyzer(['events {', '}'])
-        self.assertEqual(analyzer._extract_block_lines('http'), [])
+        self.assertEqual(analyzer._directives_in('http'), [])
 
 
 class TestHandleGlobalAudit(unittest.TestCase):
