@@ -42,6 +42,17 @@ def test_a_csv_is_its_columns(tmp_path):
     assert len(_answer(tmp_path, 'a.csv')['structure']['sample_rows']) == 2, 'the outline keeps them'
 
 
+@pytest.mark.parametrize('name, text, lines', [
+    ('a.csv', 'id,v\n1,x\n', (1, 1)), ('a.tsv', 'id\tv\n1\tx\n', (1, 1)), ('b.csv', '"id\nno",v\n1,x\n', (1, 2)),
+], ids=['csv', 'tsv', 'a header over two lines'])
+def test_a_column_is_at_the_header(tmp_path, name, text, lines):
+    """It was at line 0, which no file has, where ``--format grep`` of the outline said 1."""
+    (tmp_path / name).write_text(text, encoding='utf-8', newline='\n')
+    assert [(row['line'], row['line_end']) for row in _answer(tmp_path, name, '--typed')['tree']] == [lines] * 2
+    first, last = lines
+    assert [(row['line'], row['line_count']) for row in _answer(tmp_path, 'ast', name)['results']] == [(first, last - first + 1)] * 2
+
+
 def test_the_outline_keeps_its_namespaces(xml):
     """The control."""
     structure = _answer(xml, 'a.xml')['structure']
