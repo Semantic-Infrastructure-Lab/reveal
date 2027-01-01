@@ -624,8 +624,8 @@ def check(
 
     Raises:
         FileNotFoundError: If *path* does not exist on disk. A file that could not be read raises its ``OSError``.
-        RequestValidationError: *select* or *ignore* names a rule reveal does not have, *select* names none, or no
-            analyzer reads the file, with the CLI's message.
+        RequestValidationError: *path* is blank, *select* or *ignore* names a rule reveal does not have, *select* names
+            none, or no analyzer reads the file, with the CLI's message.
         AnalysisFailedError: The file could not be checked in full, where the CLI exits 3: it did not parse, a rule
             crashed, or a project-wide scan a rule needs was cut or lost a file. Its ``result`` is the CLI's document,
             the findings there were included. D005 compares the file with its neighbours, so a neighbour that does not
@@ -643,6 +643,8 @@ def check(
     from .utils.causes import failure_cause
     from .utils.request_cache import host_request
 
+    if not str(path).strip():
+        raise RequestValidationError('PATH is blank: give it a value')
     if not Path(path).exists():
         raise FileNotFoundError(f"File not found: {path}")
     if Path(path).is_dir():

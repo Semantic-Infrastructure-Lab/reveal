@@ -495,7 +495,7 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
 - A blank target exits 2 too: `reveal imports "$DIR"` with DIR unset read the current folder, and `reveal env "$NAME"` listed
   every variable. Leave the target out for the default. `reveal FILE "$NAME"` with NAME unset printed the outline. So does a blank `xlsx --powerquery`, `--powerpivot`, `--names` or
   `--connections`, which read as the bare option. In Python, `query("imports", "")` and `analyze("")` raise
-  `RequestValidationError`; `""` was the current folder.
+  `RequestValidationError`; `""` was the current folder. So does `check("")`, which raised an `IsADirectoryError`.
 - One setting given two values exits 2 naming both: `check --profile security --profile maintenance` kept the last.
   A repeated `--select` or `--ignore` adds up; the last one won.
 - `reveal PATH` and `reveal://` refuse what they do not read too: `reveal a.py --select B001` printed the outline; it is
