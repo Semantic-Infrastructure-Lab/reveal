@@ -5,9 +5,12 @@ A left side with nothing to compare (JSON, Markdown, a README) declined the pair
 """
 import json
 import os
+import re
+from pathlib import Path
 
 import pytest
 
+import reveal
 from conftest import _run_reveal_direct
 
 pygit2 = pytest.importorskip('pygit2')
@@ -96,3 +99,33 @@ def test_a_side_that_could_not_be_read_is_a_failed_analysis(folder):
     assert answered('locked.py', 'app.py')[0] == answered('app.py', 'locked.py')[0] == 3
     assert answered('locked.py', 'README')[0] == answered('README', 'locked.py')[0] == 3
     assert answered('locked.py', 'nosuch')[0] == answered('nosuch', 'locked.py')[0] == 2
+
+
+DOCS = Path(reveal.__file__).parent / 'docs'
+
+
+def test_the_recipes_name_the_exits_of_a_bad_side(folder):
+    """They said 1 on a bad ref or path; the third number is a directory with a file that does not parse."""
+    recipes = (DOCS / 'guides/RECIPES.md').read_text(encoding='utf-8')
+    exits, = re.findall(r'adapter reports the structural change \(exit ([^)]*)\)', recipes)
+    said = [int(number) for number in re.findall(r'\b\d\b', exits)]
+    for name, text in {'one': 'def f():\n    return 1\n', 'two': 'def g():\n    return 1\n', 'broken': 'def f(:\n'}.items():
+        (folder / name).mkdir()
+        (folder / name / 'a.py').write_text(text, encoding='utf-8')
+    completed = [answered('one', other)[0] for other in ('one', 'two')]
+    bad = [answered(*sides)[0] for sides in (('app.py', 'nosuch.py'), ('git://app.py@noref', 'app.py'), ('git://noref/.', '.'))]
+    assert (completed, bad, answered('one', 'broken')[0]) == ([0, 0], [2, 2, 2], 3)
+    assert said == [0, 2, 3]
+
+
+def test_the_guide_quotes_the_declined_answer(folder):
+    """Its heading and its JSON, each as ``reveal diff`` prints them."""
+    guide = (DOCS / 'adapters/DIFF_ADAPTER_GUIDE.md').read_text(encoding='utf-8')
+    (heading, body), = re.findall(r'\n#### "(\(\S+\) not applicable: [^"]*?); \.\.\."\n(.*?)\n---', guide, re.S)
+    assert _run_reveal_direct('diff', 'README', 'app.py').stdout.startswith(heading + '; README (text) has none')
+    exit_, document = re.search(r'exit (\d), and JSON `(\{.*?\})`', body).groups()
+    code, answer = answered('README', 'app.py')
+    assert int(exit_) == code == 0
+    quoted = json.loads(document)
+    assert quoted.pop('reason') == '...' and answer['reason']
+    assert quoted == {key: answer[key] for key in quoted} and quoted['applicable'] is False
