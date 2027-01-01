@@ -129,11 +129,13 @@ def test_a_deep_document_the_outline_reads_is_listed_too(folder, depth):
     assert _answer(folder, 'deep.xml', '--typed')['stats']['max_depth'] == depth - 1
 
 
-def test_control_the_outline_and_its_text_are_as_they_were(folder):
+def test_control_the_outline_shows_two_levels_and_its_text_is_as_it_was(folder):
     row = _answer(folder, 'pom.xml')['structure']['children'][1]
     assert row == {
+        'name': 'dependencies', 'line': 5, 'line_end': 13,
         'tag': 'dependencies', 'namespace': 'http://maven.apache.org/POM/4.0.0', 'child_count': 2, 'file': 'pom.xml',
-        'children': [{'tag': 'dependency', 'namespace': 'http://maven.apache.org/POM/4.0.0'}] * 2}
+        'children': [{'name': 'dependency', 'line': first, 'line_end': last, 'tag': 'dependency', 'namespace': 'http://maven.apache.org/POM/4.0.0'}
+                     for first, last in ((6, 11), (12, 12))]}
     assert '  <dependencies> (2 children)' in _run_reveal_in(folder, 'pom.xml').stdout
 
 

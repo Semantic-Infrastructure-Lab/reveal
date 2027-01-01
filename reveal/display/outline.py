@@ -27,9 +27,12 @@ def build_hierarchy(structure: Dict[str, List[Dict[str, Any]]]) -> List[Dict[str
         for item in items:
             if not isinstance(item, dict):
                 continue
+            if not (item.get('name') or item.get('content') or item.get('line')):
+                continue  # A fact about the whole file (an XML namespace's count), at no line
             item = item.copy()  # Don't mutate original
             item['category'] = category
-            item['children'] = []
+            # An XML element states what it holds; lines cannot, where two elements share one
+            item['children'] = item.get('children', []) if category == 'children' else []
             all_items.append(item)
 
     # Sort by line number
@@ -37,7 +40,8 @@ def build_hierarchy(structure: Dict[str, List[Dict[str, Any]]]) -> List[Dict[str
     by_path = _items_by_path(all_items)
 
     for i, item in enumerate(all_items):
-        parent = _choose_parent(_line_parent(all_items, i), by_path.get(item.get('owner', '')), item)
+        parent = (None if item['category'] == 'children'
+                  else _choose_parent(_line_parent(all_items, i), by_path.get(item.get('owner', '')), item))
         if parent:
             parent['children'].append(item)
             item['is_child'] = True

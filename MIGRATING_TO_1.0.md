@@ -582,6 +582,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - The outline rows of a Dockerfile and of a `.json`, `.jsonl`, `.yaml`, `.toml`, `.ini` or `.proto` file say `line`, as every other
   outline's do; it was `line_start`, so `.structure.keys[].line_start` is now null without an error. An element read
   (`reveal FILE NAME --format json`) keeps `line_start`.
+- An `.xml` outline's rows (`structure.children[]` and their `children`) have `name`, the tag, `line` and `line_end`. They had `tag` alone,
+  so `--grep` named no element for a hit in an `.xml` file, `reveal FILE.xml @2` read line 1, and `--outline` printed `? (a.xml:?)`.
 - `reveal FILE.xml --typed` and `reveal ast FILE.xml` give each element its tag as `name` and its own lines; `name` was empty and
   `line` 0. Elements at every depth are listed (in the `children` of a `--typed` node), so `stats.total` and `total_results` are
   higher: only the root's children were. The namespaces of an `.xml` file and the sample rows of a `.csv` or `.tsv` are no rows there:

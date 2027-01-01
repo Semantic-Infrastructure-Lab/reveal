@@ -27,7 +27,7 @@ class XmlAnalyzer(FileAnalyzer):
     Structure view shows:
     - Root element with namespace
     - Document statistics (element count, max depth, namespaces)
-    - Top-level child elements with attributes and text preview (the first
+    - Top-level child elements with lines, attributes and text preview (the first
       DEFAULT_HEAD unless --head/--tail/--range picks)
 
     Extract by element name or path to view specific elements.
@@ -110,18 +110,24 @@ class XmlAnalyzer(FileAnalyzer):
         visit(element)
         return namespaces
 
-    def _element_to_dict(self, element: ET.Element, include_children: bool = True) -> Dict[str, Any]:
+    def _element_to_dict(self, element: ET.Element, lines: Dict[ET.Element, Tuple[int, int]], include_children: bool = True) -> Dict[str, Any]:
         """Convert XML element to dictionary representation.
 
         Args:
             element: XML element
+            lines: First and last line of every element (:meth:`_lines_of`)
             include_children: Whether to include child elements
 
         Returns:
             Dict with element data
         """
+        tag = self._strip_namespace(element.tag)
+        first, last = lines[element]
         result: Dict[str, Any] = {
-            'tag': self._strip_namespace(element.tag),
+            'name': tag,
+            'line': first,
+            'line_end': last,
+            'tag': tag,
             'namespace': self._get_namespace(element.tag),
         }
 
@@ -141,7 +147,7 @@ class XmlAnalyzer(FileAnalyzer):
             if children:
                 result['child_count'] = len(children)
                 result['children'] = [
-                    self._element_to_dict(child, include_children=False)
+                    self._element_to_dict(child, lines, include_children=False)
                     for child in children
                 ]
 
@@ -170,6 +176,7 @@ class XmlAnalyzer(FileAnalyzer):
             child_count = len(children)
 
             # Convert root and children to dict
+            lines = self._lines_of(root)
             root_data: Dict[str, Any] = {
                 'tag': self._strip_namespace(root.tag),
                 'namespace': self._get_namespace(root.tag),
@@ -189,7 +196,7 @@ class XmlAnalyzer(FileAnalyzer):
                         'child_count': child_count,
                         'namespace_count': len(namespaces)
                     },
-                    'children': [self._element_to_dict(child) for child in children]
+                    'children': [self._element_to_dict(child, lines) for child in children]
                 },
                 contract_version=CONTRACT_VERSION,
                 confidence=1.0,
@@ -226,8 +233,8 @@ class XmlAnalyzer(FileAnalyzer):
 
     def typed_structure(self, *, locate: bool = False, **kwargs) -> Dict[str, Any]:
         """The outline with its elements as typed rows: the tag is the name, the lines are its own, and every element
-        inside it is a row of its ``children``. The outline's own rows show two levels and no line, and its table of
-        namespaces holds no element (BACK-3539)."""
+        inside it is a row of its ``children``. The outline's own rows show two levels, and its table of namespaces
+        holds no element (BACK-3539)."""
         structure = self.get_structure(**kwargs)
         structure.pop('namespaces', None)
         if 'children' in structure:  # a document that does not parse has only its error
@@ -251,6 +258,10 @@ class XmlAnalyzer(FileAnalyzer):
             inside[depth].append({'name': tag.rsplit(':', 1)[-1], 'line': first, 'line_end': last, 'children': held})
             inside.append(held)
         return inside[1]  # the root's: get_structure() parsed the document, so there is one
+
+    def _lines_of(self, root: ET.Element) -> Dict[ET.Element, Tuple[int, int]]:
+        """The first and last line of every element of the document *root* was read from."""
+        return {element: (first, last) for element, (_, first, last, _) in zip(root.iter(), self._element_spans())}
 
     def _element_spans(self) -> List[Tuple[str, int, int, int]]:
         """(tag, first line, last line, depth) of every element, in document order; the root's depth is 0.
@@ -320,13 +331,14 @@ class XmlAnalyzer(FileAnalyzer):
 
             # Search for all elements with matching tag
             matches = []
+            lines = self._lines_of(root)
 
             def find_elements(elem: ET.Element, path: str = ""):
                 tag = self._strip_namespace(elem.tag)
                 current_path = f"{path}/{tag}" if path else tag
 
                 if tag == element_name:
-                    match = self._element_to_dict(elem)
+                    match = self._element_to_dict(elem, lines)
                     match['path'] = current_path
                     matches.append(match)
 
