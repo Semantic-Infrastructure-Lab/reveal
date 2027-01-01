@@ -990,31 +990,19 @@ $ reveal README.md --links --format json
 
 ### Grep Format
 
-Pipeable format for integration:
+One `path:line:text` row to a line, and nothing else on stdout, for another program to read:
 
 ```bash
 $ reveal README.md --links --format grep
-
-File: README.md (651B, 52 lines)
-
-Links (5):
-
-  External (2):
 README.md:30:https://github.com/user/repo
 README.md:30:https://docs.example.com/x
-
-  Internal (2):
 README.md:32:./docs/api.md
 README.md:32:./docs/tutorial.md
-...
 ```
 
-The `file:line:url` rows are interleaved with the text-mode `File:`, `Links (N):` and group
-headings. Keep only the rows before piping them on:
-
-```bash
-reveal README.md --links --format grep | grep -E '^[^ ]+:[0-9]+:'
-```
+Every view of a file prints such rows: the outline its headings, `--code` the first line of each block, an element read
+(`reveal README.md Install --format grep`) its source lines, and `--related` a row such as `README.md:4:docs/api.md:EXISTS`, at the line
+where the front matter names the document. A notice, such as what `--head` left out, is on stderr.
 
 ## Integration with Documentation Workflows
 

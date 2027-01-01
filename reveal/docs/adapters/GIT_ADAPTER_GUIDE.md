@@ -1002,13 +1002,13 @@ reveal git . --where 'message~=bug' --limit 100
   "branches": {
     "count": 189,
     "recent": [
-      {"name": "main", "commit": "abc1234", "message": "feat: Add new feature", "author": "John Doe", "date": "2026-10-26", "timestamp": 1793084153}
+      {"name": "main", "commit": "abc1234", "message": "feat: Add new feature", "author": "John Doe", "date": "2026-10-26 23:55:53 -0700", "timestamp": 1793084153}
     ]
   },
   "tags": {
     "count": 172,
     "recent": [
-      {"name": "v1.2.0", "commit": "mno7890", "message": "Release v1.2.0", "date": "2026-10-07", "timestamp": 1791428397}
+      {"name": "v1.2.0", "commit": "mno7890", "message": "Release v1.2.0", "date": "2026-10-07 19:59:57 -0700", "timestamp": 1791428397}
     ]
   },
   "commits": {

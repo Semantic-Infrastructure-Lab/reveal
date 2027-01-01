@@ -658,7 +658,7 @@ reveal /etc/nginx/nginx.conf --global-audit --only-failures
   worker_processes                      INFO    main     ✅ present
 ```
 
-Rows are sorted by severity. Exit code 1 when any check is missing, including INFO ones such as `gzip on`; 2 for a `.conf` file that is not an nginx config. Supports `--only-failures` and `--format json`, whose `findings[].severity` is in lower case (`high`), as in `reveal check`.
+Rows are sorted by severity. Exit code 1 when any check is missing, including INFO ones such as `gzip on`; 2 for a `.conf` file that is not an nginx config; 3 when the braces do not balance, for what is in which block is then a guess. Supports `--only-failures` and `--format json`, whose `findings[].severity` is in lower case (`high`), as in `reveal check`.
 
 ---
 

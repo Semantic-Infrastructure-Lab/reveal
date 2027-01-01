@@ -53,7 +53,7 @@ field. `analyzer.language` names the language the file was read as, in the word 
 `.tf` file, `proto`, `tsx`), or the format where there is no language (`csv`, `xml`, `docx`); `analyzer.type` is `explicit`, or
 `fallback` for the generic outline. The document has one envelope: what the file's analyzer reports of its own reading (warnings,
 errors, and `parse_mode` and `confidence` when it gives them) is in the top-level `meta`, and a failed parse is the top-level
-`error`; `structure` holds only what is in the file. `reveal git FILE@REF` gives the same `analyzer`, `structure` and `meta` facts
+`error`, with `--typed` too; `structure` holds only what is in the file. `reveal git FILE@REF` gives the same `analyzer`, `structure` and `meta` facts
 inside its own answer, but for a file known by its whole name (`Dockerfile`), a fallback language or an office file
 ([git guide](../adapters/GIT_ADAPTER_GUIDE.md#3-git_file_structure)).
 Navigation keeps its selection in `meta` and its results in `findings`.
@@ -669,6 +669,15 @@ by `path`. The field is additive: no exit code, count or completeness changes.
 regular file or a type reveal does not read (a deleted or binary path of `git diff --name-only`). Each is one `meta.warnings`
 entry `{"type": "input_skipped", "code": "input_skipped", "message": ...}` naming the path, and does not change the exit
 code. A file that is there and cannot be read is an `analysis_failed` entry, and the run exits 3.
+
+`reveal --stdin --validate-schema NAME --format json` passes over a line that is gone, a directory or not Markdown in the same way, with
+an `input_skipped` warning.
+Its `summary` counts the files it validated: `total`, `valid`, `invalid`, `errors`, `total_issues`, `severity_counts` and `exit_code`.
+
+### An order that is a guess (`slide_order_unresolved`)
+
+The outline of a `.pptx` whose presentation part does not say the order of its slides lists them in the order of their part
+names. The `meta.warnings` entry says so, `meta.confidence` is left out, and the exit code is 0.
 
 ---
 
