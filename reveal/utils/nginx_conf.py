@@ -44,9 +44,9 @@ class ConfDirective(NamedTuple):
 _VARIABLE = re.compile(r'\$\{\w+\}|\{\{.*?\}\}')  # its braces open no block, nor do a template's ``{{ name }}``
 
 
-# What only steers a template: Jinja's and Liquid's {% if x %} and {# note #}, Template Toolkit's [% IF x %] or a line of its tags,
-# and a line of Kong's > if x then
-_TEMPLATE_TAG = re.compile(r'\{%.*?%\}|\{#.*?#\}|\[%[-+]?\s*[A-Z]{2,}\b.*?%\]|^[ \t]*(?:\[%.*%\][ \t\r]*|>.*)$', re.MULTILINE)
+# What only steers a template: Jinja's and Liquid's {% if x %} and {# note #}, Template Toolkit's [% IF x %], a line of Kong's
+# > if x then, and a line of nothing but {{ name }} or [% name %], which another file's text takes the place of
+_TEMPLATE_TAG = re.compile(r'\{%.*?%\}|\{#.*?#\}|\[%[-+]?\s*[A-Z]{2,}\b.*?%\]|^[ \t]*(?:(?:(?:\[%[^%]*%\]|\{\{[^{}]*\}\})[ \t\r]*)+|>.*)$', re.MULTILINE)
 
 
 _BLOCK_LINE = re.compile(r'^[ \t]*(?=(?:http|server|location|upstream|map)\b)', re.MULTILINE)
