@@ -61,6 +61,7 @@ from reveal.checks import (  # noqa: E402
 # worker (BACK-1051); shared with stats://'s pool.
 from reveal.rules import CoverageTally, RuleRegistry  # noqa: E402
 from reveal.rules.profiles import requested_rules  # noqa: E402
+from ..utils.grep_rows import one_line  # noqa: E402
 from ..utils.shown_names import names_quoted_in, quoted_name, shown_names  # noqa: E402
 from .check_skips import SkipTally, content_skip  # noqa: E402
 from reveal.rules.scan_caches import (  # noqa: E402
@@ -781,7 +782,7 @@ def _print_grep_output(file_results: List[dict]) -> None:
     for entry in file_results:
         file_path = quoted_name(entry["file"])
         for d in entry["detections"]:
-            print(f"{file_path}:{d['line']}:{d['column']}:{d['rule_code']}:{names_quoted_in(d['message'])}")
+            print(f"{file_path}:{d['line']}:{d['column']}:{d['rule_code']}:{one_line(names_quoted_in(d['message']))}")
 
 
 def _print_changed_scope(changed: Optional[Dict[str, object]]) -> None:

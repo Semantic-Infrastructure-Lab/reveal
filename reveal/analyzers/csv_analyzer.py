@@ -6,7 +6,7 @@ Provides schema inference and data quality metrics.
 
 import csv
 import logging
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, Iterator, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.results import ResultBuilder
@@ -76,17 +76,24 @@ class CsvAnalyzer(FileAnalyzer):
                 return '\t'
             return ','
 
+    def _records(self, delimiter: str) -> Iterator[Tuple[int, int, List[str]]]:
+        """(first line, last line, values) of every record, the header first; a quoted value may run over several lines."""
+        reader = csv.reader(self.lines, delimiter=delimiter)
+        first = 1
+        for row in reader:
+            yield first, reader.line_num, row
+            first = reader.line_num + 1
+
     def _parse_csv_rows(self, delimiter: str) -> Tuple[Optional[List[str]], Optional[List[List[str]]]]:
         """Parse CSV and return columns and data rows.
 
         Returns:
             Tuple of (columns, rows) or (None, None) if parsing fails
         """
-        reader = csv.reader(self.lines, delimiter=delimiter)
+        records = (row for _, _, row in self._records(delimiter))
         try:
-            header = next(reader)
-            columns = [col.strip() for col in header]
-            rows = [row for row in reader if row]  # Skip empty rows
+            columns = [col.strip() for col in next(records)]
+            rows = [row for row in records if row]  # Skip empty rows
             return columns, rows
         except StopIteration:
             return None, None
@@ -206,6 +213,21 @@ class CsvAnalyzer(FileAnalyzer):
         structure.pop('sample_rows', None)
         return structure
 
+    def located_structure(self, **kwargs) -> Dict[str, Any]:
+        """A row for each column, at the header's line, and one for each record: its source, at its first line."""
+        structure = self.get_structure(**kwargs)
+        if 'columns' in structure:  # a file with no header, or one that does not parse, has only its message
+            records = list(self._records(self._get_delimiter(self.content)))
+            structure['schema'] = [{'name': name, 'line': records[0][0]} for name in structure['columns']]
+            structure['sample_rows'] = [{'content': '\n'.join(self.lines[first - 1:last]), 'line': first}
+                                        for first, last, row in records[1:] if row]
+        return structure
+
+    def record_lines(self, number: int) -> Tuple[int, int]:
+        """The first and last line of the record that ``get_element(number)`` reads."""
+        first, last, _ = list(self._records(self._get_delimiter(self.content)))[number]
+        return first, last
+
     def get_element(self, element_name: str, **kwargs) -> Optional[Dict[str, Any]]:
         """Get a specific row by number.
 
@@ -222,14 +244,13 @@ class CsvAnalyzer(FileAnalyzer):
             return None
 
         delimiter = self._get_delimiter(self.content)
-        reader = csv.reader(self.lines, delimiter=delimiter)
+        records = (row for _, _, row in self._records(delimiter))
 
         try:
-            header = next(reader)
-            columns = [col.strip() for col in header]
+            columns = [col.strip() for col in next(records)]
 
             # Skip to requested row
-            for idx, row in enumerate(reader, start=1):
+            for idx, row in enumerate(records, start=1):
                 if idx == row_num:
                     return {
                         'row_number': row_num,

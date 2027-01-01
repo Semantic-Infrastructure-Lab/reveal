@@ -3,6 +3,7 @@
 from typing import Any, Dict
 
 from reveal.utils import print_json_result
+from reveal.utils.grep_rows import one_line
 
 
 def render_env_structure(data: Dict[str, Any], output_format: str) -> None:
@@ -21,7 +22,7 @@ def render_env_structure(data: Dict[str, Any], output_format: str) -> None:
         # selects variables (BACK-1608: the text headings were printed here too).
         for variables in data['categories'].values():
             for var in variables:
-                print(f"env://{var['name']}:{var['value']}")
+                print(f"env://{var['name']}:{one_line(var['value'])}")
         return
 
     # Text format
@@ -51,7 +52,7 @@ def render_env_variable(data: Dict[str, Any], output_format: str) -> None:
         return
 
     if output_format == 'grep':
-        print(f"env://{data['name']}:{data['value']}")
+        print(f"env://{data['name']}:{one_line(data['value'])}")
         return
 
     # Text format

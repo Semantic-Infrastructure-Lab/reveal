@@ -52,8 +52,6 @@ ordering.py:6-7 | Account
 [exit 0]
 
 $ reveal ordering.py Account --tail 2 --format grep
-ordering.py:17-18 | Account
-
 ordering.py:17:    def close(self):
 ordering.py:18:        self._balance = 0
 [stderr]

@@ -234,6 +234,14 @@ class XmlAnalyzer(FileAnalyzer):
             structure['children'] = self._typed_rows()
         return structure
 
+    def located_structure(self, **kwargs) -> Dict[str, Any]:
+        """The typed rows, the two levels of them that the outline shows."""
+        structure = self.typed_structure(**kwargs)
+        for row in structure.get('children') or []:
+            for inner in row['children']:
+                inner['children'] = []
+        return structure
+
     def _typed_rows(self) -> List[Dict[str, Any]]:
         """The root's children as ``{name, line, line_end}`` rows, each with its own as ``children``."""
         inside: List[List[Dict[str, Any]]] = [[]]  # the rows held by each element still open, by depth

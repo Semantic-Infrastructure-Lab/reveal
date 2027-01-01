@@ -326,7 +326,7 @@ reveal page.html :10-50           # Lines 10-50
 
 # Output formats
 reveal page.html --format json    # JSON output
-reveal page.html --links --format grep  # each link as path:line:url (list views only)
+reveal page.html --links --format grep  # each link as path:line:url; --semantic, --scripts and --styles print rows too
 
 # Element extraction
 reveal page.html form             # First form

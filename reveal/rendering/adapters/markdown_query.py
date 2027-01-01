@@ -3,6 +3,7 @@
 from typing import Any, Dict, Sequence
 
 from reveal.utils import print_json_result
+from reveal.utils.grep_rows import one_line
 from reveal.utils.results import uncut_total
 from reveal.utils.warning_render import rule_text_lines
 
@@ -130,7 +131,7 @@ def _render_aggregate(data: Dict[str, Any], output_format: str) -> None:
     """Render frontmatter field frequency table."""
     if output_format == 'grep':
         for entry in data.get('aggregate', []):
-            print(f"{entry['value']}\t{entry['count']}")
+            print(f"{one_line(entry['value'])}\t{entry['count']}")
         return
 
     field = data.get('field', '?')
@@ -224,7 +225,7 @@ def _render_single_file(data: Dict[str, Any], output_format: str) -> None:
         path = data.get('path', '?')
         if data.get('frontmatter'):
             for key, value in data['frontmatter'].items():
-                print(f"{path}:{key}:{value}")
+                print(f"{path}:{key}:{one_line(value)}")
         else:
             print(f"{path}:NO_FRONTMATTER")
         return

@@ -12,6 +12,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple, cast
 from reveal.reveal_types import ASTElement
 from reveal.utils import print_json_result
 from reveal.utils.formatting import lines_label
+from reveal.utils.grep_rows import grep_row
 
 # Maps bare shorthand names users commonly try to the correct filter syntax
 _FILTER_SHORTHANDS = {
@@ -104,7 +105,7 @@ def render_ast_structure(data: Dict[str, Any], output_format: str) -> None:
         for result in results:
             file_path = result.get('file', '')
             line = result.get('line', 0)
-            print(f"{file_path}:{line}:{_row_name(result)}")
+            print(grep_row(file_path, line, _row_name(result)))
         return
 
     # Text format

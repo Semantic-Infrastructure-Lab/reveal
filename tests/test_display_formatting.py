@@ -483,13 +483,12 @@ class TestFormatRelated:
         from pathlib import Path
 
         items = [
-            {'path': '/docs/a.md', 'exists': True},
-            {'path': '/docs/b.md', 'exists': False},
+            {'path': '/docs/a.md', 'exists': True, 'line': 3},
+            {'path': '/docs/b.md', 'exists': False},  # named by no line of test.md
         ]
         _format_related(items, Path('test.md'), 'grep')
         captured = capsys.readouterr()
-        assert "test.md:related:/docs/a.md:EXISTS" in captured.out
-        assert "test.md:related:/docs/b.md:MISSING" in captured.out
+        assert captured.out == "test.md:3:/docs/a.md:EXISTS\ntest.md:0:/docs/b.md:MISSING\n"
 
     def test_format_related_with_summary(self, capsys):
         """Test formatting related with summary for deep trees."""
@@ -983,86 +982,86 @@ class TestFormatHtmlMetadata:
 
 
 class TestFormatScriptElement:
-    """Cover lines 553-561: _format_script_element."""
+    """Cover lines 553-561: _format_html_elements, scripts."""
 
     def test_external(self, capsys):
-        from reveal.display.formatting import _format_script_element
-        _format_script_element({'type': 'external', 'src': 'app.js'}, Path('x.html'), 10)
+        from reveal.display.formatting import _format_html_elements
+        _format_html_elements([{'type': 'external', 'src': 'app.js', 'line': 10}], Path('x.html'), 'text', 'scripts')
         out = capsys.readouterr().out
         assert '[external] app.js' in out
         assert ':10' in out
 
     def test_inline_with_preview(self, capsys):
-        from reveal.display.formatting import _format_script_element
-        _format_script_element({'type': 'inline', 'preview': 'var x = 1;'}, Path('x.html'), 5)
+        from reveal.display.formatting import _format_html_elements
+        _format_html_elements([{'type': 'inline', 'preview': 'var x = 1;', 'line': 5}], Path('x.html'), 'text', 'scripts')
         out = capsys.readouterr().out
         assert '[inline]' in out
         assert 'var x = 1;' in out
 
     def test_inline_without_preview(self, capsys):
-        from reveal.display.formatting import _format_script_element
-        _format_script_element({'type': 'inline'}, Path('x.html'), 7)
+        from reveal.display.formatting import _format_html_elements
+        _format_html_elements([{'type': 'inline', 'line': 7}], Path('x.html'), 'text', 'scripts')
         out = capsys.readouterr().out
         assert '[inline]' in out
         assert ':7' in out
 
 
 class TestFormatStyleElement:
-    """Cover lines 574-582: _format_style_element."""
+    """Cover lines 574-582: _format_html_elements, styles."""
 
     def test_external(self, capsys):
-        from reveal.display.formatting import _format_style_element
-        _format_style_element({'type': 'external', 'href': 'style.css'}, Path('x.html'), 3)
+        from reveal.display.formatting import _format_html_elements
+        _format_html_elements([{'type': 'external', 'href': 'style.css', 'line': 3}], Path('x.html'), 'text', 'styles')
         out = capsys.readouterr().out
         assert '[external] style.css' in out
         assert ':3' in out
 
     def test_inline_with_preview(self, capsys):
-        from reveal.display.formatting import _format_style_element
-        _format_style_element({'type': 'inline', 'preview': 'body { color: red; }'}, Path('x.html'), 8)
+        from reveal.display.formatting import _format_html_elements
+        _format_html_elements([{**{'type': 'inline', 'preview': 'body { color: red; }'}, 'line': 8}], Path('x.html'), 'text', 'styles')
         out = capsys.readouterr().out
         assert '[inline]' in out
         assert 'body' in out
 
     def test_inline_without_preview(self, capsys):
-        from reveal.display.formatting import _format_style_element
-        _format_style_element({'type': 'inline'}, Path('x.html'), 2)
+        from reveal.display.formatting import _format_html_elements
+        _format_html_elements([{'type': 'inline', 'line': 2}], Path('x.html'), 'text', 'styles')
         out = capsys.readouterr().out
         assert '[inline]' in out
         assert ':2' in out
 
 
 class TestFormatSemanticElement:
-    """Cover lines 595-614: _format_semantic_element."""
+    """Cover lines 595-614: _format_html_elements, semantic."""
 
     def test_with_id(self, capsys):
-        from reveal.display.formatting import _format_semantic_element
+        from reveal.display.formatting import _format_html_elements
         elem = {'tag': 'section', 'attributes': {'id': 'main-content'}}
-        _format_semantic_element(elem, Path('x.html'), 20)
+        _format_html_elements([{**elem, 'line': 20}], Path('x.html'), 'text', 'semantic')
         out = capsys.readouterr().out
         assert '<section>' in out
         assert '#main-content' in out
 
     def test_with_class_string(self, capsys):
-        from reveal.display.formatting import _format_semantic_element
+        from reveal.display.formatting import _format_html_elements
         elem = {'tag': 'div', 'attributes': {'class': 'container fluid'}}
-        _format_semantic_element(elem, Path('x.html'), 5)
+        _format_html_elements([{**elem, 'line': 5}], Path('x.html'), 'text', 'semantic')
         out = capsys.readouterr().out
         assert '<div>' in out
         assert '.container' in out
 
     def test_with_class_list(self, capsys):
-        from reveal.display.formatting import _format_semantic_element
+        from reveal.display.formatting import _format_html_elements
         elem = {'tag': 'nav', 'attributes': {'class': ['navbar', 'sticky']}}
-        _format_semantic_element(elem, Path('x.html'), 15)
+        _format_html_elements([{**elem, 'line': 15}], Path('x.html'), 'text', 'semantic')
         out = capsys.readouterr().out
         assert '<nav>' in out
         assert '.navbar' in out
 
     def test_no_id_or_class(self, capsys):
-        from reveal.display.formatting import _format_semantic_element
+        from reveal.display.formatting import _format_html_elements
         elem = {'tag': 'article', 'attributes': {}}
-        _format_semantic_element(elem, Path('x.html'), 30)
+        _format_html_elements([{**elem, 'line': 30}], Path('x.html'), 'text', 'semantic')
         out = capsys.readouterr().out
         assert '<article>' in out
         assert ':30' in out

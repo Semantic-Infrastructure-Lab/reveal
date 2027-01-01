@@ -2,7 +2,7 @@
 nodes behind them, and the lookup of a printed name (BACK-1400, BACK-3072)."""
 
 import sys
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from ..core.definition_names import element_label
 from ..element_resolve import Resolution
@@ -120,3 +120,11 @@ def _node_for_item(analyzer, item, line_start):
                 not name or _names_match(_element_name(analyzer, node, bound_names), name)):
             return node
     return None
+
+
+def should_skip_category(category: str, items: Any) -> bool:
+    """Whether an outline leaves *category* out: it is empty, or holds facts about the file that the view prints in its own way."""
+    # HTML: type, document, head, body, stats, template
+    # CSV: columns (use schema instead), column_count, row_count, delimiter
+    return not items or category in ('type', 'document', 'head', 'body', 'stats', 'template',
+                                     'columns', 'column_count', 'row_count', 'delimiter')

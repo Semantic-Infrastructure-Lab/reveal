@@ -28,6 +28,7 @@ from reveal.utils import safe_json_dumps, get_file_type_from_analyzer, print_bre
 from reveal.utils.invocation_log import json_answer_running, record_warning
 from reveal.utils.json_utils import attach_provenance, json_answer
 from reveal.utils.formatting import lines_label
+from reveal.utils.grep_rows import grep_row
 from reveal.utils.path_utils import shown_path, to_posix
 from reveal.utils.shown_names import names_quoted_in
 from reveal.utils.results import ResultBuilder, note_truncation, outcome_of, slice_items, truncations_of
@@ -836,6 +837,18 @@ def disclose_ambiguity(path: str, element: str, candidates: Sequence[dict]) -> N
         print(line, file=sys.stderr)
 
 
+def _print_record_rows(analyzer, result) -> None:
+    """A record read by its number, as grep's rows: its source lines, as any element's; a reader that keeps no lines gives its
+    values, at no line."""
+    path = shown_path(analyzer.path)
+    if not hasattr(analyzer, 'record_lines'):
+        print(grep_row(path, 0, ', '.join(f'{key}={value}' for key, value in result['data'].items())))
+        return
+    first, last = analyzer.record_lines(result['row_number'])
+    for number in range(first, last + 1):
+        print(grep_row(path, number, analyzer.lines[number - 1]))
+
+
 def _output_result(analyzer, result, element: str, output_format: str, config=None):
     """Output extraction result in the requested format.
 
@@ -856,6 +869,9 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
     # data dict, not an extracted code span -- no 'source'/'line_start' to render.
     if 'source' not in result and 'data' in result:
         row_number = result.get('row_number')
+        if output_format == 'grep':
+            _print_record_rows(analyzer, result)
+            return
         label = f"row {row_number}" if row_number is not None else element
         print(f"{shown_path(path)} | {label}\n")
         for key, value in result['data'].items():
@@ -884,7 +900,8 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
         _output_sections(analyzer, path, name, sections, output_format, config)
         return
 
-    print(f"{shown_path(path)}:{line_start}-{line_end} | {_header_label(result, name)}\n")
+    if output_format != 'grep':
+        print(f"{shown_path(path)}:{line_start}-{line_end} | {_header_label(result, name)}\n")
     _print_element_body(analyzer, result, name, output_format, config)
 
 

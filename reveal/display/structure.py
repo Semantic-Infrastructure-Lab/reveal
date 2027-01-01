@@ -1,6 +1,7 @@
 """Structure display for file analysis results."""
 
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any, Dict, List, Optional, cast
 
@@ -9,13 +10,15 @@ from reveal.defaults import DisplayDefaults
 from reveal.utils import get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.json_utils import print_json_result
 from reveal.utils.formatting import lines_label
+from reveal.utils.grep_rows import grep_row
 from reveal.utils.path_utils import is_minified_content, is_minified_filename, shown_path, to_posix
 from reveal.utils.results import note_truncation, outcome_of, truncations_of
 
 from .coverage import format_coverage_warning, is_empty_code_outline, outline_coverage
 from .element import parse_recovered
 from .outline_envelope import analyzer_block, outline_meta, split_envelope
-from .outline_items import listed_item_line
+from .outline_items import listed_item_line, should_skip_category
+from .grep_view import print_structure_rows, print_typed_rows
 from .metadata import _print_file_header
 from .office_rows import with_row_labels
 from .outline import build_hierarchy, build_heading_hierarchy, render_outline
@@ -286,7 +289,7 @@ def _render_typed_structure_output(
     Args:
         analyzer: The file analyzer
         structure: Raw structure dict from analyzer
-        output_format: 'text' for human-readable, 'json' for TypedStructure JSON
+        output_format: 'text' for human-readable, 'json' for TypedStructure JSON, 'grep' for its rows
         category_filter: Optional filter by display_category (property, staticmethod, etc.)
     """
     if output_format == "json":
@@ -306,6 +309,9 @@ def _render_typed_structure_output(
     # Text output: show hierarchical structure with containment
     is_fallback = getattr(analyzer, "is_fallback", False)
     fallback_lang = cast(Optional[str], getattr(analyzer, "fallback_language", None))
+    if output_format == 'grep':
+        print_typed_rows(typed, analyzer.path, category_filter, _matches_category_filter, warning)
+        return
     _print_file_header(Path(file_path), is_fallback, fallback_lang)
 
     if not typed.elements:
@@ -526,29 +532,6 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
                                      source_type='file', contract_version=CONTRACT_VERSION, meta=meta))
 
 
-def _should_skip_category(category: str, items: Any) -> bool:
-    """Check if category should be skipped in rendering.
-
-    Args:
-        category: Category name
-        items: Category items
-
-    Returns:
-        True if category should be skipped
-    """
-    if not items:
-        return True
-
-    # Skip internal/metadata categories (not meant for default display)
-    # HTML: type, document, head, body, stats, template
-    # CSV: columns (use schema instead), column_count, row_count, delimiter
-    if category in ['type', 'document', 'head', 'body', 'stats', 'template',
-                    'columns', 'column_count', 'row_count', 'delimiter']:
-        return True
-
-    return False
-
-
 _CATEGORY_FORMATTERS = {
     'frontmatter': lambda items, path, fmt: _format_frontmatter(cast(Dict[str, Any], items)),
     'links': lambda items, path, fmt: _format_links(items, path, fmt),
@@ -567,11 +550,7 @@ _CATEGORY_FORMATTERS = {
 def _render_single_category(category: str, items: Any, path: Path, output_format: str,
                              heading_depth: Optional[int] = None,
                              total: Optional[int] = None) -> None:
-    """Render a single category. ``--format grep`` prints only its ``path:line:name`` rows: no section titles or
-    blank lines between them, and no key/value sections, which have no line (BACK-2281)."""
-    grep = output_format == 'grep'
-    if grep and not isinstance(items, list):
-        return
+    """Render a single category of a text view."""
     # Handle dict-type metadata specially (HTML metadata as dict, not list)
     if category == 'metadata' and isinstance(items, dict):
         print("Metadata:")
@@ -599,9 +578,7 @@ def _render_single_category(category: str, items: Any, path: Path, output_format
 
     count = len(items)
 
-    if grep:
-        pass
-    elif total is not None:
+    if total is not None:
         print(f"{category.capitalize()} ({count} of {total} shown):")
     else:
         print(f"{category.capitalize()} ({count}):")
@@ -612,8 +589,7 @@ def _render_single_category(category: str, items: Any, path: Path, output_format
         formatter = _CATEGORY_FORMATTERS.get(category, _format_standard_items)
         formatter(items, path, output_format)
 
-    if not grep:
-        print()
+    print()
 
 
 def _render_text_categories(structure: Dict[str, List[Dict[str, Any]]],
@@ -630,7 +606,7 @@ def _render_text_categories(structure: Dict[str, List[Dict[str, Any]]],
             print(f"Columns ({len(summary['columns'])}): {', '.join(map(str, summary['columns']))}")
         print(f"{summary['message']}\n")
     for category, items in structure.items():
-        if _should_skip_category(category, items):
+        if should_skip_category(category, items):
             continue
         _render_single_category(category, items, path, output_format, heading_depth=heading_depth,
                                 total=totals.get(category))
@@ -682,15 +658,7 @@ def _imports_failed_warnings(structure: Any) -> List[Dict[str, Any]]:
              "the outline's imports list is empty because of the failure, not because the file has none"}]
 
 
-def _print_order_warning(said: List[Dict[str, Any]], output_format: str) -> None:
-    """The analyzer's word that its rows are not in the document's order; grep's stdout holds rows alone."""
-    for warning in said:
-        if warning.get('type') == 'slide_order_unresolved':
-            stream = sys.stderr if output_format == 'grep' else sys.stdout
-            print(f"\n⚠️  {warning['message']}", file=stream)
-
-
-def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]], output_format: str = 'text') -> None:
+def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> None:
     """Say so when the outline is not the whole story: the parse recovered around
     errors (BACK-1084's `_has_errors`, already disclosed by `check`), or it covers
     only a small part of a code file (BACK-1113). A parse that failed outright says
@@ -701,7 +669,9 @@ def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Di
         # An analyzer that knows what it could not read says that, not the tree-sitter notice.
         own = [w['message'] for w in said if w.get('type') == 'unbalanced_braces']
         print(f"⚠️  {own[0]}." if own else PARSE_RECOVERY_NOTICE)
-    _print_order_warning(said, output_format)
+    for warning in said:
+        if warning.get('type') == 'slide_order_unresolved':
+            print(f"\n⚠️  {warning['message']}")
     for warning in _imports_failed_warnings(structure):
         print()
         print(f"⚠️  {warning['message']}")
@@ -713,6 +683,11 @@ def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Di
         print()
         for line in format_coverage_warning(coverage, analyzer.path):
             print(line)
+
+
+def _shown_whole(analyzer: FileAnalyzer) -> bool:
+    """Whether a file with no structure is short enough to show; one that did not parse, or is empty, has a word said of it instead."""
+    return not getattr(analyzer, 'parse_error', None) and 0 < len(analyzer.lines) <= 50
 
 
 def _print_structureless_body(analyzer: FileAnalyzer, path: Path,
@@ -734,7 +709,7 @@ def _print_structureless_body(analyzer: FileAnalyzer, path: Path,
         print("(empty file)")
     elif no_raw_fallback:
         print(f"(no extractable structure — {lines_label(line_count)})")
-    elif line_count <= 50:
+    elif _shown_whole(analyzer):
         print()
         print(analyzer.format_with_lines(analyzer.content, 1))
     else:
@@ -742,6 +717,23 @@ def _print_structureless_body(analyzer: FileAnalyzer, path: Path,
         # Plain text (BACK-3027) has no syntax tree to show: offer a line range instead.
         second = ':1-50' if getattr(analyzer, 'type_name', '') == 'Text' else '--show-ast'
         print(f"  Hint: reveal \"{shown_path(path)}\" --grep 'pattern'  |  reveal \"{shown_path(path)}\" {second}")
+
+
+def _print_grep_rows(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]], heading_depth: Optional[int] = None) -> None:
+    """The file view under ``--format grep``: its rows on stdout (BACK-2281), and on stderr what text says around them (BACK-3554).
+    A short file with no structure is shown, as text shows it: a row for each of its lines."""
+    path = analyzer.path
+    bare = not structure or is_empty_code_outline(structure)
+    if not bare:
+        print_structure_rows(structure, path, heading_depth=heading_depth)
+    elif _shown_whole(analyzer):
+        for number, line in enumerate(analyzer.lines, 1):
+            print(grep_row(shown_path(path), number, line))
+    with redirect_stdout(sys.stderr):
+        if bare and not _shown_whole(analyzer):
+            _print_structureless_body(analyzer, path)
+        if structure:
+            _print_coverage_warning(analyzer, structure)
 
 
 def _handle_outline_mode(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]],
@@ -806,6 +798,10 @@ def _handle_standard_output(analyzer: FileAnalyzer, structure: Dict[str, List[Di
         _render_typed_structure_output(analyzer, structure, "json")
         return
 
+    if output_format == 'grep':
+        _print_grep_rows(analyzer, structure, heading_depth)
+        return
+
     # Handle empty structure
     if not structure or is_empty_code_outline(structure):
         _print_file_header(path, is_fallback, fallback_lang)
@@ -814,11 +810,10 @@ def _handle_standard_output(analyzer: FileAnalyzer, structure: Dict[str, List[Di
             _print_coverage_warning(analyzer, structure)
         return
 
-    # Text output: show header, categories, and navigation hints (grep: rows only, BACK-2281)
-    if output_format != 'grep':
-        _print_file_header(path, is_fallback, fallback_lang)
+    # Text output: show header, categories, and navigation hints
+    _print_file_header(path, is_fallback, fallback_lang)
     _render_text_categories(structure, path, output_format, heading_depth=heading_depth)
-    _print_coverage_warning(analyzer, structure, output_format)
+    _print_coverage_warning(analyzer, structure)
 
     # Navigation hints
     if output_format == 'text':
@@ -939,8 +934,12 @@ def show_structure(analyzer: FileAnalyzer, output_format: str, args=None, config
     if args and hasattr(args, 'outline'):
         kwargs['outline'] = args.outline
 
-    typed = args and getattr(args, 'typed', False)
-    structure = analyzer.typed_structure(**kwargs) if typed else analyzer.get_structure(**kwargs)
+    if args and getattr(args, 'typed', False):
+        structure = analyzer.typed_structure(**kwargs)
+    elif output_format == 'grep':
+        structure = analyzer.located_structure(**kwargs)
+    else:
+        structure = analyzer.get_structure(**kwargs)
     facts = analyzer.structure_execution_facts(structure) if emit is not None else None
     _apply_head_tail_range(analyzer, structure, args)
     default_cap = _default_file_item_cap(analyzer, args, output_format)
@@ -995,8 +994,8 @@ def file_structure_document(analyzer: FileAnalyzer, structure, args=None) -> Opt
 
 def _render_file_structure(analyzer: FileAnalyzer, structure, output_format, args=None, config=None) -> None:
     """Render the existing file shapes, also used inside the shared execution finalizer."""
-    # Handle --related-flat: output just paths, no decoration
-    if _prints_related_flat(structure, args):
+    # Handle --related-flat: output just paths, no decoration; grep's rows name every path already, those of --related-depth too
+    if output_format != 'grep' and _prints_related_flat(structure, args):
         from .formatting import _format_related_flat
         paths = _format_related_flat(structure['related'])
         for p in paths:
@@ -1010,6 +1009,9 @@ def _render_file_structure(analyzer: FileAnalyzer, structure, output_format, arg
     _render_structure_view(analyzer, structure, output_format, args, config)
 
 
+_EVERY_LEVEL = 6  # a --depth that no heading is below: --outline lists them all
+
+
 def _render_structure_view(analyzer: FileAnalyzer, structure: Dict[str, Any], output_format: str,
                            args=None, config=None) -> None:
     """Render a file's structure as the typed, outline or standard (JSON/text) view."""
@@ -1021,7 +1023,7 @@ def _render_structure_view(analyzer: FileAnalyzer, structure: Dict[str, Any], ou
 
     # Handle --typed flag (new Type-First Architecture)
     if args and getattr(args, 'typed', False):
-        json_format = "json" if output_format == "json" else "text"
+        json_format = output_format if output_format in ('json', 'grep') else 'text'
         category_filter = getattr(args, 'filter', None)
         _render_typed_structure_output(analyzer, structure, json_format, category_filter, config=config)
         return
@@ -1029,6 +1031,9 @@ def _render_structure_view(analyzer: FileAnalyzer, structure: Dict[str, Any], ou
     # Handle outline mode. --format json has no separate outline shape: the
     # standard structure JSON already carries names, lines and nesting, so fall
     # through to it rather than silently printing text (BACK-1322).
+    if args and getattr(args, 'outline', False) and output_format == 'grep':
+        _print_grep_rows(analyzer, structure, heading_depth=_EVERY_LEVEL)
+        return
     if args and getattr(args, 'outline', False) and output_format != 'json':
         _handle_outline_mode(analyzer, structure, path, is_fallback, fallback_lang, config=config)  # type: ignore[arg-type]
         return

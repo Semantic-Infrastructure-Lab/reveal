@@ -1,12 +1,14 @@
 """Formatting helpers for display output."""
 
+import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from reveal.base import FileAnalyzer
 from reveal.core.definition_names import element_label
 from reveal.utils.formatting import lines_label
+from reveal.utils.grep_rows import grep_row
 from reveal.utils.lines import split_lines
 from reveal.utils.path_utils import shown_path
 from reveal.utils.shown_names import names_quoted_in, quoted_name
@@ -238,7 +240,7 @@ def _format_single_link(
     broken = item.get('broken', False)
 
     if output_format == 'grep':
-        print(f"{shown_path(path)}:{line}:{url}")
+        print(grep_row(shown_path(path), line, url))
         return
 
     if broken:
@@ -296,7 +298,7 @@ def _format_fenced_block(
 
     if output_format == 'grep':
         first_line = source.split('\n')[0] if source else ''
-        print(f"{shown_path(path)}:{line_start}:{first_line}")
+        print(grep_row(shown_path(path), line_start, first_line))
         return
 
     print(f"    Lines {line_start}-{line_end} ({lines_label(line_count)})")
@@ -317,16 +319,14 @@ def _format_inline_code_items(
         path: File path (for grep output)
         output_format: Output format ('grep' or default)
     """
+    if output_format == 'grep':  # every row, and rows alone
+        for item in items:
+            print(grep_row(shown_path(path), item.get('line'), item.get('source', '')))
+        return
     print(f"\n  Inline code ({len(items)} snippets):")
 
     for item in items[:10]:
-        line = item.get('line', '?')
-        source = item.get('source', '')
-
-        if output_format == 'grep':
-            print(f"{shown_path(path)}:{line}:{source}")
-        else:
-            print(f"    Line {line:<4} `{source}`")
+        print(f"    Line {item.get('line', '?'):<4} `{item.get('source', '')}`")
 
     if len(items) > 10:
         print(f"    ... and {len(items) - 10} more")
@@ -348,7 +348,8 @@ def _format_code_blocks(
             continue
 
         lang_items = by_lang[lang]
-        print(f"\n  {lang.capitalize()} ({len(lang_items)} blocks):")
+        if output_format != 'grep':
+            print(f"\n  {lang.capitalize()} ({len(lang_items)} blocks):")
 
         for item in lang_items:
             _format_fenced_block(item, path, output_format)
@@ -452,6 +453,15 @@ def _format_related_flat(
     return paths
 
 
+def _print_related_rows(items: List[Dict[str, Any]], path: Path) -> None:
+    """A row for each document that *path* names, then those that one names in its turn: the line is where the name stands."""
+    for item in items:
+        named = item.get('path', '?')
+        status = 'EXISTS' if item.get('exists', False) else 'MISSING'
+        print(grep_row(shown_path(path), item.get('line'), f'{quoted_name(named)}:{status}'))
+        _print_related_rows(item.get('related') or [], Path(os.path.normpath(path.parent / named)))
+
+
 def _format_related(
     items: List[Dict[str, Any]], path: Path, output_format: str,
     flat: bool = False, show_summary: bool = True
@@ -466,7 +476,7 @@ def _format_related(
         show_summary: If True, show summary header for multi-level trees
     """
     if not items:
-        print("  (No related documents found in front matter)")
+        print("  (No related documents found in front matter)", file=sys.stderr if output_format == 'grep' else sys.stdout)
         return
 
     # Flat output mode - just paths
@@ -477,10 +487,7 @@ def _format_related(
         return
 
     if output_format == 'grep':
-        for item in items:
-            rel_path = item.get('path', '?')
-            exists = "EXISTS" if item.get('exists', False) else "MISSING"
-            print(f"{shown_path(path)}:related:{quoted_name(rel_path)}:{exists}")
+        _print_related_rows(items, path)
         return
 
     # Show summary header for deep traversals
@@ -582,78 +589,31 @@ def _format_html_metadata(
             _format_script_summary(script)
 
 
-def _format_script_element(
-    elem: Dict[str, Any], path: Path, line: int
-) -> None:
-    """Format and display a script element.
-
-    Args:
-        elem: Script element dict
-        path: File path (kept for API compatibility, not displayed - shown in header)
-        line: Line number
-    """
+def _resource_label(elem: Dict[str, Any], address: str) -> str:
+    """A script or a stylesheet: where it is (*address*: the key that says so), or the start of what the page holds."""
     if elem['type'] == 'external':
-        print(f"  :{line:<6} [external] {elem['src']}")
-        return
-
+        return f"[external] {elem[address]}"
     preview = elem.get('preview', '')
-    if preview:
-        print(f"  :{line:<6} [inline] {preview[:60]}...")
-    else:
-        print(f"  :{line:<6} [inline]")
+    return f"[inline] {preview[:60]}..." if preview else "[inline]"
 
 
-def _format_style_element(
-    elem: Dict[str, Any], path: Path, line: int
-) -> None:
-    """Format and display a style element.
-
-    Args:
-        elem: Style element dict
-        path: File path (kept for API compatibility, not displayed - shown in header)
-        line: Line number
-    """
-    if elem['type'] == 'external':
-        print(f"  :{line:<6} [external] {elem['href']}")
-        return
-
-    preview = elem.get('preview', '')
-    if preview:
-        print(f"  :{line:<6} [inline] {preview[:60]}...")
-    else:
-        print(f"  :{line:<6} [inline]")
-
-
-def _format_semantic_element(
-    elem: Dict[str, Any], path: Path, line: int
-) -> None:
-    """Format and display a semantic element.
-
-    Args:
-        elem: Semantic element dict
-        path: File path (kept for API compatibility, not displayed - shown in header)
-        line: Line number
-    """
-    tag = elem.get('tag', '')
+def _semantic_label(elem: Dict[str, Any]) -> str:
+    """The tag, with its id or else its first class."""
     attrs = elem.get('attributes', {})
-    elem_id = attrs.get('id', '')
-    elem_class_attr = attrs.get('class', '')
+    classes = attrs.get('class', '')
+    if isinstance(classes, str):
+        classes = classes.split()
+    label = f"<{elem.get('tag', '')}>"
+    if attrs.get('id'):
+        return f"{label} #{attrs['id']}"
+    return f"{label} .{classes[0]}" if classes else label
 
-    # Build class string
-    if isinstance(elem_class_attr, list):
-        elem_class = ' '.join(elem_class_attr)
-    else:
-        elem_class = elem_class_attr
 
-    # Build label
-    label = f"<{tag}>"
-    if elem_id:
-        label += f" #{elem_id}"
-    elif elem_class:
-        first_class = elem_class.split()[0] if elem_class else ''
-        label += f" .{first_class}"
-
-    print(f"  :{line:<6} {label}")
+_HTML_LABELS: Dict[str, Callable[[Dict[str, Any]], str]] = {
+    'scripts': lambda elem: _resource_label(elem, 'src'),
+    'styles': lambda elem: _resource_label(elem, 'href'),
+    'semantic': _semantic_label,
+}
 
 
 def _format_html_elements(
@@ -664,14 +624,8 @@ def _format_html_elements(
 ) -> None:
     """Format and display HTML elements (scripts, styles, semantic)."""
     for elem in elements:
-        line = elem.get('line', '?')
-
-        if category == 'scripts':
-            _format_script_element(elem, path, line)
-        elif category == 'styles':
-            _format_style_element(elem, path, line)
-        elif category == 'semantic':
-            _format_semantic_element(elem, path, line)
+        line, label = elem.get('line', '?'), _HTML_LABELS[category](elem)
+        print(grep_row(shown_path(path), line, label) if output_format == 'grep' else f"  :{line:<6} {label}")
 
 
 def _build_item_metrics(item: Dict[str, Any]) -> str:
@@ -689,17 +643,17 @@ def _print_item_line(line, name: str, signature: str, content: str,
     """Print a single item in the appropriate output format."""
     if signature and name:
         if output_format == 'grep':
-            print(f"{shown_path(path)}:{line}:{name}{signature}")
+            print(grep_row(shown_path(path), line, f'{name}{signature}'))
         else:
             print(f"  :{line:<6} {name}{signature}{metrics}")
     elif name:
         if output_format == 'grep':
-            print(f"{shown_path(path)}:{line}:{name}{target_suffix.replace(' → ', ':')}")
+            print(grep_row(shown_path(path), line, f"{name}{target_suffix.replace(' → ', ':')}"))
         else:
             print(f"  :{line:<6} {name}{target_suffix}{metrics}")
     elif content:
         if output_format == 'grep':
-            print(f"{shown_path(path)}:{line}:{content}")
+            print(grep_row(shown_path(path), line, content))
         else:
             print(f"  :{line:<6} {content}")
 
@@ -747,7 +701,7 @@ def _print_heading_line(item: Dict[str, Any], indent: str, suffix: str, path: Pa
     line = item.get('line', '?')
     name = item.get('name', '')
     if output_format == 'grep':
-        print(f"{shown_path(path)}:{line}:{name}{suffix}")
+        print(grep_row(shown_path(path), line, f'{name}{suffix}'))
     else:
         print(f"  {indent}:{line:<6} {name}{suffix}")
 

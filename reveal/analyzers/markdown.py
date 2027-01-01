@@ -16,6 +16,7 @@ from ..structure_options import StructureOptions
 from ..core import node_children as _children
 from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import GrammarUnavailable
+from .related_lines import RELATED_FIELDS, locate_related
 from ..utils.front_matter import opens_front_matter
 from ..utils.github_anchors import heading_anchors, html_anchor_ids
 from ..utils.links import link_kind
@@ -1079,6 +1080,12 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             return {'path': rel_path, 'resolved_path': str(resolved), 'exists': True, 'error': failure_of(e).cause,
                     'headings': [], 'related': []}
 
+    def located_structure(self, **kwargs) -> Dict[str, Any]:
+        """Each related document with the ``line`` its name stands at, in the document that names it."""
+        structure = self.get_structure(**kwargs)
+        locate_related(self, structure.get('related') or [])
+        return structure
+
     def _collect_paths_from_field(self, value: Any, related_paths: List[str]) -> None:
         """Add paths extracted from one frontmatter field value into related_paths."""
         if isinstance(value, list):
@@ -1104,10 +1111,9 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         Returns:
             List of related document paths
         """
-        related_fields = ['related', 'related_docs', 'see_also', 'references']
         related_paths: List[str] = []
 
-        for fname in related_fields:
+        for fname in RELATED_FIELDS:
             value = frontmatter_data.get(fname)
             if value:
                 self._collect_paths_from_field(value, related_paths)

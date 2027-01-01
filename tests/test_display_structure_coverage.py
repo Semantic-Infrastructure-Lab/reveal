@@ -21,13 +21,13 @@ from reveal.display.structure import (
     _extract_element_names,
     _build_extraction_examples,
     _build_extractable_meta,
-    _should_skip_category,
     _render_single_category,
     _build_outline_hierarchy,
     _handle_outline_mode,
     _apply_file_budget_constraints,
     show_structure,
 )
+from reveal.display.outline_items import should_skip_category
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -354,27 +354,27 @@ class TestBuildExtractableMeta:
         assert result['types'] == []
 
 
-# ─── _should_skip_category ───────────────────────────────────────────────────
+# ─── should_skip_category ───────────────────────────────────────────────────
 
 class TestShouldSkipCategory:
     def test_empty_items_returns_true(self):
-        assert _should_skip_category('functions', []) is True
-        assert _should_skip_category('functions', None) is True
+        assert should_skip_category('functions', []) is True
+        assert should_skip_category('functions', None) is True
 
     def test_internal_category_returns_true(self):
         for cat in ['type', 'document', 'head', 'body', 'stats', 'template',
                     'columns', 'column_count', 'row_count', 'delimiter']:
-            assert _should_skip_category(cat, [{'x': 1}]) is True
+            assert should_skip_category(cat, [{'x': 1}]) is True
 
     def test_sample_rows_no_longer_skipped(self):
         # BACK-668: sample_rows must render in text mode, not be hidden.
-        assert _should_skip_category('sample_rows', [{'x': 1}]) is False
+        assert should_skip_category('sample_rows', [{'x': 1}]) is False
 
     def test_normal_category_with_items_returns_false(self):
-        assert _should_skip_category('functions', [{'name': 'foo'}]) is False
+        assert should_skip_category('functions', [{'name': 'foo'}]) is False
 
     def test_nginx_directives_category_not_skipped(self):
-        assert _should_skip_category('directives', {'key': 'val'}) is False
+        assert should_skip_category('directives', {'key': 'val'}) is False
 
 
 # ─── _render_single_category (nginx dict path) ───────────────────────────────

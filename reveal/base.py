@@ -161,6 +161,13 @@ class FileAnalyzer(ABC):
         """
         return self.get_outline() if locate else self.get_structure(**kwargs)
 
+    def located_structure(self, **kwargs) -> Dict[str, Any]:
+        """The structure whose rows ``--format grep`` prints, each at a line of the file: get_structure()'s. An analyzer
+        whose outline rows say no line answers here with rows that do (``name`` or ``content``, and ``line``), in the same
+        lists, so that --head and --max-items cut them alike (BACK-3554).
+        """
+        return self.get_structure(**kwargs)
+
     def cut_structure(self, structure: Any, head: Optional[int] = None, tail: Optional[int] = None,
                       range_: Optional[tuple] = None) -> List[str]:
         """Cut this analyzer's ``get_structure()`` result for --head/--tail/--range, in place.

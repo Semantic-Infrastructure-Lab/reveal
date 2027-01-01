@@ -17,6 +17,7 @@ from .base import FileAnalyzer
 from .utils import get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.json_utils import (ARTIFACT_WRITE_ERRORS, attach_provenance, file_sinks,
                                      write_requested_artifact, write_text_artifact)
+from reveal.utils.grep_rows import one_line
 from reveal.utils.lines import split_lines
 from reveal.utils.shown_names import names_quoted_in, quoted_name
 from .utils.severity import (check_exit_code, check_fail_on, check_gate_count,
@@ -396,7 +397,7 @@ def _format_detections_grep(detections: List[Any]) -> None:
         detections: List of Detection objects
     """
     for d in detections:
-        print(f"{quoted_name(d.file_path)}:{d.line}:{d.column}:{d.rule_code}:{names_quoted_in(d.message)}")
+        print(f"{quoted_name(d.file_path)}:{d.line}:{d.column}:{d.rule_code}:{one_line(names_quoted_in(d.message))}")
 
 
 def _print_run_notes(path: str, rule_errors: Optional[List[dict]], disclosures: Optional[List[str]],

@@ -505,8 +505,15 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
 - `--show-ast`, `--decorator-stats`, `--agent-help` and the nginx reports `--extract`, `--check-conflicts`, `--check-acl`,
   `--diagnose` and `--cpanel-certs` print text only: `--format json` exits 2; they printed text. A `REVEAL_FORMAT=json` is
   noted, not refused.
-- `reveal FILE --links --format grep` prints only its `path:line:url` rows, in the order it had: the heading of each kind of link
-  (`  External (1):`) and the blank line before it are gone.
+- `reveal FILE --format grep`, in every view, prints one `path:line:text` row to a line of stdout and nothing else. The headings of
+  `--links` (`  External (1):`) and `--code`, the `PATH:1-9 | NAME` header of an element read and the blank lines are gone; notices
+  (a parse that recovered, a partial outline, an empty file) are on stderr; and a row that ran over several lines, such as a wrapped
+  import, is one line. The rows that were there keep their order.
+- New rows under `--format grep`: `--outline` and `--typed` printed the text tree and print the elements; `--scripts`, `--styles` and
+  `--semantic` print `path:line:[external] a.js`; a `.csv` its columns and sample rows, an `.xml` its elements, and a short file with
+  no structure its lines. `--code --inline` prints every snippet, not ten. `--related` prints `a.md:4:b.md:EXISTS`, the line where the
+  name stands (0: no line names it), where it printed `a.md:related:b.md:EXISTS`, with the documents that `--related-depth` reaches;
+  `--related-flat` adds nothing to it. The overview of an `.html` page and its `--metadata` are at no line: they print no row, and a note on stderr.
 - `--meta` prints text or JSON: `--format grep` exits 2, and so does `reveal DIR --meta --output json=PATH`, which wrote no file.
 - `reveal DIR --type LANGUAGE --ext E` exits 2: give one of them. `--type typescript` lists `.mts` and `.cts` too, and every
   language reveal reads has a name (`--type cpp`). An element kind wins over an extension of the same name: `--type service`
