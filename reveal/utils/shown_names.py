@@ -9,7 +9,7 @@ is content and is printed as it is.
 - :func:`shown_names` gives the view of a result that a text or grep renderer prints (``rendering.base.emit_rendered``): its
   ``_NotedName`` values and keys quoted;
 - a sentence (an error, a warning) was composed with a name and holds no type, so :func:`names_quoted_in` looks in it for the
-  names this request noted. Only the answer's own sentences are read so (:func:`_sentence_at`), and what goes to stderr;
+  names this request noted. Only the answer's own sentences are read so (:func:`_speakers`), and what goes to stderr;
 - a printer that holds the path itself (a listing, an outline, ``--grep``) calls ``utils.posix.shown_path``.
 
 JSON holds the name itself: its strings escape already, and the Python API returns it as a plain ``str`` (:func:`plain_strings`).
@@ -18,7 +18,8 @@ A run that meets no such name notes nothing, and its text is printed as it was g
 import logging
 import re
 from enum import Enum
-from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple, TypeVar
+from itertools import chain
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, TypeVar
 
 # C0, DEL and C1; the characters that embed, override or isolate a text direction; and a byte that is not UTF-8 (which Python
 # holds as a lone surrogate, PEP 383).
@@ -34,7 +35,6 @@ _SENTENCE_FIELDS = frozenset({'message', 'error', 'hint', 'next_steps'})
 # Every such name this request met, by first character and length, with the form it is printed in: what a sentence is
 # searched for, at a cost that does not grow with the number of names. ``request_masking`` registers its reset.
 _noted: Dict[str, Dict[int, Dict[str, str]]] = {}
-_any_met = False  # whether this process ever met one: a row that an earlier request cached still holds its _NotedName
 
 _T = TypeVar('_T')
 
@@ -45,8 +45,6 @@ class _NotedName(str):
     __slots__ = ()
 
     def __new__(cls, name: str) -> '_NotedName':
-        global _any_met
-        _any_met = True
         _note(name)
         return super().__new__(cls, name)
 
@@ -115,57 +113,80 @@ def name_of(shown: str) -> str:
 
 def shown_names(value: _T) -> _T:
     """*value* (a result, or a part of one) with every name in it, a field or a key, as :func:`quoted_name` prints it."""
-    if not _any_met:
-        return value
     _note_again(value)
-    view: _T = _view(value, _sentence_at(value))
+    if not _noted:
+        return value
+    view: _T = _copied(value, _shown)
+    for speaker in _speakers(view):
+        speaker.update({field: _sentences(speaker[field]) for field in _SENTENCE_FIELDS & speaker.keys()})
     return view
 
 
 def plain_strings(value: Any) -> Any:
     """A copy of *value*, an answer that leaves reveal (the Python API), in which every text is exactly a ``str``: a name's mark, and
     any other a text carries inside (``causes.EnvironmentalCause``), is a subclass, which YAML refuses to write."""
-    if isinstance(value, str):
-        return value if type(value) is str or isinstance(value, Enum) else value[:]  # a slice is a plain str
-    if isinstance(value, dict):
-        return {plain_strings(key): plain_strings(item) for key, item in value.items()}
-    if type(value) in (list, tuple):
-        return type(value)(plain_strings(item) for item in value)
-    return value
+    return _copied(value, _plain)
+
+
+def _plain(value: Any) -> Any:
+    if type(value) is str or not isinstance(value, str) or isinstance(value, Enum):
+        return value
+    return value[:]  # a slice is a plain str
+
+
+def _shown(value: Any) -> Any:
+    return quoted_name(value) if isinstance(value, _NotedName) else value
+
+
+def _copied(value: Any, leaf: Callable[[Any], Any]) -> Any:
+    """*value* with each dict, list and tuple in it copied and ``leaf(item)`` for every key and every other item.
+
+    It does not call itself for a level: a JSON value may nest 900 deep, and Python's own stack holds 1,000 calls."""
+    answer: List[Any] = [value]
+    part: Any
+    unfilled: List[Any] = [answer]  # copies that still hold the items of what they copy
+    tuples: List[Tuple[Any, Any, List[Any]]] = []  # (the copy it is in, its key or index there, its items)
+    while unfilled:
+        copy = unfilled.pop()
+        for at, item in copy.items() if isinstance(copy, dict) else enumerate(copy):
+            kind = type(item)
+            if isinstance(item, dict):
+                copy[at] = part = {_copied(key, leaf) if type(key) is tuple else leaf(key): held for key, held in item.items()}
+                unfilled.append(part)
+            elif kind is list or kind is tuple:
+                copy[at] = part = list(item)
+                unfilled.append(part)
+                if kind is tuple:
+                    tuples.append((copy, at, part))
+            else:
+                copy[at] = leaf(item)
+    for copy, at, items in reversed(tuples):  # the innermost first: a tuple is made once its own items are
+        copy[at] = tuple(items)
+    return answer[0]
 
 
 def _note_again(value: Any) -> None:
     """Note the names *value* holds: a row an earlier request cached brings them to this one's sentences."""
-    if isinstance(value, _NotedName):
-        _note(value)
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            _note_again(key)
-            _note_again(item)
-    elif type(value) in (list, tuple):
-        for item in value:
-            _note_again(item)
+    unread: List[Any] = [(value,)]
+    while unread:
+        held = unread.pop()
+        for item in chain(held, held.values()) if isinstance(held, dict) else held:
+            kind = type(item)
+            if kind is str or kind is int:  # nearly every one: an answer with no such name is read through for nothing
+                continue
+            if kind is _NotedName:
+                _note(item)
+            elif kind is list or kind is tuple or isinstance(item, dict):
+                unread.append(item)
 
 
-def _sentence_at(value: Any) -> FrozenSet[int]:
-    """The objects of *value*, by ``id``, whose ``_SENTENCE_FIELDS`` are reveal's own words: the answer, and the entries of its ``meta``."""
-    if not isinstance(value, dict):
-        return frozenset()
-    meta = value.get('meta')
+def _speakers(answer: Any) -> List[Dict[Any, Any]]:
+    """The parts of *answer* whose ``_SENTENCE_FIELDS`` are reveal's own words: the answer, and the entries of its ``meta``."""
+    if not isinstance(answer, dict):
+        return []
+    meta = answer.get('meta')
     lists = [meta.get(name) for name in ('warnings', 'errors')] if isinstance(meta, dict) else []
-    return frozenset([id(value), *(id(entry) for entries in lists if isinstance(entries, list) for entry in entries)])
-
-
-def _view(value: Any, speakers: FrozenSet[int]) -> Any:
-    if isinstance(value, _NotedName):
-        return quoted_name(value)
-    if isinstance(value, dict):
-        speaks = id(value) in speakers
-        return {_view(key, speakers): _sentences(item) if speaks and key in _SENTENCE_FIELDS else _view(item, speakers)
-                for key, item in value.items()}
-    if type(value) in (list, tuple):
-        return type(value)(_view(item, speakers) for item in value)
-    return value
+    return [answer, *(entry for entries in lists if isinstance(entries, list) for entry in entries if isinstance(entry, dict))]
 
 
 def _sentences(value: Any) -> Any:

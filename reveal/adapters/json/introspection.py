@@ -19,8 +19,11 @@ def type_summary(value: Any) -> str:
         return type_word(value)
     if not value:
         return 'Array[empty]'
-    # Infer element type from first few elements
-    types = {type_summary(v) for v in value[:5]}
+    # Infer element type from first few elements. One call a level: a comprehension is a second one before Python 3.12, and
+    # a value may nest 900 deep (``parsing._WRITABLE_DEPTH``).
+    types = set()
+    for item in value[:5]:
+        types.add(type_summary(item))
     if len(types) == 1:
         return f'Array[{types.pop()}]'
     return f'Array[mixed: {", ".join(sorted(types))}]'
