@@ -324,11 +324,12 @@ file has `total` 0; a file that was not validated in full also has `status`: `er
 `meta.warnings` names those files. Text reports the same per-file outcomes.
 
 A line that is missing, a directory or not a Markdown file is passed over, as in `reveal check --stdin`: it has no
-result, is not counted and does not change the exit code. An `input_skipped` warning names it, on stderr in text.
+result, is not counted and does not change the exit code. An `input_skipped` warning names it, on stderr in text. When every
+line is passed over nothing was validated, and the list exits 2.
 
 Exit 0 means every validated file is valid, and exit 1 that a file is invalid. Exit 3 means a
 file could not be validated in full, whatever the others came to: it could not be read, a rule crashed, or a rule
-module did not load. A list that names no file, a line that is a URI or a command line, and an unknown schema
+module did not load. A list that names no file or reads none, a line that is a URI or a command line, and an unknown schema
 are usage errors (exit 2). `--ext` selects which input paths to validate. Any other option is judged
 as for one file: `--select`, `--ignore` and `--format` are read, and one the report does not
 read (`--links`, `--limit 5`) exits 2 before a path is read.
@@ -418,7 +419,7 @@ README.md:1:1:F003:Required field 'session_id' missing from front matter
 ### Exit Codes
 - **0** - All validation passed
 - **1** - Validation failures detected
-- **2** - Unknown schema, an option the report does not read, a named file that is missing or not Markdown, or a `--stdin` list that names no file or has a line that is a URI or a command line (usage errors)
+- **2** - Unknown schema, an option the report does not read, a named file that is missing or not Markdown, or a `--stdin` list that names no file, reads none of those it names or has a line that is a URI or a command line (usage errors)
 - **3** - A file was not validated in full: a rule crashed, a rule module did not load, or the file could not be read. It outranks 1, as in `reveal check`
 
 JSON says the same number in `summary.exit_code`, for one file and for a `--stdin` list.

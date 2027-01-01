@@ -672,7 +672,9 @@ by `path`. The field is additive: no exit code, count or completeness changes.
 `reveal --stdin --format json` and `reveal check --stdin --format json` leave out a path that is gone, a directory, no
 regular file or a type reveal does not read (a deleted or binary path of `git diff --name-only`). Each is one `meta.warnings`
 entry `{"type": "input_skipped", "code": "input_skipped", "message": ...}` naming the path, and does not change the exit
-code. A file that is there and cannot be read is an `analysis_failed` entry, and the run exits 3.
+code. A file that is there and cannot be read is an `analysis_failed` entry, and the run exits 3. A list that names paths and
+reads none of them, every line passed over, is an invalid request: a top-level `error`, an `invalid_request` in `meta.errors`, and
+exit 2. A list with no line is none: `check --stdin` and `--stdin` exit 0, `--validate-schema` exits 2.
 
 `reveal --stdin --validate-schema NAME --format json` passes over a line that is gone, a directory or not Markdown in the same way, with
 an `input_skipped` warning.

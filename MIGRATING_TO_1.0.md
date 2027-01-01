@@ -636,6 +636,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - A line of `reveal --stdin --validate-schema NAME` that is missing, a directory or not Markdown is passed over with an `input_skipped`
   warning, as in `reveal check --stdin`: it was an `error` row that failed the run. The document's `summary` has `exit_code`,
   `total_issues` and `severity_counts` too.
+- A `--stdin` list (`reveal --stdin`, `reveal check --stdin`, `--stdin --validate-schema NAME`) that names paths and reads none of them
+  exits 2, with a top-level `error` in JSON: it exited 0, so a gate over a renamed file passed. One readable path decides the exit as
+  before, and an empty list still exits 0 (2 with `--validate-schema`). In CI, `git diff --name-only --diff-filter=d` leaves deleted files out.
 - `--grep PATTERN --format json` has one group per definition: hits in `A.run` and in `B.run`, or under two `### Fixed` headings,
   were one group, so `groups` is longer and `elements_matched` counts more. A hit in a struct, an interface, an enum or any other
   definition the outline lists has that `name` and `kind`, and one in no definition has null for both; it was given the function above it.

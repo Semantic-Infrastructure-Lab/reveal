@@ -146,34 +146,44 @@ def _note_skipped(message: str, lost: bool = False) -> None:
         record_warning({'type': kind, 'code': kind, 'message': message})
 
 
-def _passed_over(target: str, args: 'Namespace') -> bool:
+def _passed_over(target: str, args: 'Namespace', passed: List[str]) -> bool:
     """Whether a path line is left out of any list with a warning: it is gone (a deleted path of ``git diff --name-only``,
-    BACK-1426), no regular file, or one reveal does not read (an added image, BACK-3240, BACK-3514)."""
+    BACK-1426), no regular file, or one reveal does not read (an added image, BACK-3240, BACK-3514). Its reason joins
+    *passed*, which ``none_read`` judges when the list ends."""
     from reveal.file_handler import analyzer_class_for
     path = Path(target)
+    why = instead = ''
     if not path.exists():
-        _note_skipped(f"{target} not found, skipping")
-        return True
-    if path.is_dir():
-        _note_skipped(f"{target} is a directory, skipping (use reveal {target}/ directly)")
-        return True
-    if not path.is_file():
-        _note_skipped(f"{target} is not a regular file, skipping")
-        return True
-    if os.access(path, os.R_OK) and analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
-        _note_skipped(f"{target} is not a file reveal reads, skipping")  # `check DIR` passes it over too
-        return True
-    return False
+        why = f'{target} not found'
+    elif path.is_dir():
+        why, instead = f'{target} is a directory', f' (use reveal {target}/ directly)'
+    elif not path.is_file():
+        why = f'{target} is not a regular file'
+    elif os.access(path, os.R_OK) and analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
+        why = f'{target} is not a file reveal reads'  # `check DIR` passes it over too
+    if why:
+        _note_skipped(f'{why}, skipping{instead}')
+        passed.append(why)
+    return bool(why)
 
 
-def _unanswered(target: str, args: 'Namespace') -> Optional[str]:
+def none_read(passed: List[str], taken: int) -> str:
+    """The error of a list that named paths and read none, or '': every line is in *passed*, the reasons it was passed over
+    for, and *taken*, the lines answered, refused or lost, is 0. It is an invalid request, exit 2, as each path is as an
+    argument; a list with no line is not (BACK-3571)."""
+    if taken or not passed:
+        return ''
+    return f'No listed path was read: {passed[0]}' + (f' (and {len(passed) - 1} more)' if len(passed) > 1 else '')
+
+
+def _unanswered(target: str, args: 'Namespace', passed: List[str]) -> Optional[str]:
     """None when a path line of a text list is a file to answer; else it was left out with a warning, and a text that is
     not empty says why the answer lacks it.
 
     An unreadable file is skipped, but unlike a missing one it is required input the answer lacks: the run is
     incomplete (exit 3) without ending the whole list (BACK-1424, BACK-2527).
     """
-    if _passed_over(target, args):
+    if _passed_over(target, args, passed):
         return ''
     why = None
     if not os.access(target, os.R_OK):
@@ -213,7 +223,8 @@ def _run_stdin_mode(args: 'Namespace', run_line: Callable[[Invocation], Optional
     Supports file paths, URIs (scheme://resource) and command lines (BACK-2707): a line that is not an
     existing path and starts with a command or a URI answers as ``reveal LINE BATCH-FLAGS``, and a file path as
     ``reveal PATH BATCH-FLAGS`` (BACK-3244). The exit is the most severe of the lines' (COMMAND_MODEL 'Transports'),
-    3 > 2 > 1 > 0; a file the answer lacks is 3 (D6, BACK-2527), a missing one is not counted (BACK-1426).
+    3 > 2 > 1 > 0; a file the answer lacks is 3 (D6, BACK-2527), a missing one is not counted (BACK-1426) unless the list
+    has nothing else (``none_read``).
 
     With ``--format json`` the whole list is one ``batch`` document: every line answered as its direct request, each
     entry with the exit code that request has alone (BACK-3054). The check of a list of files is ``check_list``'s.
@@ -227,7 +238,8 @@ def _run_stdin_mode(args: 'Namespace', run_line: Callable[[Invocation], Optional
 
     if args.format == 'json':
         _stdin_document(args, run_line)  # exits
-    worst_exit = 0  # of the lines answered as their direct requests (BACK-1556, BACK-3244)
+    worst_exit = taken = 0  # the exit of the lines answered as their direct requests (BACK-1556, BACK-3244), and their number
+    passed: List[str] = []
 
     # Read paths/URIs from stdin (one per line)
     first_line_checked = False
@@ -244,17 +256,21 @@ def _run_stdin_mode(args: 'Namespace', run_line: Callable[[Invocation], Optional
         if line_exit is None:
             if not _passes_ext_filter(target, getattr(args, 'ext', None)):
                 continue
-            line_exit = _answer_stdin_file(target, args)
+            line_exit = _answer_stdin_file(target, args, passed)
+        taken += line_exit is not None
         worst_exit = max(worst_exit, line_exit or 0)
 
-    sys.exit(worst_exit)
+    unread = none_read(passed, taken)
+    if unread:
+        print(f'Error: {unread}', file=sys.stderr)
+    sys.exit(2 if unread else worst_exit)
 
 
-def _answer_stdin_file(target: str, args: 'Namespace') -> int:
-    """A path line of the text list: its answer or its refusal, in its place, and its exit code."""
-    lost = _unanswered(target, args)
+def _answer_stdin_file(target: str, args: 'Namespace', passed: List[str]) -> Optional[int]:
+    """A path line of the text list: its answer or its refusal, in its place, and its exit code; None when passed over."""
+    lost = _unanswered(target, args, passed)
     if lost is not None:
-        return 3 if lost else 0
+        return 3 if lost else None
     return _said_failed(target, _answer_path_line(target, _line_args(target, args), _batch_flags(args)), args)
 
 
@@ -267,8 +283,8 @@ def _refuse_patch_input(first_line: str) -> None:
         sys.exit(2)
 
 
-def _stdin_line_entry(target: str, args: 'Namespace',
-                      run_line: Callable[[Invocation], Optional[int]]) -> Optional[dict]:
+def _stdin_line_entry(target: str, args: 'Namespace', run_line: Callable[[Invocation], Optional[int]],
+                      passed: List[str]) -> Optional[dict]:
     """The document's entry for one line: a command line or a URI is answered as its direct request, a path line
     after the ``--ext`` filter; None for a line left out."""
     words = _request_words(target)
@@ -277,7 +293,7 @@ def _stdin_line_entry(target: str, args: 'Namespace',
             return _stdin_entry(target, lambda: _refused_line(target))
         return _stdin_entry(target, lambda: run_line(Invocation.parse(['reveal', *words, *_line_flags(args)])))
     if _passes_ext_filter(target, getattr(args, 'ext', None)):
-        return _stdin_path_entry(target, args)
+        return _stdin_path_entry(target, args, passed)
     return None
 
 
@@ -315,11 +331,11 @@ def _stdin_entry(target: str, run: Callable[[], Optional[int]]) -> dict:
     return entry
 
 
-def _stdin_path_entry(target: str, args: 'Namespace') -> Optional[dict]:
+def _stdin_path_entry(target: str, args: 'Namespace', passed: List[str]) -> Optional[dict]:
     """A path line, as the document answers it: ``reveal PATH``. A missing path, a directory or a file reveal does not
     read is left out with a warning, as in the text list; an unreadable file is required input the answer lacks (exit
     3, BACK-2527)."""
-    if _passed_over(target, args):
+    if _passed_over(target, args, passed):
         return None
     if not os.access(target, os.R_OK):
         _note_skipped(f"{target} is not readable, skipping", lost=True)
@@ -331,21 +347,23 @@ def _stdin_path_entry(target: str, args: 'Namespace') -> Optional[dict]:
 def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional[int]]) -> NoReturn:
     """Answer every line of stdin as its direct request and print them as one ``batch`` document (BACK-3054): the
     entries in input order, a count of entries per exit code, and ``overall_exit``, the exit of the most severe
-    request, which is the exit of this command. ``--only-failures`` keeps the entries that exited non-zero and
+    request, which is the exit of this command, or 2 for a list that read none of its paths. ``--only-failures`` keeps the entries that exited non-zero and
     ``--summary`` drops the entries."""
     from ..routing.subcommand import subcommand_json
     entries: List[dict] = []
+    passed: List[str] = []
     for line in _request_lines():
         target = line.strip()
         if not target:
             continue
         if not entries:
             _refuse_patch_input(target)
-        entry = _stdin_line_entry(target, args, run_line)
+        entry = _stdin_line_entry(target, args, run_line, passed)
         if entry is not None:
             entries.append(entry)
     codes = [entry['exit_code'] for entry in entries]
-    overall_exit = max([0, *codes])
+    unread = none_read(passed, len(entries))
+    overall_exit = 2 if unread else max([0, *codes])
     document: Dict[str, Any] = {
         'results': [e for e in entries if e['exit_code']] if getattr(args, 'only_failures', False) else entries,
         'summary': {'total': len(entries), 'by_exit': {str(c): codes.count(c) for c in sorted({0, 1, 2, 3, *codes})}},
@@ -353,6 +371,8 @@ def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional
     }
     if getattr(args, 'summary', False):
         del document['results']
+    if unread:
+        document.update(error=unread, meta={'errors': [{'code': 'invalid_request', 'message': unread}]})
     # boundary-ok: print -- the run's one JSON document.
     print(subcommand_json(document, name='batch', source='stdin', source_type='stdin'))
     sys.exit(overall_exit)
@@ -377,13 +397,13 @@ def _validated_file(target: str, schema: dict, args: 'Namespace') -> 'CheckedFil
     return CheckedFile(to_posix(target), detections, {'status': 'error', 'detail': problem})
 
 
-def _lines_to_validate(args: 'Namespace') -> Tuple[List[str], List[str], int]:
-    """(Markdown files, refusals, lines passed over) of stdin, each line taken as ``reveal check --stdin`` takes it
+def _lines_to_validate(args: 'Namespace') -> Tuple[List[str], List[str], List[str]]:
+    """(Markdown files, refusals, why each line passed over was) of stdin, each line taken as ``reveal check --stdin`` takes it
     (BACK-3559): a request is refused, and a line that is gone, a directory or not Markdown is left out with a warning."""
     from ...registry import get_markdown_extensions
     files: List[str] = []
     refused: List[str] = []
-    skipped = 0
+    passed: List[str] = []
     lines = [line.strip() for line in _request_lines()]
     targets = [line for line in lines if line]
     if targets:
@@ -395,21 +415,21 @@ def _lines_to_validate(args: 'Namespace') -> Tuple[List[str], List[str], int]:
             print(f'Error: {refusal}', file=sys.stderr)
         elif not _passes_ext_filter(target, getattr(args, 'ext', None)):
             continue
-        elif _passed_over(target, args):
-            skipped += 1
+        elif _passed_over(target, args, passed):
+            continue
         elif Path(target).suffix.lower() not in get_markdown_extensions():
-            _note_skipped(f'{target} is not a Markdown file, skipping')
-            skipped += 1
+            passed.append(f'{target} is not a Markdown file')
+            _note_skipped(f'{passed[-1]}, skipping')
         else:
             files.append(target)
-    return files, refused, skipped
+    return files, refused, passed
 
 
-def _request_problems(refusals: List[str], validated: int, skipped: int, fmt: str) -> Tuple[str, List[str]]:
+def _request_problems(refusals: List[str], validated: int, passed: List[str], fmt: str) -> Tuple[str, List[str]]:
     """The ``error`` of a validation list that is no valid request, or '', and its ``invalid_request`` entries. In text and
     grep each of *refusals* is on stderr already."""
-    if not (validated or refusals or skipped):
-        unasked = 'No files selected for schema validation'
+    if not (validated or refusals):
+        unasked = none_read(passed, 0) or 'No files selected for schema validation'
         return unasked, [unasked]
     if fmt != 'json' or not refusals:
         return '', []
@@ -457,10 +477,10 @@ def _handle_schema_batch(args: 'Namespace') -> None:
             args, name='schema_validation_batch', source='stdin', source_type='stdin', render=lambda _result: None, error_exit_code=2)
     schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
                             source_type='stdin', render=lambda r: schema_batch_text(r, args.format))
-    files, refusals, skipped = _lines_to_validate(args)
+    files, refusals, passed = _lines_to_validate(args)
     checked = [_validated_file(target, schema, args) for target in files]
     unloaded = RuleRegistry.load_failures() if files else []
-    error, invalid = _request_problems(refusals, len(files), skipped, args.format)
+    error, invalid = _request_problems(refusals, len(files), passed, args.format)
     tally, results, summary = _validation_rows(checked, bool(unloaded), bool(error or refusals))
     result = dict(ResultBuilder.create(
         'schema_validation_batch', 'stdin', source_type='stdin',

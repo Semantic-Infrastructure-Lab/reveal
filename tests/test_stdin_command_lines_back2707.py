@@ -87,7 +87,7 @@ def test_an_existing_path_with_spaces_is_one_path_even_when_it_starts_with_a_com
 
 
 def test_a_line_that_starts_with_no_command_stays_a_path_line(proj):
-    batch = _batch(proj, ['some words here'])
+    batch = _batch(proj, ['some words here', 'app.py'])
     assert batch.returncode == 0
     assert 'some words here not found, skipping' in batch.stderr
 

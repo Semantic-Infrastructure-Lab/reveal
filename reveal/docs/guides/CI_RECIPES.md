@@ -75,8 +75,9 @@ jobs:
         run: pip install reveal-cli
 
       - name: Check changed files
-        run: git diff --name-only origin/${{ github.base_ref }}...HEAD | reveal check --stdin
-        # Exits 1 if any changed file has a high-severity finding
+        run: git diff --name-only --diff-filter=d origin/${{ github.base_ref }}...HEAD -- '*.py' | reveal check --stdin
+        # Exits 1 if any changed file has a high-severity finding. --diff-filter=d leaves deleted files out and '*.py' names
+        # the files to check: a list that names paths and reads none of them exits 2, an empty one exits 0
 ```
 
 ### Complexity Gate

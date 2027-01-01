@@ -105,7 +105,7 @@ def test_batch_json_is_one_document_with_per_file_outcomes(docs):
     assert [w['message'] for w in result['meta']['warnings']] == ['missing.md not found, skipping']
 
 
-@pytest.mark.parametrize('stdin, code', [('missing.md\n', 0), ('', 2), ('.\n', 0)])
+@pytest.mark.parametrize('stdin, code', [('missing.md\n', 2), ('', 2), ('.\n', 2)])
 def test_missing_empty_or_directory_batch_does_not_pass_in_silence(docs, stdin, code):
     proc = _reveal(docs, '--stdin', '--validate-schema', 'hugo', stdin=stdin)
     assert proc.returncode == code

@@ -179,7 +179,7 @@ def test_a_stdin_line_naming_a_removed_subcommand_exits_2_with_its_text(proj, mo
 def test_stdin_lines_that_name_no_command_are_still_skipped(proj, monkeypatch):
     """Negative control: a missing path and an unknown first word stay path lines, exit 0 (BACK-1426, BACK-2707)."""
     _remove(monkeypatch, 'hotspots')
-    batch = _run_reveal_in(proj, '--stdin', stdin='deleted.py\nnosuchnoun .\n')
+    batch = _run_reveal_in(proj, '--stdin', stdin='deleted.py\nnosuchnoun .\napp.py\n')
     assert batch.returncode == 0, batch.stderr
     assert 'deleted.py not found, skipping' in batch.stderr
     assert 'nosuchnoun . not found, skipping' in batch.stderr

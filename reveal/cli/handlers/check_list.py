@@ -10,7 +10,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, NoReturn, Optional, Tuple
 
-from .batch import _refuse_patch_input, _request_lines, _unanswered, refused_as_file
+from .batch import _refuse_patch_input, _request_lines, _unanswered, none_read, refused_as_file
 from ..check_caps import CheckCaps
 from ..routing.declared import refuse_request
 from ..routing.formats import drop_file_sinks
@@ -64,7 +64,7 @@ def _listed(args: 'Namespace') -> Iterable[str]:
 def _check_file(target: str, args: 'Namespace', run: 'CheckSinkCollection') -> int:
     """The findings the gate counts. A file that could not be checked in full makes *run* incomplete: it is unreadable,
     did not parse cleanly, or a rule raised (BACK-1099, BACK-2527)."""
-    lost = _unanswered(target, args)
+    lost = _unanswered(target, args, run.passed)
     if lost is not None:
         if lost:
             run.lose(target, lost)
@@ -82,12 +82,14 @@ def _check_file(target: str, args: 'Namespace', run: 'CheckSinkCollection') -> i
 def _finish(args: 'Namespace', run: 'CheckSinkCollection', violations: int) -> NoReturn:
     """Say what the caps left out, write the run's sinks, answer its one JSON document on stdout (BACK-1907) and exit. The
     document's ``exit_code`` is the scan's verdict; a requested output that failed outranks it (3, even under --exit-zero:
-    BACK-1939), as for ``check <dir>``. A refused line is an invalid request, 2, which --exit-zero does not forgive."""
+    BACK-1939), as for ``check <dir>``. A refused line, or a list that read none of its paths, is an invalid request, 2, which
+    --exit-zero does not forgive."""
     from reveal.checks import write_check_artifact
     from reveal.utils.severity import check_exit_code
     scanned = check_exit_code(violations, files_degraded=int(run.incomplete), exit_zero=getattr(args, 'exit_zero', False),
                               fail_on=getattr(args, 'fail_on', None) or 'findings')
-    verdict = max(scanned, 2 if run.refused else 0)
+    run.unread = none_read(run.passed, run.files_checked + len(run.refused))
+    verdict = max(scanned, 2 if run.refused or run.unread else 0)
     sinks = file_sinks(args)
     for fmt in dict.fromkeys(fmt for fmt, _ in sinks if fmt != 'json'):
         run.chunks.setdefault(fmt, []).append(_said_last(run, fmt)[0])
@@ -97,7 +99,7 @@ def _finish(args: 'Namespace', run: 'CheckSinkCollection', violations: int) -> N
     if not run.stdout_json:
         out, err = _said_last(run, args.format)
         print(out, end='')
-        print(err, end='', file=sys.stderr)
+        print(err + (f'Error: {run.unread}\n' if run.unread else ''), end='', file=sys.stderr)
     else:
         # boundary-ok: print -- the run's one JSON document (BACK-1907).
         print(run.document('json', exit_code=verdict))

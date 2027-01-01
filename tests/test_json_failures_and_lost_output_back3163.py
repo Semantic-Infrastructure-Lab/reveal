@@ -78,7 +78,7 @@ def test_a_listed_path_that_is_left_out_is_named_in_the_document(folder, command
     # A check is one answer, and says that it is incomplete (BACK-3242); a list of requests holds an answer per line.
     assert [entry['type'] for entry in warnings if 'code' not in entry] == (['analysis_incomplete'] if 'check' in command else [])
     only_missing = run(folder, *command, '--format', 'json', stdin='gone.py\n')
-    assert only_missing.returncode == 0 and 'gone.py' in str(json.loads(only_missing.stdout)['meta']['warnings'])
+    assert only_missing.returncode == 2 and 'gone.py' in str(json.loads(only_missing.stdout)['meta']['warnings'])
 
 
 @pytest.mark.skipif(not os.path.exists(FULL), reason='needs /dev/full')

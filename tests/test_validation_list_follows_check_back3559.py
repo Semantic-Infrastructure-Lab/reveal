@@ -69,7 +69,7 @@ def test_a_skipped_line_does_not_decide_the_exit(posts, name, fmt):
     assert _list(posts, VALIDATE, name, 'good.md', fmt=fmt).returncode == 0
     assert _list(posts, VALIDATE, name, 'bad.md', fmt=fmt).returncode == 1
     alone = _list(posts, VALIDATE, name, fmt=fmt)
-    assert alone.returncode == 0
+    assert alone.returncode == 2  # nothing else decides it: a list that read none of its paths (BACK-3571)
     assert f'Warning: {name} ' in alone.stderr and 'skipping' in alone.stderr
 
 

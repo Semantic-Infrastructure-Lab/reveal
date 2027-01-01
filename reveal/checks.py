@@ -223,7 +223,8 @@ class CheckSinkCollection:
     (BACK-2260); *rules_failed* counts the rule crashes it records. *caps* (``cli.check_caps.CheckCaps``) cuts what the
     answer lists, as on a directory; the totals count every file. *paths* are the files checked; *scans*, *scopes* and
     *budgets* what their project-wide scans said, each once; *incomplete* whether any file was not checked in full; and
-    *refused* the refusal of each line that is no file. *gate* holds the run's ``--severity`` and ``--fail-on``, *rules*
+    *refused* the refusal of each line that is no file; *passed* why each path that was passed over was, and *unread* the error
+    of a run that read none. *gate* holds the run's ``--severity`` and ``--fail-on``, *rules*
     what ``--select`` and ``--ignore`` name."""
     caps: Any
     results: List[dict] = field(default_factory=list)
@@ -242,6 +243,8 @@ class CheckSinkCollection:
     rules: Tuple[Optional[List[str]], Optional[List[str]]] = (None, None)
     incomplete: bool = False
     refused: List[str] = field(default_factory=list)
+    passed: List[str] = field(default_factory=list)
+    unread: str = ''
     _scanned: List[dict] = field(default_factory=list, repr=False)  # *budgets* with each root as the scan has it
     _json: Optional[str] = field(default=None, repr=False)
 
@@ -318,7 +321,7 @@ def stdin_check_artifact(run: CheckSinkCollection, coverage: Optional[Dict[str, 
     BACK-1907): the document a directory has, ``check_report``'s, with every file's entry in input order under ``files``
     (those the caps let through, each cut noted), the run's *exit_code* once it is known, the rule *coverage* folded
     across the files (BACK-2260), and each refused line as an ``invalid_request`` error (BACK-3242). A run that refused
-    lines and checked nothing failed."""
+    lines and checked nothing failed, and so did one that read none of its paths (BACK-3571)."""
     from reveal.cli.check_document import check_report
     from reveal.cli.routing.subcommand import subcommand_json
     severity, policy = run.gate
@@ -328,11 +331,12 @@ def stdin_check_artifact(run: CheckSinkCollection, coverage: Optional[Dict[str, 
         scan_budgets=run.budgets, rule_load_failures=run.unloaded,
         hidden=hidden_gate_warning(run.tally.severity_totals, severity, policy))
     run.caps.note_files(report)
-    if run.refused:
+    refusals = [*run.refused, *([run.unread] if run.unread else [])]
+    if refusals:
         report.setdefault('meta', {'warnings': []}).setdefault('errors', []).extend(
-            {'code': 'invalid_request', 'message': text} for text in run.refused)
+            {'code': 'invalid_request', 'message': text} for text in refusals)
         if not run.paths:
-            report['error'] = 'No file was checked: ' + run.refused[0]
+            report['error'] = run.unread or 'No file was checked: ' + run.refused[0]
     return subcommand_json(report, name='check', source='stdin', source_type='stdin')
 
 
