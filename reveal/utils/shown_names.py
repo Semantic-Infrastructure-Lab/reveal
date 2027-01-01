@@ -15,6 +15,7 @@ is content and is printed as it is.
 JSON holds the name itself: its strings escape already, and the Python API returns it as a plain ``str`` (:func:`plain_names`).
 A run that meets no such name notes nothing, and all of these return what they were given. It imports nothing of reveal's.
 """
+import logging
 import re
 from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple, TypeVar
 
@@ -201,3 +202,15 @@ class MessageStream:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._stream, name)
+
+
+class QuotedNames(logging.Filter):
+    """Quotes a hostile file name in a log record: the SDK's handler folds a record to the width of a terminal, and a name that is
+    folded is found by nothing that reads the text afterwards (``mcp_server._capture``)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            record.msg, record.args = names_quoted_in(record.getMessage()), ()
+        except (TypeError, ValueError):  # arguments that do not fit the format are the handler's to report
+            return True
+        return True

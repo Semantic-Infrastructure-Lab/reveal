@@ -12,6 +12,7 @@ from ...errors import MissingResourceError, RequestValidationError
 from ...registry import get_analyzer
 from ...utils.invocation_log import json_answer_running
 from ...utils.lines import normalize_newlines
+from ...utils.shown_names import noted_name
 from .analysis import file_structure, structure_without_analyzer
 from ...utils.causes import failure_cause
 
@@ -294,7 +295,7 @@ def _ls_tree_files(git_ref: str, dir_path: str) -> list:
         for item in subtree:
             full_path = path_prefix + item.name
             if item.type_str == 'blob':
-                file_paths.append(full_path)
+                file_paths.append(noted_name(full_path))
             elif item.type_str == 'tree':
                 _walk(repo[item.id], full_path + '/')
 
@@ -354,7 +355,7 @@ def resolve_git_directory(git_ref: str, dir_path: str) -> Dict[str, Any]:
 
         rel_path = file_path
         if dir_path and dir_path != '.':
-            rel_path = file_path[len(dir_path.rstrip('/')) + 1:]
+            rel_path = noted_name(file_path[len(dir_path.rstrip('/')) + 1:])
         files.append(rel_path)
         if struct and struct.get('_has_errors'):
             recovered.append(rel_path)  # syntax tree-sitter could not read (BACK-2680)

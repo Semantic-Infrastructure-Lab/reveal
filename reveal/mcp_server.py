@@ -58,7 +58,7 @@ from .utils.path_utils import failure_of
 from .utils.request_masking import masked, request_masking
 from .utils.results import NavSourceFailure
 from .utils.secrets import mask_url_passwords
-from .utils.shown_names import names_quoted_in
+from .utils.shown_names import QuotedNames, names_quoted_in
 from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, NavRequestValidationError,
                      TestLayoutValidationError)
 
@@ -173,6 +173,8 @@ mcp = MCPServer(
         "reveal_element answer directly."
     ),
 )
+for _handler in logging.getLogger().handlers:  # the SDK's, installed by MCPServer()
+    _handler.addFilter(QuotedNames())
 
 
 def _refusing_undeclared(server: MCPServer):
@@ -266,7 +268,7 @@ def _capture(fn, *args, **kwargs) -> _Captured:
             sys.stdout = old_stdout
             sys.stderr = old_stderr
     captured.out = out_buf.getvalue()
-    captured.err = err_buf.getvalue().strip()
+    captured.err = names_quoted_in(err_buf.getvalue().strip())  # the buffer stands where MessageStream did (BACK-3315)
     return captured
 
 

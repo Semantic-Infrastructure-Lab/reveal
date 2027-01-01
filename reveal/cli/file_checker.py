@@ -553,7 +553,7 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
     message = (f"No files left to analyze in {to_posix(directory)}: {hidden_entries_phrase(scope_hidden['hidden'])}"
                if scope_hidden else _no_files_message(directory, changed))
     message = f"No files left to check in {to_posix(directory)}. {skipped}" if skipped else message
-    render = lambda _result: print(message)
+    render = lambda _result: print(names_quoted_in(message))
     sinks = file_sinks(args)
     views = {fmt: (result, render) for fmt in {args.format, *(fmt for fmt, _ in sinks)}}
     failed = _write_file_sinks(views, sinks, args, as_spelled(directory, directory))

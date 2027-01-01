@@ -27,6 +27,7 @@ from ...utils.path_utils import (
     traversal_failed_warning,
 )
 from ...utils.causes import failure_cause
+from ...utils.shown_names import noted_name
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +119,7 @@ def get_scan_disclosures(files: Optional[List[Path]] = None, *, unread_only: boo
     for directory, graph in _graph_cache.items():
         if roots is not None and directory not in roots:
             continue
+        noted_name(str(directory))  # a reason kept since an earlier request names it
         traversal = traversal_failed_warning(graph.traversal_failures, directory)
         if traversal:
             disclosures.append(f"I002: {traversal['message']}; circular-dependency results may be incomplete")

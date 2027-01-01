@@ -45,6 +45,7 @@ from ...utils.path_utils import (
     traversal_failed_warning,
     failure_of,
 )
+from ...utils.shown_names import noted_name
 from ...reveal_types import PathFailure
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ class LiteralIndex(dict):
         if self.traversal_failures:
             self.scan_budget['exact'] = False
         self.disclosures: List[str] = []
+        self.failed_paths: List[str] = []  # the files the disclosures name
         # The walk honours the gitignore switch, so the file set (and this index) depends on it.
         # A plain dict seeded by hand has no flag and counts as built with the default switch.
         self.gitignore = gitignore_enabled()
@@ -176,6 +178,8 @@ def get_scan_disclosures(files: Optional[List[Path]] = None, *, unread_only: boo
 def _index_disclosures(root: Path, index: dict) -> List[str]:
     """Keep complete numeric accounting and bound the per-file diagnostic display."""
     from ...rendering.base import capped_section
+    for path in [str(root), *getattr(index, 'failed_paths', [])]:
+        noted_name(path)  # the sentences may be an earlier request's, and this one quotes the names in them
     messages = sorted(getattr(index, 'disclosures', []))
     failed = getattr(index, 'scan_budget', {}).get('failed_files', 0)
     if failed:
@@ -376,6 +380,7 @@ def _build_index(
             literals = _file_literals(py_file, rule)
         except (OSError, ValueError, SyntaxError) as exc:
             index.scan_budget['failed_files'] += 1
+            index.failed_paths.append(to_posix(py_file))
             index.disclosures.append(f'D005: {to_posix(py_file)} was not analyzed ({type(exc).__name__}); cross-file results may be incomplete')
             continue
         index.scan_budget['analyzed_files'] += 1

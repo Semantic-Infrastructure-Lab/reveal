@@ -16,6 +16,7 @@ from ...utils.path_utils import (
     HiddenTally,
     _walk_code_files,
     hidden_entries_warning,
+    shown_path,
     tally_files_by_language,
     to_posix,
     traversal_failed_warning as traversal_failed_warning,
@@ -38,7 +39,7 @@ def _warn_failed(file_path: str, failure: str) -> None:
     (StructureList.skipped, ImportAnalysis.structure_failures). Beside a JSON answer it is not
     printed: the JSON names the file (or, for a noun that does not read it, rightly leaves it out)."""
     if not json_answer_running():
-        print(f"Warning: Failed to analyze {file_path}: {failure}", file=sys.stderr)
+        print(f"Warning: Failed to analyze {shown_path(file_path)}: {failure}", file=sys.stderr)
 
 
 class WalkCensus(NamedTuple):

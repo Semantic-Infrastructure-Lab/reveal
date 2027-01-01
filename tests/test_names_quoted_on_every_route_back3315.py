@@ -86,6 +86,30 @@ def test_the_stderr_part_of_an_mcp_answer(locked, monkeypatch, request_):
 
 
 @unreadable
+def test_a_reason_kept_from_an_earlier_request(locked, monkeypatch):
+    """D005 keeps the index of a folder that did not change, with its sentences: the second request met none of their names."""
+    from reveal import mcp_server
+    monkeypatch.chdir(locked)
+    for _ in range(2):
+        assert_quoted(mcp_server.reveal_run(['check', 'ok.py', '--select', 'D005']))
+
+
+def test_a_log_record_of_the_mcp_server_is_quoted_before_it_is_folded():
+    import logging
+    from reveal import mcp_server  # noqa: F401 -- what installs the handler and its filter
+    from reveal.utils.posix import to_posix
+    from reveal.utils.shown_names import QuotedNames
+    record = logging.LogRecord('reveal.x', logging.WARNING, __file__, 1, 'no parse of %s (%s)',
+                               (to_posix(f'd/{ESC}.py'), f'{ESC}.py, line 1'), None)
+    assert QuotedNames().filter(record)
+    assert record.getMessage() == r'no parse of "d/esc\033[31mred.py" ("esc\033[31mred.py", line 1)'
+    assert all(any(isinstance(each, QuotedNames) for each in handler.filters)
+               for handler in logging.getLogger().handlers if type(handler).__name__ == 'RichHandler')
+    wrong = logging.LogRecord('reveal.x', logging.WARNING, __file__, 1, '%d', ('x',), None)
+    assert QuotedNames().filter(wrong) and wrong.args == ('x',)
+
+
+@unreadable
 def test_a_folder_that_was_not_listed(tmp_path):
     (tmp_path / ESC).mkdir()
     (tmp_path / ESC).chmod(0)

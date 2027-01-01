@@ -46,6 +46,7 @@ from ...utils.path_utils import (
     traversal_failed_warning,
     failure_of,
 )
+from ...utils.shown_names import noted_name
 from ...reveal_types import PathFailure
 
 logger = logging.getLogger(__name__)
@@ -286,6 +287,7 @@ def get_scan_disclosures(files: Optional[List[Path]] = None, *, unread_only: boo
     for root, facts in _project_index.items():
         if roots is not None and root not in roots:
             continue
+        noted_name(str(root))  # a reason kept since an earlier request names it
         traversal = traversal_failed_warning(facts.get('traversal_failures', ()), root)
         if traversal:
             disclosures.append(

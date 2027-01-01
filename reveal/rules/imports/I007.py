@@ -39,6 +39,7 @@ from ._dep_reconciliation import (
     _TraversalFailure, _directory_disclosure, python_declared_unused, rust_declared_unused,
 )
 from ...utils.causes import failure_cause
+from ...utils.shown_names import noted_name
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ class I007(BaseRule):
         """Source files whose imports could not be extracted may be the ones that use a
         dependency reported as unused: record that the answer can contain false positives."""
         if result.skipped:
-            shown = ', '.join(result.skipped[:3])
+            shown = ', '.join(map(noted_name, result.skipped[:3]))
             more = f" (+{len(result.skipped) - 3} more)" if len(result.skipped) > 3 else ''
             self.unavailable(
                 f"{len(result.skipped)} source file(s) could not be fully scanned for imports "

@@ -29,7 +29,7 @@ from ..defaults import _parser_defaults  # noqa: E402
 from ..invocation import retirement_note, typed_spelling  # noqa: E402
 from ...utils.json_utils import json_answer, print_json_result  # noqa: E402
 from ...utils.path_utils import to_posix  # noqa: E402
-from ...utils.shown_names import quoted_name  # noqa: E402
+from ...utils.shown_names import names_quoted_in, quoted_name  # noqa: E402
 from ...registry import get_markdown_extensions  # noqa: E402
 
 
@@ -191,7 +191,7 @@ def _show_directory_meta(path: Path, args: 'Namespace') -> None:
     else:
         _render_dir_meta_text(meta)
         if lost:
-            print(f"\n⚠ {lost['message']}")
+            print(f"\n⚠ {names_quoted_in(lost['message'])}")
     if lost:
         sys.exit(3)
 

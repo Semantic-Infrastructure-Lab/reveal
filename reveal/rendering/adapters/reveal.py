@@ -68,7 +68,7 @@ def render_check_coverage(coverage: Optional[Dict[str, Any]], selected: bool = T
     if flat:
         _render_flat_coverage(coverage)
     for line in lines:
-        print(line)
+        print(names_quoted_in(line))
 
 
 def _render_optional_section(title: str, items: Union[str, List, Dict, None], indent: int = 1) -> None:
