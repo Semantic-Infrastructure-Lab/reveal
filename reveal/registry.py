@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import FrozenSet, NamedTuple, Optional, Dict, Any
 
 from .utils.causes import failure_cause
+from .utils.nginx_conf import has_nginx_block
 from .utils.plugin_trust import project_plugin_dir, project_plugins_trusted, untrusted_warning
 from .utils.plugin_warnings import DiscoveryNotes, plugin_warning
 
@@ -280,7 +281,7 @@ def _is_nginx_content(path: str) -> bool:
             'ssl_certificate',  # SSL config
         ]
 
-        return any(pattern in content for pattern in nginx_patterns)
+        return any(pattern in content for pattern in nginx_patterns) or has_nginx_block(content)
     except (IOError, OSError):
         return False
 

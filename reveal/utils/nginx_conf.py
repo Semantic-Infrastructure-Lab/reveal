@@ -190,6 +190,27 @@ def conf_blocks(text: str) -> List[ConfBlock]:
     return sorted(found, key=lambda block: block.body_start)
 
 
+# What stands between the name of nginx's own blocks and their ``{``; another format's ``http = {`` or ``server 10.0.0.1 {`` has other words
+_VAR = r'"?\$\w+"?'
+_OPENERS = {name: re.compile(header) for name, header in {
+    **dict.fromkeys(('events', 'http', 'mail', 'server', 'stream', 'types'), ''),
+    'upstream': r'[^\s=]+',
+    'location': r'(?:(?:=|~\*?|\^~)\s*)?[^\s=].*',
+    'map': rf'.+ {_VAR}', 'split_clients': rf'.+ {_VAR}', 'geo': rf'(?:{_VAR} )?{_VAR}',
+}.items()}
+
+
+_ASSIGNED = re.compile(r'^\s*[\w.-]+\s*[=:]', re.MULTILINE)  # ``port = 80``, which HOCON has in an ``http {`` of its own
+
+
+def has_nginx_block(text: str) -> bool:
+    """Whether *text*, which may be cut short, has a block of nginx's (``_OPENERS``), wherever its ``{`` stands."""
+    return '{' in text and any(
+        block.name in _OPENERS and _OPENERS[block.name].fullmatch(block.header)
+        and (directives(block.body) or not _ASSIGNED.search(block.body))
+        for block in conf_blocks(text))
+
+
 def iter_blocks(text: str, name: str) -> List[ConfBlock]:
     """Every outermost ``name ... { ... }`` block in *text*, in order. Blocks nested in another ``name``
     block are part of that block's body; a ``name`` block inside a different block (a ``location`` in a ``server``)
