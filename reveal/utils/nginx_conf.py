@@ -140,6 +140,11 @@ def block_header(line: str, name: str) -> Optional[str]:
     return None
 
 
+def _one_line(text: str) -> str:
+    """A header's or a directive's *text* with each newline, and the indent after it, one space: to nginx they are the same."""
+    return re.sub(r'\s*\n\s*', ' ', text.strip())
+
+
 def conf_blocks(text: str) -> List[ConfBlock]:
     """Every ``name ... { ... }`` block of *text* at any depth, in the order they open."""
     newlines = [i for i, ch in enumerate(text) if ch == '\n']
@@ -160,7 +165,7 @@ def conf_blocks(text: str) -> List[ConfBlock]:
             code = strip_comments(text[stmt_start:i])
             words = code.split(None, 1) or ['']
             # Counted from the end: a comment before the name may hold the same word.
-            opened.append((i + 1, words[0], ''.join(words[1:]).strip(), code[code.index(words[0]):].count('\n')))
+            opened.append((i + 1, words[0], _one_line(''.join(words[1:])), code[code.index(words[0]):].count('\n')))
         elif ch == '}' and opened:
             close(i, True)
         stmt_start = i + 1
@@ -210,7 +215,7 @@ def directives(text: str) -> List[ConfDirective]:
         words = statement.split(None, 1)
         if ch == ';' and words:
             offset = start + len(statement) - len(statement.lstrip())
-            found.append(ConfDirective(words[0], words[1].strip() if len(words) > 1 else '',
+            found.append(ConfDirective(words[0], _one_line(words[1]) if len(words) > 1 else '',
                                        code.count('\n', 0, offset), depth))
         depth += (ch == '{') - (ch == '}')
         start = i + 1

@@ -10,14 +10,16 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.nginx_conf import (
-    ConfBlock, ConfDirective, block_header, block_statements, brace_delta, conf_blocks, directives, is_balanced, line_statements, nginx_listens,
-    strip_comments, without_lua)
+    ConfBlock, ConfDirective, conf_blocks, directives, is_balanced, nginx_listens, own_body, without_lua)
 from ..utils.results import ResultBuilder, WarningEntry
 from reveal.reveal_types import CONTRACT_VERSION
 
 
 # Pattern matching ACME challenge location paths
 _ACME_PATH_RE = re.compile(r'^\.well-known[/\\]acme-challenge/?$')
+
+# What a map block reads and the variable it sets; the first may be a quoted text with spaces
+_MAP_HEADER = re.compile(r'''("[^"]*"|'[^']*'|\S+)\s+(.+)''')
 
 
 def _check_nobody_access(path: str) -> Dict[str, Any]:
@@ -127,32 +129,39 @@ class NginxAnalyzer(FileAnalyzer):
         return conf_blocks('\n'.join(self._conf_lines))
 
     @cached_property
-    def _block_at(self) -> Dict[Tuple[str, int], ConfBlock]:
-        """The file's blocks by name and first line; of two of one name on a line, the first."""
-        return {(block.name, block.line): block for block in reversed(self._blocks)}
+    def _placed(self) -> List[Tuple[ConfBlock, Optional[ConfBlock]]]:
+        """Every block with the innermost server block it stands in (a server's is itself), in the order they open."""
+        placed: List[Tuple[ConfBlock, Optional[ConfBlock]]] = []
+        servers: List[ConfBlock] = []  # those still open
+        for block in self._blocks:
+            while servers and servers[-1].body_start + len(servers[-1].body) < block.body_start:
+                servers.pop()
+            if block.name == 'server':
+                servers.append(block)
+            placed.append((block, servers[-1] if servers else None))
+        return placed
 
     @staticmethod
     def _server_names(block: ConfBlock) -> List[str]:
         return [name for directive in directives(block.body) if directive.name == 'server_name' and not directive.depth
                 for name in directive.args.split()]
 
-    def _span(self, name: str, line_num: int) -> Dict[str, int]:
-        """Where the ``name`` block that starts at *line_num* starts and ends, as an outline row says it."""
-        block = self._block_at.get((name, line_num))
-        return {'line': line_num, 'line_end': block.end_line if block else line_num}
+    def _server_name(self, block: Optional[ConfBlock]) -> str:
+        """The name an answer gives the server *block*: its first ``server_name``."""
+        return next(iter(self._server_names(block)), 'unknown') if block else 'unknown'
 
-    def _parse_server_block(self, line_num: int) -> Dict[str, Any]:
-        """The server whose block starts at *line_num*, read from that block's own directives. ``ports`` is the number of each
-        ``listen`` that has one, ``port`` the first of them, and ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``).
-        The text label is the first one's address as written."""
-        block = self._block_at.get(('server', line_num))
-        paths = {directive.name: directive.args for directive in directives(block.body) if not directive.depth} if block else {}
-        listens = nginx_listens(block) if block else []
+    def _server_row(self, block: ConfBlock) -> Dict[str, Any]:
+        """A server, read from its block's own directives. ``ports`` is the number of each ``listen`` that has one, ``port`` the
+        first of them, and ``is_ssl`` whether one is a TLS listener (``NginxListen.tls``). The text label is the first one's
+        address as written."""
+        paths = {directive.name: directive.args for directive in directives(block.body) if not directive.depth}
+        listens = nginx_listens(block)
         ports = [listen.port for listen in listens if listen.port is not None]
-        domains = self._server_names(block) if block else []
+        domains = self._server_names(block)
         label = listens[0].args.split()[0] if listens else 'unknown'
         return {
-            **self._span('server', line_num),
+            'line': block.line,
+            'line_end': block.end_line,
             'name': domains[0] if domains else 'unknown',
             'port': ports[0] if ports else None,
             'ports': ports,
@@ -163,23 +172,14 @@ class NginxAnalyzer(FileAnalyzer):
             'signature': f" [{label}{' (SSL)' if label == '443' else ''}]",
         }
 
-    def _parse_location_block(self, line_num: int, path: str, current_server: Optional[Dict]) -> Dict[str, Any]:
-        """Parse location block starting at line_num."""
-        loc_info: Dict[str, Any] = {
-            **self._span('location', line_num),
-            'name': path,
-            'path': path,
-            'server': current_server['name'] if current_server else 'unknown'
-        }
-        # The first proxy_pass or root inside this block; a one-line block counts, and the
-        # next block's directive is not this one's (BACK-2246)
-        for _, _, directive in block_statements(self._conf_lines, line_num - 1):
-            match = re.match(r'(proxy_pass|root)\s+(.*)', directive)
-            if match:
-                proxy, value = match.group(1) == 'proxy_pass', match.group(2).strip()
-                loc_info['target'] = value if proxy else f"static: {value}"
-                break
-        return loc_info
+    @staticmethod
+    def _location_row(block: ConfBlock, server_name: str) -> Dict[str, Any]:
+        """A location; its ``target`` is the first ``proxy_pass`` or ``root`` in it that is not a nested location's."""
+        row: Dict[str, Any] = {'line': block.line, 'line_end': block.end_line, 'name': block.header, 'path': block.header, 'server': server_name}
+        target = next((directive for directive in directives(own_body(block)) if directive.name in ('proxy_pass', 'root') and directive.args), None)
+        if target:
+            row['target'] = target.args if target.name == 'proxy_pass' else f"static: {target.args}"
+        return row
 
     @staticmethod
     def _accumulate_pending(
@@ -322,132 +322,48 @@ class NginxAnalyzer(FileAnalyzer):
 
         return directives
 
-    def _parse_upstream_servers(self, line_num: int) -> Dict[str, Any]:
-        """Parse upstream block body, extracting server entries and key settings.
-
-        Args:
-            line_num: 1-based line number where the upstream block starts.
-
-        Returns:
-            Dict with 'servers' (list of dicts with 'address' + optional 'params')
-            and 'settings' (dict of other directives like keepalive).
-        """
-        servers: List[Dict[str, str]] = []
-        settings: Dict[str, str] = {}
-        depth = 0
-
-        for i in range(line_num - 1, len(self._conf_lines)):
-            line = self._conf_lines[i]
-            stripped = line.strip()
-            depth += stripped.count('{') - stripped.count('}')
-
-            if depth <= 0 and i >= line_num:
-                break
-
-            if not stripped or stripped.startswith('#') or '{' in stripped:
-                continue
-
-            if stripped.startswith('server '):
-                entry = self._build_upstream_server_entry(stripped)
-                if entry:
-                    servers.append(entry)
-            elif ';' in stripped:
-                m = re.match(r'^([\w_-]+)\s+(.+?)\s*;', stripped)
-                if m:
-                    settings[m.group(1)] = m.group(2)
-
-        return {'servers': servers, 'settings': settings}
-
     @staticmethod
-    def _build_upstream_server_entry(stripped: str) -> Optional[Dict[str, str]]:
-        """Parse an upstream server directive into an entry dict, or None."""
-        match = re.match(r'server\s+(\S+)(.*?)\s*;', stripped)
-        if not match:
-            return None
-        addr = match.group(1)
-        params = match.group(2).strip()
-        entry: Dict[str, str] = {'address': addr}
-        if params:
-            entry['params'] = params
-        return entry
+    def _upstream_row(block: ConfBlock) -> Dict[str, Any]:
+        """An upstream: each ``server`` with its ``params``, and its other directives with a value as ``settings``."""
+        own = [directive for directive in directives(block.body) if not directive.depth and directive.args]
+        servers = [dict(zip(('address', 'params'), directive.args.split(None, 1))) for directive in own if directive.name == 'server']
+        more = f", +{len(servers) - 1} more" if len(servers) > 1 else ''
+        return {
+            'line': block.line,
+            'line_end': block.end_line,
+            'name': block.header,
+            'servers': servers,
+            'settings': {directive.name: directive.args for directive in own if directive.name != 'server'},
+            'signature': f" [{servers[0]['address']}{more}]" if servers else '',
+        }
 
-    def _try_parse_map_block(self, stripped: str) -> Optional[Dict[str, str]]:
-        """Try to parse map block source/target variables from line."""
-        match = re.match(r'map\s+(\S+)\s+(\S+)\s*\{', stripped)
-        if match:
-            return {'source': match.group(1), 'target': match.group(2)}
-        return None
+    def _rows(self) -> Dict[str, List[Dict[str, Any]]]:
+        """The outline's rows, one for each block of the four kinds it lists. A location outside every server, as in a file
+        another one includes, is not listed; it is read by its path."""
+        rows: Dict[str, List[Dict[str, Any]]] = {'servers': [], 'locations': [], 'upstreams': [], 'maps': []}
+        names: Dict[int, str] = {}  # of the servers so far, by where each starts
+        for block, server in self._placed:
+            if block.name == 'server':
+                rows['servers'].append(self._server_row(block))
+                names[block.body_start] = rows['servers'][-1]['name']
+            elif block.name == 'location' and server and block.header:
+                rows['locations'].append(self._location_row(block, names[server.body_start]))
+            elif block.name == 'upstream' and block.header:
+                rows['upstreams'].append(self._upstream_row(block))
+            elif block.name == 'map' and (words := _MAP_HEADER.fullmatch(block.header)):
+                source, target = words.groups()
+                rows['maps'].append({'line': block.line, 'line_end': block.end_line, 'name': f"{source} → {target}",
+                                     'source_var': source, 'target_var': target})
+        return rows
 
     def _is_top_level_comment(self, stripped: str, line_num: int) -> bool:
         """Check if line is a top-level comment header."""
         return stripped.startswith('#') and line_num <= 10 and len(stripped) > 3
 
-    def _is_server_block_start(self, stripped: str) -> bool:
-        """Check if line starts a server block."""
-        return block_header(stripped, 'server') is not None
-
-    def _try_parse_location_block(self, stripped: str) -> Optional[str]:
-        """Try to parse location path from line."""
-        return block_header(stripped, 'location') or None
-
-    def _try_parse_upstream_block(self, stripped: str) -> Optional[str]:
-        """Try to parse upstream name from line."""
-        match = re.match(r'upstream\s+(\S+)\s*\{', stripped)
-        return match.group(1) if match else None
-
     def _process_comment(self, comments: List, stripped: str, line_num: int) -> None:
         """Process and add comment to list if it's a top-level header."""
         if self._is_top_level_comment(stripped, line_num):
             comments.append({'line': line_num, 'text': stripped[1:].strip()})
-
-    def _process_server_block(self, servers: List, line_num: int) -> tuple:
-        """Process server block and return (server_info, should_enter_server)."""
-        server_info = self._parse_server_block(line_num)
-        servers.append(server_info)
-        return server_info, True
-
-    def _process_location_block(self, locations: List, stripped: str, line_num: int,
-                                 in_server: bool, brace_depth: int, current_server: Optional[Dict]) -> None:
-        """Process location block if inside server context."""
-        if in_server and brace_depth > 0 and 'location ' in stripped:
-            location_path = self._try_parse_location_block(stripped)
-            if location_path:
-                loc_info = self._parse_location_block(line_num, location_path, current_server)
-                locations.append(loc_info)
-
-    def _process_map_block(self, maps: List, stripped: str, line_num: int) -> None:
-        """Process map block if detected, appending to maps list."""
-        if 'map ' not in stripped or '{' not in stripped:
-            return
-        map_info = self._try_parse_map_block(stripped)
-        if map_info:
-            maps.append({
-                **self._span('map', line_num),
-                'name': f"{map_info['source']} → {map_info['target']}",
-                'source_var': map_info['source'],
-                'target_var': map_info['target'],
-            })
-
-    def _process_upstream_block(self, upstreams: List, stripped: str, line_num: int) -> None:
-        """Process upstream block if detected, extracting server entries and settings."""
-        if 'upstream ' in stripped and '{' in stripped:
-            upstream_name = self._try_parse_upstream_block(stripped)
-            if upstream_name:
-                detail = self._parse_upstream_servers(line_num)
-                servers = detail['servers']
-                settings = detail['settings']
-                if servers:
-                    first = servers[0]['address']
-                    sig = f" [{first}]" if len(servers) == 1 else f" [{first}, +{len(servers)-1} more]"
-                else:
-                    sig = ''
-                upstreams.append({
-                    **self._span('upstream', line_num),
-                    'name': upstream_name,
-                    'servers': servers,
-                    'settings': settings,
-                    'signature': sig,
-                })
 
     def balance_warnings(self) -> List[WarningEntry]:
         """What an answer about this file must say when its blocks do not close."""
@@ -460,37 +376,11 @@ class NginxAnalyzer(FileAnalyzer):
 
     def get_structure(self, **kwargs) -> Dict[str, Any]:
         """Extract nginx config structure."""
-        servers: List[Dict[str, Any]] = []
-        locations: List[Dict[str, Any]] = []
-        upstreams: List[Dict[str, Any]] = []
-        maps: List[Dict[str, Any]] = []
         comments: List[Dict[str, Any]] = []
-
-        current_server = None
-        in_server = False
-        brace_depth = 0
-
         for i, line in enumerate(self._conf_lines, 1):
-            stripped = line.strip()
-            self._process_comment(comments, stripped, i)
+            self._process_comment(comments, line.strip(), i)
 
-            # Block structure comes from the code on the line: a commented-out
-            # `# server {` opens nothing and a quoted "}" closes nothing (BACK-1725).
-            code = strip_comments(stripped).strip()
-            brace_depth += brace_delta(code)
-
-            if self._is_server_block_start(code):
-                current_server, in_server = self._process_server_block(servers, i)
-            else:
-                self._process_location_block(locations, code, i, in_server, brace_depth, current_server)
-                self._process_upstream_block(upstreams, code, i)
-                self._process_map_block(maps, code, i)
-
-            # Reset server context when we exit server block
-            if in_server and brace_depth == 0:
-                in_server = False
-                current_server = None
-
+        rows = self._rows()
         unbalanced = self.balance_warnings()
         main_directives = self._parse_main_directives()
         http_directives = self._parse_block_directives('http')
@@ -509,11 +399,7 @@ class NginxAnalyzer(FileAnalyzer):
             result['_has_errors'] = True  # `check` must not read this as a clean bill (BACK-3089)
         if main_directives:
             result['main_directives'] = main_directives
-        result['servers'] = servers
-        result['locations'] = locations
-        result['upstreams'] = upstreams
-        if maps:
-            result['maps'] = maps
+        result.update((kind, held) for kind, held in rows.items() if held or kind != 'maps')
         if http_directives:
             result['directives'] = http_directives
         if events_directives:
@@ -631,44 +517,10 @@ class NginxAnalyzer(FileAnalyzer):
             })
         return results
 
-    def _parse_location_root(self, line_num: int) -> Optional[str]:
-        """Return the root or alias directive value from a location block body."""
-        for _, _, directive in block_statements(self._conf_lines, line_num - 1):
-            m = re.match(r'(?:root|alias)\s+(.*)', directive)
-            if m:
-                return m.group(1).strip().strip('"\'')
-        return None
-
-    def _parse_server_root(self, server_line: int) -> Optional[str]:
-        """Return the root directive value from a server block."""
-        for _, depth, directive in block_statements(self._conf_lines, server_line - 1):
-            m = re.match(r'root\s+(.*)', directive)
-            if m and depth == 1:
-                return m.group(1).strip().strip('"\'')
-        return None
-
-    def _find_server_start_for_location(self, location_line: int) -> Tuple[int, Dict]:
-        """Find the server block that contains the given location line number."""
-        best_start = 0
-        best_info: Dict = {}
-        depth = 0
-        in_server = False
-        current_start = 0
-        current_info: Dict = {}
-
-        for i, line in enumerate(self._conf_lines, 1):
-            stripped = line.strip()
-            depth += stripped.count('{') - stripped.count('}')
-            if self._is_server_block_start(stripped):
-                current_start = i
-                current_info, _ = self._process_server_block([], i)
-                in_server = True
-            if in_server and i <= location_line:
-                best_start = current_start
-                best_info = current_info
-            if in_server and depth == 0:
-                in_server = False
-        return best_start, best_info
+    @staticmethod
+    def _first_root(own: List[ConfDirective], names: Tuple[str, ...]) -> Optional[str]:
+        """The folder of the first directive among *own* that is one of *names*, without its quotes."""
+        return next((directive.args.strip('"\'') for directive in own if directive.name in names and directive.args), None)
 
     def extract_acme_roots(self) -> List[Dict[str, Any]]:
         """Find ACME challenge location blocks and check nobody ACL on each root.
@@ -683,24 +535,17 @@ class NginxAnalyzer(FileAnalyzer):
         results: List[Dict[str, Any]] = []
         seen: set = set()
 
-        for i, line in enumerate(self._conf_lines, 1):
-            stripped = line.strip()
-            # Match: location [modifier] /.well-known/acme-challenge[/] {
-            m = re.match(r'^location\s+(?:=\s+|~\*?\s+|^~\s+)?(.+?)\s*\{', stripped)
-            if not m:
+        for location, server in self._placed:
+            # location [modifier] /.well-known/acme-challenge[/] {
+            path = re.sub(r'^(?:=|~\*?|\^~)\s*', '', location.header).strip('"\'').lstrip('/')
+            if location.name != 'location' or not _ACME_PATH_RE.match(path):
                 continue
-            path = m.group(1).strip().lstrip('/')
-            if not _ACME_PATH_RE.match(path):
-                continue
-
-            # Find parent server block
-            server_start, server_info = self._find_server_start_for_location(i)
-            domain = server_info.get('name', 'unknown') if server_info else 'unknown'
+            domain = self._server_name(server)
 
             # Resolve root: location-level first, then server-level
-            root = self._parse_location_root(i)
-            if not root and server_start:
-                root = self._parse_server_root(server_start)
+            root = self._first_root(directives(own_body(location)), ('root', 'alias'))
+            if not root and server:
+                root = self._first_root([directive for directive in directives(server.body) if not directive.depth], ('root',))
 
             key = (domain, root)
             if key in seen:
@@ -719,7 +564,7 @@ class NginxAnalyzer(FileAnalyzer):
                 'acl_status': acl['status'],
                 'acl_message': acl['message'],
                 'acl_failing_path': acl.get('failing_path'),
-                'line': i,
+                'line': location.line,
             })
 
         return results
@@ -734,46 +579,26 @@ class NginxAnalyzer(FileAnalyzer):
             acl_message – human-readable detail
             line        – line number of the root directive
         """
+        found = [(directive.line + 1, directive.args, 'unknown') for directive in self._directives_in() if directive.name == 'root']
+        for block, server in self._placed:
+            found.extend((block.body_line + directive.line, directive.args, self._server_name(server)) for directive in directives(block.body)
+                         if directive.name == 'root' and directive.args and not directive.depth)
+
         results: List[Dict[str, Any]] = []
         seen: set = set()
-
-        current_server_info: Dict = {}
-        current_server_start = 0
-        depth = 0
-        in_server = False
-
-        for i, line in enumerate(self._conf_lines, 1):
-            stripped = line.strip()
-            depth += stripped.count('{') - stripped.count('}')
-
-            if self._is_server_block_start(stripped):
-                current_server_info, in_server = self._process_server_block([], i)
-                current_server_start = i
-
-            if in_server and depth == 0:
-                in_server = False
-
-            # Every root on the line, one inside `location /x/ { root ...; }` too (BACK-2246)
-            for directive in line_statements(stripped):
-                m = re.match(r'root\s+(.*)', directive)
-                if not m:
-                    continue
-                root = m.group(1).strip()
-                domain = current_server_info.get('name', 'unknown') if current_server_info else 'unknown'
-
-                if root in seen:
-                    continue
-                seen.add(root)
-
-                acl = _check_nobody_access(root)
-                results.append({
-                    'domain': domain,
-                    'root': root,
-                    'acl_status': acl['status'],
-                    'acl_message': acl['message'],
-                    'acl_failing_path': acl.get('failing_path'),
-                    'line': i,
-                })
+        for line, root, domain in sorted(found, key=lambda entry: entry[0]):
+            if root in seen:
+                continue
+            seen.add(root)
+            acl = _check_nobody_access(root)
+            results.append({
+                'domain': domain,
+                'root': root,
+                'acl_status': acl['status'],
+                'acl_message': acl['message'],
+                'acl_failing_path': acl.get('failing_path'),
+                'line': line,
+            })
 
         return results
 
