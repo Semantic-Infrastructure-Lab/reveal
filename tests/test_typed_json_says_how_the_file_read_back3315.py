@@ -92,3 +92,28 @@ def test_control_a_clean_file_says_nothing(tree):
     code, document = _read(tree, 'ok.py', '--typed')
     assert code == 0 and 'error' not in document
     assert set(document['meta']) == {'extractable', 'warnings', 'errors'} and document['meta']['warnings'] == []
+
+
+SAID_IN_TEXT = {
+    'bad.py': 'Parse recovered from syntax tree-sitter could not read',
+    'open.conf': 'Braces do not balance',
+    'long.py': 'Partial outline: 300',
+    'a.h': 'Note: The outline lists definitions only',
+}
+
+
+@pytest.mark.parametrize('options', [(), ('--filter', 'nosuch')], ids=['the tree', 'a filter that matches nothing'])
+@pytest.mark.parametrize('name', SAID_IN_TEXT)
+def test_the_typed_text_says_it_once_as_the_outline_does(tree, name, options):
+    """Its JSON said so and its text did not."""
+    said = SAID_IN_TEXT[name]
+    assert _run_reveal_in(tree, name).stdout.count(said) == 1  # the outline
+    assert _run_reveal_in(tree, name, '--typed', *options).stdout.count(said) == 1
+    rows = _run_reveal_in(tree, name, '--typed', *options, '--format', 'grep')
+    assert (rows.stdout.count(said), rows.stderr.count(said)) == (0, 1)
+
+
+def test_control_the_typed_text_of_a_clean_file_has_no_warning(tree):
+    for form in ((), ('--format', 'grep')):
+        run = _run_reveal_in(tree, 'ok.py', '--typed', *form)
+        assert '⚠' not in run.stdout + run.stderr

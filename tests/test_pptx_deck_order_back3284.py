@@ -92,11 +92,30 @@ def test_a_deck_whose_order_cannot_be_read_says_the_order_is_a_guess(parts):
     assert rows.stdout.splitlines() == ['a.pptx:1:[1] File1, 1 shapes', 'a.pptx:2:[2] File2, 1 shapes'] and warning['message'] in rows.stderr
 
 
+@UNRESOLVED
+def test_the_typed_text_says_it_too(parts):
+    write_archive(Path('a.pptx'), parts)
+    [warning] = json.loads(run('a.pptx', '--format', 'json').stdout)['meta']['warnings']
+    assert run('a.pptx', '--typed').stdout.count(warning['message']) == 1
+
+
+@UNRESOLVED
+def test_ast_says_it_too(parts):
+    write_archive(Path('a.pptx'), parts)
+    [warning] = json.loads(run('a.pptx', '--format', 'json').stdout)['meta']['warnings']
+    answer = run('ast', 'a.pptx', '--format', 'json')
+    said = [entry for entry in json.loads(answer.stdout)['meta']['warnings'] if entry['type'] == 'slide_order_unresolved']
+    assert (answer.returncode, said) == (0, [warning])
+    assert run('ast', 'a.pptx').stdout.count(warning['message']) == 1
+
+
 @pytest.mark.parametrize('parts', [deck([2, 1], [1, 2]), deck([], [])], ids=['a deck in order', 'a deck with no slide'])
 def test_a_deck_whose_order_is_known_has_no_warning(parts):
     """The control."""
     write_archive(Path('a.pptx'), parts)
     assert json.loads(run('a.pptx', '--format', 'json').stdout)['meta']['warnings'] == []
+    for request in (('a.pptx', '--typed'), ('ast', 'a.pptx')):
+        assert 'slide order' not in run(*request).stdout
 
 
 def test_sibling_an_odp_lists_its_pages_in_document_order():
