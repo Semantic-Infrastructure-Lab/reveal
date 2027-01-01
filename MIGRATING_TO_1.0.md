@@ -640,8 +640,14 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   the others, where it was `line_start`. A server's `name` and `domains` are its own block's; one on a single line, or without a
   `server_name`, was given the next server's. `reveal nginx.conf NAME` reads the server whose first `server_name` is NAME, whole; the start of a name
   matched too, and a server a few lines above the right one could be printed for it.
+- The outline of an nginx config has a row for each `server`, `location`, `upstream` and `map` block, wherever its `{` stands: a block
+  with its `{` on the next line, or inside another on one line, had none, and its locations had the `server` above. A location's
+  `target` is its own, not a nested location's. `structure.main_directives`, `directives` and `events_directives` hold each directive
+  up to its `;`: `events { worker_connections 1024; }` on one line gave the `http` block's directives as the events', and
+  `server_tokens off; gzip on;` was one value. A template's `{{ name }}`, `{% if x %}` and `[% IF x %]` open no block.
 - `reveal nginx.conf --global-audit` exits 1 when a directive is missing (it exited 2, which means an invalid request), and 3 when the
-  braces do not balance, for what is in which block is then a guess. A `.conf` file
+  braces do not balance, for what is in which block is then a guess. A directive counts wherever nginx reads it: after
+  another on its line, or with its value or the `{` of `http` on the next, it was called missing. A `.conf` file
   that is not an nginx config exits 2; it exited 1. Its JSON has `contract_version`, `source`, `source_type` and `meta`, as every
   answer has, and `findings[].severity` is `high`, `medium`, `low` or `info`; it was in capitals, so `.severity == "HIGH"` is now
   false without an error. `--validate-nginx-acme --format json` has the four envelope fields too; its exit codes did not move.
