@@ -681,7 +681,8 @@ Its `summary` counts the files it validated: `total`, `valid`, `invalid`, `error
 ### An order that is a guess (`slide_order_unresolved`)
 
 The outline of a `.pptx` whose presentation part does not say the order of its slides lists them in the order of their part
-names. The `meta.warnings` entry says so, `meta.confidence` is left out, and the exit code is 0.
+names. The `meta.warnings` entry says so, `meta.confidence` is left out, and the exit code is 0. `--typed` and
+`reveal ast FILE.pptx` have the entry too, and each text says it.
 
 ---
 

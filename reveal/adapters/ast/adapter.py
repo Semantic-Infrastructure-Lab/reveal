@@ -297,6 +297,7 @@ def _query_warnings(structures: List[Dict[str, Any]], filtered: List[Dict[str, A
         traversal_failed_warning(getattr(structures, 'traversal_failures', [])),
         structures.hidden_warning() if isinstance(structures, StructureList) else None,  # BACK-2848
         parse_recovered_warning(structures),  # BACK-1847
+        *(structure.get('order_warning') for structure in structures),  # a deck is only ever read alone: a walk keeps code files
     ]
     return cast(List[WarningEntry], [w for w in warnings if w])
 

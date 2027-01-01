@@ -657,6 +657,13 @@ def _release_buffers(analyzer) -> None:
         analyzer._content_bytes = None
 
 
+def _order_warning(structure: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The outline's own warning that the order, and so the number, of a deck's slides is a guess (BACK-3284)."""
+    meta = structure.get('meta')
+    said = meta.get('warnings') if isinstance(meta, dict) else None
+    return next((dict(entry) for entry in said or () if isinstance(entry, dict) and entry.get('type') == 'slide_order_unresolved'), None)
+
+
 def _flatten_structure(file_path: str, structure: Dict[str, Any], analyzer, outline: bool) -> Dict[str, Any]:
     """A file's structure as the ``{'file', 'elements', ...}`` dict the ast:// and calls://
     adapters share. Only the file's own facts: where a call lands across files is calls://'s answer
@@ -664,6 +671,9 @@ def _flatten_structure(file_path: str, structure: Dict[str, Any], analyzer, outl
     result: Dict[str, Any] = {'file': file_path, 'elements': []}
     if structure.get('_has_errors'):
         result['parse_recovered'] = True  # BACK-1847: the tree has syntax it could not read
+    order = _order_warning(structure)
+    if order:
+        result['order_warning'] = order
     if structure.get('_dropped_function_values'):
         result['function_values_dropped'] = list(structure['_dropped_function_values'])  # BACK-2229
 
