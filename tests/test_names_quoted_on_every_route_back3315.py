@@ -3,6 +3,7 @@
 A diff of two git trees set a row's file itself; the line for a file that could not be analyzed was printed before any path
 of the answer was made; the MCP server reads stderr from a buffer of its own; and three sentences were printed as composed.
 """
+import logging
 import os
 import re
 import subprocess
@@ -95,7 +96,6 @@ def test_a_reason_kept_from_an_earlier_request(locked, monkeypatch):
 
 
 def test_a_log_record_of_the_mcp_server_is_quoted_before_it_is_folded():
-    import logging
     from reveal import mcp_server  # noqa: F401 -- what installs the handler and its filter
     from reveal.utils.posix import to_posix
     from reveal.utils.shown_names import QuotedNames
@@ -107,6 +107,21 @@ def test_a_log_record_of_the_mcp_server_is_quoted_before_it_is_folded():
                for handler in logging.getLogger().handlers if type(handler).__name__ == 'RichHandler')
     wrong = logging.LogRecord('reveal.x', logging.WARNING, __file__, 1, '%d', ('x',), None)
     assert QuotedNames().filter(wrong) and wrong.args == ('x',)
+
+
+class Unprintable:
+    def __str__(self):
+        raise RuntimeError('no text')
+
+
+@pytest.mark.parametrize('message, args', [('%(x)s', ({'y': 1},)), ('%s %s', ('x',)), ('%s', (Unprintable(),)), ('%q', ('x',))],
+                         ids=['a name it lacks', 'too few', 'no text', 'no such format'])
+def test_a_record_that_cannot_be_written_does_not_raise_into_the_logging_call(message, args):
+    """The filter stands on the root's handlers, so it meets other libraries' records; logging reports one itself."""
+    from reveal.utils.shown_names import QuotedNames
+    record = logging.LogRecord('other.library', logging.WARNING, __file__, 1, message, args, None)
+    given = record.args
+    assert QuotedNames().filter(record) and (record.msg, record.args) == (message, given)
 
 
 @unreadable
@@ -134,6 +149,43 @@ def test_a_folder_with_no_changed_file(repository):
     run = _run_reveal_in(repository, 'check', NEWLINE, '--changed', 'HEAD~1')
     assert 'No supported files among the' in run.stdout, run.stdout
     assert_quoted(run.stdout, (NEWLINE,))
+
+
+def test_a_folder_of_the_surface_by_folder(tmp_path):
+    """The row's folder is cut from a file's path, which loses the mark of it."""
+    write(tmp_path / ESC / 'a.py', 'import os\nos.environ["A"]\n')
+    run = _run_reveal_in(tmp_path, 'surface', '.', '--view', 'dir')
+    assert run.returncode in (0, 1), run.stderr
+    assert_quoted(run.stdout, (ESC,))
+
+
+def test_the_source_an_answer_names(tmp_path):
+    """``source`` is the request's own word, of which nothing else makes a path here."""
+    import sqlite3
+    sqlite3.connect(tmp_path / f'{ESC}.db').close()
+    run = _run_reveal_in(tmp_path, 'sqlite', f'{ESC}.db', '--view', 'health')
+    assert run.stdout.startswith(r'"esc\033[31mred.db": integrity ok'), run.stdout
+
+
+def test_the_source_of_a_git_answer(repository):
+    """An absolute source is spelled anew, as the caller wrote the path, and keeps its ref."""
+    from reveal.adapters.git.qualification import portable_repository_paths
+    from reveal.utils.shown_names import shown_names
+    target = (repository / 'd' / f'{ESC}.py').as_posix()
+    shown = shown_names(portable_repository_paths({'type': 'git_file', 'path': f'd/{ESC}.py', 'source': f'{target}@HEAD'}, target))
+    assert shown['source'].startswith('"') and shown['source'].endswith(r'/d/esc\033[31mred.py@HEAD"'), shown
+    assert shown['path'] == r'"d/esc\033[31mred.py"'
+
+
+def test_a_source_i007_names_in_its_sentence():
+    """The sentence is printed by whoever holds the rule's outcome: the rule itself notes the names in it."""
+    from types import SimpleNamespace
+    from reveal.rules.imports.I007 import I007
+    from reveal.utils.shown_names import forget_names, names_quoted_in
+    rule = I007()
+    forget_names()
+    rule._note_skipped_sources(SimpleNamespace(skipped=[f'{NEWLINE}.py', 'plain.py']), 'pyproject.toml')
+    assert r'("nl\nError: forged.py", plain.py)' in names_quoted_in(rule.outcomes[-1]['reason'])
 
 
 def test_control_a_harmless_name_is_printed_as_it_is(repository):

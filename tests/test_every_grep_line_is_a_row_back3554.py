@@ -43,6 +43,7 @@ FILES = {
     'site.conf': 'http {\n  server {\n    listen 80;\n    server_name a.com;\n  }\n}\n',
     'open.conf': 'http {\n  server {\n    listen 80;\n    server_name a.com;\n  }\n',
     'a.sql': 'CREATE TABLE "a\nb" (id int);\n',
+    'a.jsonl': '{"type": "user"}\n\n{"b": 2}\n',
 }
 
 
@@ -193,6 +194,11 @@ EXACT = {
     ('head.csv',): ['head.csv:1:a', 'head.csv:1:b'],
     ('a.xml',): ['a.xml:2:a', 'a.xml:3:b', 'a.xml:4:c'],
     ('a.sql',): ['a.sql:1:"a b"'],
+    # The count of records is a heading over them, at no line of the file.
+    ('a.jsonl',): ['a.jsonl:1:user #1', 'a.jsonl:3:record #2'],
+    ('a.jsonl', '--outline'): ['a.jsonl:1:user #1', 'a.jsonl:3:record #2'],
+    ('a.jsonl', '--max-items', '1'): ['a.jsonl:1:user #1'],
+    ('a.jsonl', '--typed'): ['a.jsonl:1:user #1', 'a.jsonl:3:record #2'],
 }
 
 
@@ -226,3 +232,11 @@ def test_a_notice_is_said_on_stderr(tree, request_, said):
 ], ids=lambda value: ' '.join(value) if isinstance(value, list) else '')
 def test_control_text_prints_what_it_did(tree, request_, line):
     assert line in _run_reveal_in(tree, *request_).stdout
+
+
+def test_typed_rows_say_on_stderr_what_the_view_does_not_read(tree):
+    """``--typed`` reads Python's element kinds only: beside the rows of another language that is a notice, not a row."""
+    run = grep(tree, 'a.sql', '--typed')
+    assert rows_of(run) == ['a.sql:1:"a b"']
+    assert '⚠ W-CAP-1: --typed: Python-specific element semantics apply to Python only' in run.stderr, run.stderr
+    assert 'W-CAP-1' not in grep(tree, 'ok.py', '--typed').stderr
