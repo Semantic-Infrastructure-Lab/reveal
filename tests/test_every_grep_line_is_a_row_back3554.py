@@ -8,9 +8,9 @@ import re
 
 import pytest
 
-from conftest import _run_reveal_in
+from conftest import _run_reveal_in, production_schemes
 from outline_samples import EXTENSIONS, sample_name, write_samples
-from reveal.adapters.registry import get_adapter_class, list_supported_schemes
+from reveal.adapters.registry import get_adapter_class
 from reveal.cli.invocation import COMMANDS
 from reveal.cli.routing.formats import declared_output_formats
 from reveal.cli.routing.path_reads import PATH_READERS, PathTarget
@@ -140,7 +140,7 @@ NOUNS = {
 
 
 def test_every_command_that_takes_the_format_is_asked():
-    takes = {name for name in list_supported_schemes() if 'grep' in (declared_output_formats(get_adapter_class(name)) or ())}
+    takes = {name for name in production_schemes() if 'grep' in (declared_output_formats(get_adapter_class(name)) or ())}
     takes |= {name for name, spec in COMMANDS.items() if 'grep' in (spec.formats or ())}
     assert takes == set(NOUNS)
 

@@ -16,7 +16,7 @@ from ..structure_options import StructureOptions
 from ..core import node_children as _children
 from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import GrammarUnavailable
-from .related_lines import RELATED_FIELDS, locate_related
+from ._related_lines import RELATED_FIELDS, locate_related
 from ..utils.front_matter import opens_front_matter
 from ..utils.github_anchors import heading_anchors, html_anchor_ids
 from ..utils.links import link_kind
