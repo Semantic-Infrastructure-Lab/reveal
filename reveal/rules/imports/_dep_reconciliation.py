@@ -358,10 +358,11 @@ def _preload_project_imports(files: Optional[List[Path]]) -> Dict[Path, Dict[_Sc
     return payload
 
 
-def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
-    """Read reached directory facts only; never build an index on a cache miss."""
+def get_scan_disclosures(files: Optional[List[Path]] = None, *, every_scan: bool = False) -> List[str]:
+    """Read reached directory facts only (*every_scan*: of each scan made, whoever asked); never build an index on a cache miss."""
     messages = []
-    for root, key in _reached_scan_keys(files):
+    reached = [(root, key) for root, scans in _scan_cache.items() for key in scans] if every_scan else _reached_scan_keys(files)
+    for root, key in reached:
         facts = _scan_cache.get(root, {}).get(key)
         language = 'Python' if '.py' in key[0] else 'Rust'
         message = _directory_disclosure(root, facts.traversal_failures, language) if facts is not None else None

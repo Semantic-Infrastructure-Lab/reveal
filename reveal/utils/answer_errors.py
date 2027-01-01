@@ -6,6 +6,7 @@ outside the declared nouns, a file outline whose grammar is missing). Both only 
 more, as ``help://`` knows a name that matches nothing, writes its own entry.
 """
 
+import posixpath
 from typing import Any, Dict, List, Sequence
 
 ANALYSIS = 'analysis'
@@ -59,6 +60,29 @@ def _loss_entries(warnings: Any) -> List[Dict[str, Any]]:
             for warning in warnings or () if isinstance(warning, dict) and _lost_input(warning)]
 
 
+def _tells(entry: Dict[str, Any], warning: Dict[str, Any]) -> bool:
+    """Whether *entry* restates *warning*: the same kind of loss in its words, which an owner may have put a side's name
+    before (``head: ``) and ``note_completeness`` a clause."""
+    said, words = str(entry.get('message') or ''), str(warning.get('message') or warning['type'])
+    return bool(said) and (entry.get('type'), entry.get('unit')) == (warning['type'], warning.get('unit')) \
+        and (words in said or said in words)
+
+
+def _untold(warnings: Any, present: List[Dict[str, Any]], source: str) -> List[Dict[str, Any]]:
+    """The *warnings* about a file or a folder that no *present* ``analysis`` entry tells: each of its paths, as written or
+    under *source* (the answer's target), has an entry of its own, one restates it, or one says the whole answer failed."""
+    told = [entry for entry in present if entry.get('code') == ANALYSIS]
+    if fails_whole_answer(told):
+        return []
+    named = {entry.get('file') for entry in told}
+
+    def is_told(warning: Dict[str, Any]) -> bool:
+        paths = [str(failure.get('path')) for failure in warning.get('failures') or ()]
+        alone = bool(paths) and all(named & {path, posixpath.normpath(posixpath.join(source, path))} for path in paths)
+        return alone or any(_tells(entry, warning) for entry in told)
+    return [warning for warning in warnings or () if isinstance(warning, dict) and _lost_input(warning) and not is_told(warning)]
+
+
 def note_errors(result: Dict[str, Any], *, invalid_request: bool = False, lost: bool = False) -> None:
     """Add to *result* the ``meta.errors`` entries it lacks: with *lost*, the inputs its warnings say could not be read;
     else its ``error``. *lost* is the owner's: the same warning can be about an optional input of a complete answer. An
@@ -67,8 +91,8 @@ def note_errors(result: Dict[str, Any], *, invalid_request: bool = False, lost: 
     meta: Dict[str, Any] = {'warnings': [], **raw} if isinstance(raw, dict) else {'warnings': []}
     present = [entry for entry in meta.get('errors') or () if isinstance(entry, dict)]
     missing: List[Dict[str, Any]] = []
-    if lost and not invalid_request and not any(entry.get('code') == ANALYSIS for entry in present):
-        missing = _loss_entries(meta['warnings'])
+    if lost and not invalid_request:
+        missing = _loss_entries(_untold(meta['warnings'], present, str(result.get('source') or '')))
     if result.get('error') and not present and not missing:
         missing = [{'code': INVALID_REQUEST if invalid_request else ANALYSIS, 'message': _error_text(result['error'])}]
     if missing:

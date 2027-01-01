@@ -158,7 +158,7 @@ def _clear_index() -> None:
     _project_skip_reasons.clear()
 
 
-def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
+def get_scan_disclosures(files: Optional[List[Path]] = None, *, unread_only: bool = False) -> List[str]:
     """BACK-1051: one-line skip reasons for every project root whose D005
     cross-file scan was skipped by the file-count ceiling. Mirrors
     I002.get_scan_disclosures()."""
@@ -168,6 +168,8 @@ def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
                for message in _index_disclosures(root, index)]
     skipped = [message for root, message in _project_skip_reasons.items()
                if roots is None or root in roots]
+    if unread_only:  # not a cap, which the index records too
+        return [message for message in dict.fromkeys(details) if message not in skipped]
     return list(dict.fromkeys([*skipped, *details]))
 
 

@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .check_caps import CheckCaps
 from ..reveal_types import WarningEntry
+from ..rules.scan_caches import unread_disclosures
+from ..utils.answer_errors import ANALYSIS
 from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_warning
 from ..utils.severity import check_exit_code, check_gate_count, severity_counts
 
@@ -243,6 +245,14 @@ def check_report(
         result["scope"] = scope
     if coverage is not None:
         result["coverage"] = coverage
+    if scan_incomplete:
+        # One entry: several rules read the same project, and each disclosure, which text prints, names what it lost.
+        rules = sorted({message.partition(':')[0] for message in unread_disclosures(scan_disclosures or [])})
+        if rules:
+            result['meta'] = {'warnings': [], 'errors': [{
+                'code': ANALYSIS, 'type': 'analysis_failed',
+                'message': f"Project-wide rules could not read every file or folder they need ({', '.join(rules)}); "
+                           'summary.scan_disclosures says which'}]}
     note_losses(result, tally, rule_load_failures, discovery_loss, scan_incomplete)
     note_warning(result, hidden)
     caps.note_items(result)

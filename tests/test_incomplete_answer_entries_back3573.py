@@ -68,11 +68,11 @@ def test_the_metadata_of_a_folder_names_the_folder_it_could_not_list(tree):
 def test_a_project_wide_rule_that_lost_files_elsewhere_says_so(tree, argv, stdin):
     """Nothing in ``clean`` is lost; I002 reads the whole project for cycles and could not."""
     code, payload = _answer(*argv, '--select', 'I002', stdin=stdin)
-    assert payload['summary']['scan_disclosures'], payload['summary']
-    messages = [entry['message'] for entry in payload['meta']['errors']]
-    assert code == 3 and messages and set(messages) <= set(payload['summary']['scan_disclosures'])
-    assert any('locked' in text for text in messages) and any('could not be read' in text for text in messages)
-    assert {(entry['code'], entry['type']) for entry in payload['meta']['errors']} == {('analysis', 'analysis_failed')}
+    said = ' '.join(payload['summary']['scan_disclosures'])
+    assert code == 3 and 'locked' in said and 'could not be read' in said
+    [entry] = payload['meta']['errors']
+    assert (entry['code'], entry['type']) == ('analysis', 'analysis_failed')
+    assert '(I002)' in entry['message'] and 'summary.scan_disclosures' in entry['message']
 
 
 @UNREADABLE

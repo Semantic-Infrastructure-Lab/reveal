@@ -103,7 +103,7 @@ def get_scan_budgets(files: List[Path]) -> List[Dict[str, Any]]:
             and any(path.resolve().is_relative_to(directory) for path in files)]
 
 
-def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
+def get_scan_disclosures(files: Optional[List[Path]] = None, *, unread_only: bool = False) -> List[str]:
     """BACK-1051: one-line skip reasons for every capped/truncated graph
     currently in ``_graph_cache`` (the same process-local cache
     ``_build_import_graph`` populates and ``scan_caches._i002_preload``
@@ -111,6 +111,7 @@ def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
     ``check``/``review`` run must surface these instead of letting a capped
     scan present its empty cycle list as a clean "no circular dependencies
     found" -- the exact silent-skip symptom that motivated this ticket.
+    *unread_only*: those about files and folders that were not read, not a cap or a recovered parse.
     """
     roots = scan_roots(files, _find_project_root) if files is not None else None
     disclosures = []
@@ -120,7 +121,7 @@ def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
         traversal = traversal_failed_warning(graph.traversal_failures, directory)
         if traversal:
             disclosures.append(f"I002: {traversal['message']}; circular-dependency results may be incomplete")
-        if graph.scan_skipped_reason:
+        if graph.scan_skipped_reason and not unread_only:
             disclosures.append(graph.scan_skipped_reason)
         lost = set(graph.lost_files)
         unreadable = graph.unreadable_files
@@ -131,7 +132,7 @@ def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
                 f"I002: {len(unreadable)} file(s) under {directory} could not be read ({errors}); "
                 "circular-dependency results may be incomplete"
             )
-        if parse_failed:
+        if parse_failed and not unread_only:
             disclosures.append(
                 f"I002: {len(parse_failed)} file(s) under {directory} parsed with errors; "
                 "circular-dependency results may be incomplete"

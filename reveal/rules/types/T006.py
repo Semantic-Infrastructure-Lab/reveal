@@ -278,11 +278,11 @@ def _build_index(project_root: Path) -> Dict[str, Any]:
             'traversal_failures': tuple(failures), 'gitignore': gitignore_enabled()}
 
 
-def get_scan_disclosures(files: Optional[List[Path]] = None) -> List[str]:
+def get_scan_disclosures(files: Optional[List[Path]] = None, *, unread_only: bool = False) -> List[str]:
     """Disclose capped or incomplete project TypedDict/alias evidence for these roots."""
     roots = scan_roots(files, _find_project_root) if files is not None else None
     disclosures = [message for root, message in _project_skip_reasons.items()
-                   if roots is None or root in roots]
+                   if (roots is None or root in roots) and not unread_only]
     for root, facts in _project_index.items():
         if roots is not None and root not in roots:
             continue

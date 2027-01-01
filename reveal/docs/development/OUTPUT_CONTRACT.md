@@ -329,7 +329,9 @@ quality and confidence fields remain optional and require their own evidence.
       'code': str,         # What failed, one lower-case word from the table below
       'message': str,      # Human-readable error
       'file': str,         # (optional) The one file or folder it is about
-      'type': str          # (optional) The `type` of the `meta.warnings` entry it restates
+      'type': str,         # (optional) The kind of loss, a `meta.warnings` `type`: of the warning it restates, or
+                           # `analysis_failed` for a project-wide scan of `check` (its words are in `summary.scan_disclosures`)
+      'unit': str          # (optional) `directories`: the loss is folders that could not be listed, as in that warning
   }
   ```
 - **Codes**:

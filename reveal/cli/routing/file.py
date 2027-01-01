@@ -183,9 +183,11 @@ def _show_directory_meta(path: Path, args: 'Namespace') -> None:
     if output_format == 'json':
         from ...utils.results import ResultBuilder
         from ...reveal_types import CONTRACT_VERSION
-        print_json_result(ResultBuilder.create(
-            'directory_metadata', path, data=meta, source_type='directory',
-            contract_version=CONTRACT_VERSION, warnings=[lost] if lost else None))
+        from ...utils.answer_errors import note_errors
+        result = dict(ResultBuilder.create('directory_metadata', path, data=meta, source_type='directory',
+                                           contract_version=CONTRACT_VERSION, warnings=[lost] if lost else None))
+        note_errors(result, lost=bool(lost))
+        print_json_result(result)
     else:
         _render_dir_meta_text(meta)
         if lost:

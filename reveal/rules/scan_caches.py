@@ -15,7 +15,7 @@ import the CLI layer (it carried its own I002-only copy until BACK-1437).
 
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from . import RuleRegistry, _as_checked
 from .profiles import typed
@@ -332,9 +332,9 @@ def get_scan_disclosures(files: Optional[List[Path]] = None, select=None, ignore
     from .types.T006 import get_scan_disclosures as t006_disclosures
     from .imports._dep_reconciliation import get_scan_disclosures as i007_disclosures
     from .maintainability.M102 import get_scan_disclosures as m102_disclosures
-    messages = [message for code, collect in [('I002', i002_disclosures),
-                                             ('D005', d005_disclosures), ('T006', t006_disclosures),
-                                             ('I007', i007_disclosures)]
+    collectors: List[Tuple[str, Callable[[Optional[List[Path]]], List[str]]]] = [
+        ('I002', i002_disclosures), ('D005', d005_disclosures), ('T006', t006_disclosures), ('I007', i007_disclosures)]
+    messages = [message for code, collect in collectors
                 if _index_in_play(code, select, ignore, files) for message in collect(files)]
     if rule_will_run_on('M102', select, ignore, files):
         layout = m102_test_layout(directory, select, ignore, files) if directory is not None else None
@@ -345,3 +345,16 @@ def get_scan_disclosures(files: Optional[List[Path]] = None, select=None, ignore
                 f"{code}: shared-index preload failed ({reason}); workers built the index "
                 "themselves, so a scan cap they hit is not reported and results may be incomplete")
     return messages
+
+
+def unread_disclosures(disclosures: List[str]) -> List[str]:
+    """Those of a run's *disclosures* that say a project-wide scan could not read a file or a folder. The rest are caps,
+    parses the grammar recovered from, and rules that do not read a language: nothing failed (BACK-3573)."""
+    from .imports.I002 import get_scan_disclosures as i002_disclosures
+    from .duplicates.D005 import get_scan_disclosures as d005_disclosures
+    from .types.T006 import get_scan_disclosures as t006_disclosures
+    from .imports._dep_reconciliation import get_scan_disclosures as i007_disclosures
+    from .maintainability.M102 import get_scan_disclosures as m102_disclosures
+    unread = {*i002_disclosures(unread_only=True), *d005_disclosures(unread_only=True), *t006_disclosures(unread_only=True),
+              *i007_disclosures(every_scan=True), *m102_disclosures()}
+    return [message for message in disclosures if message in unread]
