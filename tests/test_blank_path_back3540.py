@@ -126,7 +126,7 @@ def test_control_an_element_left_out_is_the_outline_and_a_named_one_is_read(tree
 def test_the_python_api_and_mcp(tree, monkeypatch, blank):
     monkeypatch.chdir(tree)
     for ask in (lambda: api.query('imports', blank), lambda: api.query('env', blank), lambda: api.analyze(blank),
-                lambda: api.element(blank, 'f')):
+                lambda: api.element(blank, 'f'), lambda: api.check(blank)):
         with pytest.raises(RequestValidationError, match='is blank: give it a value'):
             ask()
     assert 'PATH is blank' in mcp_server.reveal_run(['imports', blank])
