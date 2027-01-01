@@ -655,6 +655,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `target` is its own, not a nested location's. `structure.main_directives`, `directives` and `events_directives` hold each directive
   up to its `;`: `events { worker_connections 1024; }` on one line gave the `http` block's directives as the events', and
   `server_tokens off; gzip on;` was one value. A template's `{{ name }}`, `{% if x %}` and `[% IF x %]` open no block.
+  `--extract domains` prints host names alone: `"a.example"` without its quotes, `.a.example` as `a.example`, and no regular
+  expression, `www.a.*` or placeholder (`${DOMAIN}.test`), which were printed as `ssl://` targets.
 - A `.conf` file is read as nginx's for its blocks and directives, or for a folder named `nginx` on its path. One that holds only `http`,
   `events`, `stream` or `map` blocks was read as INI, so its outline was empty and `--global-audit` refused it; one of another kind that
   holds the words `listen ` or `upstream ` anywhere (redis, postgresql, php-fpm) was read as nginx's and now has an INI outline

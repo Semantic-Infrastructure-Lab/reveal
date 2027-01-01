@@ -10,7 +10,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.nginx_conf import (
-    ConfBlock, ConfDirective, conf_blocks, conf_words, directives, is_balanced, is_placeholder, nginx_listens, own_body, without_lua)
+    ConfBlock, ConfDirective, conf_blocks, conf_words, directives, is_balanced, nginx_listens, own_body, without_lua)
 from ..utils.results import ResultBuilder, WarningEntry
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -20,6 +20,9 @@ _ACME_PATH_RE = re.compile(r'^\.well-known[/\\]acme-challenge/?$')
 
 # What a map block reads and the variable it sets; the first may be a quoted text with spaces
 _MAP_HEADER = re.compile(r'''("[^"]*"|'[^']*'|\S+)\s+(.+)''')
+
+_HOST_NAME = re.compile(r'[\w-]+(?:\.[\w-]+)+')
+_IPV4 = re.compile(r'\d+(?:\.\d+){3}')
 
 
 def _check_nobody_access(path: str) -> Dict[str, Any]:
@@ -315,10 +318,11 @@ class NginxAnalyzer(FileAnalyzer):
         return filtered
 
     @staticmethod
-    def _is_live_name(domain: str) -> bool:
-        """Whether a live check can ask for *domain*: it has a dot, and is no wildcard, IP address or template's value."""
-        return ('.' in domain and not domain.startswith('*.') and not re.match(r'^\d+\.\d+\.\d+\.\d+$', domain)
-                and not is_placeholder(domain))
+    def _live_names(names: List[str]) -> List[str]:
+        """Those of a server's *names* a live check can ask for, as nginx reads them: without quotes, and ``.example.com``, which
+        is the domain and every name under it, as the domain. No wildcard, regex, IP address, placeholder or name without a dot."""
+        asked = [name.strip('"\'').removeprefix('.') for name in names]
+        return [name for name in asked if _HOST_NAME.fullmatch(name) and not _IPV4.fullmatch(name)]
 
     def extract_ssl_domains(self, canonical_only: bool = False) -> List[str]:
         """Extract all SSL-enabled domains from nginx config.
@@ -331,12 +335,12 @@ class NginxAnalyzer(FileAnalyzer):
         Returns:
             List of unique domain names from SSL server blocks.
             Filters out: localhost, _, wildcards (*.example.com),
-            IP addresses, non-FQDN values and a template's placeholders.
+            regexes, IP addresses, non-FQDN values and placeholders.
         """
         domains: set = set()
         for server in self.get_structure()['servers']:
             if server['is_ssl']:
-                names = [name for name in server['domains'] if self._is_live_name(name)]
+                names = self._live_names(server['domains'])
                 domains.update(names[:1] if canonical_only else names)
         return sorted(domains)
 

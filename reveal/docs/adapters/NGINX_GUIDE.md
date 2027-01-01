@@ -267,8 +267,8 @@ A `.conf` file is read as nginx's when it holds one of nginx's blocks (`http`, `
 in the first 4 KB, comment lines and blank lines not counted.
 
 Blocks and directives are read as nginx reads them: a `;` ends a directive and a newline does not, so a block may open on the next
-line or stand on one line. The tags of a Jinja, Liquid, Template Toolkit or Kong template are skipped, and a value such as `{{ name }}`
-is shown as written.
+line or stand on one line. A tag of a Jinja, Liquid, Template Toolkit or Kong template is skipped when it is on one line (what stands
+between a `{#` and a `#}` on lines of their own is read), and a value such as `{{ name }}` is shown as written.
 
 The analyzer covers two modes:
 - **Structure display** — show servers, locations, upstreams, directives
@@ -682,6 +682,9 @@ reveal /etc/nginx/conf.d/users/myuser.conf --extract domains | reveal health --s
 # Show only expiring/failed
 reveal /etc/nginx/conf.d/users/myuser.conf --extract domains | reveal health --stdin --only-failures
 ```
+
+`--extract domains` prints the names a live check can ask for: no wildcard, regular expression, IP address, placeholder
+(`${DOMAIN}.test`, `@HOST@.test`, `{{ name }}`) or name without a dot. `.example.com` is printed as `example.com`.
 
 ---
 
