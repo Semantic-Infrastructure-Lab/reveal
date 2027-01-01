@@ -20,7 +20,7 @@ http {{
   ssl_protocols {value};
   {open}
   upstream {value} {{
-    server 10.0.0.1:80;
+    server {value}.internal:80 weight=2;
   }}
   {close}
   map $host {value} {{
@@ -31,7 +31,7 @@ http {{
     {open}
     listen 8443 ssl;
     {close}
-    server_name a.example;
+    server_name {value}.example b.example;
     {open}
     location /{value} {{
       proxy_pass http://{value};
@@ -66,12 +66,12 @@ def test_a_template_has_the_rows_of_the_config_it_makes(tmp_path, dialect):
     assert document['meta']['warnings'] == []
     structure = document['structure']
     assert [(row['name'], row['line'], row['line_end'], row['servers']) for row in structure['upstreams']] == [
-        (value, 8, 10, [{'address': '10.0.0.1:80'}])]
+        (value, 8, 10, [{'address': f'{value}.internal:80', 'params': 'weight=2'}])]
     assert [(row['name'], row['line'], row['line_end']) for row in structure['maps']] == [(f'$host → {value}', 12, 14)]
-    assert [(row['name'], row['line'], row['line_end'], row['ports'], row['is_ssl']) for row in structure['servers']] == [
-        ('a.example', 16, 26, [8443], True)]
+    assert [(row['name'], row['line'], row['line_end'], row['domains'], row['ports'], row['is_ssl']) for row in structure['servers']] == [
+        (f'{value}.example', 16, 26, [f'{value}.example', 'b.example'], [8443], True)]
     assert [(row['name'], row['line'], row['line_end'], row['server'], row['target']) for row in structure['locations']] == [
-        (f'/{value}', 22, 24, 'a.example', f'http://{value}')]
+        (f'/{value}', 22, 24, f'{value}.example', f'http://{value}')]
 
 
 @pytest.mark.parametrize('dialect', DIALECTS)
