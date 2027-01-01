@@ -588,6 +588,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `line` 0. Elements at every depth are listed (in the `children` of a `--typed` node), so `stats.total` and `total_results` are
   higher: only the root's children were. The namespaces of an `.xml` file and the sample rows of a `.csv` or `.tsv` are no rows there:
   they had an empty `name` and `line` 0. The outline (`reveal FILE`) has them as before.
+  A column of a `.csv` or `.tsv` is at the header's line there, `line` 1; it was 0.
 - How deep a function's code nests is `nesting_depth` in every JSON answer: the `functions` rows of a file outline
   (`reveal FILE --format json`), the rows of `reveal ast`, `issues.deep_nesting` of `reveal metrics` and the two sides of a
   changed function in `reveal diff` (`diff.functions[].left` and `.right`). It was `depth`, and

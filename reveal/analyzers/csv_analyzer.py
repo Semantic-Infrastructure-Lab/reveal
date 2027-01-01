@@ -208,9 +208,13 @@ class CsvAnalyzer(FileAnalyzer):
             )
 
     def typed_structure(self, *, locate: bool = False, **kwargs) -> Dict[str, Any]:
-        """The outline without its sample of the data: a column is an element, a row of values has no name (BACK-3539)."""
+        """The outline without its sample of the data: a column is an element, at the header's line, and a row of values has no
+        name (BACK-3539)."""
         structure = self.get_structure(**kwargs)
         structure.pop('sample_rows', None)
+        if structure.get('schema'):
+            first, last, _ = next(self._records(self._get_delimiter(self.content)))
+            structure['schema'] = [{**column, 'line': first, 'line_end': last} for column in structure['schema']]
         return structure
 
     def located_structure(self, **kwargs) -> Dict[str, Any]:
