@@ -1,11 +1,11 @@
 """The few nginx configuration grammar rules reveal's two nginx readers must share.
 
-``analyzers/nginx.py`` reads a config line by line and ``adapters/nginx/adapter.py`` reads
-it with regexes over the whole text. Each had its own idea of what a comment, a quoted
-string and a block are, so a commented-out ``# server {`` became a server in one, a
-``"}"`` inside a quoted value closed a block early in the other, and the two disagreed on
-which locations exist (BACK-1725). They now route through the functions here, as does the
-http{}-level lookup the N002/N008/N009 rules share (``top_level_statements``, BACK-2280).
+``analyzers/nginx.py`` and ``adapters/nginx/adapter.py`` each had their own idea of what a comment,
+a quoted string and a block are, so a commented-out ``# server {`` became a server in one, a ``"}"``
+inside a quoted value closed a block early in the other, and the two disagreed on which locations
+exist (BACK-1725). They now route through the functions here, as do the N rules; the analyzer's rows
+and directives are ``conf_blocks`` and ``directives`` (BACK-3279), and the http{}-level lookup the
+N002/N008/N009 rules share is ``top_level_statements`` (BACK-2280).
 
 The grammar: ``#`` starts a comment unless inside a quoted string; a string is quoted with
 ``'`` or ``"`` and ``\\`` escapes the next character; a directive ends at ``;`` and a block
@@ -15,7 +15,7 @@ The body of an OpenResty ``*_by_lua_block`` is Lua, with strings and comments of
 """
 import re
 from bisect import bisect_left
-from typing import Iterator, List, NamedTuple, Optional, Tuple
+from typing import Iterator, List, NamedTuple, Optional, Set, Tuple
 
 
 CODE, QUOTE, COMMENT, LUA = 'code', 'quote', 'comment', 'lua'
@@ -73,13 +73,18 @@ _WORD_BREAKS = frozenset(' \t\r\n;{}')  # what a new word follows
 _QUOTED = re.compile(r'''(["'])(?:\\.|(?!\1)[^\\])*(?:\1|\\?\Z)''', re.DOTALL)  # to its closing quote, else to the end of the text
 
 
+def _literal_braces(text: str) -> Set[int]:
+    """Where a brace or ``;`` of *text* is part of a variable or a placeholder (``_VARIABLE``)."""
+    return {at for found in _VARIABLE.finditer(text) for at in range(*found.span()) if text[at] in '{};'}
+
+
 def _runs(text: str) -> Iterator[Tuple[int, int, str]]:
     """``(start, end, state)`` of the stretches of *text*, in order: ``QUOTE`` (text no brace or
     ``;`` in which is structure: a quoted string, quotes included, or a brace of ``${var}``),
     ``COMMENT`` (a ``#`` through the end of the line, a template's tag), ``LUA`` (the body of a ``*_by_lua_block``) or
     ``CODE``. As in nginx, a quote or a ``#`` means that only where a word starts: ``it's`` and
     ``a#b`` are plain text (BACK-3089)."""
-    literal = {at for found in _VARIABLE.finditer(text) for at in range(*found.span()) if text[at] in '{};'}
+    literal = _literal_braces(text)
     tags = {found.start(): found.end() for found in _TEMPLATE_TAG.finditer(text)}
     lua_blocks = {found.start(): found.end() for found in _LUA_BLOCK.finditer(text)}
     at = 0
@@ -132,23 +137,6 @@ def is_balanced(text: str) -> bool:
             if depth < 0:
                 return False
     return depth == 0 and state == CODE
-
-
-def brace_delta(line: str) -> int:
-    """Opening minus closing braces on *line*, ignoring comments and quoted strings."""
-    return sum((ch == '{') - (ch == '}') for _, ch, state in _scan(line) if state == CODE)
-
-
-def block_header(line: str, name: str) -> Optional[str]:
-    """The arguments of a ``name ... {`` block opened on *line* (text between the keyword
-    and the first unquoted ``{``), or None when *line* does not open one."""
-    code = strip_comments(line).strip()
-    if not code.startswith(name) or code[len(name):len(name) + 1] not in (' ', '\t', '{'):
-        return None
-    for i, ch, state in _scan(code):
-        if ch == '{' and state == CODE:
-            return code[len(name):i].strip()
-    return None
 
 
 def _one_line(text: str) -> str:
@@ -301,33 +289,6 @@ def _statement_events(code: str) -> Iterator[Tuple[str, str]]:
             continue
         yield (ch, code[start:i].strip() if ch == ';' else '')
         start = i + 1
-
-
-def line_statements(line: str) -> List[str]:
-    """The directives that end on *line*, without their ``;``: ``['root /srv/a']`` for
-    ``location /x/ { root /srv/a; }`` as for ``root /srv/a;`` (BACK-2246). A directive continued
-    from an earlier line yields only its last line's text."""
-    return [text for kind, text in _statement_events(strip_comments(line)) if kind == ';' and text]
-
-
-def block_statements(lines: List[str], start: int) -> Iterator[Tuple[int, int, str]]:
-    """``(index, depth, text)`` for every directive inside the first block that opens at or after
-    ``lines[start]``, until that block closes; depth 1 is a direct child of the block. The block
-    may open and close on one line (``location /x/ { root /srv/a; }``, BACK-2246) and a directive
-    of the next block is never read as this one's."""
-    depth = 0
-    opened = False
-    for index in range(start, len(lines)):
-        for kind, text in _statement_events(strip_comments(lines[index])):
-            if kind == '{':
-                depth += 1
-                opened = True
-            elif kind == '}':
-                depth -= 1
-                if opened and depth <= 0:
-                    return
-            elif opened and text:
-                yield index, depth, text
 
 
 def top_level_statements(text: str) -> List[str]:

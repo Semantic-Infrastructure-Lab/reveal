@@ -1,31 +1,37 @@
-"""nginx_conf.line_statements / block_statements: directives by grammar, not by line start (BACK-2246)."""
-from reveal.utils.nginx_conf import block_statements, line_statements
+"""nginx_conf.directives / own_body: directives by grammar, not by line start (BACK-2246)."""
+from reveal.utils.nginx_conf import conf_blocks, directives, own_body
 
 
-def test_line_statements_reads_inside_a_one_line_block():
-    assert line_statements('location /x/ { root /srv/a; proxy_pass http://b; }') == [
-        'root /srv/a', 'proxy_pass http://b']
+def read(text):
+    return [(found.line, found.depth, found.name, found.args) for found in directives(text)]
 
 
-def test_line_statements_plain_directive_and_controls():
-    assert line_statements('    root /srv/a;') == ['root /srv/a']
-    assert line_statements('location /x/ {') == []                 # a header is not a directive
-    assert line_statements('    root /srv/a;  # root /srv/b;') == ['root /srv/a']
-    assert line_statements('    return 200 "a;b";') == ['return 200 "a;b"']
-    assert line_statements('    root /srv/a') == []                # not terminated on this line
+def test_directives_reads_inside_a_one_line_block():
+    assert read('location /x/ { root /srv/a; proxy_pass http://b; }') == [(0, 1, 'root', '/srv/a'), (0, 1, 'proxy_pass', 'http://b')]
 
 
-def test_block_statements_one_line_block_stops_at_its_close():
-    lines = ['location /a/ { root /srv/a; }', 'location /b/ { root /srv/b; }']
-    assert list(block_statements(lines, 0)) == [(0, 1, 'root /srv/a')]
+def test_directives_plain_directive_and_controls():
+    assert read('    root /srv/a;') == [(0, 0, 'root', '/srv/a')]
+    assert read('location /x/ {') == []                 # a header is not a directive
+    assert read('    root /srv/a;  # root /srv/b;') == [(0, 0, 'root', '/srv/a')]
+    assert read('    return 200 "a;b";') == [(0, 0, 'return', '200 "a;b"')]
+    assert read('    root /srv/a') == []                # not terminated
 
 
-def test_block_statements_multi_line_with_depths():
-    lines = ['server', '{', '  root /srv/s;', '  location /x/ { root /srv/x; }',
-             '  if ($a) {', '    return 404;', '  }', '}', 'root /after;']
-    assert list(block_statements(lines, 0)) == [
-        (2, 1, 'root /srv/s'), (3, 2, 'root /srv/x'), (5, 2, 'return 404')]
+def test_a_one_line_block_stops_at_its_close():
+    block, = conf_blocks('location /x/ { root /srv/a; }\nroot /srv/next;')
+    assert read(block.body) == [(0, 0, 'root', '/srv/a')]
 
 
-def test_block_statements_empty_block_yields_nothing():
-    assert list(block_statements(['location /x/ { }', 'root /srv/next;'], 0)) == []
+def test_directives_over_lines_with_depths():
+    assert read('server\n{\n  root\n    /srv/a;\n  location / {\n    index a\n      b;\n  }\n}') == [(2, 1, 'root', '/srv/a'), (5, 2, 'index', 'a b')]
+
+
+def test_what_a_location_holds_itself_keeps_its_lines():
+    block, _ = conf_blocks('location / {\n  location /in {\n    root /srv/in;\n  }\n  root /srv/a;\n}')
+    assert read(own_body(block)) == [(4, 0, 'root', '/srv/a')]
+
+
+def test_an_empty_block_holds_nothing():
+    block, = conf_blocks('location /x/ { }\nroot /srv/next;')
+    assert (read(block.body), read(own_body(block))) == ([], [])

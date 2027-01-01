@@ -1,5 +1,5 @@
 """BACK-1725: the nginx grammar both readers share -- comments, quoted strings, blocks."""
-from reveal.utils.nginx_conf import block_header, brace_delta, find_blocks, strip_comments
+from reveal.utils.nginx_conf import conf_blocks, find_blocks, is_balanced, strip_comments
 
 CONF = '''# server { not a server
 server { listen 80; # listen 9999;
@@ -17,17 +17,19 @@ def test_strip_comments_keeps_lines_and_quoted_hash():
     assert '"a # b"' in out
 
 
-def test_brace_delta_ignores_comments_and_quotes():
-    assert brace_delta('location /q { if ($a) { set $b "}"; } return 200; }') == 0
-    assert brace_delta('# server {') == 0
-    assert brace_delta('server {') == 1
+def test_braces_in_comments_and_quotes_do_not_count():
+    assert is_balanced('location /q { if ($a) { set $b "}"; } return 200; }')
+    assert is_balanced('# server {')
+    assert not is_balanced('server {')
 
 
-def test_block_header():
-    assert block_header('# server {', 'server') is None
-    assert block_header('server {', 'server') == ''
-    assert block_header('location ~ "^/(a|b){2}$" { return 301 /x; }', 'location') == '~ "^/(a|b){2}$"'
-    assert block_header('upstream_server {', 'server') is None
+def test_block_headers():
+    def opened(text):
+        return [(block.name, block.header) for block in conf_blocks(text)]
+    assert opened('# server {') == []
+    assert opened('server {') == [('server', '')]
+    assert opened('location ~ "^/(a|b){2}$" { return 301 /x; }') == [('location', '~ "^/(a|b){2}$"')]
+    assert opened('upstream_server {') == [('upstream_server', '')]
 
 
 def test_find_blocks_nested_and_quoted():
