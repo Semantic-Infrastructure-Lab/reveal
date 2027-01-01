@@ -4,11 +4,13 @@ The detector asked for one of seven strings (``server {``, ``listen ``, ...), so
 ``http`` was read as an INI file: an empty outline, and ``--global-audit`` refused it as no nginx config.
 """
 import json
+import time
 
 import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.registry import get_analyzer
+from reveal.utils.nginx_conf import conf_blocks
 
 NGINX = {
     'http on two lines': 'events {}\nhttp\n{\n  server_tokens off;\n  gzip on;\n}\n',
@@ -136,3 +138,15 @@ def test_a_site_under_a_long_comment_header_has_its_outline_and_domains(tmp_path
     assert [(row['name'], row['line']) for row in outline['structure']['servers']] == [('real.test', 401)]
     domains = run(path, '--extract', 'domains')
     assert (domains.returncode, domains.stdout.splitlines()) == (0, ['ssl://real.test'])
+
+
+def test_a_long_word_costs_no_more_than_its_length():
+    """A key or a certificate in a value: the search for a Lua block started again at each of its letters."""
+    started = time.process_time()
+    assert [block.name for block in conf_blocks('A' * 60_000 + ';\nserver { listen 80; }\n')] == ['server']
+    assert time.process_time() - started < 2  # 6 s before, some ms now
+
+
+def test_control_a_lua_block_is_still_found():
+    found, = conf_blocks('content_by_lua_block { local s = "}" }\n')
+    assert (found.name, found.body) == ('content_by_lua_block', ' local s = "}" ')
