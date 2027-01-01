@@ -1615,7 +1615,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     if execution_answer is not None:
         execution_answer.execution_facts = facts
     if code != 2:
-        complete(args)
+        complete(args, result)
     if code:
         sys.exit(code)
 

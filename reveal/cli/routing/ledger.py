@@ -102,6 +102,7 @@ class FlagLedger:
         self.seen_keys: Set[str] = set()  # handed to a query parser
         self.used_keys: Set[str] = set()  # read by the adapter
         self.complete = False
+        self.failed = False  # the answer's outcome: it had no chance to apply a flag (``complete``)
         self.scheme = subcommand or ''
         self.json_primary = getattr(args, 'format', 'text') == 'json'
         self._query_log: Optional[QueryKeyLog] = None
@@ -187,7 +188,7 @@ class FlagLedger:
         if self.json_primary:
             for warning in self.query_warnings:
                 print(warning['message'], file=out)
-        for warning in self._notes(scheme):
+        for warning in [] if self.failed else self._notes(scheme):
             print(warning['message'], file=out)
 
     def _answer_warnings(self, result: dict) -> List[dict]:
@@ -327,8 +328,10 @@ def delegate(args: Any, dest: str, key: str) -> None:
         ledger.delegate(dest, key)
 
 
-def complete(args: Any) -> None:
-    """The dispatch produced its result (check mode exits through sys.exit after this)."""
+def complete(args: Any, result: Any = None) -> None:
+    """The dispatch produced its result (check mode exits through sys.exit after this). A *result* that failed blames no
+    unread flag, in text as in its JSON (``_answer_warnings``)."""
     ledger = ledger_of(args)
     if ledger is not None:
         ledger.complete = True
+        ledger.failed = outcome_of(result) == 'failed'
