@@ -1,6 +1,7 @@
-"""``reveal diff`` of a file no analyzer reads is an invalid request, exit 2, as ``reveal FILE`` is (BACK-3554 point 42).
+"""``reveal diff`` of a file ``reveal FILE`` refuses is an invalid request, exit 2, as there (BACK-3554 point 42).
 
-It was answered as a failed analysis: a ``ValueError``, ``adapter_error``, exit 3.
+It was answered as a failed analysis: a ``ValueError``, ``adapter_error``, exit 3. A plain text file has no analyzer
+either, but ``reveal README`` reads it: it has nothing to compare, and is declined as JSON is, exit 0 (BACK-3573).
 """
 import json
 
@@ -11,11 +12,14 @@ from conftest import _run_reveal_direct
 pygit2 = pytest.importorskip('pygit2')
 
 PNG = b'\x89PNG\r\n\x1a\n\x00\x01\xff'
+LATIN = b'caf\xe9 au lait\n'  # not UTF-8: `reveal FILE` refuses it, whatever its bytes decode to with replacement
+TEXTS = ('README', 'Makefile')
 
 
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
-    """A repository of two commits with a picture, a Python file, a JSON file and a Rakefile; the first three differ."""
+    """A repository of two commits with a picture, a Python file, a JSON file, a Rakefile and files of plain text, one of
+    them not UTF-8; the first three differ."""
     repo = pygit2.init_repository(str(tmp_path))
     parents = []
     for index in range(2):
@@ -23,7 +27,10 @@ def folder(tmp_path, monkeypatch):
         (tmp_path / 'app.py').write_text(f'def add(a):\n    return a + {index}\n', encoding='utf-8')
         (tmp_path / 'data.json').write_text(f'{{"a": {index}}}\n', encoding='utf-8')
         (tmp_path / 'Rakefile').write_text('def build\nend\n', encoding='utf-8')
-        for name in ('logo.png', 'app.py', 'data.json', 'Rakefile'):
+        (tmp_path / 'README').write_text('hi\n', encoding='utf-8')
+        (tmp_path / 'Makefile').write_text('all:\n\techo\n', encoding='utf-8')
+        (tmp_path / 'LATIN').write_bytes(LATIN)
+        for name in ('logo.png', 'app.py', 'data.json', 'Rakefile', 'LATIN', *TEXTS):
             repo.index.add(name)
         repo.index.write()
         signature = pygit2.Signature('Ann', 'ann@example.com', 1700000000 + index, 0)
@@ -55,6 +62,36 @@ def _refused(sides):
 @pytest.mark.parametrize('pair', list(PAIRS))
 def test_a_file_no_analyzer_reads_is_an_invalid_request(folder, pair):
     assert _refused(PAIRS[pair]) == (2, ['invalid_request'], 'No analyzer found for file: logo.png')
+
+
+@pytest.mark.parametrize('form', ['{}', 'git://HEAD/{}', 'git://{}@HEAD'])
+@pytest.mark.parametrize('name', TEXTS)
+def test_plain_text_is_declined_as_json_is(folder, name, form):
+    """``reveal README`` reads the file, so it is no invalid request: it has no functions to compare (BACK-3573)."""
+    assert _run_reveal_direct(name).returncode == 0
+    side = form.format(name)
+    for sides, declined in (((side, side), side), (('app.py', side), side), (('.', side), side), (('data.json', side), 'data.json')):
+        run = _run_reveal_direct('diff', *sides, '--format', 'json')
+        doc = json.loads(run.stdout)
+        assert (run.returncode, doc.get('applicable'), doc['meta']['errors']) == (0, False, []), sides
+        assert f'diff:// compares functions, classes and imports; {declined} (' in doc['reason'], sides
+
+
+@pytest.mark.parametrize('form', ['{}', 'git://HEAD/{}', 'git://{}@HEAD'])
+def test_text_that_is_not_utf_8_is_refused_by_both(folder, form):
+    """Control: the bytes decide, not a decoded copy of them."""
+    assert _run_reveal_direct('LATIN').returncode == 2
+    assert _refused((form.format('LATIN'), 'app.py')) == (2, ['invalid_request'], 'No analyzer found for file: LATIN')
+
+
+def test_a_helm_template_is_refused_by_both(folder):
+    """Control: text that ``reveal FILE`` refuses by decision (BACK-2902)."""
+    (folder / 'chart' / 'templates').mkdir(parents=True)
+    (folder / 'chart' / 'Chart.yaml').write_text('name: x\n', encoding='utf-8')
+    (folder / 'chart' / 'templates' / 'a.yaml').write_text('a: {{ .Values.a }}\n', encoding='utf-8')
+    side = 'chart/templates/a.yaml'
+    assert _run_reveal_direct(side).returncode == 2
+    assert _refused((side, 'app.py'))[:2] == (2, ['invalid_request'])
 
 
 def test_the_text_and_the_api_refuse_it_too(folder):
