@@ -253,6 +253,6 @@ class QuotedNames(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             record.msg, record.args = names_quoted_in(record.getMessage()), ()
-        except (TypeError, ValueError):  # arguments that do not fit the format are the handler's to report
+        except Exception:  # boundary-ok: broad-except -- any library's record, whose arguments may not fit its format or have no text: left as it is, and the handler, which formats it next, reports it
             return True
         return True

@@ -510,8 +510,10 @@ nothing, and exited 0. Each now exits 2 naming what reads it.
   (a parse that recovered, a partial outline, an empty file) are on stderr; and a row that ran over several lines, such as a wrapped
   import, is one line. The rows that were there keep their order.
 - New rows under `--format grep`: `--outline` and `--typed` printed the text tree and print the elements; `--scripts`, `--styles` and
-  `--semantic` print `path:line:[external] a.js`; a `.csv` its columns and sample rows, an `.xml` its elements, and a short file with
-  no structure its lines. `--code --inline` prints every snippet, not ten. `--related` prints `a.md:4:b.md:EXISTS`, the line where the
+  `--semantic` print `path:line:[external] a.js`; a `.csv` its columns and sample rows, an `.xml` its elements, and a short text
+  file, or one of code with no definition in it, its lines. A file whose outline lists nothing prints no row: a Markdown file with no
+  heading, a `.tfvars` or other HCL file with no block. A `.jsonl` prints its records, without the count of them.
+  `--code --inline` prints every snippet, not ten. `--related` prints `a.md:4:b.md:EXISTS`, the line where the
   name stands (0: no line names it), where it printed `a.md:related:b.md:EXISTS`, with the documents that `--related-depth` reaches;
   `--related-flat` adds nothing to it. The overview of an `.html` page and its `--metadata` are at no line: they print no row, and a note on stderr.
 - `--meta` prints text or JSON: `--format grep` exits 2, and so does `reveal DIR --meta --output json=PATH`, which wrote no file.

@@ -161,6 +161,10 @@ class JsonlAnalyzer(FileAnalyzer):
             result['_has_errors'] = True
         return result
 
+    def located_structure(self, **kwargs) -> Dict[str, Any]:
+        """The records: the summary is a heading over them, at no line of the file (BACK-3554)."""
+        return {field: value for field, value in self.get_structure(**kwargs).items() if field != 'summary'}
+
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Extract a specific JSONL record.
 

@@ -65,6 +65,8 @@ def print_typed_rows(typed: Any, path: Path, category: Optional[str], matches: C
     def rows(elements: List[Any]) -> int:
         printed = 0
         for element in elements:
+            if element.category == 'summary' and not element.line:  # the count of a .jsonl's records: a heading over the rows
+                continue
             if not category or matches(element, category.lower()):
                 print(grep_row(shown_path(path), element.line, element.path))
                 printed += 1
