@@ -2932,6 +2932,7 @@ reveal app.py --format=json | jq -r '.meta.extractable.examples[0]'
 ```
 An XML file's tree holds every element below the root: its tag as `name`, its lines, and what is inside it in `children`.
 `reveal ast FILE.xml` lists the same elements as rows. The plain outline shows two levels and no lines.
+`meta` and `error` are the plain outline's: `meta.parse_recovered` is true for a file read through a syntax error.
 
 ### JSON + jq Filtering Patterns
 

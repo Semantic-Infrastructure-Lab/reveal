@@ -3,7 +3,7 @@
 import sys
 from contextlib import redirect_stdout
 from pathlib import Path
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from reveal.base import FileAnalyzer
 from reveal.defaults import DisplayDefaults
@@ -247,8 +247,7 @@ def _print_typed_header(typed, category_filter=None, match_count=None):
 
 def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
     """The JSON document ``reveal FILE --typed --format json`` prints (the full typed structure with its containment
-    tree), before the invocation's warnings are attached. What the analyzer's result says of the reading, its cuts among
-    them (``note_truncation``), is in ``meta`` as in the plain outline's document."""
+    tree), before the invocation's warnings are attached. ``meta`` and ``error`` say how the file read as the plain outline's do."""
     from reveal.structure import TypedStructure
     from reveal.capabilities import python_only_file_warning
     from ..utils.results import ResultBuilder
@@ -257,7 +256,7 @@ def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[D
     file_path = str(analyzer.path)
     typed = TypedStructure.from_analyzer_output(structure, file_path)  # auto-detects type from extension
     warning = python_only_file_warning("typed-elements", Path(file_path))  # BACK-1283
-    _, own_meta = split_envelope(structure)
+    meta, error = _how_it_read(analyzer, structure, file_path)
     result = {
         "file": file_path,
         "stats": typed.stats,
@@ -265,11 +264,12 @@ def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[D
     }
     if warning:
         result["warnings"] = [warning]
+        meta['warnings'].append(warning)
+    if error:
+        result['error'] = error
     return dict(ResultBuilder.create(
         'typed_structure', analyzer.path, data=result,
-        source_type='file', contract_version=CONTRACT_VERSION,
-        meta={'warnings': [*(own_meta.get('warnings') or ()), *([warning] if warning else ())],
-              'errors': list(own_meta.get('errors') or ())}))
+        source_type='file', contract_version=CONTRACT_VERSION, meta=meta))
 
 
 def _render_typed_structure_output(
@@ -283,8 +283,6 @@ def _render_typed_structure_output(
 
     Converts raw analyzer output to TypedStructure with containment
     relationships, then renders in the specified format.
-
-    Refactored to reduce complexity from 69 → ~20 by extracting helpers.
 
     Args:
         analyzer: The file analyzer
@@ -484,20 +482,10 @@ _HEADER_SUFFIXES = ('.h', '.hh', '.hpp', '.hxx', '.h++')  # where the declaratio
 _OUTLINE_LIMITS: Dict[str, List[str]] = {'CAnalyzer': [_DECLARED_ONLY], 'CppAnalyzer': [_DECLARED_ONLY]}
 
 
-def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]],
-                       at_path: Optional[str] = None) -> Dict[str, Any]:
-    """The JSON document ``reveal FILE --format json`` prints for *structure* (the envelope: ``type``,
-    ``contract_version``, ``source``, ``meta``, ``structure``, ``error``, ``relationships``), before the invocation's
-    warnings are attached: built, never printed, so the Python API can return the CLI's own document (BACK-2325).
-    *at_path* is the file's name when the analyzer read a copy of it, a git blob (BACK-3544): the answer that holds the
-    outline names the file once, and a row without ``file`` is how ``diff`` knows a side that is one file."""
-    file_path = at_path or str(analyzer.path)
+def _how_it_read(analyzer: FileAnalyzer, structure: Any, file_path: str) -> Tuple[Dict[str, Any], Any]:
+    """``(meta, error)`` of a document of *structure*, the plain one's and ``--typed``'s: what can be extracted, the analyzer's
+    warnings and errors, whether the parse recovered, what the outline leaves out; and the failure, None when it read."""
     content, own_meta = split_envelope(structure)
-    result: Dict[str, Any] = {
-        'file': file_path,
-        'analyzer': analyzer_block(analyzer),
-        'structure': _enrich_structure(content, None if at_path else file_path)
-    }
     readable = getattr(type(analyzer), 'READS_BY_NAME', None)  # an office document's other rows have no text to read
     rows = content if readable is None else {category: content[category] for category in readable if category in content}
     # The cuts are among the analyzer's own warnings (note_truncation writes there).
@@ -506,28 +494,49 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
     # file looks identical to one where tree-sitter's grammar fetch failed
     # (offline/air-gapped host). Surface the distinction explicitly so
     # scripts/agents consuming JSON don't need to scrape stderr.
+    error = None
     parse_error = getattr(analyzer, 'parse_error', None)
     if not structure and parse_error:
-        result['error'] = {
+        error = {
             'type': 'parse_infrastructure_failure',
             'message': parse_error,
             'hint': 'Tree-sitter grammar fetch/parse failed — see INSTALL.md#network-requirements',
         }
     elif outcome_of(structure) == 'failed':  # the analyzer's own parser failed (BACK-1590)
-        result['error'] = structure['error']
+        error = structure['error']
     if parse_recovered(structure):
         meta['parse_recovered'] = True
     coverage = outline_coverage(structure, analyzer.lines)
     if coverage:
         meta['coverage'] = coverage
+    limits = _OUTLINE_LIMITS.get(analyzer.__class__.__name__)
+    if limits and structure:
+        meta['known_limits'] = list(limits)
+    return meta, error
+
+
+def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]],
+                       at_path: Optional[str] = None) -> Dict[str, Any]:
+    """The JSON document ``reveal FILE --format json`` prints for *structure* (the envelope: ``type``,
+    ``contract_version``, ``source``, ``meta``, ``structure``, ``error``, ``relationships``), before the invocation's
+    warnings are attached: built, never printed, so the Python API can return the CLI's own document (BACK-2325).
+    *at_path* is the file's name when the analyzer read a copy of it, a git blob (BACK-3544): the answer that holds the
+    outline names the file once, and a row without ``file`` is how ``diff`` knows a side that is one file."""
+    file_path = at_path or str(analyzer.path)
+    content, _ = split_envelope(structure)
+    result: Dict[str, Any] = {
+        'file': file_path,
+        'analyzer': analyzer_block(analyzer),
+        'structure': _enrich_structure(content, None if at_path else file_path)
+    }
+    meta, error = _how_it_read(analyzer, structure, file_path)
+    if error:
+        result['error'] = error
     relationships = analyzer._extract_relationships(structure)
     if relationships:
         result['relationships'] = relationships
     from ..utils.results import ResultBuilder
     from ..reveal_types import CONTRACT_VERSION
-    limits = _OUTLINE_LIMITS.get(analyzer.__class__.__name__)
-    if limits and structure:
-        meta['known_limits'] = list(limits)
     return dict(ResultBuilder.create('file_structure', at_path or analyzer.path, data=result,
                                      source_type='file', contract_version=CONTRACT_VERSION, meta=meta))
 
@@ -1009,9 +1018,6 @@ def _render_file_structure(analyzer: FileAnalyzer, structure, output_format, arg
     _render_structure_view(analyzer, structure, output_format, args, config)
 
 
-_EVERY_LEVEL = 6  # a --depth that no heading is below: --outline lists them all
-
-
 def _render_structure_view(analyzer: FileAnalyzer, structure: Dict[str, Any], output_format: str,
                            args=None, config=None) -> None:
     """Render a file's structure as the typed, outline or standard (JSON/text) view."""
@@ -1031,15 +1037,14 @@ def _render_structure_view(analyzer: FileAnalyzer, structure: Dict[str, Any], ou
     # Handle outline mode. --format json has no separate outline shape: the
     # standard structure JSON already carries names, lines and nesting, so fall
     # through to it rather than silently printing text (BACK-1322).
-    if args and getattr(args, 'outline', False) and output_format == 'grep':
-        _print_grep_rows(analyzer, structure, heading_depth=_EVERY_LEVEL)
-        return
-    if args and getattr(args, 'outline', False) and output_format != 'json':
+    outline = bool(args and getattr(args, 'outline', False))
+    if outline and output_format not in ('json', 'grep'):
         _handle_outline_mode(analyzer, structure, path, is_fallback, fallback_lang, config=config)  # type: ignore[arg-type]
         return
 
     # Handle standard output (JSON or text)
-    heading_depth = getattr(args, 'depth', None) if args else None
+    # Grep's rows are flat, so --outline only says that every heading is listed (none is six levels below another).
+    heading_depth = 6 if outline else getattr(args, 'depth', None) if args else None
     no_raw_fallback = bool(getattr(args, 'no_raw_fallback', False)) if args else False
     _handle_standard_output(analyzer, structure, output_format, is_fallback, fallback_lang, config=config,  # type: ignore[arg-type]
                             heading_depth=heading_depth, no_raw_fallback=no_raw_fallback)

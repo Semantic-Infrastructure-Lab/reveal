@@ -52,7 +52,7 @@ def test_file_outline_adds_envelope_without_losing_structure(tree):
     (('.',), 'directory'), (('.', '--files'), 'directory'),
     (('.', '--grep', 'return'), 'directory'),
     (('a.py', '--grep', 'return'), 'file'), (('a.py', '--meta'), 'file'),
-    (('.', '--meta'), 'directory'), (('a.py', '--typed'), 'file'),
+    (('.', '--meta'), 'directory'),
 ])
 def test_other_path_reads_share_the_envelope(tree, argv, category):
     result = _run_reveal_in(tree, *argv, '--format', 'json')
@@ -61,6 +61,12 @@ def test_other_path_reads_share_the_envelope(tree, argv, category):
     assert answer['source'] == argv[0]
     assert answer['source_type'] == category
     assert answer['meta'] == {'warnings': [], 'errors': []}
+
+
+def test_the_typed_read_has_the_outlines_meta(tree):
+    answer, outline = [json.loads(_run_reveal_in(tree, 'a.py', *flags, '--format', 'json').stdout) for flags in (['--typed'], [])]
+    assert (answer['source'], answer['source_type']) == ('a.py', 'file')
+    assert answer['meta'] == outline['meta'] and answer['meta']['extractable']['elements'] == {'function': ['add']}
 
 
 def test_element_source_is_target_and_content_is_exact_code(tree):
