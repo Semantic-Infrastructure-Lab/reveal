@@ -16,7 +16,7 @@ import re
 from typing import List, Dict, Any, Optional
 from collections import defaultdict
 
-from ...utils.nginx_conf import iter_blocks
+from ...utils.nginx_conf import conf_words, is_placeholder, iter_blocks
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from . import NGINX_FILE_PATTERNS
 from reveal.utils.lines import split_lines
@@ -100,10 +100,10 @@ class N001(BaseRule):
         return detections
 
     def _normalize_server(self, server_spec: str) -> Optional[str]:
-        """Extract host:port from server directive, ignoring options."""
+        """Extract host:port from server directive, ignoring options; None for a template's placeholder."""
         # Remove common options: weight=N, backup, down, max_fails=N, etc.
-        parts = server_spec.split()
-        if not parts:
+        parts = conf_words(server_spec)
+        if not parts or is_placeholder(parts[0]):
             return None
 
         host_port = parts[0]

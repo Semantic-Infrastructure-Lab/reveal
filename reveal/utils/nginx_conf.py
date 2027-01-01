@@ -164,6 +164,11 @@ def conf_words(args: str) -> List[str]:
     return _WORD.findall(args)
 
 
+def is_placeholder(word: str) -> bool:
+    """Whether *word* holds a template's ``{{ name }}`` or ``[% name %]``, so what it will be is not known."""
+    return '{{' in word or '[%' in word
+
+
 def conf_blocks(text: str) -> List[ConfBlock]:
     """Every ``name ... { ... }`` block of *text* at any depth, in the order they open."""
     newlines = [i for i, ch in enumerate(text) if ch == '\n']

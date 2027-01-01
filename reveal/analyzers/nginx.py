@@ -10,7 +10,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
 from ..utils.nginx_conf import (
-    ConfBlock, ConfDirective, conf_blocks, conf_words, directives, is_balanced, nginx_listens, own_body, without_lua)
+    ConfBlock, ConfDirective, conf_blocks, conf_words, directives, is_balanced, is_placeholder, nginx_listens, own_body, without_lua)
 from ..utils.results import ResultBuilder, WarningEntry
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -448,7 +448,7 @@ class NginxAnalyzer(FileAnalyzer):
     def _is_live_name(domain: str) -> bool:
         """Whether a live check can ask for *domain*: it has a dot, and is no wildcard, IP address or template's value."""
         return ('.' in domain and not domain.startswith('*.') and not re.match(r'^\d+\.\d+\.\d+\.\d+$', domain)
-                and '{{' not in domain and '[%' not in domain)
+                and not is_placeholder(domain))
 
     def extract_ssl_domains(self, canonical_only: bool = False) -> List[str]:
         """Extract all SSL-enabled domains from nginx config.
