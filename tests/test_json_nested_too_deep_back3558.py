@@ -45,6 +45,13 @@ def test_a_view_that_runs_out_of_depth_says_the_same(deep, flags):
     assert payload['error'].startswith('view.json is nested too deep to read')
 
 
+def test_reveals_own_limit_is_named_and_is_not_called_pythons(deep, monkeypatch):
+    """Python reads and writes 901 levels, which were refused as past its depth limit. A lower limit here, far from Python's."""
+    monkeypatch.setattr('reveal.adapters.json.parsing._WRITABLE_DEPTH', 40)
+    answer = json.loads(_run_reveal_direct('json', str(deep / 'nested.json'), '--format', 'json').stdout)
+    assert answer['error'] == 'nested.json is nested too deep to read: it is nested more than 40 deep.'
+
+
 @pytest.mark.parametrize('name', ['first.json', 'past.json', 'further.json'])
 def test_an_answer_too_deep_to_write_says_the_same(deep, name):
     """It was exit 3 with nothing on stdout: ``Requested output failed: maximum recursion depth exceeded``."""
