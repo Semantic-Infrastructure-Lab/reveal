@@ -27,6 +27,7 @@ def tree(tmp_path):
     for name, (text, _) in FILES.items():
         (tmp_path / name).write_text(text, encoding='utf-8')
     (tmp_path / 'a.csv').write_text('a,b\n' + '1,2\n' * 30, encoding='utf-8')
+    (tmp_path / 'a.tsv').write_text('a\tb\n' + '1\t2\n' * 30, encoding='utf-8')
     (tmp_path / 'a.xml').write_text('<r>' + '<e/>' * 14 + '</r>\n', encoding='utf-8')
     return tmp_path
 
@@ -51,9 +52,22 @@ def test_a_cut_is_said(tree, name, cut):
     assert _cuts(answer) == [(FILES[name][1], 1, 3, cause)]
 
 
-@pytest.mark.parametrize('name, cut', [('a.csv', ('sample_rows', 5, 30)), ('a.xml', ('children', 10, 14))])
-def test_a_sample_no_flag_asked_for_is_said(tree, name, cut):
-    assert [entry[:3] for entry in _cuts(_json(tree, name, '--typed'))] == [cut]
+def test_a_sample_no_flag_asked_for_is_said(tree):
+    answer = _json(tree, 'a.xml', '--typed')
+    assert len(answer['tree']) == 10
+    assert _cuts(answer) == [('children', 10, 14, 'sample')]
+
+
+@pytest.mark.parametrize('name', ['a.csv', 'a.tsv'])
+def test_a_sample_that_is_not_listed_is_no_cut(tree, name):
+    """The rows a ``.csv`` samples have no name, so ``--typed`` lists the columns alone (BACK-3539), all of them: no list in
+    the answer is cut. The outline lists the sample, and says 5 of 30."""
+    answer = _json(tree, name, '--typed')
+    assert [(row['category'], row['name']) for row in answer['tree']] == [('schema', 'a'), ('schema', 'b')]
+    assert _cuts(answer) == []
+    outline = _json(tree, name)
+    assert len(outline['structure']['sample_rows']) == 5
+    assert _cuts(outline) == [('sample_rows', 5, 30, 'sample')]
 
 
 def test_the_python_api(tree, monkeypatch):
