@@ -345,6 +345,7 @@ Each inner array is the **members of one SCC** (sorted, no repeated last node).
 - ❌ Ignores: `TYPE_CHECKING` imports (not runtime cycles)
 - ❌ Leaves out by default: function-level (lazy) imports, which run after every module has loaded and are the usual way to break a cycle; `--lazy include` counts them (see [Which edges count](#which-edges-count-lazy))
 - ✅ Reports: All members of each cycle group, sorted
+- ❌ Not searched: Go and Swift. An import there names a whole package or module, not a file, and the language's own build refuses a cycle between two of them (`go build`: `import cycle not allowed`). For a tree of only these languages the answer says so instead of "No circular dependencies found", and `meta.has_cycles` is `null`; in a mixed tree the verdict names the languages it covers. `meta.known_limits` holds the sentence
 
 **Why circular dependencies are bad**:
 - **Testing difficulty**: Can't test modules in isolation
@@ -391,7 +392,7 @@ Files: 10 of 45  (fan-in = number of files that import this file)
   main.py                              0         3
 
   Note: static imports only — files loaded via dynamic dispatch
-  (importlib, require(), Class.forName, autoload, etc.) show lower fan-in than actual.
+  (importlib, require(variable), Class.forName, autoload, etc.) show lower fan-in than actual.
 
 ⚠ Truncated entries: showing 10 of 45 — raise --limit N (0 = all)
 ```
@@ -642,9 +643,9 @@ imports:// supports multiple programming languages:
 
 Support comes in tiers — be aware of which query modes actually work per language:
 
-- **✅ Full** — listing, cross-file resolution (`--circular`, `--sort=-fan-in`), and
+- **✅ Full** — listing, cross-file resolution (`--sort=-fan-in`, and `--circular` except in Go), and
   unused-import detection (`--unused`).
-- **📦 Listing + graph** — imports listed and resolved to files (`--circular`,
+- **📦 Listing + graph** — imports listed and resolved to files (`--circular`, except in Swift, and
   `--sort=-fan-in` work); `--unused` is **not** reported (textual `#include` has no
   reliable per-symbol usage semantics).
 - **📝 Listing only** — imports listed (counts, per-file view); cross-file
@@ -656,7 +657,7 @@ Support comes in tiers — be aware of which query modes actually work per langu
 | Python | `.py`, `.pyi` | ✅ Full | Imports, symbols, exports, TYPE_CHECKING |
 | JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | ✅ Full | require, import/export |
 | TypeScript | `.ts`, `.tsx` | ✅ Full | import/export, type imports |
-| Go | `.go` | ✅ Full | import statements |
+| Go | `.go` | ✅ Full | import statements; an edge ends at the package directory, so `--circular` does not search Go |
 | Rust | `.rs` | ✅ Full | use statements |
 | C | `.c`, `.h` | 📦 Listing + graph | `#include` (quoted resolves to files; `<system>` listed, not resolved) |
 | C++ | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hxx` | 📦 Listing + graph | `#include` directives (same resolution rules as C) |
@@ -718,9 +719,11 @@ reveal imports src --unused
 # Find unused imports (Go compiler catches most)
 reveal imports cmd --unused
 
-# Example circular:
-# package a imports package b
-# package b imports package a
+# Which packages are imported most (an import names a package directory)
+reveal imports cmd --sort=-fan-in
+
+# Import cycles are not searched in Go: the compiler refuses them
+# go build ./...   ->   import cycle not allowed
 ```
 
 #### Rust
@@ -1848,12 +1851,12 @@ unchanged, which does not prove their contents are.
 1. **Language support**
    - ✅ Fully supported (incl. `--unused`): Python, JS/TS, Go, Rust
    - 📦/📝 Every other language in [Supported Languages](#supported-languages): listing/graph only, `--unused` not checked
-   - ⚠️ Partial: Dynamic imports (`__import__`, `require()`)
+   - ⚠️ Partial: Dynamic imports (`__import__`, a computed `require(x)`)
    - ❌ Not supported: Custom import mechanisms
 
 2. **Dynamic dispatch (all languages)**
    - All query modes analyse static imports only — the graph is built from `import`/`require`/`use` declarations in source
-   - Dynamic loading is invisible regardless of language: Python `importlib.import_module`, JS/TS `require()`/`import()`, Java `Class.forName`, Ruby `autoload`, plugin registries, CLI subcommand dispatch tables, etc.
+   - Dynamic loading is invisible regardless of language: Python `importlib.import_module`, JS/TS `require(variable)`/`import(variable)` (a string literal is an edge), Java `Class.forName`, Ruby `autoload`, plugin registries, CLI subcommand dispatch tables, etc.
    - **Effect on fan-in**: dynamically-loaded files show lower fan-in than their true importer count
    - **Effect on entrypoints**: dynamically-loaded files appear as false-positive entry points (fan-in=0)
    - **Effect on unused**: dynamically-imported symbols may be flagged as unused
@@ -2041,7 +2044,7 @@ reveal imports services/cmd --unused
 
 The practical effect: files loaded this way appear with lower fan-in than their true importer count, and show up as false positives in `--entrypoints`. This is a fundamental property of static analysis — every import analysis tool shares this limitation.
 
-Every `--entrypoints` run ends with a reminder: `Note: static imports only — files loaded via dynamic dispatch (importlib, require(), Class.forName, autoload, etc.) are false positives here.` It does not say which files those are.
+Every `--entrypoints` run ends with a reminder: `Note: static imports only — files loaded via dynamic dispatch (importlib, require(variable), Class.forName, autoload, etc.) are false positives here.` It does not say which files those are.
 
 ### Q: How often should I check import health?
 

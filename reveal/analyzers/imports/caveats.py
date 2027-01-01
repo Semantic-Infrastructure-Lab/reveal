@@ -6,9 +6,10 @@ does not change (``utils.results.LOST_EVIDENCE`` is the list that moves it).
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable, List, Sequence, Tuple
 
-from .base import get_extractor
+from .base import extractor_class, get_all_extensions, get_extractor
+from ...registry import language_for_extension
 
 # BACK-557: when a convention-autoloaded language (Ruby/Rails-Zeitwerk) dominates the scan and
 # the share of its files carrying ANY require statement falls below this, statement-based
@@ -51,6 +52,39 @@ def unresolved_imports(record: Any) -> str:
         f"resolve to a file{example} — dependents may be undercounted, or those targets "
         "lie outside the scanned scope. Treat blast-radius negatives here as a lower bound."
     )
+
+
+def cycle_search_languages(languages: Iterable[str]) -> Tuple[List[str], List[str]]:
+    """*languages* split into those whose import cycles are searched and those whose are not
+    (``LanguageExtractor.searches_cycles``)."""
+    unsearched = {language_for_extension(suffix) for suffix in get_all_extensions()
+                  if not getattr(extractor_class(suffix), 'searches_cycles', True)}
+    names = sorted(set(languages))
+    return [n for n in names if n not in unsearched], [n for n in names if n in unsearched]
+
+
+def cycles_not_searched(languages: Sequence[str]) -> str:
+    """BACK-3199: why a cycle answer says nothing about *languages*."""
+    return (f"Import cycles are not searched in {', '.join(languages)}: an import there names a whole package or "
+            "module, not a file, and the language's own build refuses a cycle between two of them.")
+
+
+def no_cycles_found(languages: Iterable[str]) -> str:
+    """The line of an answer that holds no cycle: clean only for the languages that were searched (BACK-3199)."""
+    searched, unsearched = cycle_search_languages(languages)
+    if not unsearched:
+        return '✅ No circular dependencies found!'
+    limit = cycles_not_searched(unsearched)
+    return f"✅ No circular dependencies found in {', '.join(searched)}. {limit}" if searched else limit
+
+
+def cycles_found(has_cycles: bool, languages: Iterable[str]) -> str:
+    """The summary's ``Cycles Found`` value, over the languages that were searched (BACK-3199)."""
+    searched, unsearched = cycle_search_languages(languages)
+    if unsearched and not searched:
+        return f"Not searched ({', '.join(unsearched)}: an import names a package or module, not a file)"
+    verdict = '❌ Yes' if has_cycles else '✅ No'
+    return f"{verdict} (not searched in {', '.join(unsearched)})" if unsearched else verdict
 
 
 def inferred_root(root: Any) -> str:

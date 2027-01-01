@@ -88,6 +88,7 @@ class GoExtractor(LanguageExtractor):
     language_name = 'Go'
     package_manifests = ('go.mod', 'go.work')
     package_is_directory = True
+    searches_cycles = False
 
     def unplaced_module_paths(self, stmt: ImportStatement) -> Tuple[Tuple[str, ...], ...]:
         """The package directory an unplaced import names (BACK-2573). An import path starts with the

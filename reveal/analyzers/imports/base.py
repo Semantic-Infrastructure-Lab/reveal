@@ -316,6 +316,9 @@ class LanguageExtractor(ABC):
     # True when a package is a directory and every file in it belongs to it (Go): a module path
     # from ``unplaced_module_paths`` then names the directory a candidate file sits in.
     package_is_directory: ClassVar[bool] = False
+    # False when an import names a whole package or module, not a file (Go, Swift): no edge then leads back to an
+    # importer, so "no cycle" was never looked for and is not claimed (``caveats.cycles_not_searched``, BACK-3199).
+    searches_cycles: ClassVar[bool] = True
 
     def __init__(self) -> None:
         # Set by _get_tree_analyzer() when a file this extractor claims to

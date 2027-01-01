@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import resolution, service
+from . import caveats, resolution, service
 from .base import extension_detects_unused, get_extractor
 from .types import ImportAnalysis, ImportGraph, LAZY_INCLUDE, LAZY_EXCLUDE
 from ...conventions import conventions_for_path, same_package_families
-from ...registry import file_extension
+from ...registry import file_extension, language_for_extension
 from ...utils.exclusions import active_exclusions
 from ...utils.path_utils import TestLayout, request_hidden_cause, to_posix, to_relative_display
 
@@ -427,8 +427,13 @@ class ImportView:
             # A cycle that was seen is real, but a failed file anywhere in the scan, outside the path
             # too, can hide one, so "no cycle" cannot be claimed (BACK-2439).
             cycles = None
+        searched, unsearched = caveats.cycle_search_languages(
+            language_for_extension(suffix) or suffix for suffix in {file_extension(f) for f in self.counted_files()})
+        if unsearched and not searched and not cycles:
+            cycles = None  # no cycle was looked for (BACK-3199)
+        limits = {'known_limits': [caveats.cycles_not_searched(unsearched)]} if unsearched else {}
         # Cycles leave function-level imports out unless &lazy says otherwise (BACK-2077).
-        return {'has_cycles': cycles, 'cycles_lazy': self._lazy_mode(LAZY_EXCLUDE)[0]}
+        return {'has_cycles': cycles, 'cycles_lazy': self._lazy_mode(LAZY_EXCLUDE)[0], **limits}
 
     def _scan_budget_dict(self) -> Dict[str, Any]:
         record = self.analysis.resolution

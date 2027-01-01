@@ -3003,6 +3003,7 @@ class SwiftImportExtractor(_GenericTreeSitterImportExtractor):
     extensions = {'.swift'}
     language_name = 'Swift'
     spec = _SWIFT_SPEC
+    searches_cycles = False
 
 
 @register_extractor

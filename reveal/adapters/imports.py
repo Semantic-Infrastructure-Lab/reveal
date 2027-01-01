@@ -68,6 +68,10 @@ def _discovery_incomplete(result: Dict[str, Any]) -> bool:
     return any(w.get('type') == 'analysis_incomplete' for w in result.get('meta', {}).get('warnings', []))
 
 
+def _languages(result: Dict[str, Any]) -> List[str]:
+    return list((result['meta'].get('capability_tier') or {}).get('by_language') or {})
+
+
 def _module_label(path: str) -> str:
     p = Path(path)
     return '/'.join(p.parts[-2:]) if p.name == '__init__.py' else p.name
@@ -873,7 +877,7 @@ class ImportsRenderer:
                 f"import(s) across {scanned_files} file(s).\n"
             )
         else:
-            print("  ✅ No circular dependencies found!\n")
+            print(f"  {caveats.no_cycles_found(_languages(result))}\n")
 
     @staticmethod
     def _render_circular_dependencies(result: dict, verbose: bool) -> None:
@@ -942,7 +946,8 @@ class ImportsRenderer:
             total_files = metadata.get('total_files', 0)
         total_imports = metadata.get('total_imports', 0)
         has_cycles = metadata.get('has_cycles', False)
-        if has_cycles is None and total_files > 1 and total_imports:
+        failed = metadata.get('files_failed_count') or metadata.get('files_failed_outside_target_count')
+        if has_cycles is None and total_files > 1 and total_imports and failed:
             print("  Cycles Found:  Unknown (a file that failed to parse could hide a cycle)")
         elif _discovery_incomplete(result) and not has_cycles:
             print("  Cycles Found:  Unknown (directory discovery incomplete)")
@@ -953,7 +958,7 @@ class ImportsRenderer:
         elif not total_imports:
             print("  Cycles Found:  N/A (no imports found)")
         else:
-            print(f"  Cycles Found:  {'❌ Yes' if has_cycles else '✅ No'}")
+            print(f"  Cycles Found:  {caveats.cycles_found(has_cycles, _languages(result))}")
 
     @staticmethod
     def _render_outside_failures(metadata: dict, subject: str) -> None:
@@ -1036,7 +1041,7 @@ class ImportsRenderer:
         print()
         if not result.get('meta', {}).get('autoload_regime'):
             print("  Note: static imports only — files loaded via dynamic dispatch")
-            print("  (importlib, require(), Class.forName, autoload, etc.) show lower fan-in than actual.")
+            print("  (importlib, require(variable), Class.forName, autoload, etc.) show lower fan-in than actual.")
             print()
 
     @staticmethod
@@ -1178,7 +1183,7 @@ class ImportsRenderer:
         print()
         if not result.get('meta', {}).get('autoload_regime'):
             print("  Note: static imports only — files loaded via dynamic dispatch")
-            print("  (importlib, require(), Class.forName, autoload, etc.) are false positives here.")
+            print("  (importlib, require(variable), Class.forName, autoload, etc.) are false positives here.")
             print()
 
     @staticmethod
