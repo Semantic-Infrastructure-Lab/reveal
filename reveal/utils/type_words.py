@@ -7,7 +7,7 @@ _TYPE_WORDS = {dict: 'object', list: 'array', str: 'string', int: 'integer', flo
                type(None): 'null'}
 TYPE_WORDS = tuple(_TYPE_WORDS.values())
 
-_BOOLEAN_TEXTS = frozenset({'true', 'false', 'yes', 'no', '1', '0'})
+_BOOLEAN_TEXTS = frozenset({'true', 'false', 'yes', 'no'})
 _COLUMN_SAMPLE = 100
 
 
@@ -30,8 +30,8 @@ def _number_word(texts: List[str]) -> Optional[str]:
 
 
 def text_type_word(text: str, booleans: Collection[str] = (), lists: bool = False) -> str:
-    """The word for one value written as *text*: *booleans* are the format's own spellings beside true, yes and 1, and
-    *lists* says that a comma separates items there."""
+    """The word for one value written as *text*: *booleans* are the format's own spellings beside true and yes, and
+    *lists* says that a comma separates items there. ``1`` is an ``integer``, as in JSON (BACK-3570)."""
     if not text:
         return 'empty'    # no JSON word says this
     if text.lower() in _BOOLEAN_TEXTS or text.lower() in booleans:
@@ -40,12 +40,12 @@ def text_type_word(text: str, booleans: Collection[str] = (), lists: bool = Fals
 
 
 def column_type_word(texts: List[str]) -> str:
-    """The word for a column of non-blank *texts*, read from the first 100: a number before a boolean, so a column of 0
-    and 1 is ``integer``."""
+    """The word for a column of non-blank *texts*, read from the first 100: 0 and 1 are ``integer``, and beside a ``no``
+    they say true and false."""
     if not texts:
         return 'unknown'
     sample = texts[:_COLUMN_SAMPLE]
     number = _number_word(sample)
     if number:
         return number
-    return 'boolean' if all(text.strip().lower() in _BOOLEAN_TEXTS | {'t', 'f', 'y', 'n'} for text in sample) else 'string'
+    return 'boolean' if all(text.strip().lower() in _BOOLEAN_TEXTS | {'1', '0', 't', 'f', 'y', 'n'} for text in sample) else 'string'
