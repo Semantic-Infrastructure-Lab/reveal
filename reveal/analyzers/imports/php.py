@@ -94,7 +94,7 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
             super()._node_to_import(node, analyzer, file_path, constant_index) if target is _NOT_CONCAT else target)
         if statement is not None:
             statement.scope = edge_scope(node)
-            statement.dynamic = node.type != 'namespace_use_declaration'
+            statement.dynamic = True
         return statement
 
     # BACK-564: PHP require/include targets built by string concatenation
@@ -108,6 +108,42 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
     _DIR_RELATIVE_NAME: ClassVar[str] = '__DIR__'
     _DIRNAME_CALLEE: ClassVar[str] = 'dirname'
     _FILE_CONST_NAME: ClassVar[str] = '__FILE__'
+
+    def _node_to_imports(
+        self, node, analyzer, file_path: Path,
+        constant_index: Optional[Dict[str, Tuple[str, str]]] = None,
+    ) -> List[ImportStatement]:
+        """One statement per name a ``use`` declares (BACK-3197): ``use A, B;`` and ``use P\\{A, B};`` are one import
+        each, and keep the declaration's line and source text, as Scala's selector lists do."""
+        if node.type != 'namespace_use_declaration':
+            return super()._node_to_imports(node, analyzer, file_path, constant_index)
+        source_line, scope = analyzer._get_node_text(node).strip(), edge_scope(node)
+        statements = []
+        for name, alias in self._use_targets(node, analyzer):
+            statement = self._build(name, node, file_path)
+            if statement is not None:
+                statement.alias, statement.source_line = alias, source_line
+                statement.scope, statement.dynamic = scope, False
+                statements.append(statement)
+        return statements
+
+    @staticmethod
+    def _use_targets(node, analyzer) -> List[Tuple[str, Optional[str]]]:
+        """``(qualified name, alias)`` for each clause of a ``use`` declaration, a group's prefix joined on."""
+        children = _children(node)
+        group = next((child for child in children if child.type == 'namespace_use_group'), None)
+        prefix = ''
+        if group is not None:
+            prefix = next((analyzer._get_node_text(c).strip('\\') + '\\' for c in children if c.type == 'namespace_name'), '')
+            children = _children(group)
+        targets: List[Tuple[str, Optional[str]]] = []
+        for clause in children:
+            if clause.type != 'namespace_use_clause':
+                continue
+            names = [analyzer._get_node_text(c) for c in _children(clause) if c.type in ('name', 'qualified_name')]
+            if names and names[0]:  # the grammar reads an empty name after a group's trailing comma
+                targets.append((prefix + names[0], names[1] if len(names) > 1 else None))
+        return targets
 
     def _concat_to_import(
         self, node, analyzer, file_path: Path,
