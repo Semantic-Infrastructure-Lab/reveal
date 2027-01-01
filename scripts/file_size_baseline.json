@@ -17,7 +17,7 @@
  "reveal/adapters/ssl/certificate.py": 1100,
  "reveal/adapters/stats/adapter.py": 1100,
  "reveal/adapters/xlsx.py": 2000,
- "reveal/analyzers/imports/generic.py": 3700,
+ "reveal/analyzers/imports/generic.py": 3150,
  "reveal/analyzers/imports/javascript.py": 1200,
  "reveal/analyzers/imports/resolution.py": 1100,
  "reveal/analyzers/imports/rust.py": 1150,

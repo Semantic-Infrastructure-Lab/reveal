@@ -29,7 +29,6 @@ from .generic import (
     CppImportExtractor,
     JavaImportExtractor,
     CSharpImportExtractor,
-    PhpImportExtractor,
     RubyImportExtractor,
     SwiftImportExtractor,
     KotlinImportExtractor,
@@ -38,6 +37,8 @@ from .generic import (
     GDScriptImportExtractor,
     LuaImportExtractor,
 )
+
+from .php import PhpImportExtractor
 
 # Import base registry functions
 from .base import (

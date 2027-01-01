@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct
-from reveal.analyzers.imports import generic
-from reveal.analyzers.imports.generic import DartImportExtractor, PhpImportExtractor
+from reveal.analyzers.imports import generic, php
+from reveal.analyzers.imports.generic import DartImportExtractor
+from reveal.analyzers.imports.php import PhpImportExtractor
 from reveal.utils.path_utils import to_posix
 
 pytestmark = pytest.mark.component
@@ -148,7 +149,7 @@ def test_wrong_scope_fails_independent_modes_without_changing_union(tmp_path, mo
     baseline = gate.measure(entry, root)
     assert baseline['hit_edges'] == baseline['oracle_edges'] == 3
     assert all(row['recall'] == row['precision'] == 1 for row in baseline['lazy'].values())
-    monkeypatch.setattr(generic, 'edge_scope', lambda node: wrong_scope)
+    monkeypatch.setattr(php, 'edge_scope', lambda node: wrong_scope)
     oracle = oracles.ORACLES['php-token-static']
     with monkeypatch.context() as patch:
         patch.setitem(oracles.ORACLES, 'php-token-static', oracle._replace(lazy_only=None))
