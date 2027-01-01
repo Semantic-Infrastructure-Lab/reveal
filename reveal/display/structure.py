@@ -279,17 +279,9 @@ def _render_typed_structure_output(
     category_filter: Optional[str] = None,
     config=None,
 ) -> None:
-    """Render structure using the new Type-First Architecture.
-
-    Converts raw analyzer output to TypedStructure with containment
-    relationships, then renders in the specified format.
-
-    Args:
-        analyzer: The file analyzer
-        structure: Raw structure dict from analyzer
-        output_format: 'text' for human-readable, 'json' for TypedStructure JSON, 'grep' for its rows
-        category_filter: Optional filter by display_category (property, staticmethod, etc.)
-    """
+    """Print the typed view: the elements of *structure* as a containment tree ('text'), its document ('json') or its rows
+    ('grep'). *category_filter* (--filter) selects by display_category (property, staticmethod, ...). Text and grep say how
+    the file read as the outline does."""
     if output_format == "json":
         print_json_result(typed_structure_document(analyzer, structure))
         return
@@ -309,12 +301,15 @@ def _render_typed_structure_output(
     fallback_lang = cast(Optional[str], getattr(analyzer, "fallback_language", None))
     if output_format == 'grep':
         print_typed_rows(typed, analyzer.path, category_filter, _matches_category_filter, warning)
+        with redirect_stdout(sys.stderr):
+            _print_coverage_warning(analyzer, structure)
         return
     _print_file_header(Path(file_path), is_fallback, fallback_lang)
 
     if not typed.elements:
         print("No structure available")
         print(f"  Hint: reveal \"{shown_path(file_path)}\" --grep 'pattern'  |  reveal \"{shown_path(file_path)}\" --show-ast")
+        _print_coverage_warning(analyzer, structure)
         return
 
     # Apply category filter if specified
@@ -325,6 +320,7 @@ def _render_typed_structure_output(
         filtered_roots = _filter_element_tree(typed.roots, filter_lower)
         if not filtered_roots:
             print(f"No elements matching filter '{category_filter}'")
+            _print_coverage_warning(analyzer, structure)
             return
 
         # Count matches using extracted helper
@@ -341,6 +337,7 @@ def _render_typed_structure_output(
     for root in filtered_roots:
         _render_typed_element(root)
 
+    _print_coverage_warning(analyzer, structure)
     if warning:
         print()
         print(f"  ⚠ {warning['code']}: {warning['message']}")
