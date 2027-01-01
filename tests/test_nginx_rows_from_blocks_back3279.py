@@ -103,3 +103,13 @@ def test_a_path_over_two_lines_is_read_by_the_name_its_row_has(answer):
 def test_control_what_opens_no_block_has_no_row(answer):
     structure = structure_of(answer, '  # server { server_name b.example; location /b { root /b; } }\n  log_format x "server { location /c { } }";\n')
     assert [[row['name'] for row in structure.get(kind, [])] for kind in KINDS] == [['a.example'], ['/a'], [], []]
+
+
+@pytest.mark.parametrize('above', ['include mime.types;', 'include mime.types', 'user www;\ninclude mime.types'], ids=['control', 'first', 'second'])
+def test_a_missing_semicolon_above_a_block_does_not_cost_its_row(tmp_path, above):
+    """nginx refuses the file; the reader sees a server, as a person does, and not a block named ``include``."""
+    path = tmp_path / 'nginx.conf'
+    path.write_text(above + '\nserver {\n  listen 81;\n  server_name a.example;\n}\n', encoding='utf-8', newline='\n')
+    structure = json.loads(run(path.as_posix(), '--format', 'json').stdout)['structure']
+    first = above.count('\n') + 2
+    assert [(row['name'], row['line'], row['line_end'], row['port']) for row in structure['servers']] == [('a.example', first, first + 3, 81)]

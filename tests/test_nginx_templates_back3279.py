@@ -103,7 +103,7 @@ def test_a_placeholder_is_no_domain_to_check(tmp_path, dialect):
     opens, closes, value = DIALECTS[dialect]
     result = run(write(tmp_path, BODY.format(open=opens, close=closes, value=value)), '--extract', 'domains')
     own = ['ssl://v1.example'] if value == 'v1' else []
-    assert (result.returncode, [line for line in result.stdout.splitlines() if 'v1.' in line or 'b.' in line]) == (0, ['ssl://b.example'] + own)
+    assert (result.returncode, result.stdout.splitlines()) == (0, ['ssl://b.example'] + own)
 
 
 @pytest.mark.parametrize('first, second, found', [
