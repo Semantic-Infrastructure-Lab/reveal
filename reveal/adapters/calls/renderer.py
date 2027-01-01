@@ -5,6 +5,7 @@ import sys
 from typing import Any, Dict, List, Set, Tuple
 
 from reveal.utils import print_json_result
+from reveal.utils.formatting import dot_id
 from reveal.utils.results import LOST_EVIDENCE, uncut_total
 from reveal.utils.warning_render import meta_warning_lines, rule_text_lines
 
@@ -456,7 +457,7 @@ def _render_callees_recursive_dot(data: Dict[str, Any]) -> None:
     print("digraph calls {")
     print('  rankdir=LR;')
     print(f'  node [shape=box fontname="monospace"];')
-    print(f'  "{root}" [style=filled fillcolor=lightblue];')
+    print(f'  {dot_id(root)} [style=filled fillcolor=lightblue];')
 
     edges: set = set()
     for lvl in levels:
@@ -467,7 +468,7 @@ def _render_callees_recursive_dot(data: Dict[str, Any]) -> None:
             if edge not in edges:
                 edges.add(edge)
                 style = '' if entry['resolved'] else ' [style=dashed color=gray]'
-                print(f'  "{caller}" -> "{callee}"{style};')
+                print(f'  {dot_id(caller)} -> {dot_id(callee)}{style};')
 
     print("}")
 
@@ -508,7 +509,7 @@ def _render_module_graph_dot(data: Dict[str, Any]) -> None:
         key = (_short(edge['from']), _short(edge['to']))
         if key not in seen_edges:
             seen_edges.add(key)
-            print(f'  "{key[0]}" -> "{key[1]}";')
+            print(f'  {dot_id(key[0])} -> {dot_id(key[1])};')
 
     print("}")
 
@@ -531,6 +532,6 @@ def _render_dot(data: Dict[str, Any]) -> None:
             if edge not in edges:
                 edges.add(edge)
                 evidence = ' [style=dashed,label="different definition; name candidate"]' if rec.get('target_resolution') == 'different_definition' else ''
-                print(f'  "{caller}" -> "{callee}"{evidence};')
+                print(f'  {dot_id(caller)} -> {dot_id(callee)}{evidence};')
 
     print("}")

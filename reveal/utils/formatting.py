@@ -87,6 +87,12 @@ def shell_command(example: str) -> str:
     return f'reveal {shlex.quote(uri)}{rest}'
 
 
+def dot_id(name: str) -> str:
+    """*name* as a quoted Graphviz (DOT) ID: a double quote or a backslash in it is escaped, so a call text such as
+    ``require("x").go`` leaves the graph valid. Every DOT view writes its names through here."""
+    return '"' + name.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
 def cwd_path(root: str, name: str) -> str:
     """A path a next-step hint can print: `name` is relative to the scanned
     `root`, the hint runs from the cwd. `reveal overview://reveal` printed

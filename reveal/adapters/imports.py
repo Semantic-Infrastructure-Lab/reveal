@@ -22,7 +22,7 @@ from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from .help_data import load_help_data
-from ..utils.formatting import cwd_path
+from ..utils.formatting import cwd_path, dot_id
 from ..utils import print_json_result
 from ..analyzers.imports import ImportGraph, ImportStatement
 from ..analyzers.imports.types import (
@@ -1103,15 +1103,12 @@ class ImportsRenderer:
         for line in meta_warning_lines(result):
             print(line, file=sys.stderr)
 
-        def quoted(path: str) -> str:
-            return '"' + path.replace('\\', '\\\\').replace('"', '\\"') + '"'
-
         print('digraph modules {')
         print('  rankdir=LR;')
         print('  node [shape=box fontname="monospace"];')
         for entry in result.get('entries', []):
             for importer in entry['importers']:
-                print(f'  {quoted(importer)} -> {quoted(entry["file"])};')
+                print(f'  {dot_id(importer)} -> {dot_id(entry["file"])};')
         print('}')
 
     @staticmethod
