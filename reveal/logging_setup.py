@@ -130,11 +130,17 @@ def worker_bootstrap(inner=None, inner_args=(), environ=None) -> None:
     settings, so a pooled ``check`` judged with values the serial path refuses. *environ* is the parent's
     environment when the pool was made (``worker_init``); applying it first makes every setting a worker
     reads the request's.
+
+    BACK-3315: the run quotes a hostile file name on its own stderr (``request_masking``), which only a forked worker
+    inherits. Wrapped here, each worker's is; a name quoted already is passed over, so a second wrap changes nothing.
     """
     if environ is not None and environ != os.environ:
         os.environ.clear()
         os.environ.update(environ)
     configure_stderr_logging()
+    from .utils.shown_names import MessageStream
+    if sys.stderr is not None:  # a Windows host with no console
+        sys.stderr = MessageStream(sys.stderr)  # type: ignore[assignment]
     from .utils.invocation_log import open_worker_log
     open_worker_log()
     _exit_with_parent()
