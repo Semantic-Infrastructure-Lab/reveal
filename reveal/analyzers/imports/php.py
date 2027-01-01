@@ -87,11 +87,11 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
         self, node, analyzer, file_path: Path,
         constant_index: Optional[Dict[str, Tuple[str, str]]] = None,
     ) -> Optional[ImportStatement]:
-        statement: Any = _NOT_CONCAT
+        target: Any = _NOT_CONCAT
         if node.type in self.spec.concat_relative_node_types:
-            statement = self._concat_to_import(node, analyzer, file_path, constant_index)
-        if statement is _NOT_CONCAT:
-            statement = super()._node_to_import(node, analyzer, file_path, constant_index)
+            target = self._concat_to_import(node, analyzer, file_path, constant_index)
+        statement: Optional[ImportStatement] = (
+            super()._node_to_import(node, analyzer, file_path, constant_index) if target is _NOT_CONCAT else target)
         if statement is not None:
             statement.scope = edge_scope(node)
             statement.dynamic = node.type != 'namespace_use_declaration'
@@ -341,7 +341,7 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
         """
         kind = operand.type
         if kind == 'name':
-            return analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME
+            return bool(analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME)
         if kind == 'function_call_expression':
             callee = cls._first_child_of_kind(operand, 'name')
             if callee is None or analyzer._get_node_text(callee).strip() != cls._DIRNAME_CALLEE:
