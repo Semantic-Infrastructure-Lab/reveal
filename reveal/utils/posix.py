@@ -4,7 +4,7 @@ any layer can use it (the adapter factory names a missing path with it); ``path_
 from pathlib import PurePath
 from typing import Union
 
-from .shown_names import noted_name, quoted_name
+from .shown_names import ShownName, noted_name, quoted_name
 
 
 def to_posix(path: Union[str, PurePath]) -> str:
@@ -21,15 +21,17 @@ def to_posix(path: Union[str, PurePath]) -> str:
     A path *relative* to a root serializes cleanly; pass the ``relative_to()``
     result. Absolute Windows paths keep their drive (``C:/foo/bar``).
 
-    A name with a control character is returned as it is, and noted: text prints it quoted (``shown_names``, BACK-3315).
+    A name that is printed quoted (``quoted_name``) is returned as it is, and noted: text prints it quoted (``shown_names``, BACK-3315).
     """
     if isinstance(path, PurePath):
         return noted_name(path.as_posix())
+    if isinstance(path, ShownName):
+        return path  # its backslashes are escapes
     return noted_name(str(path).replace('\\', '/'))
 
 
 def shown_path(path: Union[str, PurePath]) -> str:
-    """``to_posix(path)`` as text prints it: quoted when it holds a control character (``shown_names.quoted_name``).
+    """``to_posix(path)`` as text prints it: quoted when it could pass for something else (``shown_names.quoted_name``).
 
     For a line that is printed, never for a value that JSON also carries.
     """

@@ -1,7 +1,8 @@
-"""How a file's name is printed: as it is, or in git's quoted form when it holds a control character (BACK-3315).
+"""How a file's name is printed: as it is, or in git's quoted form when it could pass for something else (BACK-3315).
 
-A name may hold any byte but ``/`` and NUL. Printed raw, an ESC reaches the terminal and a newline begins a line that reads
-as a row of its own. :func:`quoted_name` is the one escaper. ``to_posix`` (``utils.posix``), which every path of an answer
+A name may hold any byte but ``/`` and NUL. Printed raw, an ESC reaches the terminal, a newline begins a line that reads as a
+row of its own, a text-direction character shows ``exe.txt`` for ``txt.exe``, and a first ``"`` reads as a name quoted here.
+:func:`quoted_name` is the one escaper. ``to_posix`` (``utils.posix``), which every path of an answer
 passes, notes each such name here, so what prints an answer finds them without knowing which of its fields are paths:
 
 - :func:`shown_names` gives the view of a result that a text or grep renderer prints (``rendering.base.emit_rendered``);
@@ -14,9 +15,11 @@ return what they were given. It imports nothing of reveal's.
 import re
 from typing import Any, Iterable, Set, TypeVar
 
-# C0, DEL, and a byte that is not UTF-8 (which Python holds as a lone surrogate, PEP 383).
-_UNSAFE = re.compile('[\x00-\x1f\x7f\udc80-\udcff]')
-_ESCAPED = re.compile('[\x00-\x1f\x7f\udc80-\udcff"\\\\]')
+# C0, DEL and C1; the characters that embed, override or isolate a text direction; and a byte that is not UTF-8 (which Python
+# holds as a lone surrogate, PEP 383).
+_CONTROLS = '\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\udc80-\udcff'
+_UNSAFE = re.compile(f'[{_CONTROLS}]')
+_ESCAPED = re.compile(f'[{_CONTROLS}"\\\\]')
 _LETTERS = {'\a': 'a', '\b': 'b', '\t': 't', '\n': 'n', '\v': 'v', '\f': 'f', '\r': 'r', '"': '"', '\\': '\\'}
 
 # The answer's own sentences, which may be composed with a name (OUTPUT_CONTRACT): quoted inside, not only when equal to one.
@@ -38,14 +41,26 @@ class _NotedName(str):
         _any_met = True
         _noted.add(name)
         for part in name.split('/'):  # an answer may name the file alone, or a module by the file's stem
-            _noted.update(word for word in (part, part.rpartition('.')[0]) if _UNSAFE.search(word))
+            _noted.update(word for word in (part, part.rpartition('.')[0]) if _is_quoted(word))
         return super().__new__(cls, name)
+
+
+class ShownName(str):
+    """A name in the quoted form. It begins with a quote, so without this mark a second printer would quote it again."""
+    __slots__ = ()
+
+
+def _is_quoted(name: str) -> bool:
+    return name.startswith('"') or _UNSAFE.search(name) is not None
 
 
 def noted_name(name: str) -> str:
     """*name* itself, noted when it is one that is printed quoted."""
     # str.isprintable is a C scan and settles nearly every path; it is False for all the characters looked for.
-    return name if name.isprintable() or not _UNSAFE.search(name) else _NotedName(name)
+    if name.isprintable() and '"' not in name or isinstance(name, ShownName):
+        return name
+    # ``d/"a.py`` needs no quotes, and an answer that names the file alone does.
+    return _NotedName(name) if _UNSAFE.search(name) or any(part.startswith('"') for part in name.split('/')) else name
 
 
 def forget_names() -> None:
@@ -57,13 +72,15 @@ def _escape(match: 're.Match[str]') -> str:
     char = match.group()
     if char in _LETTERS:
         return '\\' + _LETTERS[char]
-    return f'\\{ord(char) & 0xff:03o}'  # a lone surrogate U+DCxx holds the byte xx
+    return ''.join(f'\\{byte:03o}' for byte in char.encode('utf-8', 'surrogateescape'))
 
 
 def quoted_name(name: str) -> str:
-    """*name* as it is printed: itself, or ``"esc\\033[31mred.py"`` when it holds a control character or a byte that is
-    not UTF-8. As in git, the escapes are C's, octal where C has no letter; other text beyond ASCII stays as it is."""
-    return name if name.isprintable() or not _UNSAFE.search(name) else f'"{_ESCAPED.sub(_escape, name)}"'
+    """*name* as it is printed: itself, or ``"esc\\033[31mred.py"`` when it holds a character of ``_CONTROLS`` or begins with
+    a quote. As in git, the escapes are C's, an octal for each byte where C has no letter; other text beyond ASCII stays as it is."""
+    if name.isprintable() and not name.startswith('"') or isinstance(name, ShownName) or not _is_quoted(name):
+        return name
+    return ShownName(f'"{_ESCAPED.sub(_escape, name)}"')
 
 
 def shown_names(value: _T) -> _T:
@@ -90,11 +107,19 @@ def _sentences(value: Any) -> Any:
 
 def names_quoted_in(text: str) -> str:
     """*text*, a message, with each noted name in it quoted. The longest first: a path is quoted whole, not the name it ends with."""
-    if not _noted or not _UNSAFE.search(text):
+    if not _noted or not ('"' in text or _UNSAFE.search(text)):
         return text
-    for name in sorted((name for name in _noted if not name.isspace()), key=lambda name: (-len(name), name)):
-        text = text.replace(name, quoted_name(name))
-    return text
+    met = sorted((name for name in _noted if name in text and not name.isspace()), key=lambda name: (-len(name), name))
+    if not met:
+        return text
+    shown = {quoted_name(name) for name in met}  # one that is quoted already is passed over, whole
+    words = '|'.join([*map(re.escape, sorted(shown, key=len, reverse=True)), *map(_in_a_sentence, met)])
+    return re.sub(words, lambda match: match.group() if match.group() in shown else quoted_name(match.group()), text)
+
+
+def _in_a_sentence(name: str) -> str:
+    """The pattern of *name*. One that is only told by its first quote is taken as a word of its own: ``"b`` also begins ``"bin"``."""
+    return re.escape(name) if _UNSAFE.search(name) else rf'(?<![\w/\\]){re.escape(name)}(?!\w)'
 
 
 class MessageStream:

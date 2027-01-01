@@ -135,19 +135,19 @@ Findings:
 
 A file's name is untrusted too, and it may hold any byte but `/` and NUL. Printed raw, an ESC would reach your terminal, and a
 newline would begin a line that reads as a row of its own (`forged.py:1:def fake()`). In text, `--format grep` and messages, reveal
-prints a name that holds a control character (U+0000 to U+001F, U+007F) or a byte that is not UTF-8 in git's quoted form: double
-quotes, C escapes, octal for the rest, `"` and `\` escaped.
+prints a name in git's quoted form (double quotes, C escapes, octal for the rest, `"` and `\` escaped) when it holds a control
+character (U+0000 to U+001F, U+007F to U+009F), a character that turns the direction of the text (U+202A to U+202E, U+2066 to
+U+2069) or a byte that is not UTF-8, and when it begins with `"`.
 
 ```
 "esc\033[31mred.py":8:def needle(a):
 "a\nforged.py:1:def fake().py":8:def needle(a):
 ```
 
-- Every other name is printed as it is, spaces, quotes and letters beyond ASCII included. A name with a text-direction or C1
-  control character (U+202E, U+009B) is one of them.
+- Every other name is printed as it is, spaces, quotes inside it and letters beyond ASCII included.
 - JSON holds the name itself; its strings escape control characters already.
-- A script that splits a row at the first `:` reads the quoted string first when the row begins with `"`. A name that itself begins
-  with `"` and needs no escape is printed as it is; use JSON when names are hostile and exact names matter.
+- A script that splits a row at the first `:` reads the quoted string first when the row begins with `"`: no name printed as it is
+  begins so. Use JSON when names are hostile and exact names matter.
 - This covers names, not content: the text of a file, an import's path as the source spells it or a link's target is printed as the
   file has it, control characters included.
 
