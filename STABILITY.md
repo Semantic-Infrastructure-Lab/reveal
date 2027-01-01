@@ -72,8 +72,9 @@ reports the tested tier of a language, the badge in `reveal help://` the maturit
   (`token_estimate`); in any answer, what an engine says of its own method (`edge_rule`, `walk_rule`, `test_scope`) and
   the `meta` keys the JSON promise above does not name.
 - **Python internals:** everything not named above, including the base classes an adapter, analyzer or rule plugin
-  extends and their hooks (`ResourceAdapter.text_layout` is one), and modules such as `reveal.cli.retirements`. Pin a
-  minor version if you ship a plugin.
+  extends and their hooks (`ResourceAdapter.text_layout`, `FileAnalyzer.located_structure` and
+  `FileAnalyzer.typed_structure` are three), and modules such as `reveal.cli.retirements`. Pin a minor version if you ship
+  a plugin.
 - **Anything the help or a guide calls experimental.**
 
 ---
