@@ -714,7 +714,7 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - `reveal markdown DIR --view lint` says `empty_frontmatter` for a front matter block with no fields, in JSON, text and
   `--format grep`. It said `malformed_yaml`, and for `{}` nothing (`missing_fields` with `--lint-fields`).
 - An analysis that failed has the `meta.errors[].code` `analysis` on every noun: `reveal pack DIR --against REF` when git cannot list
-  the changed files, `reveal json FILE` on a file that does not parse or is nested too deep, an unreadable file, a config file that
+  the changed files, `reveal json FILE` on a file that does not parse or is nested more than 900 deep, an unreadable file, a config file that
   does not load. Those said `adapter_error`, which is left for an exception reveal did not expect. `contracts`, `surface`, `overview`
   and the nouns built from others said `E_CONTRACTS_ANALYSIS`, `E_CONTRACTS_DISCOVERY`, `E_CONTRACTS_COVERAGE`,
   `E_SURFACE_DISCOVERY`, `E_OVERVIEW_ANALYSIS`, `E_ARCHITECTURE_ANALYSIS` or `E_COMPOSE`: those words are gone. Exit codes are

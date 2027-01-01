@@ -175,7 +175,7 @@ class JsonAdapter(ResourceAdapter):
 
         # Process array values with filters/sorting
         value, metadata = self._process_value(value)
-        require_writable(value)
+        require_writable(value, self.file_path)
 
         # Build and return result
         return self._build_success_result(value, metadata)

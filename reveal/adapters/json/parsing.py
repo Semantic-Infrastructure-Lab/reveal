@@ -113,16 +113,16 @@ def nesting_refused(file_path: Path) -> Iterator[None]:
         raise InputParseError(f"{file_path.name} is nested too deep to read: it is past Python's depth limit.") from e
 
 
-def require_writable(value: Any) -> None:
-    """Raise RecursionError, which ``nesting_refused`` answers, for a *value* nested deeper than an answer can hold. The
-    writer fails on it after the answer was made, which left exit 3 and no document (BACK-3573)."""
+def require_writable(value: Any, file_path: Path) -> None:
+    """Refuse a *value* of the file nested deeper than an answer can hold. The writer fails on it after the answer was made,
+    which left exit 3 and no document (BACK-3573)."""
     level = [value]
     for _ in range(_WRITABLE_DEPTH):
         parts = (held.values() if type(held) is dict else held for held in level if type(held) in (dict, list))
         level = [item for part in parts for item in part if type(item) in (dict, list)]
         if not level:
             return
-    raise RecursionError(f'nested more than {_WRITABLE_DEPTH} deep')
+    raise InputParseError(f"{file_path.name} is nested too deep to read: it is nested more than {_WRITABLE_DEPTH} deep.")
 
 
 def load_json(file_path: Path) -> Any:
