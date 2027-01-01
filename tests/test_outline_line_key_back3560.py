@@ -1,7 +1,7 @@
 """Every row of a file outline starts at ``line`` and, where it has an end, ends at ``line_end`` (BACK-3560, BACK-3554 point 50).
 
 Code, Markdown and office rows said ``line``; a Dockerfile, ``.json``, ``.jsonl``, ``.yaml``, ``.toml``, ``.ini`` and ``.proto``
-said ``line_start``, so ``jq '.structure[][]?.line'`` was null on those without an error. An element read is another answer:
+said ``line_start``, and ``.xml`` no line at all (BACK-3570), so ``jq '.structure[][]?.line'`` was null on those without an error. An element read is another answer:
 the text it holds runs from ``line_start`` to ``line_end``.
 """
 import json
@@ -22,6 +22,7 @@ FILES = {
     't.ini': '[one]\na = 1\nb = 2\n\n[two]\nc = 3\n',
     't.proto': ('syntax = "proto3";\npackage p.q;\nservice S {\n  rpc Get (Req) returns (Req);\n}\nmessage Req {\n  string a = 1;\n}\n'
                 'enum E {\n  Z = 0;\n}\n'),
+    't.xml': '<r xmlns:p="urn:p">\n  <a>1</a>\n  <p:b k="v">\n    <c/>\n    <d>\n      <e/>\n    </d>\n  </p:b><f/>\n</r>\n',
     'nginx.conf': ('http {\n  map $http_upgrade $conn {\n    default upgrade;\n    "" close;\n  }\n  upstream app {\n    server a:1;\n  }\n'
                    '  server {\n    listen 80;\n    server_name a.com;\n    location / {\n      root /srv;\n    }\n  }\n}\n'),
 }
@@ -36,6 +37,7 @@ ROWS = {
     't.ini': {'sections': [('one', 1, 3), ('two', 5, 6)]},
     't.proto': {'package': [('p.q', 2, 2)], 'services': [('S', 3, 5)], 'rpcs': [('Get', 4, 4)], 'messages': [('Req', 6, 8)],
                 'enums': [('E', 9, 11)]},
+    't.xml': {'children': [('a', 2, 2), ('b', 3, 8), ('f', 8, 8)], 'namespaces': [(None, None, None)]},
     'nginx.conf': {'servers': [('a.com', 9, 15)], 'locations': [('/', 12, 14)], 'upstreams': [('app', 6, 8)],
                    'maps': [('$http_upgrade → $conn', 2, 5)], 'comments': []},
 }
@@ -84,7 +86,8 @@ def test_a_file_at_a_ref_says_line_too(folder):
 
 @pytest.mark.parametrize('name,spans', [
     ('t.toml', {'top': (1, 1), 'one': (3, 5), 'two': (7, 8)}), ('t.yaml', {'a': (1, 1), 'b': (2, 2)}),
-    ('t.ini', {'one': (1, 3), 'two': (5, 6)}), ('t.proto', {'p.q': (2, 2), 'S': (3, 5), 'Get': (4, 4), 'Req': (6, 8), 'E': (9, 11)})])
+    ('t.ini', {'one': (1, 3), 'two': (5, 6)}), ('t.xml', {'a': (2, 2), 'b': (3, 8), 'c': (4, 4), 'd': (5, 7), 'e': (6, 6), 'f': (8, 8)}),
+    ('t.proto', {'p.q': (2, 2), 'S': (3, 5), 'Get': (4, 4), 'Req': (6, 8), 'E': (9, 11)})])
 def test_the_typed_tree_reads_the_line_of_a_row(folder, name, spans):
     """``--typed`` reads ``line`` alone: every row of these files stood at line 0 there."""
     def nodes(tree):
@@ -92,6 +95,14 @@ def test_the_typed_tree_reads_the_line_of_a_row(folder, name, spans):
             yield node
             yield from nodes(node.get('children', []))
     assert {node['name']: (node['line'], node['line_end']) for node in nodes(answer(name, '--typed')['tree'])} == spans
+
+
+def test_an_xml_row_is_named_by_its_tag_at_both_levels(folder):
+    """``--outline`` printed each as ``? (t.xml:?)`` (BACK-3570). A namespace is a count over the file, so it stands at no line and is no item there."""
+    _, held, _ = answer('t.xml')['structure']['children']
+    assert [(row['name'], row['tag'], row['line'], row['line_end']) for row in held['children']] == [('c', 'c', 4, 4), ('d', 'd', 5, 7)]
+    shown = run('t.xml', '--outline').stdout.replace('\r\n', '\n').split('\n')
+    assert [line for line in shown[1:] if line] == ['a (t.xml:2)', 'b (t.xml:3)', '  ├─ c (line 4)', '  └─ d (line 5)', 'f (t.xml:8)']
 
 
 def listed(value):
