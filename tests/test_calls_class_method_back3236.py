@@ -4,6 +4,7 @@
 of every class's ``save`` without the ``Defined in`` line that ``--callers save`` prints.
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -98,7 +99,7 @@ def test_callers_name_every_definition_they_merge(root, name):
     code, answer, stderr = _calls(root, '--callers', name)
     assert code == 0, stderr
     assert [row['caller'] for level in answer['levels'] for row in level['callers']] == ['use', 'use3']
-    assert [(d['file'].rsplit('/', 1)[-1], d['line']) for d in answer['definitions']] == [('s.py', 2), ('s.py', 6), ('s.py', 11)]
+    assert [(Path(d['file']).name, d['line']) for d in answer['definitions']] == [('s.py', 2), ('s.py', 6), ('s.py', 11)]
     text = run('calls', root, '--callers', name).stdout
     assert 'Defined in: 3 places' in text and 'callers are matched by name' in text
 

@@ -5,6 +5,7 @@ in the scanned directory defines the name", and the class's ``__init__`` was nev
 constructor is the one the language reference names; a class that writes none is reached itself.
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -79,7 +80,7 @@ def test_two_classes_of_one_name_are_told_apart_by_the_import_or_called_ambiguou
     assert _walk(tmp_path, 'e')[1] == [(1, 'K', True, 3)]
     answer, _ = _walk(tmp_path, 'f')
     edge = answer['levels'][0]['callees'][0]
-    assert edge['ambiguous'] and [(c['file'].rsplit('/', 1)[-1], c['line']) for c in edge['candidates']] == [
+    assert edge['ambiguous'] and [(Path(c['file']).name, c['line']) for c in edge['candidates']] == [
         ('a.py', 2), ('b.py', 3)]
 
 
