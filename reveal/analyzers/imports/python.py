@@ -342,11 +342,7 @@ class PythonExtractor(LanguageExtractor):
             if ntype in import_nodes:
                 continue
             if ntype == 'dotted_name':
-                # Outside an import only a `case` pattern writes one: `Color.RED` and `Point(...)` read their first
-                # name, a bare name directly under the pattern binds it (BACK-3232).
-                names = _children(node)
-                if names and (len(names) > 1 or parent_type != 'case_pattern'):
-                    symbols.add(analyzer._get_node_text(names[0]))
+                symbols |= self._names_read_by_pattern(node, parent_type, analyzer)
                 continue
             if ntype == 'identifier':
                 if parent_type not in skip_parents and not (is_first and parent_type in first_child_skip):
@@ -361,6 +357,14 @@ class PythonExtractor(LanguageExtractor):
                 for idx in range(len(children) - 1, -1, -1):
                     stack.append((children[idx], ntype, idx == 0))
         return symbols
+
+    @staticmethod
+    def _names_read_by_pattern(dotted_name, parent_type: str, analyzer) -> Set[str]:
+        """The name a ``dotted_name`` outside an import reads. Only a ``case`` pattern writes one: ``Color.RED`` and
+        ``Point(...)`` read their first name, a bare name directly under the pattern binds it (BACK-3232)."""
+        names = _children(dotted_name)
+        reads = bool(names) and (len(names) > 1 or parent_type != 'case_pattern')
+        return {analyzer._get_node_text(names[0])} if reads else set()
 
     def _get_root_identifier(self, attribute_node, analyzer) -> Optional[str]:
         """Extract root identifier from attribute chain.
