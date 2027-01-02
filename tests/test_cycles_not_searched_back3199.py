@@ -5,6 +5,7 @@ something back: no cycle can be found. Two Go packages that import each other (`
 allowed") answered "✅ No circular dependencies found!".
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -105,4 +106,4 @@ def test_the_dynamic_loading_note_names_only_what_is_not_read(ask, view):
     text = ask(files, view)
     assert 'require(variable)' in text and 'require()' not in text
     answer = json.loads(ask(files, '--sort=-fan-in', '--format', 'json'))
-    assert {row['file'].rsplit('/', 1)[-1]: row['fan_in'] for row in answer['entries']} == {'a.js': 1, 'm.js': 0}
+    assert {Path(row['file']).name: row['fan_in'] for row in answer['entries']} == {'a.js': 1, 'm.js': 0}

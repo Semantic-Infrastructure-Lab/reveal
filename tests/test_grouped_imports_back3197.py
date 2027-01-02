@@ -5,6 +5,7 @@ PHP `use App\\Models\\{User, Post};` made no edge and `use App\\Models\\User, Ap
 (BACK-3109) and Scala lists (BACK-1237) were fixed one language at a time, so this asks every language with such a form.
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -51,9 +52,9 @@ def test_each_name_of_the_statement_reaches_its_file(tmp_path, form):
     edges = {(row['file'], row['fan_out']) for row in _ask(tmp_path, '--sort=-fan-in')['entries'] if row['fan_out']}
     assert next(n for f, n in edges if f.endswith(importer)) == 2
     for stem in ('user', 'post'):
-        target = next(name for name in files if name.rsplit('/', 1)[-1].lower().startswith(stem))
+        target = next(name for name in files if Path(name).name.lower().startswith(stem))
         rows = _ask(tmp_path / target, '--importers')['importers']
-        assert importer.rsplit('/', 1)[-1] in {row['file'].rsplit('/', 1)[-1] for row in rows}, (stem, rows)
+        assert Path(importer).name in {Path(row['file']).name for row in rows}, (stem, rows)
 
 
 def test_php_rows_name_each_import_with_its_alias(tmp_path):
