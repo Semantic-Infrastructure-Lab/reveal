@@ -1724,7 +1724,7 @@ def test_rule_budget_pack_default_points_and_names_the_next_step(harness):
 _RULE_SENTENCE_KEY = re.compile(r'(?:^|_)rule$|^known_limits$|^reading_note$|^relevance_warning$|^basis$')
 # Rule sentences a default answer prints by design beside its pointer (BACK-2599 note #1: facts of this request).
 _RULE_BUDGET_VISIBLE = {
-    'map.entry_point_filter.rule': 'overview prints the entrypoint predicate with its counts (rules R1)',
+    'map.entrypoint_filter.rule': 'overview prints the entrypoint predicate with its counts (rules R1)',
 }
 # Acquisition-proof receipts: claude and codex record how their catalog proof counts operations
 # (meta.session_catalog.count_rule). Their text prints no rule; whether such a receipt is an answer's counting rule

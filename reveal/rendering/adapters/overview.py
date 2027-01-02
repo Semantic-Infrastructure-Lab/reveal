@@ -9,7 +9,7 @@ from ...utils.shown_names import names_quoted_in
 from ...utils.warning_render import meta_warning_lines, rule_text_lines
 
 
-_RULE_PARENTS = ('scope.counting_rule', 'reading_note', 'map.rules', 'map.entry_point_filter', 'diagnostic_budget')
+_RULE_PARENTS = ('scope.counting_rule', 'reading_note', 'map.rules', 'map.entrypoint_filter', 'diagnostic_budget')
 
 
 def _page_heading(name: str, page: dict) -> str:
@@ -53,7 +53,7 @@ def _render_map(facts: dict) -> list[str]:
     for row in page['rows']:
         lines.append(f"  {row['file']}  fan-in {row['fan_in']}, fan-out {row['fan_out']}")
     page = facts['entrypoints']
-    predicate = facts['entry_point_filter']
+    predicate = facts['entrypoint_filter']
     lines += [_page_heading('Active entrypoint candidates', page),
               f"  {predicate['fan_in_zero']} raw candidates; {predicate['active']} active; {predicate['rule']}"]
     for row in page['rows']:

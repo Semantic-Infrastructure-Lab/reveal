@@ -89,8 +89,8 @@ def test_overview_maps_the_fixture_before_deeper_assessment():
     # This fixture itself lives beneath tests/: producer-path classification
     # excludes its candidates before paths are shortened for display.
     assert d['map']['entrypoints']['rows'] == []
-    assert d['map']['entry_point_filter']['fan_in_zero'] == 6
-    assert d['map']['entry_point_filter']['active'] == 0
+    assert d['map']['entrypoint_filter']['fan_in_zero'] == 6
+    assert d['map']['entrypoint_filter']['active'] == 0
     assert [(row['component'], row['files']) for row in d['map']['components']['rows']] == [
         ('.', 4), ('tests', 1), ('vendor', 1)]
     assert d['map']['cycles'] == {'rows': [], 'total': 0, 'returned': 0, 'omitted': 0}

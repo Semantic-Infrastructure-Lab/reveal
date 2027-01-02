@@ -1,6 +1,6 @@
 """The rule-line pointer can name a parent object that holds several rule sentences (BACK-2599, ruled for overview).
 
-Overview keeps its rules in ``map.rules`` (the edge rule, each section's, the component order), ``map.entry_point_filter``
+Overview keeps its rules in ``map.rules`` (the edge rule, each section's, the component order), ``map.entrypoint_filter``
 and ``diagnostic_budget``. Naming every leaf made the pointer itself ~270 bytes, so a parent object whose fields hold
 sentences is a rule location too: the pointer names the parent, and a detailed view prints each sentence under it in
 order (an object with a ``text`` sentence, like ``edge_rule``, contributes that one; its other strings are facts).

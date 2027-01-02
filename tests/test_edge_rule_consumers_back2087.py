@@ -108,22 +108,22 @@ def _assert_rules(owner, root, noun='overview'):
     _same_rule(owner['edge_rule'], _imports_rule(root, '--sort=-fan-in'), noun)
     _assert_rule(owner['edge_rule'], HEADLINE)
     sections = owner['edge_rule_sections']
-    assert sorted(sections) == ['cycles', 'entry_points']
-    _same_rule(sections['entry_points'], _imports_rule(root, '--entrypoints'), noun)
+    assert sorted(sections) == ['cycles', 'entrypoints']
+    _same_rule(sections['entrypoints'], _imports_rule(root, '--entrypoints'), noun)
     _same_rule(sections['cycles'], _imports_rule(root, '--circular'), noun)
-    _assert_rule(sections['entry_points'], ENTRY_POINTS)
+    _assert_rule(sections['entrypoints'], ENTRY_POINTS)
     _assert_rule(sections['cycles'], CYCLES)
 
 
 def _assert_rule_text(text, data):
     """The comparison (``overview --against``, and ``architecture --against`` reaching it) names its rules and the
     standing McCabe caveat in the one Rules pointer since BACK-2599; the JSON states each rule in full."""
-    assert ('Rules: --format json (edge_rule.text, edge_rule_sections.entry_points.text, '
+    assert ('Rules: --format json (edge_rule.text, edge_rule_sections.entrypoints.text, '
             'edge_rule_sections.cycles.text, meta.warnings)') in text.splitlines()
     head, sections = data['edge_rule']['text'], data['edge_rule_sections']
     assert head.startswith('Rule: ') and 'function-level (lazy) imports included (default)' in head
     assert 'TYPE_CHECKING imports excluded' in head
-    assert 'importers under a test path not counted' in sections['entry_points']['text']
+    assert 'importers under a test path not counted' in sections['entrypoints']['text']
     assert 'function-level (lazy) imports excluded (default)' in sections['cycles']['text']
     assert head not in text and sections['cycles']['text'] not in text
 
@@ -132,13 +132,13 @@ def _assert_rule_lines(*argv):
     """The text names the JSON parent of the headline rule and each section's, map.rules (BACK-2685; parents since
     BACK-2599); the JSON states them."""
     text, data = _run(*argv), _json(*argv)
-    assert 'Rules: --format json (scope.counting_rule, reading_note, map.rules, map.entry_point_filter, ' \
+    assert 'Rules: --format json (scope.counting_rule, reading_note, map.rules, map.entrypoint_filter, ' \
         'diagnostic_budget)' in text.splitlines()
     rules = data['map']['rules']
     head, sections = rules['edge_rule']['text'], rules['edge_rule_sections']
     assert head.startswith('Rule: ') and 'function-level (lazy) imports included (default)' in head
     assert 'TYPE_CHECKING imports excluded' in head
-    assert 'importers under a test path not counted' in sections['entry_points']['text']
+    assert 'importers under a test path not counted' in sections['entrypoints']['text']
     assert 'function-level (lazy) imports excluded (default)' in sections['cycles']['text']
     assert head not in text
 

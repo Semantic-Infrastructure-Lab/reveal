@@ -27,7 +27,7 @@ class MapFacts(TypedDict):
     components: BoundedRows
     cycles: BoundedRows
     rules: dict[str, Any]
-    entry_point_filter: dict[str, Any]
+    entrypoint_filter: dict[str, Any]
     metadata: dict[str, Any]
 
 
@@ -227,5 +227,5 @@ def project_map_facts(fan_in: dict[str, Any], entrypoints: dict[str, Any],
         rules['cohesion_rule'] = components['cohesion_rule']
     return {'fan_in': _page(projected_fans, top), 'entrypoints': _page(active, top),
             'components': _page(projected_components, top), 'cycles': _page(cycles, top),
-            'rules': deepcopy(rules), 'entry_point_filter': predicate,
+            'rules': deepcopy(rules), 'entrypoint_filter': predicate,
             'metadata': _metadata(metadata, display_base)}

@@ -74,7 +74,7 @@ def test_the_fixture_has_four_fan_in_zero_files_and_one_active(project):
 
 def test_overview_json_counts_fan_in_zero_and_active_and_states_the_rule(project):
     arch = _json('overview', str(project))['map']
-    assert arch['entry_point_filter'] == {**EXPECTED, 'path_basis': 'producer paths before target-relative display'}
+    assert arch['entrypoint_filter'] == {**EXPECTED, 'path_basis': 'producer paths before target-relative display'}
 
 
 def test_overview_text_states_both_numbers_and_the_rule(project):

@@ -394,7 +394,7 @@ def _validate_rules(rules: Any) -> None:
         raise ValueError('map must retain its distinct counting rules')
     sections = rules['edge_rule_sections']
     _validate_counting_rule(rules.get('edge_rule'), 'include', 'included')
-    _validate_counting_rule(sections.get('entry_points'), 'include', 'importers_not_counted')
+    _validate_counting_rule(sections.get('entrypoints'), 'include', 'importers_not_counted')
     _validate_counting_rule(sections.get('cycles'), 'exclude', 'included')
     _validate_path(rules.get('component_order'))
 
@@ -434,7 +434,7 @@ def _validate_map(facts: Any, status: str, limit: int) -> None:
                 raise ValueError('cycle evidence must retain real groups and witnesses')
             for path in cycle[key]['rows']:
                 _validate_path(path)
-    predicate = facts.get('entry_point_filter')
+    predicate = facts.get('entrypoint_filter')
     if not isinstance(predicate, dict) or not str(predicate.get('rule')).startswith(ENTRY_POINT_RULE_BASE):
         raise ValueError('map must retain its entrypoint predicate')
     if predicate.get('path_basis') != 'producer paths before target-relative display':

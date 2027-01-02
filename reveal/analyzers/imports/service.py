@@ -644,7 +644,7 @@ def architecture_edge_rules(fan_in: Dict[str, Any], entrypoints: Dict[str, Any],
                             components: Dict[str, Any], circular: Dict[str, Any]) -> Dict[str, Any]:
     """``fold_edge_rules`` for the four imports answers architecture, overview and the
     architecture comparison are made of; fan-in leads, because its rule is the default one."""
-    return fold_edge_rules({'fan_in': fan_in.get('edge_rule'), 'entry_points': entrypoints.get('edge_rule'),
+    return fold_edge_rules({'fan_in': fan_in.get('edge_rule'), 'entrypoints': entrypoints.get('edge_rule'),
                             'components': components.get('edge_rule'), 'cycles': circular.get('edge_rule')},
                            'fan_in')
 

@@ -64,7 +64,7 @@ entrypoint labels and non-test fan-in. The map uses the same test policy as
 policy to both sides and reports which, even when the two trees are identical and
 nothing is analyzed. See the
 [configuration contract](../guides/CONFIGURATION_GUIDE.md#project-test-and-support-paths).
-`entry_point_filter` reports the raw candidate population and active subset.
+`entrypoint_filter` reports the raw candidate population and active subset.
 
 Counting rules accompany the facts. Fan-in and components count static imports
 including function-level imports; entrypoint fan-in ignores test importers.

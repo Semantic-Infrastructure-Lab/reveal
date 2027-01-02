@@ -394,7 +394,7 @@ def test_postprocessing_cannot_erase_required_map_proof(project, monkeypatch, da
         if damage == 'row':
             result['map']['fan_in']['rows'][0] = None
         elif damage == 'entry_filter':
-            result['map'].pop('entry_point_filter')
+            result['map'].pop('entrypoint_filter')
         elif damage == 'rule':
             result['map']['rules'] = {}
         elif damage == 'budget':
@@ -406,7 +406,7 @@ def test_postprocessing_cannot_erase_required_map_proof(project, monkeypatch, da
         elif damage == 'distinct_rules':
             result['map']['rules']['edge_rule_sections'] = {}
         elif damage == 'new_error':
-            result['map'].pop('entry_point_filter')
+            result['map'].pop('entrypoint_filter')
             result['meta'] = {'errors': [{'code': 'invented', 'message': 'postprocess error'}]}
         elif damage == 'reading_note':
             result.pop('reading_note')

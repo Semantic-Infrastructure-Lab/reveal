@@ -771,7 +771,9 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   It was `calls_query`. Its keys are the same.
 - `reveal xlsx FILE --sheet NAME --format json` counts in `row_count` and `column_count` (they were `rows_count` and `cols_count`), and a
   match of `reveal xlsx FILE --match TEXT` has its Excel row number in `row` (it was `row_num`).
-- `reveal overview DIR --against REF --format json` has `deltas.entrypoints`, as the map spells it; it was `deltas.entry_points`.
+- `reveal overview DIR --format json` spells entrypoints one way, as `map.entrypoints` does: `map.entrypoint_filter` (it was
+  `entry_point_filter`), `map.rules.edge_rule_sections.entrypoints` (it was `entry_points`), and with `--against REF`
+  `deltas.entrypoints` and `edge_rule_sections.entrypoints` (they were `entry_points`).
 - `reveal help://rules --format json` lists its next commands in `next_steps`; it was `next`.
 
 ## Python API

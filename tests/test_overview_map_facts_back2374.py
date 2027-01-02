@@ -54,8 +54,8 @@ def test_exact_bounds_and_selected_fields(source, tmp_path, top):
         assert result[section]['returned'] == min(top, 8)
         assert result[section]['omitted'] == max(8-top, 0)
         assert len(result[section]['rows']) == min(top, 8)
-    assert result['entry_point_filter']['fan_in_zero'] == 11
-    assert result['entry_point_filter']['active'] == 8
+    assert result['entrypoint_filter']['fan_in_zero'] == 11
+    assert result['entrypoint_filter']['active'] == 8
     assert result['metadata'] == source[4]
     assert result['rules']['cohesion_rule'] == 'fixture cohesion rule'
     if top:
@@ -82,7 +82,7 @@ def test_windows_spelling_normalized_at_every_path_sink(source, tmp_path):
     source[4]['extraction_diagnostics'] = {'pkg\\broken.py': {'parse': {'reason': 'exact cause'}}}
     result = project_map_facts(*source, path=tmp_path)
     assert result['fan_in']['rows'][0]['file'] == 'pkg/a.py'
-    assert result['entry_point_filter']['active'] == 7
+    assert result['entrypoint_filter']['active'] == 7
     assert result['components']['rows'][0]['component'] == 'pkg/sub'
     assert result['components']['rows'][0]['top_bridge'] == 'pkg/sub/a.py'
     assert result['cycles']['rows'][0]['members']['rows'][0] == 'pkg/a.py'
@@ -229,8 +229,8 @@ def test_active_predicate_keeps_producer_path_scope_before_display(source, tmp_p
     layout = LexicalLayout(root, 'project')
     result = project_map_facts(*source, path=root, test_layout=layout)
     assert result['entrypoints']['total'] == 8
-    assert result['entry_point_filter']['fan_in_zero'] == 11
-    assert result['entry_point_filter']['active'] == 8
+    assert result['entrypoint_filter']['fan_in_zero'] == 11
+    assert result['entrypoint_filter']['active'] == 8
     source[1]['entries'][-1]['is_test'] = True
     with pytest.raises(ValueError, match='producer path classification'):
         project_map_facts(*source, path=root, test_layout=layout, top=0)
