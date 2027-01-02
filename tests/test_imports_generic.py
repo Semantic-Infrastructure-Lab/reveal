@@ -1130,8 +1130,7 @@ class TestModuleResolution:
         `constant_index` supplied (the default, and every caller before
         BACK-565's opt-in `constant_index` kwarg existed): `ABSPATH`/`WPINC`
         are never defined anywhere in this tiny fixture, so there is nothing
-        to substitute — must not crash and must not fabricate an edge, just
-        honestly extract nothing for this statement. See TestPhpConstantDefines
+        to substitute — must not crash and must not fabricate an edge. See TestPhpConstantDefines
         below for the BACK-565 case where these constants ARE indexed."""
         (tmp_path / 'wp-includes').mkdir()
         (tmp_path / 'wp-includes/version.php').write_text('<?php\n$wp_version = "1";\n')
@@ -1140,7 +1139,9 @@ class TestModuleResolution:
         entry = tmp_path / 'main.php'
         extractor = get_extractor(entry)
         imports = extractor.extract_imports(entry)
-        assert imports == []
+        [statement] = imports  # listed under its own expression, never resolved (BACK-3198)
+        assert (statement.module_name, statement.computed) == ("ABSPATH . WPINC . '/version.php'", True)
+        assert extractor.resolve_import(statement, tmp_path, search_paths=[tmp_path]) is None
 
     def test_php_use_ambiguous_basename_skips(self, tmp_path):
         """Two User.php under different namespaces with no distinguishing parent
@@ -1564,7 +1565,9 @@ class TestPhpConstantDefines:
         assert 'UNKNOWN_CONST' not in index
 
         imports = extractor.extract_imports(tmp_path / 'main.php', constant_index=index)
-        assert imports == []
+        [statement] = imports  # listed under its own expression, never resolved (BACK-3198)
+        assert (statement.module_name, statement.computed) == ("UNKNOWN_CONST . '/x.php'", True)
+        assert extractor.resolve_import(statement, tmp_path, search_paths=[tmp_path]) is None
 
     def test_ambiguous_constant_excluded_never_fabricates(self, tmp_path):
         """Two `define()` sites for the same name resolving to two genuinely
@@ -1586,7 +1589,9 @@ class TestPhpConstantDefines:
         assert 'AMBIG_DIR' not in index
 
         imports = extractor.extract_imports(tmp_path / 'main.php', constant_index=index)
-        assert imports == []
+        [statement] = imports  # listed under its own expression, never resolved (BACK-3198)
+        assert (statement.module_name, statement.computed) == ("AMBIG_DIR . '/z.php'", True)
+        assert extractor.resolve_import(statement, tmp_path, search_paths=[tmp_path]) is None
 
     def test_consistent_multi_site_constant_not_ambiguous(self, tmp_path):
         """Two `define()` sites for the same name that both reduce to the

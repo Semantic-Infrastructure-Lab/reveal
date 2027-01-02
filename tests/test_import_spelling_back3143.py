@@ -44,10 +44,16 @@ def test_a_spelling_names_its_module(tmp_path, suffix, source, module, alias):
 
 @pytest.mark.parametrize('suffix,source', [
     ('.lua', "local ok, b = pcall(load, 'b')"),
-    ('.php', '<?php\nrequire __DIR__ . "/$x.php";'),
+    ('.php', '<?php\nrequire $x;'),
 ])
 def test_what_names_no_module_is_not_guessed(tmp_path, suffix, source):
     assert _read(tmp_path, suffix, source) == []
+
+
+def test_a_partly_computed_path_is_listed_but_not_guessed(tmp_path):
+    """It was dropped without a word (BACK-3198)."""
+    [statement] = _read(tmp_path, '.php', '<?php\nrequire __DIR__ . "/$x.php";')
+    assert (statement.module_name, statement.computed) == ('__DIR__ . "/$x.php"', True)
 
 
 def test_two_modules_over_a_continued_line(tmp_path):

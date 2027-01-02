@@ -85,7 +85,8 @@ class I005(BaseRule):
 
         None when there is no extractor or it failed (the caller falls back to the
         structure). TYPE_CHECKING imports are skipped: they never run, so they must not
-        be the canonical first occurrence of a function-body import.
+        be the canonical first occurrence of a function-body import. A computed target
+        (PHP ``include $dir . '/x.php'``) can name another file each time.
         """
         path = Path(file_path)
         if not path.exists():
@@ -94,7 +95,7 @@ class I005(BaseRule):
         if not extractor:
             return None
         try:
-            statements = [s for s in extractor.extract_imports(path) if not s.is_type_checking]
+            statements = [s for s in extractor.extract_imports(path) if not s.is_type_checking and not s.computed]
         except Exception as e:  # boundary-ok: broad-except -- the extractor walks tree-sitter nodes of arbitrary user source (native binding, no enumerable error set); one file must not end the run, the fallback below still checks it from the structure, and the degraded path is recorded as this rule's unavailable outcome
             # A real extractor crash must not look identical to "no extractor for this
             # language". Nothing from the failed pass is kept (the fallback would count

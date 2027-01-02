@@ -160,9 +160,10 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
             constant-substitution chain (``module_name`` is the fully
             resolved absolute path, ``is_relative=False`` — see
             :meth:`_resolve_concat_operand`).
-          * ``None`` (honest skip, never a fabricated edge) when neither
-            shape applies — an unknown/ambiguous framework constant, a
-            variable, or any shape this doesn't recognize.
+          * an :class:`ImportStatement` marked ``computed`` (listed, never
+            resolved) when neither shape applies but part of the path is text
+            — an unknown/ambiguous framework constant, a variable directory.
+          * ``None`` (honest skip) when none of it is: ``require $file;``.
           * the module-level ``_NOT_CONCAT`` sentinel when the node's target
             is some other shape this method doesn't recognize at all (should
             not occur for well-formed PHP require/include — a defensive
@@ -220,55 +221,25 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
             # not gated on a leading `.` the way `_build()`'s generic path
             # requires.
             content = self._first_descendant_text(target, analyzer, ('string_content',))
-            if not content:
-                return None
-            module_name = content.lstrip('/')
-            if not module_name:
-                return None
-            return ImportStatement(
-                file_path=file_path,
-                line_number=node.start_point.row + 1,
-                module_name=module_name,
-                imported_names=[],
-                is_relative=True,
-                import_type='include',
-                alias=None,
-                source_line=analyzer._get_node_text(node).strip(),
-                skip_unused=True,
-            )
+            module_name = (content or '').lstrip('/')
+            return self._include(node, analyzer, file_path, module_name, is_relative=True) if module_name else None
 
-        if target.type != 'binary_expression':
+        if not self._holds_path_text(target):
             # A variable (`$file`), a method/static call
             # (`$tpl->getFile(...)`, `OSCOM::getConfig(...)`), or anything
-            # else this doesn't recognize — genuinely dynamic or unknown.
-            # Honest skip: never fabricate an edge for it.
+            # else this doesn't recognize — computed entirely at run time.
+            # Honest skip: there is no path to list or resolve.
             return None
 
-        concat = target
-
-        # BACK-564 idiom, tried first and unchanged: a single-operand
-        # `__DIR__ . 'x.php'` / `dirname( __FILE__ ) . 'x.php'` concatenation
-        # resolves file-relative via the same machinery as Ruby's
-        # `require_relative`. Checked structurally exactly as before this
-        # session so this path's output (module_name/is_relative) is
-        # byte-identical for every case it already handled.
-        fragment = self._trailing_string_fragment(concat, analyzer)
-        leading = self._leading_operand(concat)
-        if fragment is not None and leading is not None and self._is_dir_relative_operand(leading, analyzer):
+        # BACK-564 idiom, tried first: a single-operand `__DIR__ . 'x.php'` /
+        # `dirname( __FILE__ ) . 'x.php'` concatenation resolves file-relative
+        # via the same machinery as Ruby's `require_relative`.
+        fragment = self._trailing_string_fragment(target, analyzer)
+        leading = self._leading_operand(target)
+        if (fragment is not None and leading is not None
+                and self._operand_anchor(leading, analyzer, file_path) == file_path.parent):
             module_name = fragment.lstrip('/')
-            if not module_name:
-                return None
-            return ImportStatement(
-                file_path=file_path,
-                line_number=node.start_point.row + 1,
-                module_name=module_name,
-                imported_names=[],
-                is_relative=True,
-                import_type='include',
-                alias=None,
-                source_line=analyzer._get_node_text(node).strip(),
-                skip_unused=True,
-            )
+            return self._include(node, analyzer, file_path, module_name, is_relative=True) if module_name else None
 
         # BACK-565: not the single-operand idiom above (e.g. a 3-operand
         # `ABSPATH . WPINC . '/version.php'` chain, whose leading operand is
@@ -279,34 +250,46 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
         # literal, the magic-constant idiom, or an indexed constant fails
         # the whole statement.
         known = _RecordedLookups(constant_index or {})
-        resolved = self._resolve_concat_operand(concat, analyzer, file_path, known)
-        if resolved is None:
-            return None
-        anchor, tail = resolved
-        if anchor is None:
-            # Every operand in the chain reduced to plain text with no
-            # absolute anchor anywhere (e.g. two unrecognized/ambiguous
-            # constants) — nothing to resolve a file against, and this is a
-            # different idiom than the file-relative one above, so don't
-            # guess base_path here either.
-            return None
+        anchor, tail = self._resolve_concat_operand(target, analyzer, file_path, known) or (None, '')
         remainder = tail.lstrip('/')
-        if not remainder:
-            return None
-        module_name = str(anchor / remainder)
+        if anchor is None or not remainder:
+            # Part of the path is text, so a file is meant, but not which: listed
+            # under its own expression and disclosed as unresolved, never
+            # dropped and never guessed (BACK-3198).
+            expression = ' '.join(analyzer._get_node_text(target).split())
+            return self._include(node, analyzer, file_path, expression, computed=True)
+        return self._include(node, analyzer, file_path, str(anchor / remainder), through_constant=known.hits > 0)
 
+    @staticmethod
+    def _include(node, analyzer, file_path: Path, module_name: str, *, is_relative: bool = False,
+                 through_constant: bool = False, computed: bool = False) -> ImportStatement:
+        """The statement of one require/include node."""
         return ImportStatement(
             file_path=file_path,
             line_number=node.start_point.row + 1,
             module_name=module_name,
             imported_names=[],
-            is_relative=False,
+            is_relative=is_relative,
             import_type='include',
-            alias=None,
             source_line=analyzer._get_node_text(node).strip(),
             skip_unused=True,
-            through_constant=known.hits > 0,
+            through_constant=through_constant,
+            computed=computed,
         )
+
+    @classmethod
+    def _holds_path_text(cls, target) -> bool:
+        """Whether a require/include target is a string, or a concatenation with a string among its operands."""
+        if target.type in ('binary_expression', 'parenthesized_expression'):
+            return any(cls._holds_path_text(child) for child in _children(target))
+        return target.type in ('string', 'encapsed_string')
+
+    def resolve_import(self, stmt: ImportStatement, *args: Any, **kwargs: Any) -> Optional[Path]:
+        return None if stmt.computed else super().resolve_import(stmt, *args, **kwargs)
+
+    def is_intra_project_import(self, stmt: ImportStatement, *args: Any, **kwargs: Any) -> Optional[bool]:
+        """An include names a file, never a package: with no edge it is a file this scan did not find (BACK-3198)."""
+        return True if stmt.import_type == 'include' else super().is_intra_project_import(stmt, *args, **kwargs)
 
     _REQUIRE_KEYWORD_KINDS: ClassVar[FrozenSet[str]] = frozenset({
         'require', 'require_once', 'include', 'include_once',
@@ -360,34 +343,12 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
         ``binary_expression`` for ``ABSPATH . WPINC`` (deliberately NOT
         unwrapped further — a multi-segment leading chain never reduces to
         the single-operand ``__DIR__``/``dirname(__FILE__)`` idiom, so
-        :meth:`_is_dir_relative_operand` correctly rejects it as-is).
+        :meth:`_operand_anchor` correctly rejects it as-is).
         """
         children = _children(binary_expr)
         if len(children) < 2:
             return None
         return children[0]
-
-    @classmethod
-    def _is_dir_relative_operand(cls, operand, analyzer) -> bool:
-        """True when ``operand`` is PHP's directory-relative magic-constant
-        idiom: the bare ``__DIR__`` constant, or a ``dirname( __FILE__ )``
-        call. Anything else (a framework constant like ``ABSPATH``, a
-        variable, a nested concatenation) returns False — the caller treats
-        that as an honest skip, not a guess.
-        """
-        kind = operand.type
-        if kind == 'name':
-            return bool(analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME)
-        if kind == 'function_call_expression':
-            callee = cls._first_child_of_kind(operand, 'name')
-            if callee is None or analyzer._get_node_text(callee).strip() != cls._DIRNAME_CALLEE:
-                return False
-            args = cls._first_child_of_kind(operand, 'arguments')
-            if args is None:
-                return False
-            arg_text = cls._first_descendant_text(args, analyzer, ('name',))
-            return arg_text is not None and arg_text.strip() == cls._FILE_CONST_NAME
-        return False
 
     # BACK-565: PHP framework-constant substitution (`ABSPATH`, `WPINC`, ...).
     # WordPress's own corpus defines these via `define()` at each bootstrap
@@ -400,67 +361,51 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
 
     @classmethod
     def _operand_anchor(cls, operand, analyzer, file_path: Path) -> Optional[Path]:
-        """The absolute directory PHP's ``__DIR__``/``dirname(__FILE__)``/
-        ``dirname(__DIR__)`` magic-constant idiom names when used as a
-        concatenation operand, anchored at ``file_path``'s own location —
-        ``None`` when ``operand`` isn't one of these shapes (a framework
-        constant, a variable, or anything else :meth:`_resolve_leaf_operand`
-        must instead try against the constant index).
+        """The absolute directory PHP's ``__DIR__``/``dirname(...)`` idiom names when used as a concatenation
+        operand, anchored at ``file_path``'s own location; ``None`` when ``operand`` isn't one of these shapes (a
+        framework constant, a variable, or anything else :meth:`_resolve_leaf_operand` must instead try against
+        the constant index).
 
-        ``dirname(__DIR__)`` (one directory above the current file, real
-        WordPress idiom: ``wp-admin/load-scripts.php`` defines ``ABSPATH``
-        this way) is new relative to :meth:`_is_dir_relative_operand`, which
-        only ever needed the single-level ``__DIR__``/``dirname(__FILE__)``
-        case for a *require target* directly. Both are equally derivable
-        from the file's own path — no guessing involved — so recognizing it
-        here is a strict widening, never a fabrication risk.
-
-        Also handles PHP's ``dirname($path, $levels)`` two-argument form
-        (real WordPress idiom: ``wp-admin/maint/repair.php`` requires
-        ``dirname( __DIR__, 2 ) . '/wp-load.php'``) — ``$levels`` is a
-        literal integer applying ``dirname()`` that many times, so it's
-        exactly as derivable as the single-level form, just walking that
-        many extra parents.
+        ``dirname()`` takes ``__FILE__`` or any expression of this idiom, so it nests
+        (``dirname(dirname(__FILE__))``, the spelling from before ``__DIR__``), and a literal ``$levels`` applies
+        it that many times (``dirname(__DIR__, 2)``, ``dirname(__FILE__, 2)``): the one reader of both (BACK-3198).
         """
-        kind = operand.type
-        if kind == 'name':
-            if analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME:
-                return file_path.parent
+        if operand.type == 'parenthesized_expression':
+            inner = [child for child in _children(operand) if child.type not in ('(', ')')]
+            return cls._operand_anchor(inner[0], analyzer, file_path) if len(inner) == 1 else None
+        if operand.type == 'name':
+            return file_path.parent if analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME else None
+        arguments = cls._dirname_arguments(operand, analyzer)
+        if not arguments:
             return None
-        if kind == 'function_call_expression':
-            callee = cls._first_child_of_kind(operand, 'name')
-            if callee is None or analyzer._get_node_text(callee).strip() != cls._DIRNAME_CALLEE:
-                return None
-            args = cls._first_child_of_kind(operand, 'arguments')
-            if args is None:
-                return None
-            arg_nodes = [c for c in _children(args) if c.type == 'argument']
-            if not arg_nodes:
-                return None
-            arg_text = cls._first_descendant_text(arg_nodes[0], analyzer, ('name',))
-            if arg_text is None:
-                return None
-            arg_text = arg_text.strip()
-            if arg_text == cls._FILE_CONST_NAME:
-                base = file_path.parent
-            elif arg_text == cls._DIR_RELATIVE_NAME:
-                base = file_path.parent.parent
-            else:
-                return None
-            levels = 1
-            if len(arg_nodes) >= 2:
-                levels_text = cls._first_descendant_text(arg_nodes[1], analyzer, ('integer',))
-                if levels_text is None or not levels_text.strip().isdigit():
-                    # A non-literal levels argument (a variable, an
-                    # expression) can't be resolved without guessing.
-                    return None
-                levels = int(levels_text.strip())
-                if levels < 1:
-                    return None
-            for _ in range(levels - 1):
-                base = base.parent
-            return base
-        return None
+        path, levels = arguments[0], cls._dirname_levels(arguments, analyzer)
+        named_file = path.type == 'name' and analyzer._get_node_text(path).strip() == cls._FILE_CONST_NAME
+        base = file_path if named_file else cls._operand_anchor(path, analyzer, file_path)
+        if base is None or levels is None:
+            return None
+        for _ in range(levels):
+            base = base.parent
+        return base
+
+    @classmethod
+    def _dirname_arguments(cls, operand, analyzer) -> List[Any]:
+        """The argument expressions of a ``dirname(...)`` call; empty for any other node."""
+        if operand.type != 'function_call_expression':
+            return []
+        callee, arguments = (cls._first_child_of_kind(operand, kind) for kind in ('name', 'arguments'))
+        if callee is None or arguments is None or analyzer._get_node_text(callee).strip() != cls._DIRNAME_CALLEE:
+            return []
+        values = [cls._first_argument_value(child) for child in _children(arguments) if child.type == 'argument']
+        return [value for value in values if value is not None]
+
+    @staticmethod
+    def _dirname_levels(arguments: List[Any], analyzer) -> Optional[int]:
+        """``dirname()``'s ``$levels``: 1 unless given; ``None`` when it is not a positive integer literal, which
+        cannot be resolved without guessing."""
+        if len(arguments) < 2:
+            return 1
+        text = analyzer._get_node_text(arguments[1]).strip()
+        return int(text) if arguments[1].type == 'integer' and text.isdigit() and int(text) > 0 else None
 
     def _resolve_leaf_operand(
         self, node, analyzer, file_path: Path,
@@ -495,6 +440,8 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
                 # a directory) — not the idiom, and not a constant lookup
                 # either.
                 return None
+            if name == 'DIRECTORY_SEPARATOR':
+                return (None, '/')
             value = known_constants.get(name)
             if value is None:
                 return None

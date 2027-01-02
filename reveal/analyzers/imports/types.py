@@ -75,6 +75,9 @@ class ImportStatement:
                                 # `import('x').T`): an edge in every count, never a cycle's (BACK-3095).
     through_constant: bool = False  # The target path was built from a project constant
                                # (PHP define(), BACK-565): the edge's via is 'constant'.
+    computed: bool = False  # The target is an expression whose value is not known (PHP
+                               # `require $dir . '/x.php'`): module_name is its source text, and
+                               # it never resolves (BACK-3198).
 
 
 @dataclass
