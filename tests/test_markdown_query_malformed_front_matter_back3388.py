@@ -4,6 +4,7 @@ Its fields all read as absent: a positive filter missed it and ``--where '!field
 while ``--view lint`` named it.
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -47,7 +48,7 @@ def _asked(tree, *request, fmt='json'):
 def _rows(document):
     if document['type'] == 'markdown_aggregate':
         return [(row['value'], row['count']) for row in document['aggregate']]
-    return [row['path'].rsplit('/', 1)[-1] for row in document['results']]
+    return [Path(row['path']).name for row in document['results']]
 
 
 @pytest.mark.parametrize('request_', REQUESTS, ids=' '.join)
