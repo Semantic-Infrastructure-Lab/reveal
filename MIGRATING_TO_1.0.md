@@ -461,6 +461,9 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
   named; they matched from each checked file's own folder, so `src/tests/**` matched nothing.
 - `reveal check` (I003) enforces `architecture.layers` from `pyproject.toml`, the user config and the `REVEAL_CONFIG`
   file; it read `.reveal.yaml` only, so a check that exited 0 can report violations and exit 1.
+- A layer's `paths`, `allow_imports` and `deny_imports` are path prefixes: `db`, `./db` and `db/**` are one folder, a module is
+  named without its suffix (`store` for `store.py`), and a prefix ends at a folder (`api` is not `apiary/`). Any other glob
+  (`db/*`), an absolute path or an empty string exits 2; before, it matched nothing and the check passed.
 - `metrics --format json`: `meta.issue_count.rules`, `rule_count` and `rule_set_id` follow the config, so a project that
   disables, selects or turns on a file-local rule gets another `rule_set_id`; without such a setting it is unchanged.
 - `imports --format json`: `edge_rule.root_source` is `declared`, not `reveal_yaml`, for a root a config file declares.
