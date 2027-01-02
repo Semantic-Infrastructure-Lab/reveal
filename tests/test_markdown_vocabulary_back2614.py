@@ -41,6 +41,13 @@ def root(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.fixture
+def sound(root):
+    """Without bad.md: front matter that does not parse leaves a listing or a count incomplete, exit 3 (BACK-3388)."""
+    (root / 'docs' / 'bad.md').unlink()
+    return root
+
+
 def _json(root, *argv):
     run = _run_reveal_in(root, *argv, '--format', 'json')
     try:
@@ -83,9 +90,9 @@ _IDS = [' '.join(flags) or 'list' for flags, _ in VIEWS]
 # --- preservation pins: these hold before and after the package --------------------------------------------------
 
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
-def test_each_view_answers_alike_on_the_python_noun_form(root, flags, kind):
+def test_each_view_answers_alike_on_the_python_noun_form(sound, flags, kind):
     from reveal import api
-    run, cli = _json(root, 'markdown', 'docs', *flags)
+    run, cli = _json(sound, 'markdown', 'docs', *flags)
     assert run.returncode == 0, run.stderr
     assert cli['type'] == kind and not _notes(cli)
     assert api.query('markdown', 'docs', **_keywords(flags)) == cli
@@ -208,8 +215,8 @@ def test_two_different_aggregate_fields_exit_2_naming_both(root):
     assert run.returncode == 2 and '--field type' in run.stderr and '--field tags' in run.stderr, run.stderr
 
 
-def test_one_aggregate_field_given_twice_alike_is_the_sibling(root):
-    run, _ = _json(root, 'markdown', 'docs', '--view', 'aggregate', '--field', 'type', '--field', 'type')
+def test_one_aggregate_field_given_twice_alike_is_the_sibling(sound):
+    run, _ = _json(sound, 'markdown', 'docs', '--view', 'aggregate', '--field', 'type', '--field', 'type')
     assert run.returncode == 0, run.stderr
 
 
@@ -218,10 +225,10 @@ def test_the_python_noun_form_takes_the_match_keyword(root):
     assert api.query('markdown', 'docs', match='authentication')['matched_files'] == 2
 
 
-def test_sort_by_a_front_matter_field_sorts_by_it(root):
+def test_sort_by_a_front_matter_field_sorts_by_it(sound):
     """RED (B6): --sort reads the front matter it is declared to read; today it sorts only fields a row carries, so
     priority is 'not a field of any result' and the rows stay unsorted."""
-    run, doc = _json(root, 'markdown', 'docs', '--where', 'priority>0', '--sort', '-priority')
+    run, doc = _json(sound, 'markdown', 'docs', '--where', 'priority>0', '--sort', '-priority')
     assert run.returncode == 0
     assert _rows_in_order(doc) == ['gamma.md', 'alpha.md', 'beta.md']
     assert 'unknown_sort_field' not in [w.get('type') for w in _warnings(doc)]
@@ -285,15 +292,15 @@ def test_a_known_backlinks_doc_with_no_inbound_link_still_answers(root):
     assert run.returncode == 0 and doc['linked_by'] == []
 
 
-def test_an_aggregate_field_no_document_has_warns_as_an_open_field(root):
+def test_an_aggregate_field_no_document_has_warns_as_an_open_field(sound):
     """RED (ruling Q5): the shared open-field unknown_filter_field warning, exit 0; today an empty table and nothing."""
-    run, doc = _json(root, 'markdown', 'docs', '--view', 'aggregate', '--field', 'zzz')
+    run, doc = _json(sound, 'markdown', 'docs', '--view', 'aggregate', '--field', 'zzz')
     assert run.returncode == 0
     assert 'unknown_filter_field' in [w.get('type') for w in _warnings(doc)]
 
 
-def test_a_where_field_no_document_has_is_the_sibling(root):
-    run, doc = _json(root, 'markdown', 'docs', '--where', 'zzz=1')
+def test_a_where_field_no_document_has_is_the_sibling(sound):
+    run, doc = _json(sound, 'markdown', 'docs', '--where', 'zzz=1')
     assert run.returncode == 0 and 'unknown_filter_field' in [w.get('type') for w in _warnings(doc)]
 
 
@@ -318,11 +325,11 @@ def test_element_flags_on_the_directory_query_exit_2_naming_the_control(root, fl
 # --- acceptance (M6): every view and every refusal answers alike on every transport -------------------------------
 
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
-def test_each_view_answers_alike_in_text_on_the_subcommand_and_mcp(root, flags, kind):
+def test_each_view_answers_alike_in_text_on_the_subcommand_and_mcp(sound, flags, kind):
     """The subcommand's text answer, exit 0 and nothing on stderr, is reveal_run's text."""
     pytest.importorskip('mcp')
     from reveal import mcp_server
-    cli = _run_reveal_in(root, 'markdown', 'docs', *flags)
+    cli = _run_reveal_in(sound, 'markdown', 'docs', *flags)
     assert cli.returncode == 0 and cli.stdout.strip() and cli.stderr == '', cli.stderr
     assert mcp_server.reveal_run(['markdown', 'docs', *flags]) == cli.stdout
 

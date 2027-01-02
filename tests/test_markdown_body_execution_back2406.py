@@ -244,10 +244,11 @@ def test_sibling_views_now_record_source_completeness(tmp_path, query):
         assert len(answer.result['nodes']) == 1 and answer.result['total_edges'] == 0
 
 
-def test_malformed_frontmatter_is_completed_content_and_lint_keeps_its_verdict(tmp_path):
+def test_malformed_frontmatter_is_read_content_an_incomplete_answer_and_lint_keeps_its_verdict(tmp_path):
+    """The document was read and is listed; its fields are lost (BACK-3388)."""
     document(tmp_path, 'bad.md', b'---\ndate: 2001-02-30\n---\nneedle\n')
     answer = resolved(tmp_path)
-    assert_analysis(answer, AnalysisCompleteness.COMPLETE, 1, 1, 0)
+    assert_analysis(answer, AnalysisCompleteness.INCOMPLETE, 1, 1, 0)
     assert answer.result['matched_files'] == 1
     lint = resolved(tmp_path, 'view=lint')
     assert lint.execution_facts.completeness is AnalysisCompleteness.COMPLETE

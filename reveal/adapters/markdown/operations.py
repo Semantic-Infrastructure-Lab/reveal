@@ -33,7 +33,7 @@ class _QuerySources:
     failed: set[Path] = field(default_factory=set)
     unmatched: List[Path] = field(default_factory=list)  # left out by the text search, their front matter not read
     front_matter: Dict[int, Optional[Dict[str, Any]]] = field(default_factory=dict)  # id(item) -> its front matter
-
+    malformed: List[Tuple[str, str]] = field(default_factory=list)  # (path, why its front matter did not parse)
 
 
 def note_hidden(answer: Dict[str, Any], hidden: HiddenTally, analyzed: int) -> None:
@@ -62,16 +62,26 @@ def _unknown_fields(filters: list, analyzed: int, seen_fields: set, unmatched: L
                                       lambda record, name: name in record)
 
 
+def _read_document(path: Path, body_contains: Optional[list],
+                   malformed: List[Tuple[str, str]]) -> Tuple[Optional[Dict[str, Any]], str, bool]:
+    """``(front matter, body, whether the text search admits it)`` of one document, read once. One whose front matter did not
+    parse joins *malformed*, unless the text search leaves it out whatever its fields are."""
+    content = path.read_text(encoding='utf-8')
+    diagnosis = files.extract_frontmatter_diagnostic(path, content=content)
+    body = files.read_body_outcome(path, content=content)[0] if body_contains else ''
+    admitted = not body_contains or filtering.body_has_terms(body, body_contains)
+    if admitted and diagnosis['status'] == 'malformed':
+        malformed.append((to_posix(path), diagnosis['error']))
+    return diagnosis['frontmatter'], body, admitted
+
+
 def _query_candidate(path: Path, filters: list,
                      body_contains: Optional[list], extra_fields: Optional[list],
-                     explain: bool) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+                     explain: bool, malformed: List[Tuple[str, str]]
+                     ) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """One source decision; body selection and ranking share the same UTF-8 read."""
-    content = path.read_text(encoding='utf-8')
-    frontmatter = files.extract_frontmatter_diagnostic(path, content=content)['frontmatter']
-    body, _ = files.read_body_outcome(path, content=content) if body_contains else ('', None)
-    if not filtering.matches_all_filters(frontmatter, filters):
-        return frontmatter, None
-    if body_contains and not filtering.body_has_terms(body, body_contains):
+    frontmatter, body, admitted = _read_document(path, body_contains, malformed)
+    if not admitted or not filtering.matches_all_filters(frontmatter, filters):
         return frontmatter, None
     item = results.build_result_item(path, frontmatter, extra_fields)
     if body_contains:
@@ -98,7 +108,7 @@ def _collect_query_sources(all_files: List[Path], filters: list,
     for path in candidates:
         try:
             frontmatter, item = _query_candidate(
-                path, filters, body_contains, extra_fields, explain)
+                path, filters, body_contains, extra_fields, explain, collected.malformed)
         except (OSError, UnicodeDecodeError) as exc:
             collected.failed.add(path)
             collected.unreadable.append((to_posix(path), failure_of(exc).cause))
@@ -192,6 +202,7 @@ def get_structure(
         collected.lost, "they were not searched, so matches may be missing", base_path))  # BACK-1754
     note_warning(response, files.unreadable_warning(
         collected.unreadable, "required document evidence is missing, so matches or ranking may be incomplete", base_path))
+    note_warning(response, files.malformed_warning(collected.malformed, base_path))
     discovery_warning = traversal_failed_warning(discovery, base_path)
     note_warning(response, dict(discovery_warning) if discovery_warning else None)
     note_hidden(response, hidden, len(all_files))  # BACK-2834
@@ -237,16 +248,17 @@ def aggregate_field_values(
     counts: Counter = Counter()
     matched = missing = 0
     seen_fields: set = set()
+    malformed: List[Tuple[str, str]] = []
     for path in candidates:
         try:
-            frontmatter, selected = _aggregate_candidate(path, filters, body_contains)
+            frontmatter, _body, admitted = _read_document(path, body_contains, malformed)
         except (OSError, UnicodeDecodeError) as exc:
             failed.add(path)
             unreadable.append((to_posix(path), failure_of(exc).cause))
             continue
         analyzed += 1
         seen_fields.update(frontmatter or {})
-        if selected:
+        if admitted and filtering.matches_all_filters(frontmatter, filters):
             matched += 1
             missing += _count_aggregate_value(counts, (frontmatter or {}).get(field))
 
@@ -262,6 +274,7 @@ def aggregate_field_values(
     if unreadable:
         result['unreadable_files'] = [list(item) for item in unreadable]
     note_warning(result, worker_lost_warning(lost, "they were not searched, so counts may be low", base_path))
+    note_warning(result, files.malformed_warning(malformed, base_path))
     warning = traversal_failed_warning(discovery, base_path)
     note_warning(result, dict(warning) if warning else None)
     note_hidden(result, hidden, len(all_files))  # BACK-2834
@@ -272,20 +285,6 @@ def aggregate_field_values(
         unknown.append(field)
     note_warning(result, unknown_filter_field_warning(unknown, "file's front matter", 'markdown'))
     return result
-
-
-def _aggregate_candidate(path: Path, filters: list,
-                         body_contains: Optional[list]) -> Tuple[Optional[Dict[str, Any]], bool]:
-    """Read once; a missing or malformed frontmatter block remains completed content."""
-    content = path.read_text(encoding='utf-8')
-    frontmatter = files.extract_frontmatter_diagnostic(path, content=content)['frontmatter']
-    if not filtering.matches_all_filters(frontmatter, filters):
-        return frontmatter, False
-    if body_contains:
-        body, _ = files.read_body_outcome(path, content=content)
-        if not filtering.body_has_terms(body, body_contains):
-            return frontmatter, False
-    return frontmatter, True
 
 
 def _count_aggregate_value(counts: Counter, value: Any) -> int:

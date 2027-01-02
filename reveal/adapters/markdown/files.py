@@ -73,6 +73,22 @@ def unreadable_warning(unreadable: List[Tuple[str, str]], consequence: str,
     }
 
 
+def malformed_warning(malformed: List[Tuple[str, str]], base: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """The loss of an answer over documents whose front matter did not parse, each ``(path, reason)`` with the reason ``--view
+    lint`` prints (``extract_frontmatter_diagnostic``); None when there is none. Every field of theirs reads as absent, so a
+    filter, a column or a count is wrong about them, not merely short (BACK-3388)."""
+    if not malformed:
+        return None
+    records = failure_records(malformed, base, cause='malformed_yaml')
+    names = [str(record['path']) for record in records[:5]]
+    more = f' and {len(records) - len(names)} more' if len(records) > len(names) else ''
+    return {
+        'type': 'analysis_failed', 'field': 'front_matter', 'count': len(records), 'files': names, 'failures': records,
+        'message': f"{len(records)} document(s) have front matter that does not parse, so their fields read as absent here: "
+                   f"{', '.join(names)}{more} (--view lint says why)",
+    }
+
+
 def is_content_failure(failure: str) -> bool:
     """Whether an ``"ErrorType: message"`` read failure came from the file's bytes.
 
@@ -228,7 +244,7 @@ def extract_frontmatter_diagnostic(path: Path, *, content: Optional[str] = None)
         except (OSError, UnicodeDecodeError) as exc:
             return {'frontmatter': None, 'status': 'missing', 'error': f'unreadable: {failure_of(exc).cause}'}
 
-    if not content.startswith('---'):
+    if not re.match(r'---[ \t]*(\n|$)', content):  # a longer line of dashes is a rule, not front matter
         return {'frontmatter': None, 'status': 'missing', 'error': None}
 
     end_match = re.search(r'\n---\s*\n', content[3:])

@@ -23,7 +23,7 @@ from .params import (PARAM_SPECS, MATCH, BACKLINKS, FIELD, LINT_FIELDS, FIELDS, 
                      selected_view, result_type, filter_state, describe_request, request_flags,
                      validate_request)
 from ...errors import MissingResourceError, RequestValidationError
-from ...utils.results import AnalysisCompleteness, result_execution_facts
+from ...utils.results import AnalysisCompleteness, lost_evidence, result_execution_facts
 
 
 def _valid_body_analysis(proof: Any) -> TypeGuard[BodySearchAnalysis]:
@@ -108,7 +108,13 @@ def _valid_body_row(row) -> bool:
 def _erased_source_loss(result, proof: BodySearchAnalysis, prior_facts) -> bool:
     return (prior_facts is not None
             and prior_facts.completeness in (AnalysisCompleteness.INCOMPLETE, AnalysisCompleteness.FAILED)
-            and (result.get('applicable') is False or not (proof['failed_files'] or proof['discovery_failures'])))
+            and (result.get('applicable') is False or not _lost_sources(result, proof)))
+
+
+def _lost_sources(result, proof: BodySearchAnalysis) -> bool:
+    """A document not read, a folder not listed, or front matter that did not parse: its document was read, so the counts of
+    ``analysis`` do not hold it and its warning does (BACK-3388)."""
+    return bool(proof['failed_files'] or proof['discovery_failures'] or lost_evidence(result.get('meta', {}).get('warnings')))
 
 
 def _directory_resource(resource: str, qualified: bool) -> tuple[Path, str]:
@@ -190,7 +196,7 @@ class MarkdownQueryAdapter(ResourceAdapter):
             proof = result.get('analysis')
             if not _valid_body_analysis(proof):
                 state = AnalysisCompleteness.FAILED
-            elif proof['failed_files'] or proof['discovery_failures']:
+            elif _lost_sources(result, proof):
                 state = (AnalysisCompleteness.INCOMPLETE if proof['analyzed_files']
                          else AnalysisCompleteness.FAILED)
         return result_execution_facts(result, completeness=state)

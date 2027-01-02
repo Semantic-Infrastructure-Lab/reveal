@@ -721,6 +721,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - The cap `contracts` prints beside them is `implementations_limit`, the option's name; it was `impls_cap`.
 - `reveal markdown DIR --view lint` says `empty_frontmatter` for a front matter block with no fields, in JSON, text and
   `--format grep`. It said `malformed_yaml`, and for `{}` nothing (`missing_fields` with `--lint-fields`).
+- `reveal markdown DIR` (a listing, `--where`, `--columns` or `--view aggregate`) exits 3 when the front matter of a document in it does not
+  parse, and names the document in an `analysis_failed` warning: its fields read as absent, so `--where '!type'` listed it and
+  `--where type=guide` missed it, exit 0. `--view lint` lists the same documents, exit 0. A document that starts with a longer line of
+  dashes has no front matter: lint said `malformed_yaml`, and says `no_frontmatter`.
 - An analysis that failed has the `meta.errors[].code` `analysis` on every noun: `reveal pack DIR --against REF` when git cannot list
   the changed files, `reveal json FILE` on a file that does not parse or is nested more than 900 deep, an unreadable file, a config file that
   does not load. Those said `adapter_error`, which is left for an exception reveal did not expect. `contracts`, `surface`, `overview`

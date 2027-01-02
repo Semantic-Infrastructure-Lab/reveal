@@ -89,7 +89,7 @@ def test_markdown_match_without_a_term_is_an_invalid_request(relative_docs):
     (b'---\nkind: guide\n---\nneedle\n', b'caf\xe9\n', '', (2, 1, 1, 0), 1, 0, {'guide': 1}, 3),
     (None, b'caf\xe9\n', '', (1, 0, 1, 0), 0, 0, {}, 3),
     (b'plain\n', None, '', (1, 1, 0, 0), 1, 1, {}, 0),
-    (b'---\nkind: [\n---\n', None, '', (1, 1, 0, 0), 1, 1, {}, 0),
+    (b'---\nkind: [\n---\n', None, '', (1, 1, 0, 0), 1, 1, {}, 3),  # its fields are lost (BACK-3388)
     (None, None, '', (0, 0, 0, 0), 0, 0, {}, 0),
     (b'---\nkind: guide\n---\n', b'caf\xe9\n', 'where=kind=hidden', (2, 1, 1, 0), 0, 0, {}, 3),
     (b'other\n', b'caf\xe9\n', 'match=needle', (2, 1, 1, 0), 0, 0, {}, 3),
@@ -114,15 +114,15 @@ def test_api_and_cli_keep_aggregate_source_decisions(
     assert any(w['type'] == 'unreadable_files' for w in warnings) is (bad is not None)
 
 
-@pytest.mark.parametrize('content,matched,missing,values', [
-    ('No frontmatter\n', 1, 1, {}),
-    ('---\nkind: [\n---\n', 1, 1, {}),
-    ('---\nkind: [guide, reference]\n---\n', 1, 0, {'guide': 1, 'reference': 1}),
+@pytest.mark.parametrize('content,matched,missing,values,code', [
+    ('No frontmatter\n', 1, 1, {}, 0),
+    ('---\nkind: [\n---\n', 1, 1, {}, 3),
+    ('---\nkind: [guide, reference]\n---\n', 1, 0, {'guide': 1, 'reference': 1}, 0),
 ])
-def test_existing_healthy_frontmatter_meanings_survive(tmp_path, content, matched, missing, values):
+def test_existing_healthy_frontmatter_meanings_survive(tmp_path, content, matched, missing, values, code):
     (tmp_path / 'good.md').write_text(content, encoding='utf-8')
     response = run(*_argv(tmp_path), '--format', 'json')
-    assert response.returncode == 0
+    assert response.returncode == code
     answer = json.loads(response.stdout)
     assert answer['matched_files'] == matched and answer['files_missing_field'] == missing
     assert _values(answer) == values

@@ -1104,8 +1104,10 @@ reveal markdown docs/ --where type=guide --match nginx --limit 10
   directions, and a `sort_mixed` warning says so; a quoted number counts as a number there
 
 A search exits `0` when complete (no matches included), `2` for an invalid path or option,
-and `3` when a file or directory could not be read or a requested output failed; the matches
-found are still shown, with the unreadable paths named. Over MCP a partial answer keeps its
+and `3` when a file or directory could not be read, a file's front matter does not parse or a requested output failed; the
+matches found are still shown, with the paths named. Front matter that does not parse reads as no fields: `--where type=guide`
+misses the file and `--where '!type'` lists it. Its `analysis_failed` warning names it, and `--view lint` says what is wrong. A file
+with no front matter at all is no loss. Over MCP a partial answer keeps its
 warnings, and a search where nothing could be read is a tool error.
 
 JSON `analysis` counts the files found, the files read (a file that was read but did not
@@ -1116,7 +1118,8 @@ for the exact counts and Python API behavior.
 
 `--view aggregate --field FIELD` follows the same exit codes and carries the same `analysis`
 counts. An unreadable file is never counted as matched or as missing the field; a readable file
-with no frontmatter, or frontmatter that is not a mapping, counts as missing it. List values
+with no frontmatter, or frontmatter that does not parse or is not a mapping, counts as missing it (the last two with a warning
+and exit `3`). List values
 count each item, duplicates included, so frequency totals can exceed the number of files.
 When a file could not be read, the frequencies found are still shown, with the warning. A field no scanned document's
 front matter has, in `--field` or in any `--where` term, carries the `unknown_filter_field` warning (a likely typo), exit `0`.

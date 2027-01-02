@@ -77,9 +77,9 @@ def test_decode_loss_is_not_missing_field_or_completed_zero(tmp_path, controls, 
 @pytest.mark.parametrize('content,state,analyzed,failed,missing', [
     (b'\xff', AnalysisCompleteness.FAILED, 0, 1, 0),
     (b'No frontmatter\n', AnalysisCompleteness.COMPLETE, 1, 0, 1),
-    (b'---\nkind: [broken\n---\n', AnalysisCompleteness.COMPLETE, 1, 0, 1),
-    (b'---\n- sequence\n---\n', AnalysisCompleteness.COMPLETE, 1, 0, 1),
-    (b'---\ndate: 2001-02-30\n---\n', AnalysisCompleteness.COMPLETE, 1, 0, 1),
+    (b'---\nkind: [broken\n---\n', AnalysisCompleteness.INCOMPLETE, 1, 0, 1),
+    (b'---\n- sequence\n---\n', AnalysisCompleteness.INCOMPLETE, 1, 0, 1),
+    (b'---\ndate: 2001-02-30\n---\n', AnalysisCompleteness.INCOMPLETE, 1, 0, 1),
     (None, AnalysisCompleteness.COMPLETE, 0, 0, 0),
 ])
 def test_all_loss_differs_from_healthy_missing_and_empty(tmp_path, content, state, analyzed, failed, missing):
