@@ -198,7 +198,7 @@ def test_ast_json_answer_names_every_failed_file_and_its_full_reason(tmp_path):
     assert {record['cause'] for record in warning['failures']} == {'invalid Python source'}
     text = _cli(tmp_path, 'ast', root.as_posix())
     for path in spelled:  # every file and reason the text answer prints is in the JSON
-        assert f'Failed to analyze {Path(path)}: {REASON}' in text.stderr
+        assert f'Failed to analyze {path}: {REASON}' in text.stderr  # as the request spelled it, on every OS
 
 
 @pytest.mark.cli
