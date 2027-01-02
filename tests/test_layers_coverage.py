@@ -138,20 +138,19 @@ class TestNormalizeToModule:
         result = rule._normalize_to_module(to_file, tmp_path)
         assert result is None
 
-    def test_returns_slash_path_when_inside_root(self, tmp_path):
-        """File inside root returns relative slash-terminated path."""
+    def test_returns_relative_path_when_inside_root(self, tmp_path):
+        """File inside root returns its path relative to the root."""
         rule = LayerRule(name='test', paths=[], deny_imports=[])
         to_file = tmp_path / 'models' / 'user.py'
         result = rule._normalize_to_module(to_file, tmp_path)
-        assert result is not None
-        assert result.endswith('/')
+        assert result == 'models/user.py'
 
     def test_returns_path_without_root_when_no_root(self, tmp_path):
-        """Without project_root, returns absolute path + /."""
+        """Without project_root, returns the absolute path."""
         rule = LayerRule(name='test', paths=[], deny_imports=[])
         to_file = tmp_path / 'models.py'
         result = rule._normalize_to_module(to_file, None)
-        assert result == str(to_file).replace("\\", "/") + '/'
+        assert result == str(to_file).replace("\\", "/")
 
 
 class TestIsTargetAllowed:
@@ -160,17 +159,17 @@ class TestIsTargetAllowed:
     def test_returns_true_when_matching_pattern(self):
         """Pattern match → True."""
         rule = LayerRule(name='test', paths=[], allow_imports=['models'], deny_imports=[])
-        assert rule._is_target_allowed('models/user.py/') is True
+        assert rule._is_target_allowed('models/user.py', Path('models/user.py')) is True
 
     def test_returns_false_when_no_match(self):
         """Line 121 — no pattern matches → False."""
         rule = LayerRule(name='test', paths=[], allow_imports=['models', 'utils'], deny_imports=[])
-        assert rule._is_target_allowed('external/lib.py/') is False
+        assert rule._is_target_allowed('external/lib.py', Path('external/lib.py')) is False
 
     def test_pattern_without_trailing_slash_still_matches(self):
-        """Pattern 'models' matches 'models/user.py/'."""
+        """Pattern 'models' matches the folder 'models' itself."""
         rule = LayerRule(name='test', paths=[], allow_imports=['models'], deny_imports=[])
-        assert rule._is_target_allowed('models/') is True
+        assert rule._is_target_allowed('models', Path('models')) is True
 
 
 class TestLayerConfigFromDict:

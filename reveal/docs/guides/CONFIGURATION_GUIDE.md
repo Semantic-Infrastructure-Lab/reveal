@@ -307,7 +307,8 @@ architecture:
       deny_imports: [src/ui, src/domain]       # targets this layer must not reach
 ```
 
-A layer has `name`, `paths`, `allow_imports` and `deny_imports`, all prefixes. `allow_imports` is an
+A layer has `name`, `paths`, `allow_imports` and `deny_imports`, all prefixes
+(`src/ui`, `./src/ui` and `src/ui/**` are the same folder; any other glob exits 2). `allow_imports` is an
 allow list: when the key is present a layer may import only its own files and the listed prefixes, and
 `allow_imports: []` means "nothing outside this layer"; leave the key out for no allow list.
 `deny_imports` always wins. Only imports of other files in the project are judged: standard-library

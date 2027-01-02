@@ -571,6 +571,9 @@ A layer has `name`, `paths`, `allow_imports` and `deny_imports`, and `architectu
 `layers`. There is no `rules:` or `can_import` key. `paths`, `allow_imports` and `deny_imports`
 are prefixes relative to the path given to `imports://`: for `reveal imports src --violations` write
 `models`, not `src/models`; for `reveal imports . --violations` write `src/models`.
+The three keys read a prefix the same way: `db`, `./db`, `db/` and `db/**` are the folder `db` and everything in it
+(not `dbutils/`), `store.py` or `store` is that one file, and `.` or `**` is everything under the path. Any other glob
+(`db/*`, `**/db`), an absolute path and an empty string match nothing, so they are refused (exit 2).
 A file outside that path is spelled from it: `allow_imports: [../lib]`. For one file
 (`reveal imports src/models/user.py --violations`) the prefixes are read from the outermost folder of the
 project from which the file is in a layer, so it is judged as its directory's request judges it. When no
@@ -583,7 +586,7 @@ when `architecture:` or `layers:` has the wrong type, a layer is not a mapping
 (`architecture.layers[0] must be a mapping, got str`), `architecture:` or a layer has a key
 outside the ones above (`has unknown key(s) 'rules'`, with a "did you mean" for a near
 miss), a layer has no `name` or no `paths`, a layer has neither `allow_imports` nor a non-empty `deny_imports`, or `allow_imports` or
-`deny_imports` is not a list of strings (a key written with no value is refused: for `allow_imports`
+`deny_imports` is not a list of prefixes (a key written with no value is refused: for `allow_imports`
 "no value" and `[]` mean opposite things).
 
 `allow_imports` is an allow list. When the key is present, a layer may import only its own files and the

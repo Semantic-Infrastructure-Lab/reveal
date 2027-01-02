@@ -21,7 +21,9 @@ Example .reveal.yaml:
 """
 
 import os
+import posixpath
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, List, Optional, Dict, Any, Tuple
 
@@ -43,6 +45,42 @@ _ARCHITECTURE_KEYS = ("layers",)
 _LAYER_KEYS = ("name", "paths", "allow_imports", "deny_imports")
 
 
+@lru_cache(maxsize=1024)
+def _prefix(pattern: str) -> str:
+    """The folder or file a layer pattern names, relative to the path asked about: ``./db``, ``db/`` and ``db/**`` are
+    all ``db``, and ``**`` or ``.`` is the whole tree, ``''``. The one reading of paths, allow_imports and deny_imports."""
+    text = pattern.replace("\\", "/").rstrip("/") or pattern
+    if text == "**" or text.endswith("/**"):
+        text = text[:-2]
+    prefix = posixpath.normpath(text) if text else ""
+    return "" if prefix == "." else prefix
+
+
+def _covers(pattern: str, path: str, file: Path) -> bool:
+    """Whether *pattern* names *path* (the spelling of *file* it is compared with), a folder above it, or the module the
+    file holds: ``store`` is ``store.py``. A prefix ends at a path component, so ``api`` is not ``apiary/``."""
+    prefix = _prefix(pattern)
+    if not prefix:
+        return not path.startswith("../")
+    if path == prefix or path.startswith(prefix + "/"):
+        return True
+    return posixpath.splitext(path)[0] == prefix and not file.is_dir()
+
+
+def _check_prefix(pattern: str, where: str, glob_chars: str) -> None:
+    """Refuse a pattern that is no prefix: it would match nothing, and a deny rule that matches nothing reads as an
+    architecture that passes (BACK-2989, BACK-3233)."""
+    if not pattern:
+        raise LayerConfigError(f"{where} is empty; write '.' for the whole tree")
+    prefix = _prefix(pattern)
+    if any(char in prefix for char in glob_chars):
+        raise LayerConfigError(
+            f"{where} {pattern!r} is a glob; layer paths are directory prefixes (src/app or src/app/**)"
+        )
+    if prefix.startswith("/"):
+        raise LayerConfigError(f"{where} {pattern!r} is absolute; layer paths are relative to the path checked")
+
+
 def _check_prefix_list(value: Any, where: str, allow_empty_hint: bool) -> None:
     """A layer's allow_imports/deny_imports must be a list of strings.
 
@@ -56,6 +94,9 @@ def _check_prefix_list(value: Any, where: str, allow_empty_hint: bool) -> None:
         raise LayerConfigError(f"{where} must be a list, got {type(value).__name__}")
     if not all(isinstance(item, str) for item in value):
         raise LayerConfigError(f"{where} must be a list of strings")
+    for index, item in enumerate(value):
+        # [ is literal here: Next.js names folders [id], and these lists always read it as written.
+        _check_prefix(item, f"{where}[{index}]", "*?")
 
 
 def _check_layer_identity(layer: Dict[str, Any], where: str) -> None:
@@ -67,14 +108,7 @@ def _check_layer_identity(layer: Dict[str, Any], where: str) -> None:
     if not isinstance(paths, list) or not paths or not all(isinstance(item, str) and item for item in paths):
         raise LayerConfigError(f"{where}.paths must be a non-empty list of path patterns")
     for index, path in enumerate(paths):
-        # A path is a directory prefix, optionally ending in /** (matches_file); any other glob matched nothing,
-        # silently (BACK-2989).
-        stem = path[:-2] if path.endswith("**") else path
-        if any(char in stem for char in "*?["):
-            raise LayerConfigError(
-                f"{where}.paths[{index}] {path!r} is a glob; layer paths are directory prefixes "
-                "(src/app or src/app/**)"
-            )
+        _check_prefix(path, f"{where}.paths[{index}]", "*?[")
 
 
 def _reject_unknown_keys(mapping: Dict[str, Any], known: Tuple[str, ...], where: str) -> None:
@@ -91,11 +125,11 @@ class LayerRule:
     """Defines architectural layer constraints."""
 
     name: str
-    paths: List[str]  # Glob patterns
-    # Module prefixes allowed. None = no allow list; [] = an allow list that is empty, so the
+    paths: List[str]  # Prefixes (see _prefix)
+    # Prefixes allowed. None = no allow list; [] = an allow list that is empty, so the
     # layer may import nothing outside its own files. A layer's own files are always allowed.
     allow_imports: Optional[List[str]] = None
-    deny_imports: List[str] = field(default_factory=list)  # Module prefixes denied
+    deny_imports: List[str] = field(default_factory=list)  # Prefixes denied
 
     def matches_file(self, file_path: Path, project_root: Optional[Path] = None) -> bool:
         """Check if a file belongs to this layer.
@@ -118,19 +152,7 @@ class LayerRule:
         else:
             file_str = str(file_path).replace("\\", "/")
 
-        for pattern in self.paths:
-            # Handle glob patterns with **
-            if "**" in pattern:
-                # Convert glob to simple prefix matching for directories
-                prefix = pattern.replace("**", "").rstrip("/")
-                if prefix and file_str.startswith(prefix):
-                    return True
-            else:
-                # Simple prefix or exact match (normalize pattern separators for Windows)
-                if file_str.startswith(pattern.replace("\\", "/").rstrip("/")):
-                    return True
-
-        return False
+        return any(_covers(pattern, file_str, file_path) for pattern in self.paths)
 
     def is_violation(self, from_file: Path, to_file: Path, project_root: Optional[Path] = None,
                      boundary: Optional[Path] = None) -> Tuple[bool, Optional[str]]:
@@ -155,14 +177,13 @@ class LayerRule:
 
         # Check deny list first (explicit denials take precedence)
         for deny_pattern in self.deny_imports:
-            pattern = deny_pattern if deny_pattern.endswith("/") else deny_pattern + "/"
-            if to_module.startswith(pattern):
+            if _covers(deny_pattern, to_module, to_file):
                 return True, f"{self.name} layer cannot import from {deny_pattern}"
 
         # An allow list (even an empty one) restricts imports to the layer's own files plus
         # the listed prefixes
         if (self.allow_imports is not None and not self.matches_file(to_file, project_root)
-                and not self._is_target_allowed(to_module)):
+                and not self._is_target_allowed(to_module, to_file)):
             if not self.allow_imports:
                 return True, f"{self.name} layer cannot import from outside itself"
             allowed_str = ", ".join(self.allow_imports)
@@ -171,23 +192,19 @@ class LayerRule:
         return False, None
 
     def _normalize_to_module(self, to_file: Path, project_root: Optional[Path], boundary: Optional[Path] = None) -> Optional[str]:
-        """Return *to_file* as a slash-terminated module path, or None if outside the project."""
+        """Return *to_file* as the path prefixes are compared with, or None if outside the project."""
         if project_root:
             try:
-                return to_posix(to_file.relative_to(project_root)) + "/"
+                return to_posix(to_file.relative_to(project_root))
             except ValueError:
                 if boundary is not None and to_file.is_relative_to(boundary):
-                    return to_posix(os.path.relpath(to_file, project_root)) + "/"
+                    return to_posix(os.path.relpath(to_file, project_root))
                 return None
-        return to_posix(to_file) + "/"
+        return to_posix(to_file)
 
-    def _is_target_allowed(self, to_module: str) -> bool:
+    def _is_target_allowed(self, to_module: str, to_file: Path) -> bool:
         """Return True if *to_module* matches at least one pattern in allow_imports."""
-        for allow_pattern in self.allow_imports or []:
-            pattern = allow_pattern if allow_pattern.endswith("/") else allow_pattern + "/"
-            if to_module.startswith(pattern):
-                return True
-        return False
+        return any(_covers(pattern, to_module, to_file) for pattern in self.allow_imports or [])
 
 
 @dataclass

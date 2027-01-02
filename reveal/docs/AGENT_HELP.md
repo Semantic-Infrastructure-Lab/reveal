@@ -1422,20 +1422,16 @@ Use the three `reveal imports` views for orientation; `--importers` for targeted
 ```bash
 reveal imports src --violations
 ```
-Flags any import that crosses a layer boundary in the wrong direction (e.g. domain importing infrastructure). Requires `.reveal.yaml` with a `layers:` + `allowed_deps:` config:
+Flags any import that crosses a layer boundary in the wrong direction (e.g. domain importing infrastructure). Requires `architecture.layers` in `.reveal.yaml`; the prefixes are relative to the path asked about:
 ```yaml
-layers:
-  presentation: [src/api/, src/views/]
-  application:  [src/services/]
-  domain:       [src/models/]
-  infrastructure: [src/db/, src/cache/]
-allowed_deps:
-  presentation: [application]
-  application:  [domain]
-  domain:       []
-  infrastructure: []
+architecture:
+  layers:
+    - {name: presentation, paths: [api, views], allow_imports: [services]}
+    - {name: application, paths: [services], allow_imports: [models]}
+    - {name: domain, paths: [models], allow_imports: []}   # imports nothing outside itself
+    - {name: infrastructure, paths: [db, cache], deny_imports: [api, views]}
 ```
-Output: one line per violation with file, line, and direction. Clean output = ✅ no violations.
+Output: one `importer -> imported  [layer] reason` line per violation. Clean output = ✅ no violations.
 
 **Scan root tip**: scan from the project root (not a subdirectory) when imports use absolute package paths (e.g. `from myapp.utils import x`). Scanning too deep causes the resolver to miss edges, producing false fan-in=0 entries.
 

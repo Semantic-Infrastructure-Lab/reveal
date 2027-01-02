@@ -32,7 +32,7 @@ def tree(tmp_path, monkeypatch):
         (docs / f'd{i:02d}.md').write_text('# D\n\n[hub](hub.md)\n', encoding='utf-8')
     (tmp_path / 'pyproject.toml').write_text('[project]\nname = "p"\n', encoding='utf-8')
     (tmp_path / '.reveal.yaml').write_text(
-        'architecture:\n  layers:\n    - name: subs\n      paths: ["s"]\n      deny_imports: ['
+        'architecture:\n  layers:\n    - name: subs\n      paths: ["."]\n      deny_imports: ['
         + ', '.join(f'"s{i:02d}"' for i in range(N)) + ']\n', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
     return tmp_path

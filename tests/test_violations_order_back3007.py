@@ -28,7 +28,7 @@ def layered(tmp_path):
         (sub / 'b.py').write_text(f'from pkg.s{i:02d} import a\n', encoding='utf-8')
     (tmp_path / 'pyproject.toml').write_text('[project]\nname = "p"\n', encoding='utf-8')
     (tmp_path / '.reveal.yaml').write_text(
-        'architecture:\n  layers:\n    - name: subs\n      paths: ["s"]\n      deny_imports: ['
+        'architecture:\n  layers:\n    - name: subs\n      paths: ["."]\n      deny_imports: ['
         + ', '.join(f'"s{i:02d}"' for i in range(N)) + ']\n', encoding='utf-8')
     return tmp_path
 
