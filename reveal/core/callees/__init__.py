@@ -12,7 +12,7 @@ tail in `generic.callee_name_from_node`.
 
 from typing import AbstractSet, Any, Callable, Dict, Optional, Tuple
 
-from . import cpp, dart, java, js, php, ruby, scala, swift
+from . import cpp, dart, go, java, js, php, ruby, scala, swift
 from .generic import (
     CHAIN_COLLAPSE,
     CHAIN_FULL,
@@ -58,6 +58,7 @@ _CLAIMS: Dict[str, Callable[[Any], bool]] = {
 }
 
 KIND_EXTRACTORS: Dict[str, Extractor] = {
+    'type_conversion_expression': go.generic_conversion,     # Go f[T](x)
     'method_invocation': java.method_invocation,             # Java
     'member_call_expression': php.member_call,               # PHP $obj->m()
     'nullsafe_member_call_expression': php.member_call,      # PHP $obj?->m()

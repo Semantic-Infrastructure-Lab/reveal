@@ -9,6 +9,7 @@ from .node_taxonomy import MEMBER_ACCESS_NODES
 from .callees.dart import cascade_sites as dart_cascade_sites, selector_sites as dart_selector_sites
 from .callees.zig import suffix_sites as zig_suffix_sites
 from .callees.gdscript import attribute_sites as gdscript_attribute_sites
+from .callees.go import conversion_argument as go_conversion_argument
 from .callees import callee_name_from_node, extract_by_kind, is_misparsed_call, CHAIN_COLLAPSE
 from reveal.utils.lines import split_lines
 
@@ -409,11 +410,10 @@ def _arg_container(call_node: Any) -> Any:
 
 def _extract_first_arg(call_node: Any, get_text: Callable) -> tuple:
     """Extract the first argument and whether more args follow."""
-    container = _arg_container(call_node)
-    if container is None:
-        return None, False
-    real_args = [
-        c for c in _children(container)
+    operand = go_conversion_argument(call_node)
+    container = _arg_container(call_node) if operand is None else None
+    real_args = [operand] if operand is not None else [
+        c for c in (_children(container) if container is not None else ())
         if c.type not in ('(', ')', ',', 'comment')
         and c.is_named
     ]

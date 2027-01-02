@@ -156,6 +156,7 @@ ELEMENT_TYPE_MAP = {
 CALL_NODE_TYPES = {
     'call',                    # Python
     'call_expression',         # JS, TS, Go, Rust, C, C++, Kotlin
+    'type_conversion_expression',  # Go `f[T](x)`, and the plain conversions core/callees/go.py names nothing for (BACK-3211)
     'function_call_expression', # PHP
     'member_call_expression',  # PHP $obj->method()
     'nullsafe_member_call_expression',  # PHP $obj?->method(), a kind of its own (BACK-3212)

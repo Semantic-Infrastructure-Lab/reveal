@@ -20,7 +20,7 @@ from typing import AbstractSet, Any, Callable, Optional, Tuple
 
 from .. import node_children as _children
 from ..node_taxonomy import MEMBER_ACCESS_NODES as _MEMBER_ACCESS_KINDS
-from . import zig
+from . import go, zig
 from reveal.utils.lines import split_lines
 
 CHAIN_FULL = 'full'
@@ -52,7 +52,7 @@ _FALL_THROUGH, _DECLINE_IF_MISSING, _DECLINE = 'fall_through', 'decline_if_missi
 _LAST_OPERAND_KINDS = frozenset({'prefix_expression', 'additive_expression', 'multiplicative_expression'})
 
 _OPERAND_WRAPPER_KINDS = frozenset({
-    'generic_function', 'parenthesized_expression', 'try_expression', 'await_expression',
+    'generic_function', 'parenthesized_expression', 'try_expression', 'await_expression', 'index_expression',
 }) | _LAST_OPERAND_KINDS | zig.WRAPPER_KINDS
 
 
@@ -88,9 +88,13 @@ def _callee_operand(callee_node: Any, kind: str) -> Tuple[Optional[Any], str]:
     - Swift `try await svc.fetch(id: 1) { done() }` parses the trailing closure as a second
       call whose callee is the whole `try await svc.fetch(id: 1)`. The wrapped call is
       already its own edge, so this one names nothing; `try f { }` names `f` (BACK-2074).
+    - Go `f[T]()` is a call of index_expression(f, T): `f` is the callee; `fns[0]()` keeps its
+      text, as every other language's indexed callee does (BACK-3211).
     """
     if kind == 'generic_function':
         return callee_node.child(0), _FALL_THROUGH
+    if kind == 'index_expression':
+        return go.instantiated_operand(callee_node), _FALL_THROUGH
     if kind in zig.WRAPPER_KINDS:
         # Zig on pack 1.25: `f.?(x)` names its operand (core/callees/zig.py, BACK-2540); one
         # that names nothing (`g().?()`, a call that is its own edge) names nothing, like `try`.

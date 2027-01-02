@@ -18,7 +18,7 @@ ARGUMENTS = ['', '1', '1, 2', 'xs...']
 GRID = [(f'one[{t}]({a})', 'one') for t in TYPES for a in ARGUMENTS]
 GRID += [(f'two[{t}, string]({a})', 'two') for t in TYPES for a in ARGUMENTS]
 GRID += [(f'pkg.Gen[{t}]({a})', 'Gen') for t in TYPES for a in ARGUMENTS]
-GRID += [('(one[int])(1)', 'one')]
+GRID += [('(one[int])(1)', 'one'), ('_ = *one[int](1)', 'one'), ('_ = **one[*int](1)', 'one')]
 
 HEAD = '''package m
 
@@ -63,7 +63,7 @@ def test_every_shape_of_an_explicit_instantiation_is_a_call(tmp_path):
     found = {name: _callers(root, name) for name in ('one', 'two', 'Gen')}
     missed = [call for i, (call, name) in enumerate(GRID) if f'c{i}' not in found[name]]
     assert missed == []
-    assert {name: len(callers) for name, callers in found.items()} == {'one': 53, 'two': 52, 'Gen': 52}
+    assert {name: len(callers) for name, callers in found.items()} == {'one': 55, 'two': 52, 'Gen': 52}
 
 
 @pytest.mark.parametrize('call, callees', [
@@ -76,6 +76,7 @@ def test_every_shape_of_an_explicit_instantiation_is_a_call(tmp_path):
     ('m := named(); m["k"](1)', ['named', 'm["k"]']),
     # A conversion to a type that is not generic calls nothing.
     ('_ = []byte("x")', []),
+    ('_ = (*Pair[int])(nil)', []),
     ('_ = [2]any(xs)', []),
     ('_ = map[string]int(nil)', []),
 ])
