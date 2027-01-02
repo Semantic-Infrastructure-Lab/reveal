@@ -15,9 +15,9 @@ def member_call(
     call_node_types: Optional[AbstractSet[str]] = None,
     chain_receiver: str = CHAIN_FULL,
 ) -> Optional[str]:
-    """PHP member_call_expression: <receiver> (->|?->) <name> <arguments>.
+    """PHP member_call_expression `<receiver>-><name>(...)` and nullsafe_member_call_expression `<receiver>?-><name>(...)`.
 
-    Emits `<receiver>-><name>` so taxonomy patterns like `->execute` can match.
+    Both emit `<receiver>-><name>`, so taxonomy patterns like `->execute` and receiver names match either (BACK-3212).
     """
     receiver_text: Optional[str] = None
     method_name: Optional[str] = None

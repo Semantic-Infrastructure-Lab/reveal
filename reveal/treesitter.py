@@ -158,6 +158,7 @@ CALL_NODE_TYPES = {
     'call_expression',         # JS, TS, Go, Rust, C, C++, Kotlin
     'function_call_expression', # PHP
     'member_call_expression',  # PHP $obj->method()
+    'nullsafe_member_call_expression',  # PHP $obj?->method(), a kind of its own (BACK-3212)
     'object_creation_expression', # PHP new ClassName()
     # PHP `self::method()` / `parent::method()` / `static::method()` /
     # `ClassName::method()` (static/scoped calls) parse to a DISTINCT node

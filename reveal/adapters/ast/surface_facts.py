@@ -305,7 +305,7 @@ _LANGS: Dict[str, _Lang] = {
                  new_kinds=frozenset({'new_expression'}), check_misparse=True,
                  declaration_call_kinds=frozenset({'declaration'})),
     'php': _Lang('php', frozenset({'function_call_expression', 'member_call_expression',
-                                   'scoped_call_expression'}),
+                                   'nullsafe_member_call_expression', 'scoped_call_expression'}),
                  {'namespace_use_declaration': _dotted_import(('qualified_name', 'name'))},
                  new_kinds=frozenset({'object_creation_expression'}),
                  subshell_kinds=frozenset({'shell_command_expression'})),

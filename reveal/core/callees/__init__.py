@@ -60,6 +60,7 @@ _CLAIMS: Dict[str, Callable[[Any], bool]] = {
 KIND_EXTRACTORS: Dict[str, Extractor] = {
     'method_invocation': java.method_invocation,             # Java
     'member_call_expression': php.member_call,               # PHP $obj->m()
+    'nullsafe_member_call_expression': php.member_call,      # PHP $obj?->m()
     'scoped_call_expression': php.scoped_call,               # PHP self::m() / Class::m()
     'object_creation_expression': php.object_creation,       # PHP / C# / Java `new`
     'instance_expression': scala.instance,                   # Scala new Foo[T](...)

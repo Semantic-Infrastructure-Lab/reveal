@@ -57,7 +57,7 @@ _CALL_NODES: frozenset = frozenset({
 # call node itself (BACK-458 item 4 — $row->get('id') was previously
 # invisible to the .get() idiom below because member_call_expression was
 # absent from _CALL_NODES and its shape doesn't fit that branch anyway).
-_METHOD_CALL_NODES: frozenset = frozenset({'member_call_expression'})
+_METHOD_CALL_NODES: frozenset = frozenset({'member_call_expression', 'nullsafe_member_call_expression'})
 
 _ISSET_LIKE: frozenset = frozenset({'isset', 'empty'})
 
