@@ -258,7 +258,7 @@ _EDGE_PROJECTS = {
     ),
     "swift": (
         "Sources/Main.swift", "import Helper\nfunc run() { _ = Helper() }\n",
-        "Sources/Helper.swift", "struct Helper {}\n",
+        "Sources/Helper/Helper.swift", "struct Helper {}\n",  # a module's sources sit under a folder of its name (BACK-3196)
     ),
     "c": (
         "main.c", "#include \"helper.h\"\nint main(){ return 0; }\n",

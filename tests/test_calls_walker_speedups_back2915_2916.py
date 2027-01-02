@@ -32,7 +32,7 @@ def test_alias_prefilter_keeps_every_valid_class_alias_form(tmp_path: Path, sour
     assert build_class_attribute_aliases(str(py), {'Schedule': 'Timer'}) == expected
 
 
-def test_python_usage_symbols_downward_walk_matches_legacy_context(tmp_path: Path):
+def test_python_usage_symbols_downward_walk_reads_uses_not_definitions(tmp_path: Path):
     py = tmp_path / 'sample.py'
     py.write_text(
         'import os\n'
@@ -50,11 +50,4 @@ def test_python_usage_symbols_downward_walk_matches_legacy_context(tmp_path: Pat
     assert 'compute' not in symbols
     assert 'Box' not in symbols
     assert 'arg' not in symbols
-    # Differential check: downward walk equals per-node _is_usage_context.
-    from reveal.analyzers.python import PythonAnalyzer
-    analyzer = PythonAnalyzer(str(py))
-    legacy = {
-        analyzer._get_node_text(n) for n in analyzer._find_nodes_by_type('identifier')
-        if extractor._is_usage_context(n)
-    }
-    assert symbols == legacy
+    # The per-node rule this walk was first compared with is gone: BACK-3232 removed that second copy.
