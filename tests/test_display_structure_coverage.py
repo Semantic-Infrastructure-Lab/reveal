@@ -8,6 +8,7 @@ Current coverage: 51% → target: 75%+
 import pytest
 from io import StringIO
 from pathlib import Path
+from reveal.utils.path_utils import to_posix
 from unittest.mock import patch, MagicMock
 
 from reveal.display.structure import (
@@ -636,7 +637,7 @@ class TestRenderJsonOutput:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
-        assert call_arg['structure']['functions'][0]['file'] == '/fake/x.py'
+        assert call_arg['structure']['functions'][0]['file'] == to_posix(Path('/fake/x.py'))
 
     def test_frontmatter_dict_enriched(self):
         """Lines 400-404: frontmatter (dict, not list) gets file field."""
@@ -646,7 +647,7 @@ class TestRenderJsonOutput:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
-        assert call_arg['structure']['frontmatter']['file'] == '/fake/x.py'
+        assert call_arg['structure']['frontmatter']['file'] == to_posix(Path('/fake/x.py'))
 
     def test_scalar_category_passed_through(self):
         """Lines 410-411: non-list scalar (e.g. column_count) passed through."""
