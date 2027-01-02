@@ -7,17 +7,17 @@
 
 from pathlib import PureWindowsPath
 
-from reveal.display.structure import structure_document
+from reveal.display.structure import structure_document, typed_structure_document
 from reveal.registry import get_analyzer
 
 
-def _document(tmp_path):
+def _document(tmp_path, typed=False):
     source = tmp_path / 'app.py'
     source.write_text('def big():\n    return 1\n', encoding='utf-8')
     analyzer = get_analyzer(str(source))(str(source))
     structure = analyzer.get_structure()
     analyzer.path = PureWindowsPath('src\\app.py')  # what Path('src/app.py') is on Windows
-    return structure_document(analyzer, structure)
+    return (typed_structure_document if typed else structure_document)(analyzer, structure)
 
 
 def test_the_document_names_the_file_with_forward_slashes(tmp_path):
@@ -28,3 +28,7 @@ def test_every_row_names_the_file_with_forward_slashes(tmp_path):
     rows = _document(tmp_path)['structure']['functions']
     assert [row['name'] for row in rows] == ['big']  # the control: the outline was read
     assert [row['file'] for row in rows] == ['src/app.py']
+
+
+def test_the_typed_document_names_the_file_with_forward_slashes(tmp_path):
+    assert _document(tmp_path, typed=True)['file'] == 'src/app.py'

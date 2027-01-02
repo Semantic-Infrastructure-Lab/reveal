@@ -258,7 +258,7 @@ def typed_structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[D
     warning = python_only_file_warning("typed-elements", Path(file_path))  # BACK-1283
     meta, error = _how_it_read(analyzer, structure, file_path)
     result = {
-        "file": file_path,
+        "file": to_posix(analyzer.path),
         "stats": typed.stats,
         "tree": typed.to_tree().get("roots", []),
     }
@@ -519,7 +519,7 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
     warnings are attached: built, never printed, so the Python API can return the CLI's own document (BACK-2325).
     *at_path* is the file's name when the analyzer read a copy of it, a git blob (BACK-3544): the answer that holds the
     outline names the file once, and a row without ``file`` is how ``diff`` knows a side that is one file."""
-    file_path = at_path or str(analyzer.path)
+    file_path = at_path or to_posix(analyzer.path)
     content, _ = split_envelope(structure)
     result: Dict[str, Any] = {
         'file': file_path,
