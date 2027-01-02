@@ -69,6 +69,9 @@ def test_scope_annotation_preserves_every_other_extracted_field(tmp_path, monkey
         for field in ['scope', 'dynamic']:
             old_fields.pop(field)
             new_fields.pop(field)
+        # require_relative is relative whatever the spelling (BACK-3196)
+        assert new_fields.pop('is_relative') is ('require_relative' in new.source_line)
+        assert old_fields.pop('is_relative') is False
         assert old_fields == new_fields
 
 

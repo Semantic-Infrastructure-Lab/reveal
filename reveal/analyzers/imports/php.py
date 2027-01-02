@@ -74,6 +74,9 @@ _PHP_SPEC = _ImportSpec(
     # multiple distinct values or an unrecognized expression shape is an
     # honest skip, never fabricated).
     constant_define_call_names=frozenset({'define'}),
+    # `use Exception;` names the global class and `use Vendor\\Models\\User` Vendor's: a path match stands only
+    # when the file declares that namespace (BACK-3196).
+    check_declared_package=True,
 )
 
 

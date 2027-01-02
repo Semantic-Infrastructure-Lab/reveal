@@ -62,6 +62,7 @@ from ...core import node_children as _children
 from ...core import iter_tree, tree_root
 from ...core.node_taxonomy import RUBY_BLOCK_NODES, edge_scope
 from ...registry import extensions_for_languages
+from . import one_word
 from .base import ImportsDiskCache, LanguageExtractor, nearest_marker_dir, register_extractor
 from .file_index import basename_index, load_path_manifests
 from .spelling import guarded_callee, jvm_declaration
@@ -539,6 +540,9 @@ class _ImportSpec:
             ``lib/`` on Bundler's ``$LOAD_PATH``), which the original
             single-app Discourse measurement never exercised. Unset for every
             other language.
+        one_word_module: Where the file a one-word import names must sit (a rule of
+            ``one_word.py``, BACK-3196). ``load_path_folders`` names the folders a
+            ``LOAD_PATH`` language loads from besides the search roots.
         load_path_lib_dirname: The directory (relative to a
             ``load_path_manifest_glob`` match's own directory) that manifest
             registers as a load-path root — RubyGems' ``lib``. Unset when
@@ -686,6 +690,8 @@ class _ImportSpec:
     package_manifest_lib_dirname: Optional[str] = None
     load_path_manifest_glob: Optional[str] = None
     load_path_lib_dirname: Optional[str] = None
+    one_word_module: str = one_word.ANY_FILE
+    load_path_folders: FrozenSet[str] = field(default_factory=frozenset)
     directory_index_filenames: FrozenSet[str] = field(default_factory=frozenset)
     class_name_convention: bool = False
     namespaced_type_node_types: FrozenSet[str] = field(default_factory=frozenset)
@@ -1843,6 +1849,15 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             return self._resolve_module(stmt, base_path, search_paths, file_index, _build_scope(base_path, packages))
         return None
 
+    def _declared_in_project(self, name: str, declared: Set[str]) -> bool:
+        """Whether the project declares a package equal to, nested under, or an ancestor of *name*. A wildcard
+        (``import a.b.*``) only pulls in classes declared directly in a.b: a declared *subpackage* (a.b.c) proves
+        the directory exists but not that a.b has any class, so only an exact match counts."""
+        sep = self.spec.module_separator or '.'
+        if name.endswith(sep + '*'):
+            return name[:-(len(sep) + 1)] in declared
+        return any(own == name or own.startswith(name + sep) or name.startswith(own + sep) for own in declared)
+
     def is_intra_project_import(
         self,
         stmt: ImportStatement,
@@ -1875,20 +1890,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             ns = stmt.module_name
             if not ns:
                 return None
-            sep = self.spec.module_separator or '.'
-            wildcard = ns.endswith(sep + '*')
-            if wildcard:
-                # A wildcard (`import a.b.*`) only pulls in classes declared
-                # directly in a.b — a declared *subpackage* (a.b.c) proves the
-                # directory exists but not that a.b itself has any class, so
-                # only an exact match counts here (never cry wolf on the
-                # weaker signal).
-                ns = ns[:-(len(sep) + 1)]
-                return ns in project_namespaces
-            for declared in project_namespaces:
-                if declared == ns or declared.startswith(ns + sep) or ns.startswith(declared + sep):
-                    return True
-            return False
+            return self._declared_in_project(ns, project_namespaces)
         if self.spec.module_dir_convention and project_namespaces is not None:
             # BACK-567 Swift: modules aren't declared in source, but the
             # directory-derived module index's key set (passed here as
@@ -1903,6 +1905,8 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             if not module:
                 return None
             return self._sanitize_module_name(module) in project_namespaces
+        if self.spec.one_word_module == one_word.LOAD_PATH:
+            return one_word.beside_importer(stmt, base_path, self.spec.source_extensions)
         return None
 
     def _resolve_include(
@@ -2003,8 +2007,8 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
           * **Path-style literal** (Ruby ``require_relative './x'``,
             ``load 'config.rb'``; PHP ``require 'lib/foo.php'``) → resolved
             relative to the including file, then project roots.
-          * A single-token module (Swift ``import Foo``) is tried as a bare
-            basename (``Foo.swift``) via the dotted path with one component.
+          * A single-token module (Ruby ``require 'foo'``, Swift ``import Foo``)
+            resolves only where the language would load it (``one_word.py``).
 
         Wildcards (Java ``import a.b.*``, Scala ``import a.b._``) and selector
         imports (Scala ``import a.b.{C, D}``) name a package or multiple types
@@ -2053,17 +2057,34 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                 return None
             return self._resolve_dotted(parts, exts, search_paths, file_index, build)
 
-        # Single-token module with no separator and no path markers: try it as a
-        # bare basename (Swift `import Foo` → Foo.swift; Java default-package
-        # `import Foo`). Only resolves when exactly one such file exists.
+        # Single-token module with no separator and no path markers.
         if module.isidentifier():
-            resolved = self._resolve_dotted([module], exts, search_paths, file_index, build)
+            resolved = self._resolve_one_word(module, exts, search_paths, file_index, build)
             if resolved is not None:
                 return resolved
             if self.spec.class_name_convention:
                 return self._resolve_class_name(module, base_path, search_paths, file_index)
             return None
 
+        return None
+
+    def _resolve_one_word(
+        self, module: str, exts: FrozenSet[str], search_paths: Optional[List[Path]],
+        file_index: Optional[Dict[str, List[Path]]], build: Optional[BuildScope],
+    ) -> Optional[Path]:
+        """The file a module of one word names, by ``spec.one_word_module`` (BACK-3196)."""
+        rule = self.spec.one_word_module
+        if rule == one_word.ANY_FILE:
+            return self._resolve_dotted([module], exts, search_paths, file_index, build)
+
+        def lookup(name: str) -> List[Path]:
+            return self._index_lookup(name, search_paths, file_index)
+
+        if rule == one_word.LOAD_PATH:
+            return one_word.on_load_path(module, lookup, search_paths, self.spec.load_path_folders, exts,
+                                         self.spec.directory_index_filenames)
+        if rule == one_word.MODULE_FOLDER:
+            return one_word.in_module_folder(module, lookup, search_paths, exts)
         return None
 
     @staticmethod
@@ -2165,60 +2186,18 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         file_index: Optional[Dict[str, List[Path]]],
         build: Optional[BuildScope] = None,
     ) -> Optional[Path]:
-        """Longest-unique-suffix match of ``parts`` (last = type) across exts.
-
-        BACK-711: for a bare single-token import (``require("wibox")``, no
-        qualifying prefix), the extension-appended flat-file branch can only
-        match via ``_longest_unique_suffix``'s k=1 global-uniqueness fallback
-        — "the only file anywhere in the tree with this basename" has no
-        structural relationship to the import site. When a same-named
-        directory with an index file also exists (``wibox/init.lua``), that
-        directory match is checked first; the flat-file candidate is only
-        preferred over it when the two are *true siblings* (same parent
-        directory — e.g. ``lib/beautiful.lua`` next to ``lib/beautiful/``),
-        matching real ``require()`` search order (``?.lua`` before
-        ``?/init.lua``) for the case the flat file actually competes at the
-        same directory level. AwesomeWM has both shapes in one corpus:
-        ``lib/beautiful.lua``/``lib/beautiful/init.lua`` are true siblings
-        (flat file correctly wins), while ``require("wibox")`` (393 call
-        sites) was silently resolving onto the unrelated ``lib/awful/wibox.lua``
-        — zero directory relationship to ``lib/wibox/`` — while the real
-        target ``lib/wibox/init.lua`` showed 0 dependents.
-        """
-        if len(parts) == 1:
-            dir_match = None
-            for index_filename in self.spec.directory_index_filenames:
-                target_parts = parts + [index_filename]
-                match = self._longest_unique_suffix(target_parts, search_paths, file_index, build)
-                if match is not None:
-                    dir_match = match
-                    break
-            if dir_match is not None:
-                # Sibling check by direct path existence, not
-                # `_longest_unique_suffix`'s global-basename-uniqueness gate:
-                # a same-named flat file elsewhere in the tree (e.g. a test
-                # shim) must not block a real sibling from winning, and a
-                # global "only one file with this basename" guess must not
-                # win when it *isn't* the sibling either.
-                sibling_dir = dir_match.parent.parent
-                for ext in exts:
-                    basename = parts[-1] + ext
-                    for candidate in self._index_lookup(basename, search_paths, file_index):
-                        resolved = candidate.resolve()
-                        if resolved.parent == sibling_dir:
-                            return resolved
-                return dir_match
+        """Longest-unique-suffix match of ``parts`` (last = type) across exts, then as a folder with an
+        index file (Lua's ``a/b/init.lua``). One word never reaches this in a language with index files:
+        ``one_word.on_load_path`` reads both forms there (BACK-711, BACK-3196)."""
         for ext in exts:
             target_parts = parts[:-1] + [parts[-1] + ext]
             match = self._longest_unique_suffix(target_parts, search_paths, file_index, build)
             if match is not None:
                 return match
-        if len(parts) != 1:
-            for index_filename in self.spec.directory_index_filenames:
-                target_parts = parts + [index_filename]
-                match = self._longest_unique_suffix(target_parts, search_paths, file_index, build)
-                if match is not None:
-                    return match
+        for index_filename in self.spec.directory_index_filenames:
+            match = self._longest_unique_suffix([*parts, index_filename], search_paths, file_index, build)
+            if match is not None:
+                return match
         return None
 
     def _longest_unique_suffix(
@@ -2546,6 +2525,7 @@ _CSHARP_SPEC = _ImportSpec(
         'record_declaration', 'enum_declaration',
     }),
     namespaced_type_fallback=True,
+    one_word_module=one_word.DECLARED_ONLY,
 )
 
 _RUBY_SPEC = _ImportSpec(
@@ -2566,6 +2546,8 @@ _RUBY_SPEC = _ImportSpec(
     # on Bundler's $LOAD_PATH, so a bare `require 'spree/foo'` in one gem can
     # target another gem's lib/ tree — invisible to a resolver that only
     # tries the single project root. See load_path_manifest_glob docstring.
+    one_word_module=one_word.LOAD_PATH,
+    load_path_folders=frozenset({'lib', 'spec', 'test', 'app/*'}),
     load_path_manifest_glob='*.gemspec',
     load_path_lib_dirname='lib',
 )
@@ -2608,6 +2590,7 @@ _SWIFT_SPEC = _ImportSpec(
     # when a target relocates its sources via an explicit `path:` (real case:
     # GraphAPI's `path: "./Sources"` puts every subdir in one module).
     manifest_filename='Package.swift',
+    one_word_module=one_word.MODULE_FOLDER,
     manifest_target_calls=frozenset({
         'target', 'testTarget', 'executableTarget', 'macro', 'plugin',
     }),
@@ -2736,6 +2719,7 @@ _GDSCRIPT_SPEC = _ImportSpec(
     # other in-tree file — Godot's global class-registration convention, the
     # dominant edge shape in the real godot-demo-projects corpus (27 of 41).
     class_name_convention=True,
+    one_word_module=one_word.DECLARED_ONLY,
 )
 
 _LUA_SPEC = _ImportSpec(
@@ -2751,6 +2735,8 @@ _LUA_SPEC = _ImportSpec(
     # (BACK-621, package.path's `?/init.lua` pattern) when no flat a/b.lua
     # file exists — confirmed against Kong's own rockspec module map.
     directory_index_filenames=frozenset({'init.lua'}),
+    one_word_module=one_word.LOAD_PATH,
+    load_path_folders=frozenset({'lua', 'src', 'lib'}),
 )
 
 # Ancestors that confer no edge scope (BACK-2079): an edge under one, with no enclosing
@@ -2927,6 +2913,8 @@ class RubyImportExtractor(_GenericTreeSitterImportExtractor):
 
     def _call_to_import(self, node, analyzer, file_path: Path) -> Optional[ImportStatement]:
         statement = super()._call_to_import(node, analyzer, file_path)
+        if statement is not None and self._callee_name(node, analyzer) == 'require_relative':
+            statement.is_relative = True  # to this file, whatever the spelling (BACK-3196)
         if statement is None or not self._is_literal_loader(node, analyzer):
             return statement
         # Blocks and lambdas alone have no qualified scope in this bounded slice.
@@ -2936,6 +2924,12 @@ class RubyImportExtractor(_GenericTreeSitterImportExtractor):
             statement.scope = scope
             statement.dynamic = True
         return statement
+
+    def resolve_import(self, stmt: ImportStatement, base_path: Path, *args: Any, **kwargs: Any) -> Optional[Path]:
+        """``require_relative 'x'`` names a file beside this one, never one on the load path (BACK-3196)."""
+        if stmt.is_relative and not stmt.module_name.startswith('.'):
+            return self._resolve_path_target(stmt.module_name, base_path, None, self.spec.source_extensions)
+        return super().resolve_import(stmt, base_path, *args, **kwargs)
 
     @staticmethod
     def _is_literal_loader(node, analyzer) -> bool:

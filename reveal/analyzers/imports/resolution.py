@@ -753,7 +753,7 @@ class ProjectResolver:
         file_index: Dict[str, List[Path]], indices: _ResolutionIndices,
     ) -> bool:
         """Stage 1: direct dotted-name resolution. For a language whose path does not spell the package
-        (``spec.check_declared_package``, Kotlin and Scala, BACK-2505) a path match stands only when the
+        (``spec.check_declared_package``, Kotlin, Scala and PHP's ``use``, BACK-2505) a path match stands only when the
         file declares the import's package; otherwise it is another package's same-named class and the
         later stages, which read declarations, decide."""
         try:
@@ -763,7 +763,7 @@ class ProjectResolver:
         except OSError as error:  # before 3.14 Path.is_file raises on an unreadable candidate (BACK-2946)
             self._record_probe_failure(error)
             return False
-        if getattr(getattr(extractor, 'spec', None), 'check_declared_package', False):
+        if getattr(getattr(extractor, 'spec', None), 'check_declared_package', False) and stmt.import_type != 'include':
             targets = [t for t in targets if t is None or _declares_import_package(stmt, extractor, t, indices)]
         added = False
         via = VIA_CONSTANT if stmt.through_constant else VIA_DIRECT

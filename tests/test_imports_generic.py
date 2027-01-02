@@ -1172,13 +1172,17 @@ class TestModuleResolution:
         assert res['com.foo.Bar'] == (tmp_path / 'app/com/foo/Bar.kt').resolve()
         assert res['com.baz.*'] is None
 
-    def test_swift_single_token_module_resolves_to_lone_file(self, tmp_path):
-        (tmp_path / 'Sources').mkdir()
-        (tmp_path / 'Sources/Helper.swift').write_text('struct Helper {}\n')
+    def test_swift_module_resolves_to_the_file_in_its_own_folder(self, tmp_path):
+        """`import Helper` names the module, so Helper/Helper.swift is one of its files; a Widget.swift
+        beside the importer is a file of the importer's own module (BACK-3196)."""
+        (tmp_path / 'Sources/Helper').mkdir(parents=True)
+        (tmp_path / 'Sources/Helper/Helper.swift').write_text('struct Helper {}\n', encoding='utf-8')
+        (tmp_path / 'Sources/Widget.swift').write_text('struct Widget {}\n', encoding='utf-8')
         (tmp_path / 'Sources/Main.swift').write_text(
-            'import Helper\nimport Foundation\n')
+            'import Helper\nimport Widget\nimport Foundation\n')
         res = self._resolve(tmp_path, 'Sources/Main.swift', 'Sources')
-        assert res['Helper'] == (tmp_path / 'Sources/Helper.swift').resolve()
+        assert res['Helper'] == (tmp_path / 'Sources/Helper/Helper.swift').resolve()
+        assert res['Widget'] is None
         assert res['Foundation'] is None  # system framework, no in-tree file
 
     def test_bare_basename_ambiguous_skips(self, tmp_path):

@@ -86,9 +86,9 @@ CASES = {
         'B.kt': 'package app\n\nimport pkg.A\n\nval y = A().x\n',
     }, 'pkg/A.kt', ['B.kt'], []),
     'swift': ({
-        'A.swift': 'public let x = 1\n',
+        'A/A.swift': 'public let x = 1\n',
         'B.swift': 'import A\n\npublic let y = x\n',
-    }, 'A.swift', ['B.swift'], []),
+    }, 'A/A.swift', ['B.swift'], []),
 }
 
 NO_FUNCTION_SCOPE_IMPORT = {
