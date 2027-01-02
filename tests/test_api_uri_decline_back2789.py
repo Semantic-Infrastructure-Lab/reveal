@@ -138,4 +138,4 @@ def test_control_a_findings_answer_still_returns(fx):
     assert 'applicable' not in answer
     assert answer['source'] == api.query('json', 'd.json')['source'] == 'd.json'
     calls = api.query('calls', 'notests', callers='f')
-    assert calls['type'] == 'calls_query' and 'applicable' not in calls and calls['source'] == 'notests'
+    assert calls['type'] == 'calls_callers' and 'applicable' not in calls and calls['source'] == 'notests'

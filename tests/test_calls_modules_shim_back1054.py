@@ -207,7 +207,7 @@ def test_other_calls_modes_print_no_note_and_keep_their_answer(fx2):
     """Negative control on a sibling path through the same adapter."""
     run, doc = _json('calls', str(fx2), '--callers', 'helper')
     assert run.returncode == 0 and 'deprecated' not in run.stderr and not _retired(doc)
-    assert doc['type'] == 'calls_query' and doc['total_callers'] == 1
+    assert doc['type'] == 'calls_callers' and doc['total_callers'] == 1
 
 
 # --- Windows output paths (BACK-2188) --------------------------------------------------------

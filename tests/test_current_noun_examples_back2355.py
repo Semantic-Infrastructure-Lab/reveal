@@ -32,7 +32,7 @@ def test_unavailable_or_unsafe_examples_remain_skipped(command):
 
 NOUN_CASES = [
     ('calls', ('src', '--callers', 'validate_item'),
-     'calls://src?callers=validate_item', 'calls_query'),
+     'calls://src?callers=validate_item', 'calls_callers'),
     ('metrics', ('src',), 'metrics://src', 'metrics_summary'),
     ('patches', ('src', '--view', 'pressure', '--test-paths', 'tests'),
      'patches://src?view=pressure&test-paths=tests', 'patches_pressure'),

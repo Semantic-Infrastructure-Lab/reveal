@@ -752,6 +752,8 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
 - In text and `--format grep`, and in messages on stderr, a file's name that holds a control character (U+0080 to U+009F too), a
   text-direction character or a byte that is not UTF-8, or that begins with `"`, is printed as git prints it: `"a\nb.py":3:text`.
   It was printed raw, so a newline split the row. JSON is unchanged; other names too.
+- The answer of `reveal calls PATH --callers NAME --format json` has `type` `calls_callers`, as the callees answer has `calls_callees`.
+  It was `calls_query`. Its keys are the same.
 
 ## Python API
 

@@ -122,7 +122,7 @@ def test_run_declared_command_answers_a_retired_flag_where_the_binder_refuses(mo
     out, err = capsys.readouterr()
     assert err.splitlines()[-1] == f'error: {row.text}'
     document = json.loads(out)
-    assert (document['type'], document['source'], document['error']) == ('calls_query', '.', row.text)
+    assert (document['type'], document['source'], document['error']) == ('calls_callers', '.', row.text)
 
 
 @pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
@@ -155,7 +155,7 @@ def test_run_declared_uri_answers_the_request_note_at_the_error_stage(monkeypatc
     assert stopped.value.code == 2
     out, err = capsys.readouterr()
     document = json.loads(out)
-    assert (document['type'], document['source']) == ('calls_query', '.')
+    assert (document['type'], document['source']) == ('calls_callers', '.')
     assert document['error'].startswith('a calls:// request was removed; use reveal calls')
     assert err.splitlines()[-1] == f"error: {document['error']}"
 

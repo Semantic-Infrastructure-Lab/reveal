@@ -230,7 +230,7 @@ SUBCOMMAND_CUT_ARGV = {
 # or '*' when limit reads every answer of the noun.
 OWN_CAP_REQUESTS = {
     'ast': (['ast', 'wide'], 'ast_query'),
-    'calls-callers': (['calls', 'wide', '--callers', 'helper'], 'calls_query'),
+    'calls-callers': (['calls', 'wide', '--callers', 'helper'], 'calls_callers'),
     'calls-callees': (['calls', 'wide', '--callees', 'main', '--detail', 'full'], 'calls_callees'),
     'calls-ranking': (['calls', 'wide', '--sort=-callers'], 'calls_ranking'),
     'claude://sessions': (['claude://sessions', '--base-path', 'claude-wide'], 'claude_session_list'),

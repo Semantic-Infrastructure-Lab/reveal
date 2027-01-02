@@ -141,7 +141,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.results import ResultBuilder
 
 return ResultBuilder.create(
-    result_type='calls_query',
+    result_type='calls_callers',
     source=self.path,
     contract_version=CONTRACT_VERSION,
     parse_mode='tree_sitter_full',

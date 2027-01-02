@@ -82,7 +82,7 @@ def _calls_sort(value: Any) -> str:
 
 # The answer each mode selects (_MODE_TYPES); a control declares the ones that read it (COMMAND_MODEL "Applicability",
 # BACK-2656). The callers answer is also what a request with no mode is typed as (it answers the missing-mode error).
-_Q, _C, _R = 'calls_query', 'calls_callees', 'calls_callees_recursive'
+_Q, _C, _R = 'calls_callers', 'calls_callees', 'calls_callees_recursive'
 _K, _M = 'calls_ranking', 'calls_module_graph'
 
 
@@ -167,7 +167,7 @@ _PARAM_SPECS: Tuple[ParamSpec, ...] = (_CALLERS, _CALLEES, _ROOT, _DEPTH, _DETAI
                 _EXTERNAL, _BUILTINS, _TEST_FRAMEWORK, _TESTS, _FORMAT, exclude_param())
 # --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
 # flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
-_SLICED = ('calls_query', 'calls_callees', 'calls_callees_recursive', 'calls_ranking')
+_SLICED = ('calls_callers', 'calls_callees', 'calls_callees_recursive', 'calls_ranking')
 _PARAM_SPECS = (*_PARAM_SPECS, *legacy_slices(head=_SLICED, tail=_SLICED, range=_SLICED))
 
 # The mode selectors: exactly one per request. The order is the one messages name them in; target binds as
@@ -176,7 +176,7 @@ _MODES = ('callers', 'callees', 'root', 'rank', 'modules')
 # The result type each mode answers with. A rejected request with several modes is typed by the
 # first of them in this order, the precedence get_structure applied before modes were exclusive.
 _MODE_TYPES = {'modules': 'calls_module_graph', 'rank': 'calls_ranking',
-               'root': 'calls_callees_recursive', 'callees': 'calls_callees', 'callers': 'calls_query'}
+               'root': 'calls_callees_recursive', 'callees': 'calls_callees', 'callers': 'calls_callers'}
 # Only the current flags: a retired mode (target, root, modules) is refused with its own row's text, and a
 # request naming no mode is taught the spelling that survives 1.0 (BACK-2896).
 _MISSING_MODE = 'calls needs a question: --callers NAME, --callees NAME (--depth N to walk) or --sort=-callers'
@@ -296,7 +296,7 @@ _SCHEMA: Dict[str, Any] = {
     'supports_advanced': False,
     'output_types': [
         {
-            'type': 'calls_query',
+            'type': 'calls_callers',
             'description': 'Callers result — all functions/files that call the target',
             'schema': {
                 'type': 'object',
@@ -428,12 +428,12 @@ _SCHEMA: Dict[str, Any] = {
         {
             'uri': 'reveal calls src/ --callers validate_item',
             'description': 'Who calls validate_item? (reverse lookup across whole project)',
-            'output_type': 'calls_query',
+            'output_type': 'calls_callers',
         },
         {
             'uri': 'reveal calls src/ --callers validate_item --depth 2',
             'description': 'Callers and callers-of-callers (transitive, 2 levels)',
-            'output_type': 'calls_query',
+            'output_type': 'calls_callers',
         },
         {
             'uri': 'reveal calls src/ --callees validate_item',
@@ -453,12 +453,12 @@ _SCHEMA: Dict[str, Any] = {
         {
             'uri': 'reveal calls src/ --callers main --format dot',
             'description': 'Export callers graph as Graphviz dot format',
-            'output_type': 'calls_query',
+            'output_type': 'calls_callers',
         },
         {
             'uri': 'reveal calls src/ --callers main --format json',
             'description': 'Machine-readable callers result',
-            'output_type': 'calls_query',
+            'output_type': 'calls_callers',
         },
     ],
     'notes': [
@@ -494,7 +494,7 @@ _SCHEMA: Dict[str, Any] = {
 # What each answer must carry for its renderer and for the D6 outcome: the name it answers for,
 # its lists and its counts. The observation count tells usable incomplete evidence from none.
 _ANSWER_FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]] = {
-    'calls_query': (('target',), ('levels',), ('total_callers',)),
+    'calls_callers': (('target',), ('levels',), ('total_callers',)),
     'calls_callees': (('target',), ('matches',), ('total_calls',)),
     'calls_callees_recursive': (('root',), ('levels',),
                                 ('total_edges', 'total_resolved', 'total_unresolved', 'total_ambiguous')),
@@ -504,7 +504,7 @@ _ANSWER_FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...
 
 
 # A name answer that can prove absence: the field it names and its observation count.
-_ABSENCE_TYPES = frozenset({'calls_query', 'calls_callees', 'calls_callees_recursive'})
+_ABSENCE_TYPES = frozenset({'calls_callers', 'calls_callees', 'calls_callees_recursive'})
 _WALK_TOTALS = ('total_edges', 'total_resolved', 'total_unresolved', 'total_ambiguous')
 
 
@@ -582,7 +582,7 @@ def _answer_fields(result: Dict[str, Any]) -> Optional[Tuple[Tuple[str, ...], Tu
 
 def _unread_calls(result_type: str, capability_tier: Optional[Dict[str, Any]]) -> str:
     """Undefined and uncalled as far as the index reads: a callers answer says which calls it does not (BACK-3134)."""
-    note = unindexed_scopes_note((capability_tier or {}).get('by_language', {})) if result_type == 'calls_query' else ''
+    note = unindexed_scopes_note((capability_tier or {}).get('by_language', {})) if result_type == 'calls_callers' else ''
     return f'. {note}' if note else ''
 
 
@@ -611,7 +611,7 @@ def _calls_missing_evidence(result: Dict[str, Any]) -> bool:
 
 def _unread_callers(result_type: str, path: str) -> List[WarningEntry]:
     """An answer about who calls something says ``--exclude`` left files unread (BACK-2949)."""
-    if result_type not in ('calls_query', 'calls_ranking'):
+    if result_type not in ('calls_callers', 'calls_ranking'):
         return []
     unread = unread_excluded_warning(Path(path), get_code_extensions())
     return [unread] if unread else []
@@ -674,7 +674,7 @@ class CallsAdapter(ResourceAdapter):
     # limit's legacy word, retired: BACK-2654 Step 5).
     CLI_QUERY_FLAGS = {**param_cli_flags(_PARAM_SPECS), 'limit': 'limit={value}', **respect_gitignore_flag()}
 
-    RESULT_TYPE = 'calls_query'
+    RESULT_TYPE = 'calls_callers'
     FINDINGS_POLICIES = ('none',)
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = _RESOURCE
@@ -708,7 +708,7 @@ class CallsAdapter(ResourceAdapter):
     def result_type_for(params: Any) -> str:
         """The answer type the selected mode produces, from key presence before conversion."""
         modes = _selected_modes(params)
-        return next((_MODE_TYPES[name] for name in _MODE_TYPES if name in modes), 'calls_query')
+        return next((_MODE_TYPES[name] for name in _MODE_TYPES if name in modes), 'calls_callers')
 
     @staticmethod
     def validate_request(params: Any, args: Any = None) -> None:
@@ -733,7 +733,7 @@ class CallsAdapter(ResourceAdapter):
         from ...utils.results import AnalysisCompleteness, FailureCause
         supplied = dict(peek_query_items(self.query_params))
         kind = result['type']
-        requested = {'calls_query': ('target', ('callers',), 1), 'calls_callees': ('target', ('callees',), 1),
+        requested = {'calls_callers': ('target', ('callers',), 1), 'calls_callees': ('target', ('callees',), 1),
                      'calls_callees_recursive': ('root', ('root',), 2)}.get(kind)
         if requested is not None:
             field, keys, depth = requested
@@ -1008,7 +1008,7 @@ class CallsAdapter(ResourceAdapter):
 
     def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
         """A common name has thousands of callers; a walk's text prints its edges and no per-definition matches."""
-        if result.get('type') not in ('calls_query', 'calls_callees'):
+        if result.get('type') not in ('calls_callers', 'calls_callees'):
             return {}
         return {'levels' if 'levels' in result else 'matches': TEXT_ROWS}
 
@@ -1024,7 +1024,7 @@ class CallsAdapter(ResourceAdapter):
         # No caller and no definition: the name names nothing here. A name with call sites and
         # no definition (a library function) has an answer.
         result = self._limited(self._answer(
-            'calls_query', data, query_format=query_format,
+            'calls_callers', data, query_format=query_format,
             absent=lambda: unfiltered_total == 0 and not self._defines(name),
             rule=lambda declined: _callers_rule(name, depth, declined, tests=tests)))
         note_warning(result, operator_note)

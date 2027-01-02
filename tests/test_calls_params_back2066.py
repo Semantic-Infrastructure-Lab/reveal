@@ -111,7 +111,7 @@ def test_callers_subcommand_flag_equals_the_api_noun_form(project):
     assert cli.returncode == 0, cli.stderr
     assert cli_json['execution'].pop('command').startswith('reveal calls proj --callers helper')
     del cli_json['execution']
-    assert cli_json['type'] == 'calls_query' and cli_json['total_callers'] == 2
+    assert cli_json['type'] == 'calls_callers' and cli_json['total_callers'] == 2
     assert cli_json == api.query('calls', 'proj', callers='helper', respect_gitignore='off')
 
 
@@ -302,7 +302,7 @@ def test_the_snapshot_languages_are_the_confidence_table():
 def test_absent_name_exits_two_and_keeps_the_answer(project, flags):
     result, answer = jrun('calls', 'proj', *flags)
     assert result.returncode == 2, result.stderr
-    assert answer['type'] in ('calls_query', 'calls_callees')
+    assert answer['type'] in ('calls_callers', 'calls_callees')
     assert 'not found in' in answer['error'] and 'not found in' in result.stderr
     assert 'Traceback' not in result.stderr
 
@@ -377,7 +377,7 @@ def test_shorthand_with_an_explicit_mode_is_rejected(project, flags):
 def test_shorthand_alone_still_selects_callers(project):
     result, answer = jrun('calls', 'proj/app.py:helper')
     assert result.returncode == 0, result.stderr
-    assert (answer['type'], answer['target'], answer['total_callers']) == ('calls_query', 'helper', 2)
+    assert (answer['type'], answer['target'], answer['total_callers']) == ('calls_callers', 'helper', 2)
 
 
 # --- depth on a mode that takes none (BACK-1504 warned; BACK-2656 refuses it) ----------------
@@ -386,7 +386,7 @@ def test_depth_with_a_mode_that_takes_none_is_refused(project):
     result = run('calls', 'proj', '--sort=-callers', '--depth', '2', '--respect-gitignore=off')
     assert result.returncode == 2, result.stderr
     assert "control 'depth' is not read by this answer (calls_ranking" in result.stderr
-    assert 'depth is read by: calls_query, calls_callees, calls_callees_recursive' in result.stderr
+    assert 'depth is read by: calls_callers, calls_callees, calls_callees_recursive' in result.stderr
 
 
 # --- the preferred option: a rule on every callers and callees answer ------------------------

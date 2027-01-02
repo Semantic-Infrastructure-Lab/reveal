@@ -49,9 +49,9 @@ def _words(*values):
 
 
 @pytest.mark.parametrize('argv,control,answer', _words(
-    ('calls . --callers serve --builtins', 'builtins', 'calls_query'),
-    ('calls . --callers serve --detail full', 'detail', 'calls_query'),
-    ('calls . --callers serve --detail normal', 'detail', 'calls_query'),       # given, though off
+    ('calls . --callers serve --builtins', 'builtins', 'calls_callers'),
+    ('calls . --callers serve --detail full', 'detail', 'calls_callers'),
+    ('calls . --callers serve --detail normal', 'detail', 'calls_callers'),       # given, though off
     ('calls . --callees serve --test-framework', 'test-framework', 'calls_callees'),
     ('calls . --sort=-callers --format dot', 'format', 'calls_ranking'),
     ('calls . --sort=-callers --depth 2', 'depth', 'calls_ranking'),
@@ -62,7 +62,7 @@ def test_calls_refuses_a_control_its_answer_does_not_read(proj, argv, control, a
 
 def test_calls_api_refuses_the_same_request(proj):
     from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'builtins' is not read by this answer \(calls_query"):
+    with pytest.raises(RequestValidationError, match=r"control 'builtins' is not read by this answer \(calls_callers"):
         api.query('calls', '.', callers='serve', builtins=True)
     with pytest.raises(RequestValidationError, match=r"control 'depth' is not read by this answer \(calls_ranking"):
         api.query('calls', '.', sort='-callers', depth=2)

@@ -105,7 +105,7 @@ def test_unknown_directory_event_with_zero_identified_directories_is_still_loss(
 
 def test_existing_file_loss_withholds_confidence_through_builder(tmp_path):
     result = ResultBuilder.create(
-        result_type='calls_query', source=str(tmp_path), contract_version='1.1',
+        result_type='calls_callers', source=str(tmp_path), contract_version='1.1',
         data={}, **build_meta(str(tmp_path), skipped=[('lost.py', 'OSError: lost input')]))
     assert 'confidence' not in result['meta']
     assert result['meta']['parse_mode'] == 'tree_sitter_partial'

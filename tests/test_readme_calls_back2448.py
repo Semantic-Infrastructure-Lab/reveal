@@ -72,7 +72,7 @@ def _answer(harness, query):
 
 
 def _assert_callers(query, answer):
-    assert answer['type'] == 'calls_query'
+    assert answer['type'] == 'calls_callers'
     if query == CALLERS:
         assert answer['target'] == 'main' and answer['depth'] == 1
         expected = {1: {('src/cli.py', 'cli', 'main')}}

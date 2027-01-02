@@ -104,7 +104,7 @@ def test_the_json_document_answers_uri_lines_and_command_lines_alike(proj):
     batch = _batch(proj, ['env://PATH', 'calls . --callers process_order'], '--format', 'json')
     rows = {row['request']: row for row in json.loads(batch.stdout)['results']}
     assert [row['outcome'] for row in rows.values()] == ['ok', 'ok']
-    assert rows['calls . --callers process_order']['data']['type'] == 'calls_query'
+    assert rows['calls . --callers process_order']['data']['type'] == 'calls_callers'
     retired = _batch(proj, ['env://PATH'], '--batch', '--format', 'json')
     assert retired.returncode == 2 and '--stdin --format json' in retired.stderr
 

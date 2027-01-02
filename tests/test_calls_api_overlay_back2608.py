@@ -46,7 +46,7 @@ def test_noun_answers_equal_the_generated_cli(project, mode, name, control, valu
     assert cli.returncode == 0, cli.stderr
     assert json.loads(cli.stdout) == expected
     if mode == 'callers':
-        assert expected['type'] == 'calls_query' and expected['depth'] == 2 and expected['total_callers'] == 2
+        assert expected['type'] == 'calls_callers' and expected['depth'] == 2 and expected['total_callers'] == 2
     elif mode == 'sort':  # rank=callers&top=1
         assert expected['type'] == 'calls_ranking' and len(expected['entries']) == 1
     else:

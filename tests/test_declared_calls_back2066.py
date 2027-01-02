@@ -114,7 +114,7 @@ def test_each_mode_answers_text(project, mode):
 def test_malformed_depth_is_usage_naming_depth(project, depth):
     result, answer = calls('--callers', 'helper', '--depth', depth)
     assert result.returncode == 2, result.stderr
-    assert answer['type'] == 'calls_query'
+    assert answer['type'] == 'calls_callers'
     assert f'depth must be a whole number, got {depth!r}' in result.stderr
     assert 'Traceback' not in result.stderr
 
@@ -137,7 +137,7 @@ def test_numeric_name_is_a_name_not_a_crash(project):
     result, answer = calls('--callers', '123')
     assert result.returncode == 2, result.stderr
     assert 'Traceback' not in result.stderr
-    assert answer['type'] == 'calls_query'
+    assert answer['type'] == 'calls_callers'
     assert answer['target'] == '123'
     assert answer['total_callers'] == 0
     assert answer['error'] == "Function '123' not found in proj"
@@ -204,7 +204,7 @@ def test_shorthand_with_an_explicit_mode_is_two_modes(project):
 def test_unread_depth_names_the_modes_that_walk(project):
     result = run('calls', 'proj', '--sort=-callers', '--depth', '3')
     assert result.returncode == 2, result.stderr  # refused (BACK-2656)
-    assert 'depth is read by: calls_query, calls_callees, calls_callees_recursive' in result.stderr
+    assert 'depth is read by: calls_callers, calls_callees, calls_callees_recursive' in result.stderr
 
 
 @pytest.mark.parametrize('gate,expected', [('none', 0), ('findings', 2)])

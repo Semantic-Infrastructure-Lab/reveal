@@ -557,7 +557,7 @@ reveal calls src/ --callers validate_item --format=json
 ```json
 {
   "contract_version": "1.1",
-  "type": "calls_query",
+  "type": "calls_callers",
   "source": "src/",
   "source_type": "directory",
   "path": "src/",

@@ -10,7 +10,7 @@ def test_calls_answer_normalizes_query_path(monkeypatch):
     monkeypatch.setattr(module, '_call_graph_meta', lambda *args, **kwargs: {'warnings': []})
     adapter = CallsAdapter('.', 'callers=sink')
     adapter.path = r'C:\project\src'
-    answer = adapter._answer('calls_query', {'path': adapter.path, 'total_callers': 1})
+    answer = adapter._answer('calls_callers', {'path': adapter.path, 'total_callers': 1})
     assert answer['path'] == 'C:/project/src'
     assert answer['source'] == 'C:/project/src'
 

@@ -185,6 +185,6 @@ def test_reveal_run_over_a_real_stdio_session(app, tmp_path):
     asyncio.run(asyncio.wait_for(exercise(), timeout=120))
     assert not seen['ok'].is_error, seen['ok'].content[0].text[:300]
     assert len(seen['ok'].content) == 1
-    assert json.loads(seen['ok'].content[0].text)['type'] == 'calls_query'
+    assert json.loads(seen['ok'].content[0].text)['type'] == 'calls_callers'
     assert seen['bad'].is_error
     assert "unsupported control '--nope'" in seen['bad'].content[0].text
