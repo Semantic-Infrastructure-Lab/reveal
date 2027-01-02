@@ -950,8 +950,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         if not analysis.cacheable:
             self._imports_failure = analysis.transient_error or analysis.read_error or 'imports extraction failed'
             self._imports_uncacheable = True
-        return [{'line': st.line_number, 'content': (st.source_line or st.module_name).strip()}
-                for st in statements]
+        # A row is a declaration: a grouped one (PHP `use A\\{B, C};`) yields a statement per name (BACK-3197).
+        rows = dict.fromkeys((st.line_number, (st.source_line or st.module_name).strip()) for st in statements)
+        return [{'line': line, 'content': content} for line, content in rows]
 
     def _extract_functions(self) -> List[StructureItem]:
         """Extract function definitions with complexity metrics and decorators.
