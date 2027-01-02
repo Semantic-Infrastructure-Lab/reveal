@@ -37,7 +37,7 @@ from ...defaults import TEST_FRAMEWORK_CALLEE_NAMES
 from ...utils.causes import is_environmental
 from ...utils.gitignore import gitignore_enabled
 from ...utils.path_utils import _walk_code_files, is_unsafe_scan_root, to_posix
-from ...core.definition_names import bare_callee_name, lookup_keys, name_matches
+from ...core.definition_names import bare_callee_name, lookup_keys, member_matches
 from .constructors import TYPE_CATEGORIES, add_classes, is_class
 from ...reveal_types import PathFailure
 
@@ -635,7 +635,7 @@ def find_callees(
 
     Args:
         path: Root directory (or file) to search.
-        target: Function/method name to look up.
+        target: Function/method name to look up, or a method through its class (``Store.save``).
         include_builtins: When False (default), Python builtins (``len``,
             ``str``, ``sorted``, ``isinstance``, exception types, etc.) are
             stripped from the call list (``conventions.is_builtin_call``:
@@ -657,7 +657,7 @@ def find_callees(
     # (BACK-663): a Zig test carries a populated `calls` list (BACK-660), so "what does
     # this test call" works the same way "what calls X" already does.
     for definition in source.definitions:
-        if not name_matches(definition.name, target):
+        if not member_matches(definition.name, definition.owner, target):
             continue
         calls = list(definition.calls)
         call_lines = definition.call_lines or {}
@@ -1038,7 +1038,7 @@ def walk_callees(path: str, root: str, depth: int = 2, include_builtins: bool = 
                  source: Optional[CalleeSource] = None) -> CalleeWalk:
     """Walk what *root* calls, level by level, to *depth* levels of edges (1 = direct calls).
 
-    *root* is a name, matched like ``find_callees`` (``core.definition_names.name_matches``),
+    *root* is a name, matched like ``find_callees`` (``core.definition_names.member_matches``),
     or ``FILE:NAME`` to pick the definitions in one file; every matching definition is a
     starting point. A definition is expanded once, at the shallowest level it is reached;
     every call site of an expanded definition is an edge, ``expanded`` true only on the
@@ -1067,7 +1067,7 @@ def walk_callees(path: str, root: str, depth: int = 2, include_builtins: bool = 
         return _callee_node(record, name, level, depth)
 
     roots = [place(record, root_name, 0) for record in definitions
-             if name_matches(record['name'], root_name) and _path_matches(record['file'], file_filter)]
+             if member_matches(record['name'], record['owner'], root_name) and _path_matches(record['file'], file_filter)]
     levels: List[Dict[str, Any]] = []
     frontier = list(roots)
     for level in range(1, depth + 1):
@@ -1116,8 +1116,10 @@ def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
 
 def _definitions_note(index: CallersIndex, target: str) -> Dict[str, Any]:
     """Callers match by name, so a name defined in several places merges their callers; name the
-    definitions then (BACK-2479). Nothing for one definition, or a library name with none."""
-    multiple = (getattr(index, 'multiple_definitions', None) or {}).get(target)
+    definitions then (BACK-2479). ``Store.save`` is matched by its bare name too, so it merges the same callers and
+    says so (BACK-3236). Nothing for one definition, or a library name with none."""
+    sites = getattr(index, 'multiple_definitions', None) or {}
+    multiple = sites.get(target) or sites.get(bare_callee_name(target))
     return {'definitions': [{'file': file, 'line': line} for file, line in multiple]} if multiple else {}
 
 

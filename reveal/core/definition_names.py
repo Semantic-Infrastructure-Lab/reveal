@@ -22,6 +22,19 @@ def name_matches(definition_name: Optional[str], wanted: str) -> bool:
     return definition_name == wanted or definition_name.endswith('::' + wanted)
 
 
+def member_matches(definition_name: Optional[str], owner: Optional[str], wanted: str) -> bool:
+    """`wanted` names this definition by its own name (`name_matches`) or through its class, as `element_label` spells
+    it: `Other.save`, `Outer.Inner.save` or its trailing `Inner.save`. `::` and `.` name the owner alike, since a C++
+    method is `K::m` where it is written out of line and a member `m` of `K` where it is not (BACK-3236)."""
+    if name_matches(definition_name, wanted):
+        return True
+    path = wanted.replace('::', '.')
+    if not definition_name or '.' not in path:
+        return False
+    label = element_label({'name': definition_name, 'owner': owner}).replace('::', '.')
+    return label == path or label.endswith('.' + path)
+
+
 def lookup_keys(definition_name: str) -> Tuple[str, ...]:
     """Index keys for a definition in a name -> definitions map: its full name,
     plus its bare last segment when qualified, so a bare call or query finds it.

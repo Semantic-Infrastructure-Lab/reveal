@@ -298,7 +298,9 @@ reveal calls src/ --callees handle_request
 Python builtins (`len`, `str`, `sorted`, `ValueError`, `open`, `print`, etc.) are hidden by default — they add noise without revealing project structure. Only a call of the builtin itself is one: `self.filter(q)`, `q.filter(1)` and `re.compile(p)` are listed, and a walk follows a project method that shares a builtin's name. Use `--builtins` when you specifically want to audit dangerous builtins like `eval`, `exec`, or `open`.
 
 `FILE:NAME` picks the definitions in one file (`--callees pkg/util.py:fmt`); a relative `FILE`
-matches the trailing path parts.
+matches the trailing path parts. `CLASS.METHOD` picks one class's method, as the callers rows print it (`--callees Store.save`,
+`Outer.Inner.save`, `app.py:Store.save`; C++, PHP, Ruby and Rust also `Store::save`). `--callers Store.save` cannot: a call
+`x.save()` does not say its class, so it answers for every `save` and lists them under `Defined in:`.
 
 **Depth 2-5 (a callee walk).** `&depth=N` walks level by level from every definition of the
 name. Each definition is expanded once, at the shallowest level it is reached; every call site of
