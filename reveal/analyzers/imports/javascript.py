@@ -16,7 +16,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Set, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Set, Optional, Tuple
 
 from .types import ImportStatement
 from .javascript_workspaces import (
@@ -46,7 +46,16 @@ _TSCONFIG_FIND_CACHE: Dict[str, Optional[Path]] = {}
 _DEFAULT_EXPORT_CACHE: Dict[Tuple[str, int, int], Optional[str]] = {}
 _NAMED_DEFAULT_DECLARATIONS = frozenset({'function_declaration', 'generator_function_declaration', 'class_declaration',
                                          'abstract_class_declaration'})
-_TSCONFIG_ALIAS_CACHE: Dict[str, Tuple[Optional[Path], Dict[str, List[str]]]] = {}
+
+
+class TsconfigAliases(NamedTuple):
+    """Where one tsconfig looks a bare specifier up."""
+    paths_base: Optional[Path]      # the folder the `paths` targets start from
+    paths: Dict[str, List[str]]
+    base_url: Optional[Path]        # the `baseUrl` a config declares; None when none does, though `paths` has a base
+
+
+_TSCONFIG_ALIAS_CACHE: Dict[str, TsconfigAliases] = {}
 
 _JSONC_TOKEN_RE = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.DOTALL)
 _TRAILING_COMMA_RE = re.compile(r',(\s*[}\]])')
@@ -209,8 +218,8 @@ def _chain_aliases(
     return paths, owner, base_url
 
 
-def _get_tsconfig_aliases(tsconfig_path: Path) -> Tuple[Optional[Path], Dict[str, List[str]]]:
-    """(baseUrl, paths) for tsconfig_path, chasing `extends` (BACK-705) so a
+def _get_tsconfig_aliases(tsconfig_path: Path) -> TsconfigAliases:
+    """`paths` and `baseUrl` for tsconfig_path, chasing `extends` (BACK-705) so a
     project whose paths/baseUrl live in a shared base config -- a common
     monorepo pattern, `"extends": "./tsconfig.base.json"` -- isn't silently
     treated as declaring none. The nearest config in the chain that
@@ -238,13 +247,14 @@ def _get_tsconfig_aliases(tsconfig_path: Path) -> Tuple[Optional[Path], Dict[str
                 base_url = ref_base_url  # theirs, not this config's (BACK-3091)
                 break
 
+    paths_base = base_url
     if base_url is None and paths:
         # `paths` without an explicit `baseUrl` anywhere in the chain
         # resolves relative to the tsconfig.json that DECLARED `paths`
         # (TS default), not necessarily the leaf config resolution started
         # from.
-        base_url = (paths_owner or tsconfig_path).parent.resolve()
-    result = (base_url, paths)
+        paths_base = (paths_owner or tsconfig_path).parent.resolve()
+    result = TsconfigAliases(paths_base, paths, base_url)
     _TSCONFIG_ALIAS_CACHE[key] = result
     return result
 
@@ -276,23 +286,20 @@ def _match_tsconfig_path(module_path: str, base_url: Path, paths: Dict[str, List
     return [base_url / target.replace('*', matched) for target in paths[key]]
 
 
-def _tsconfig_candidate_bases(
-    module_path: str, base_url: Path, paths: Dict[str, List[str]],
-) -> List[Path]:
-    """Candidate absolute targets for module_path under a tsconfig
-    baseUrl/paths configuration (BACK-1188).
+def _tsconfig_candidate_bases(module_path: str, aliases: TsconfigAliases) -> List[Path]:
+    """Candidate absolute targets for module_path under a tsconfig, in tsc's order (BACK-1188, BACK-3238).
 
-    An explicit `paths` alias, when present, is the only mapping tsc
-    consults (see `_match_tsconfig_path`). When `paths` is empty, `baseUrl`
-    ALONE still makes every bare specifier a same-directory resolution
-    candidate under tsc's classic module resolution -- `baseUrl='.'` plus
-    `import 'src/util'` resolves against `<baseUrl>/src/util`, no `paths`
-    entry required. Previously reveal treated "no `paths`" as "no tsconfig
-    alias applies at all" and never even tried this candidate.
+    A `paths` pattern that matches decides alone, even when none of its targets exists. Only a specifier no pattern
+    matches is looked up under `baseUrl`, and only a declared one: `paths` without it start from the config's own
+    folder, which is no place to look anything else up. A rooted specifier (`/x`) is never read under `baseUrl`.
     """
-    if paths:
-        return _match_tsconfig_path(module_path, base_url, paths)
-    return [base_url / module_path]
+    if aliases.paths_base is not None:
+        matched = _match_tsconfig_path(module_path, aliases.paths_base, aliases.paths)
+        if matched:
+            return matched
+    if aliases.base_url is None or module_path.startswith('/'):
+        return []
+    return [aliases.base_url / module_path]
 
 
 def _read_default_export_name(file_path: Path) -> Optional[str]:
@@ -943,20 +950,10 @@ class JavaScriptExtractor(LanguageExtractor):
         self, module_path: str, base_path: Path, search_paths: Optional[List[Path]],
     ) -> Optional[Path]:
         """Resolve a bare specifier via the nearest tsconfig.json's
-        `paths`/`baseUrl` alias map. Returns None if no tsconfig is found or
-        no alias/baseUrl candidate resolves -- which means "genuine external
-        dependency", not a resolution failure.
-
-        BACK-1188: `baseUrl` alone (no `paths`) still makes every bare
-        specifier a same-directory candidate under tsc's own resolution --
-        previously this returned None immediately whenever `paths` was
-        empty, so a specifier that resolved via `baseUrl` alone was silently
-        declined and reported as a confident zero (BACK-694 shipped the
-        `paths` branch but not this one)."""
-        base_url, paths = self._tsconfig_aliases_for(base_path, search_paths)
-        if base_url is None:
-            return None
-        for candidate_base in _tsconfig_candidate_bases(module_path, base_url, paths):
+        `paths`/`baseUrl` (`_tsconfig_candidate_bases`). Returns None if no
+        tsconfig is found or no candidate resolves -- which means "genuine
+        external dependency", not a resolution failure."""
+        for candidate_base in _tsconfig_candidate_bases(module_path, self._tsconfig_aliases_for(base_path, search_paths)):
             resolved = self._resolve_target_path(candidate_base)
             if resolved:
                 return resolved
@@ -1013,37 +1010,34 @@ class JavaScriptExtractor(LanguageExtractor):
         """The extensionless paths a relative or tsconfig-aliased specifier stands for, on disk or not."""
         if module_path.startswith('.'):
             return [base_path / module_path]
-        base_url, paths = self._tsconfig_aliases_for(base_path, None)
-        return [] if base_url is None else _tsconfig_candidate_bases(module_path, base_url, paths)
+        return _tsconfig_candidate_bases(module_path, self._tsconfig_aliases_for(base_path, None))
 
     def _tsconfig_alias_matches(
         self, module_path: str, base_path: Path, search_paths: Optional[List[Path]],
     ) -> Optional[bool]:
         """Whether module_path matches a tsconfig `paths` alias pattern
         (True, independent of whether the aliased target actually resolves
-        to a file on disk -- BACK-694), or resolves via `baseUrl` alone when
-        no `paths` is declared (True if a baseUrl-relative candidate exists
-        on disk; None -- ambiguous, not "definitely external" -- if it
-        doesn't, since baseUrl means reveal can't rule out an unresolved
-        local file the way it can with no baseUrl at all) (BACK-1188).
-        False only when no tsconfig/baseUrl applies at all."""
-        base_url, paths = self._tsconfig_aliases_for(base_path, search_paths)
-        if base_url is None:
-            return False
-        if paths:
-            return bool(_match_tsconfig_path(module_path, base_url, paths))
-        if self._resolve_target_path(base_url / module_path):
+        to a file on disk -- BACK-694), or else names a file under a declared
+        `baseUrl` that is on disk (BACK-3238). None -- ambiguous, not
+        "definitely external" -- when `baseUrl` is all the config has and
+        holds no such file: reveal can't rule out an unresolved local file
+        the way it can with no baseUrl at all (BACK-1188). False otherwise:
+        a config that names its local aliases leaves the rest to npm."""
+        aliases = self._tsconfig_aliases_for(base_path, search_paths)
+        if aliases.paths_base is not None and _match_tsconfig_path(module_path, aliases.paths_base, aliases.paths):
             return True
-        return None
+        if self._resolve_via_tsconfig(module_path, base_path, search_paths):
+            return True
+        return None if aliases.base_url is not None and not aliases.paths else False
 
     @staticmethod
     def _tsconfig_aliases_for(
         base_path: Path, search_paths: Optional[List[Path]],
-    ) -> Tuple[Optional[Path], Dict[str, List[str]]]:
+    ) -> TsconfigAliases:
         stop_at = search_paths[0] if search_paths else None
         tsconfig_path = _find_tsconfig(base_path, stop_at)
         if not tsconfig_path:
-            return None, {}
+            return TsconfigAliases(None, {}, None)
         return _get_tsconfig_aliases(tsconfig_path)
 
     # TS ESM idiom: source imports use the compiled-output extension
