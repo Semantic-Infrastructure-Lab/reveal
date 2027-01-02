@@ -38,6 +38,7 @@ from ...utils.causes import is_environmental
 from ...utils.gitignore import gitignore_enabled
 from ...utils.path_utils import _walk_code_files, is_unsafe_scan_root, to_posix
 from ...core.definition_names import bare_callee_name, lookup_keys, name_matches
+from .constructors import TYPE_CATEGORIES, add_classes, is_class
 from ...reveal_types import PathFailure
 
 # Module-level LRU cache: directory → (cache_key, index)
@@ -764,6 +765,16 @@ class CallSource(NamedTuple):
     call_lines: Optional[Dict[str, List[int]]] = None  # callee -> sorted lines of its calls: call_sources' map, shared, never mutated (BACK-2781)
 
 
+def _class_sources(structures: Sequence[Dict[str, Any]], family: Callable[[str], str]) -> Tuple[CallSource, ...]:
+    """Every named class and struct, as a source with no calls."""
+    return tuple(CallSource(
+        sys.intern(file_struct['file']), sys.intern(elem['name']), elem.get('line', 0), elem.get('signature', ''), (), (), (),
+        family(file_struct['file']), owner=str(elem.get('owner') or ''), category=elem['category'])
+        for file_struct in structures for elem in file_struct.get('elements', [])
+        if elem.get('category') in TYPE_CATEGORIES and elem.get('name')
+        and elem.get('line') not in file_struct.get('extension_lines', ()))  # Swift: no declaration of the type
+
+
 class CalleeSource:
     """What every forward query reads from one structure collection: ``find_callees``
     (depth 1, ``FILE:NAME``), ``walk_callees`` (depth >= 2, ``?root=``, trace) and the
@@ -773,14 +784,15 @@ class CalleeSource:
     only through error recovery (BACK-2658); ``scope`` is the walk scope a cached one was collected under
     (``CalleeScope``), None when uncached."""
 
-    __slots__ = ('definitions', 'skipped', 'traversal_failures', 'recovered', 'scope', 'dropped', 'walked', 'census')
+    __slots__ = ('definitions', 'classes', 'skipped', 'traversal_failures', 'recovered', 'scope', 'dropped', 'walked', 'census')
 
     def __init__(self, definitions: Tuple[CallSource, ...], skipped: Sequence[Tuple[str, str]] = (),
                  traversal_failures: Sequence[PathFailure] = (),
                  scope: Optional['CalleeScope'] = None, dropped: Optional[Dict[str, Any]] = None,
                  recovered: Sequence[str] = (), walked: Optional[int] = None,
-                 census: Optional[WalkCensus] = None) -> None:
+                 census: Optional[WalkCensus] = None, classes: Tuple[CallSource, ...] = ()) -> None:
         self.definitions = definitions
+        self.classes = classes  # what a constructor call names (calls.constructors); no call sources themselves
         self.walked = walked  # code files the collection walked and parsed (StructureList.walked)
         self.skipped: Tuple[Tuple[str, str], ...] = tuple(skipped)
         self.traversal_failures: Tuple[PathFailure, ...] = tuple(traversal_failures)
@@ -812,7 +824,7 @@ class CalleeSource:
             for file_path, name, elem in _call_definitions(structures))
         return cls(definitions, getattr(structures, 'skipped', ()), getattr(structures, 'traversal_failures', ()),
                    scope, dropped_values_summary(structures), recovered_files(structures),
-                   getattr(structures, 'walked', None), _census_of(structures))
+                   getattr(structures, 'walked', None), _census_of(structures), _class_sources(structures, family))
 
     def in_file(self, file_filter: str) -> 'CalleeSource':
         """The definitions of the files FILE:NAME selects, keeping the collection's loss evidence."""
@@ -900,11 +912,8 @@ def callee_source(path: str) -> CalleeSource:
     return source
 
 
-def _walk_index(source: CalleeSource) -> Tuple[List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]]]:
-    """Every definition, and name -> its definitions (lookup_keys), both in (file, line) order:
-    collect_structures' file order is not stable, levels and candidates must be. Calls are
-    stored unfiltered; the builtins switch applies when a definition is walked."""
-    definitions = [{
+def _walk_record(d: CallSource) -> Dict[str, Any]:
+    return {
         'name': d.name,
         'file': to_posix(d.file),  # '/' on every OS (BACK-1586)
         'line': d.line,
@@ -920,7 +929,17 @@ def _walk_index(source: CalleeSource) -> Tuple[List[Dict[str, Any]], Dict[str, L
         'callable': d.callable,
         'shadows': d.shadows,
         'call_lines': d.call_lines or {},
-    } for d in source.definitions]
+        'qualified_name': f'{d.owner}.{d.name}' if d.owner else d.name,
+    }
+
+
+def _walk_index(source: CalleeSource, *,
+                classes: bool = False) -> Tuple[List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]]]:
+    """Every definition, and name -> its definitions (lookup_keys), both in (file, line) order:
+    collect_structures' file order is not stable, levels and candidates must be. Calls are
+    stored unfiltered; the builtins switch applies when a definition is walked. With *classes* the index also
+    holds what a constructor call names (``constructors.add_classes``); the definitions never do."""
+    definitions = [_walk_record(d) for d in source.definitions]
     definitions.sort(key=lambda d: (d['file'], d['line']))
     index: Dict[str, List[Dict[str, Any]]] = {}
     for record in definitions:
@@ -928,6 +947,8 @@ def _walk_index(source: CalleeSource) -> Tuple[List[Dict[str, Any]], Dict[str, L
         # call site reaches it (BACK-1400).
         for key in lookup_keys(record['name']):
             index.setdefault(key, []).append(record)
+    if classes:
+        add_classes(index, sorted((_walk_record(d) for d in source.classes), key=lambda d: (d['file'], d['line'])), definitions)
     return definitions, index
 
 
@@ -983,7 +1004,8 @@ def _callee_node(record: Dict[str, Any], name: str, level: int, depth: int) -> C
         name=name, file=record['file'], line=record['line'], level=level,
         params=record.get('parameters'),
         effects=_effects_from_calls(calls, classify_call, language_for_extension(file_extension(Path(record['file'])))),
-        references=record['references'], expanded=level < depth, record=record)
+        # a class itself (it writes no constructor) has no calls of its own to list
+        references=record['references'], expanded=level < depth and not is_class(record), record=record)
 
 
 def _callee_edge(node: CalleeNode, call: str, resolver: Any) -> Tuple[Dict[str, Any], Any]:
@@ -1035,7 +1057,7 @@ def walk_callees(path: str, root: str, depth: int = 2, include_builtins: bool = 
 
     if source is None:
         source = callee_source(path)
-    definitions, index = _walk_index(source)
+    definitions, index = _walk_index(source, classes=True)
     resolver = CallResolver(index, source_directory(path))
     file_filter, root_name = _split_root(root)
     placed: Set[Tuple[str, int, str]] = set()

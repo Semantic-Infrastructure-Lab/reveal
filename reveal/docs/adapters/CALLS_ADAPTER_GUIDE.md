@@ -316,7 +316,10 @@ nothing when resolution misses it. A qualifier the calling function declares its
 local `src` in `src.MapType()`, beside `import "cmd/internal/src"`) is that value, so no import binds
 it there. A JS/TS call through a language global nothing imports (`Math.max`, `JSON.parse`) reaches no
 project definition outside the caller's file, and a class field holding an object
-(`static max = new OffsetPair()`) is a caller but never a callee. `--callers ` applies the same rules.
+(`static max = new OffsetPair()`) is a caller but never a callee. A constructor call of a class or struct the directory defines
+(`K()`, `new K()`, Ruby `K.new`) reaches the constructor the class writes (`K.__init__`, `constructor`, `__construct`, `initialize`,
+`init`, or the one named as the class) and is followed there; a class that writes none is reached itself, at its own line, with
+nothing to expand: an inherited constructor is not looked for, and GDScript's `K.new()` is still external. `--callers ` applies the same rules.
 A bare call to a name the file itself defines reaches that definition. Imports resolve as `reveal imports` resolves them for
 the walked directory (from its project root, so a `tsconfig.json` alias above it counts, whether the
 directory is spelled `.`, `pkg` or an absolute path), but only the walked

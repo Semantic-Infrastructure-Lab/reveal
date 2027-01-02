@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ...analyzers.imports.bindings import ProjectBindings, reaches
 from ...core.definition_names import bare_callee_name
+from .constructors import callable_candidates, class_named_by, constructed, is_class, is_qualified
 from .index import _lang_family
 
 Definition = Dict[str, Any]
@@ -60,20 +61,44 @@ class CallResolver:
         definitions when the name stays ambiguous, or None when it reaches no project definition.
         ``shadows``: the call qualifiers the calling definition declares itself (a parameter or local
         ``src``), which no import binds there (BACK-2580)."""
+        family = self._caller_family(caller_file)
+        instantiated = class_named_by(call, family)
+        if instantiated and not call.startswith('new '):  # Ruby `K.new`: K's constructor, or a method `new`
+            if any(is_class(c) for c in self.name_candidates(bare_callee_name(instantiated), caller_file)):
+                return self.resolve(f'new {instantiated}', caller_file, shadows)
+            instantiated = None
         tail = bare_callee_name(call)
         from ..ast.call_graph import build_alias_map
         if caller_file not in self._alias_maps:
             self._alias_maps[caller_file] = build_alias_map(caller_file)
         if '.' not in call:
             tail = self._alias_maps[caller_file].get(tail, tail)
-        candidates = self.name_candidates(tail, caller_file)
+        tail, candidates = self._called(call, tail, family, caller_file)
+        call = instantiated or call  # an import binds `K`, not `new K`
         shadowed = '.' in call and call.split('.')[0] in shadows
         candidates = self._reachable(call, caller_file, candidates, shadowed)
         if not candidates:
             return tail, None
         if len(candidates) == 1:
-            return tail, candidates[0]
-        return tail, self._disambiguate(call, tail, caller_file, candidates, shadowed) or candidates
+            return tail, constructed(candidates[0])
+        return tail, constructed(self._one_of(call, tail, caller_file, candidates, shadowed) or candidates)
+
+    def _called(self, call: str, tail: str, family: str, caller_file: str) -> Tuple[str, List[Definition]]:
+        """(the name, the definitions of it the call's text can reach), before any import is read."""
+        candidates = callable_candidates(call, family, caller_file, self.name_candidates(tail, caller_file))
+        if not candidates and '.' in call and call in self.index:  # a Dart named constructor is stored as `K.named`
+            return call, self.name_candidates(call, caller_file)
+        return tail, candidates
+
+    def _one_of(self, call: str, tail: str, caller_file: str, candidates: List[Definition],
+                shadowed: bool) -> Optional[Definition]:
+        """``_disambiguate``; for a call through something, with the classes left out when it cannot say:
+        `self.group()` beside a class `group` is the method."""
+        found = self._disambiguate(call, tail, caller_file, candidates, shadowed)
+        members = [c for c in candidates if not is_class(c)]
+        if found is not None or not is_qualified(call) or len(members) == len(candidates):
+            return found
+        return members[0] if len(members) == 1 else self._disambiguate(call, tail, caller_file, members, shadowed)
 
     def name_candidates(self, name: str, caller_file: str) -> List[Definition]:
         """Name/family candidates, without reading aliases or inferring receiver identity."""
@@ -156,4 +181,6 @@ def _one_binding(in_file: List[Definition], qualifier: str, origin: Optional[str
         if owned:
             return owned[-1:]
     module_level = [c for c in in_file if not c.get('member')]
+    if module_level and module_level[0].get('family') == 'kotlin' and len({is_class(c) for c in module_level}) == 2:
+        return module_level  # Kotlin overloads a class's name with a factory function; an import binds both
     return module_level[-1:] if module_level else in_file

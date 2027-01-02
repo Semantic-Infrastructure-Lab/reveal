@@ -94,6 +94,12 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
                 return False
         return False
 
+    def extension_lines(self) -> List[int]:
+        """The lines of the ``extension`` declarations the structure lists among the classes: each adds to a type
+        declared elsewhere, so a constructor call does not name it (BACK-3235)."""
+        return [node.start_point.row + 1 for node in self._find_nodes_by_type('class_declaration')
+                if self._is_swift_extension(node)]
+
     def _swift_extension_type_name(self, node) -> Optional[str]:
         # extension Foo: Bar { ... }  ->  user_type -> type_identifier
         # extension Foo.Bar { ... }   ->  user_type -> user_type -> type_identifier

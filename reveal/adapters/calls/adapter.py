@@ -1169,6 +1169,7 @@ def _callees_rule(depth: int, include_builtins: bool, declined: List[str], *, te
             "is expanded once, at its shallowest level; every call site of an expanded definition is an edge "
             "(call text de-duplicated per definition); a call resolves within the caller's language family to "
             "its one definition, except that a call through an import that resolves to no project file is external; "
+            "a constructor call (K(), new K(), Ruby K.new) reaches the constructor its class writes, else the class; "
             "else a same-file one or the one its imports name, else it is ambiguous and "
             f"not expanded; builtins {builtins}{'' if include_builtins else ' (--builtins shows them)'}; "
             f"depth {depth} ({WALK_DEPTH[0]}..{WALK_DEPTH[1]}). Measured: depth-1 call lists only.")

@@ -697,6 +697,8 @@ def _call_site_layer_complete(layer: Dict[str, Any], family: Optional[str]) -> b
         return False  # stored before locals shadowing an import were recorded (BACK-2580)
     if has_accessor_scopes(family) and not isinstance(layer.get('accessor_call_sites'), list):
         return False  # stored before accessors were call sources (BACK-3142)
+    if family == 'swift' and not isinstance(layer.get('extension_lines'), list):
+        return False  # stored before the callee walk reached classes (BACK-3235)
     if family == 'js' and not isinstance(layer.get('class_field_call_sites'), list):
         return False
     if family == 'js' and not all('callable' in f for f in layer['class_field_call_sites']):
@@ -704,6 +706,12 @@ def _call_site_layer_complete(layer: Dict[str, Any], family: Optional[str]) -> b
     # A layer stored while JSX call lines had their own owner also holds ``jsx_call_sites``: nothing reads
     # it since the walk owns every call line (BACK-2714), so it neither completes nor spoils the layer.
     return family != 'js' or isinstance(layer.get('jsx_references'), list)
+
+
+def _language_layer_keys(family: Optional[str]) -> Tuple[str, ...]:
+    """What a stored layer carries for one language beside what every language has."""
+    accessors = ('accessor_call_sites',) if has_accessor_scopes(family) else ()
+    return (*accessors, *{'js': ('jsx_references', 'class_field_call_sites'), 'swift': ('extension_lines',)}.get(family or '', ()))
 
 
 def _add_call_sites(result: Dict[str, Any], file_path: str, analyzer) -> None:
@@ -721,33 +729,24 @@ def _add_call_sites(result: Dict[str, Any], file_path: str, analyzer) -> None:
     # Every language: only four have module-level sites, but all have shadowed qualifiers (BACK-3063).
     persist = hasattr(analyzer, 'load_call_site_layer')
     form = analyzer.call_site_form() if persist else ''
+    keys = ('module_call_sites', 'shadowed_qualifiers', *_language_layer_keys(family))
     if persist:
         layer = analyzer.load_call_site_layer(form)
         if layer is not None and _call_site_layer_complete(layer, family):
-            result['module_call_sites'] = layer['module_call_sites']
-            result['shadowed_qualifiers'] = layer['shadowed_qualifiers']
-            if has_accessor_scopes(family):
-                result['accessor_call_sites'] = layer['accessor_call_sites']
-            if family == 'js':
-                result['jsx_references'] = layer['jsx_references']
-                result['class_field_call_sites'] = layer['class_field_call_sites']
+            result.update({key: layer[key] for key in keys})
             return
     result['module_call_sites'] = module_call_sites(file_path, analyzer, result['elements'])
     result['shadowed_qualifiers'] = shadowed_qualifiers(file_path, analyzer, result['elements'])
     if has_accessor_scopes(family):
         result['accessor_call_sites'] = accessor_call_sites(str(family), analyzer, _node_text(analyzer.content))
+    if family == 'swift':
+        result['extension_lines'] = analyzer.extension_lines()
     if family == 'js':
         result['class_field_call_sites'] = class_field_call_sites(file_path, analyzer)
         from ..calls.references import jsx_component_references
         result['jsx_references'] = jsx_component_references(analyzer, result['elements'])
     if persist:
-        stored = {'module_call_sites': result['module_call_sites'],
-                  'shadowed_qualifiers': result['shadowed_qualifiers']}
-        if 'accessor_call_sites' in result:
-            stored['accessor_call_sites'] = result['accessor_call_sites']
-        if family == 'js':
-            stored.update(jsx_references=result['jsx_references'], class_field_call_sites=result['class_field_call_sites'])
-        analyzer.store_call_site_layer(form, stored)
+        analyzer.store_call_site_layer(form, {key: result[key] for key in keys})
 
 
 def _parser_failure(analyzer) -> Optional[str]:

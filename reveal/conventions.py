@@ -65,6 +65,16 @@ class LanguageConventions:
     # Scoped per family because the names collide with real methods elsewhere
     # (Python `map`/`filter` vs Scala/Ruby `.map`/`.filter`, BACK-748).
     builtins: FrozenSet[str] = frozenset()
+    # What runs when a class is called: the member's name, the one tried first leading (Python `K()` runs
+    # `K.__init__`). Empty where a constructor is named as its class (Java, C#, C++, Dart) or is the class body
+    # (Scala), so the class's own name finds it (BACK-3235).
+    constructors: Tuple[str, ...] = ()
+    # The method a class is instantiated through, where that is a call of its own (Ruby `K.new`).
+    instantiated_by: str = ''
+    # Which calls without `new` instantiate a class: 'any' (`K()`, `module.K()`), 'scoped' (`K()`, `ns::K()`: C++,
+    # where `x.K()` is a member), 'bare' (`K()` only: a JSX use of a class component; JS needs `new` for the rest)
+    # or '' (never: Java, C#, PHP, Ruby).
+    call_instantiates: str = 'any'
     # Language-global objects a call is qualified by (JS `Math.max`, `JSON.parse`): with no import or
     # project definition binding the qualifier, the call reaches no project function of that name, only
     # a member of a project class that shadows the global (BACK-2581). Unlike `builtins`, nothing is
@@ -309,9 +319,10 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             test_file_patterns=(re.compile(r'^test_(.+)\.py$'), re.compile(r'^(.+)_test\.py$')),
             test_file_names=frozenset({'conftest.py'}),
             builtins=PYTHON_BUILTINS,
+            constructors=('__init__', '__new__'),
         ),
         LanguageConventions(
-            family='js', stdlib_key=_node_stdlib_key,
+            family='js', stdlib_key=_node_stdlib_key, constructors=('constructor',), call_instantiates='bare',
             global_namespaces=JS_GLOBAL_NAMESPACES,
             entry_point_files=frozenset({
                 'main.js', 'index.js', 'app.js', 'server.js',
@@ -324,7 +335,8 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             test_file_patterns=(re.compile(r'^(.+)\.(?:test|spec)\.[cm]?[jt]sx?$'),),
         ),
         LanguageConventions(
-            family='ruby', stdlib_key=_ruby_stdlib_key,
+            family='ruby', stdlib_key=_ruby_stdlib_key, constructors=('initialize',), instantiated_by='new',
+            call_instantiates='',
             entry_point_files=frozenset({'main.rb', 'config.ru'}),
             test_file_patterns=(re.compile(r'^(.+)_(?:spec|test)\.rb$'),),
             test_file_names=frozenset({'spec_helper.rb'}),
@@ -346,7 +358,7 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             test_file_names=frozenset({'tests.rs'}),
         ),
         LanguageConventions(
-            family='c',
+            family='c', call_instantiates='scoped',
             entry_point_files=frozenset({'main.c', 'main.cpp', 'main.cc'}),
             stdlib_key=_c_stdlib_key,
             # Any extension: the family is already chosen by extension via the
@@ -354,25 +366,26 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             test_file_patterns=(re.compile(r'^(.+)_tests\.[^.]+$'),),
         ),
         LanguageConventions(
-            family='php', entry_point_files=frozenset({'index.php'}),
+            family='php', entry_point_files=frozenset({'index.php'}), constructors=('__construct',),
+            call_instantiates='',
         ),
         LanguageConventions(
-            family='swift', same_package_visibility=True, stdlib_key=_swift_stdlib_key,
+            family='swift', same_package_visibility=True, stdlib_key=_swift_stdlib_key, constructors=('init',),
             entry_point_files=frozenset({'main.swift'}),
         ),
         LanguageConventions(
-            family='csharp', same_package_visibility=True,
+            family='csharp', same_package_visibility=True, call_instantiates='',
             entry_point_files=frozenset({'program.cs', 'startup.cs'}),
             stdlib_key=_prefix_stdlib_key('System'),
         ),
         LanguageConventions(
-            family='java', same_package_visibility=True,
+            family='java', same_package_visibility=True, call_instantiates='',
             entry_point_files=frozenset({'main.java', 'app.java', 'application.java'}),
             stdlib_key=_prefix_stdlib_key('java', 'javax', 'jdk'), package_key=_jvm_package_key,
             test_file_patterns=(re.compile(r'^(.+?)Tests?\.java$'), re.compile(r'^Test(.+)\.java$')),
         ),
         LanguageConventions(
-            family='kotlin', same_package_visibility=True,
+            family='kotlin', same_package_visibility=True, constructors=('constructor',),
             entry_point_files=frozenset({'main.kt', 'application.kt'}),
             stdlib_key=_prefix_stdlib_key('kotlin', 'java', 'javax'), package_key=_jvm_package_key,
             test_file_patterns=(re.compile(r'^(.+?)Tests?\.kts?$'), re.compile(r'^Test(.+)\.kts?$')),
