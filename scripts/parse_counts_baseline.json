@@ -1422,7 +1422,7 @@
               "rows": [],
               "total": 0
             },
-            "entry_point_filter": {
+            "entrypoint_filter": {
               "active": 0,
               "fan_in_zero": 3,
               "path_basis": "producer paths before target-relative display",
@@ -1506,7 +1506,7 @@
                   "unclassified_edges": 0,
                   "unclassified_languages": []
                 },
-                "entry_points": {
+                "entrypoints": {
                   "lazy": "include",
                   "lazy_default": true,
                   "lazy_source": "default",
