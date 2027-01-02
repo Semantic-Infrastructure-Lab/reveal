@@ -132,7 +132,7 @@
  "reveal/analyzers/hcl.py::return-value": 1,
  "reveal/analyzers/html.py::no-any-return": 1,
  "reveal/analyzers/html.py::return-value": 2,
- "reveal/analyzers/imports/generic.py::no-any-return": 6,
+ "reveal/analyzers/imports/generic.py::no-any-return": 4,
  "reveal/analyzers/imports/go.py::no-any-return": 1,
  "reveal/analyzers/imports/javascript.py::no-any-return": 1,
  "reveal/analyzers/imports/zig.py::no-any-return": 2,
