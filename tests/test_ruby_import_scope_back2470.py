@@ -59,6 +59,8 @@ def test_unqualified_forms_keep_unknown_metadata(tmp_path, body):
 def test_scope_annotation_preserves_every_other_extracted_field(tmp_path, monkeypatch):
     path = tmp_path / 'source.rb'
     path.write_text("require_relative 'target'\ndef example\n  require('second')\nend\n", encoding='utf-8')
+    # The second pass must extract again with the patched reader, not read the first pass back from the disk cache.
+    monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
     extractor = RubyImportExtractor()
     actual = extractor.extract_imports(path)
     monkeypatch.setattr(RubyImportExtractor, '_call_to_import', generic._GenericTreeSitterImportExtractor._call_to_import)
