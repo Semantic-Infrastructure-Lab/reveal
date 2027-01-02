@@ -205,8 +205,8 @@ class XlsxRenderer:
         """Render as formatted table."""
         sheet_name = result.get('sheet_name', 'Sheet')
         dim = result.get('dimension', '')
-        rows_count = result.get('rows_count', len(rows_data))
-        cols_count = result.get('cols_count', 0)
+        rows_count = result.get('row_count', len(rows_data))
+        cols_count = result.get('column_count', 0)
 
         # Header
         print(f"Sheet: {sheet_name}", end='')
@@ -244,7 +244,7 @@ class XlsxRenderer:
             matches = sr['matches']
             print(f'  [{sheet_name}] — {len(matches)} match{"es" if len(matches) != 1 else ""}')
             for m in matches:
-                row_num = m['row_num']
+                row_num = m['row']
                 cells = m['cells']
                 row_str = ' | '.join(str(c) if c is not None else '' for c in cells)
                 print(f'    row {row_num:>4}:  {row_str}')
@@ -1046,8 +1046,8 @@ class XlsxAdapter(ResourceAdapter):
             'dimension': sheet.get('dimension', ''),
             # The rows the view covers before ?limit=, blank ones included: the truncation
             # note's total. The analyzer's 'rows' counts stored rows only (BACK-2284).
-            'rows_count': len(all_rows),
-            'cols_count': sheet.get('cols', len(rows_data[0]) if rows_data else 0)
+            'row_count': len(all_rows),
+            'column_count': sheet.get('cols', len(rows_data[0]) if rows_data else 0)
         }
 
         # Add preferred format if specified in query params
@@ -1060,7 +1060,7 @@ class XlsxAdapter(ResourceAdapter):
             source=self.file_path or Path('unknown'),
             data=result_data
         )
-        # BACK-1543: '?sheet=S&limit=3' listed 3 of 701 rows; rows_count said 701 in JSON only.
+        # BACK-1543: '?sheet=S&limit=3' listed 3 of 701 rows; row_count said 701 in JSON only.
         note_truncation(result, 'rows', len(rows_data), len(all_rows), cause, hint=hint)
         return result
 

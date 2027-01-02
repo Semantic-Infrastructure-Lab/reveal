@@ -547,7 +547,7 @@ def architecture_diff_text(report: Dict[str, Any], *, title: str = 'Architecture
     population = f"top {centroid['top_n']}" if centroid['top_n'] else 'all functions'
     lines.append(f"Complexity centroid ({population}): {centroid['base']} -> {centroid['head']}  ({_signed(centroid['change'])})")
 
-    lines.extend(_diff_entry_point_lines(deltas['entry_points']))
+    lines.extend(_diff_entry_point_lines(deltas['entrypoints']))
     return '\n'.join(lines) + '\n'
 
 

@@ -40,7 +40,7 @@ def test_comment_only_edit_has_zero_deltas_when_go_mod_is_at_or_above_scope(go_r
     result = diff.run_architecture_diff(root / scope, ref)
     deltas = result['deltas']
     assert deltas['fan_in'] == [] and deltas['fan_out'] == []
-    assert deltas['entry_points'] == {'added': [], 'removed': []}
+    assert deltas['entrypoints'] == {'added': [], 'removed': []}
     assert deltas['circular_groups'] == {'introduced': [], 'resolved': []}
 
 

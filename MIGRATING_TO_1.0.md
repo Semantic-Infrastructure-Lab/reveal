@@ -769,6 +769,10 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   It was printed raw, so a newline split the row. JSON is unchanged; other names too.
 - The answer of `reveal calls PATH --callers NAME --format json` has `type` `calls_callers`, as the callees answer has `calls_callees`.
   It was `calls_query`. Its keys are the same.
+- `reveal xlsx FILE --sheet NAME --format json` counts in `row_count` and `column_count` (they were `rows_count` and `cols_count`), and a
+  match of `reveal xlsx FILE --match TEXT` has its Excel row number in `row` (it was `row_num`).
+- `reveal overview DIR --against REF --format json` has `deltas.entrypoints`, as the map spells it; it was `deltas.entry_points`.
+- `reveal help://rules --format json` lists its next commands in `next_steps`; it was `next`.
 
 ## Python API
 

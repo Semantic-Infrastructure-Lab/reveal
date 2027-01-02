@@ -262,7 +262,7 @@ def test_live_policy_relocates_once_for_both_git_sides_and_fast_proof(tmp_path, 
 
     monkeypatch.setattr(diff, '_snapshot', observed)
     result = diff.run_architecture_diff(root / 'helpers', revision)
-    assert result['deltas']['entry_points'] == {'added': [], 'removed': []}
+    assert result['deltas']['entrypoints'] == {'added': [], 'removed': []}
     assert len(seen) == 2
     assert seen[0]['effective_policy'] == seen[1]['effective_policy']
     assert seen[0]['declaration'] == seen[1]['declaration']

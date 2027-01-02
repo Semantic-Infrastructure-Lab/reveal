@@ -74,7 +74,7 @@ def test_comparison_resolves_both_sides_alike(tmp_path, marker):
 
     assert result['analysis']['complete']
     deltas = result['deltas']
-    assert not deltas['fan_in'] and not deltas['fan_out'] and not deltas['entry_points']['added'], deltas
+    assert not deltas['fan_in'] and not deltas['fan_out'] and not deltas['entrypoints']['added'], deltas
 
 
 def test_imports_scope_path_gives_the_numbers_overview_points_to(tmp_path):

@@ -648,7 +648,7 @@ class TestFlagOnlySurfacesReachableByUri(unittest.TestCase):
         for page in pages:
             result = adapter.get_element(page)
             self.assertIsNotNone(result, f'help://{page} must resolve')
-            pointers = result.get('next') or []
+            pointers = result.get('next_steps') or result.get('next') or []  # help://rules says next_steps (BACK-3390)
             self.assertTrue(pointers, f'help://{page} is a dead end (no next pointers)')
             self.assertNotEqual(
                 pointers, [f'reveal help://{page}'],

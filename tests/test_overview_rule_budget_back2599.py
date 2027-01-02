@@ -15,7 +15,7 @@ def _report(**extra):
         'deltas': {'fan_in': [], 'fan_out': [], 'circular_groups': {'introduced': [], 'resolved': []},
                    'component_coupling': [],
                    'complexity_centroid': {'top_n': 20, 'base': 1.0, 'head': 1.0, 'change': 0.0},
-                   'entry_points': {'added': [], 'removed': []}},
+                   'entrypoints': {'added': [], 'removed': []}},
         'meta': {'warnings': [
             {'type': 'complexity_is_unweighted', 'message': f'base: {MCCABE}', 'snapshot': 'base'},
             {'type': 'complexity_is_unweighted', 'message': f'head: {MCCABE}', 'snapshot': 'head'},

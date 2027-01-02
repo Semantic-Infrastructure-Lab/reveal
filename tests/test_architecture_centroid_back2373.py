@@ -48,7 +48,7 @@ def _assert_identical_tree_is_unmeasured(tmp_path, transport, provenance, limit,
     assert result['deltas']['fan_in'] == result['deltas']['fan_out'] == []
     assert result['deltas']['component_coupling'] == []
     assert result['deltas']['circular_groups'] == {'introduced': [], 'resolved': []}
-    assert result['deltas']['entry_points'] == {'added': [], 'removed': []}
+    assert result['deltas']['entrypoints'] == {'added': [], 'removed': []}
 
 
 @pytest.mark.parametrize('provenance', [False, True])

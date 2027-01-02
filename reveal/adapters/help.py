@@ -2167,7 +2167,7 @@ class HelpAdapter(ResourceAdapter):
                 cat: sorted(entries, key=lambda r: r['code'])
                 for cat, entries in sorted(by_category.items())
             },
-            'next': [
+            'next_steps': [
                 'reveal help://schemas/index',
                 'reveal help://quick',
             ],

@@ -593,7 +593,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
             pattern: Substring to search for (case-insensitive)
 
         Returns:
-            List of dicts: {sheet_name, row_num, cells: List[str]}
+            List of dicts: {sheet_name, row, cells: List[str]}
             in sheet-then-row order.
         """
         results: List[Dict[str, Any]] = []
@@ -625,7 +625,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
                 if any(pattern_lower in cell.lower() for cell in cells):
                     results.append({
                         'sheet_name': sheet_name,
-                        'row_num': row_num,
+                        'row': row_num,
                         'cells': cells,
                     })
 

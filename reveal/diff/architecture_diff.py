@@ -758,7 +758,7 @@ def diff_snapshots(base: Dict[str, Any], head: Dict[str, Any], top_n: int) -> Di
             'change': round(head_centroid - base_centroid, 2),
             'top_n': _reported_population(top_n),
         },
-        'entry_points': _diff_entry_points(base['entry_points'], head['entry_points']),
+        'entrypoints': _diff_entry_points(base['entry_points'], head['entry_points']),
     }
 
 
@@ -770,7 +770,7 @@ def _empty_deltas(top_n: int) -> Dict[str, Any]:
         'circular_groups': {'introduced': [], 'resolved': []},
         'component_coupling': [],
         'complexity_centroid': {'base': None, 'head': None, 'change': 0.0, 'top_n': _reported_population(top_n)},
-        'entry_points': {'added': [], 'removed': []},
+        'entrypoints': {'added': [], 'removed': []},
     }
 
 

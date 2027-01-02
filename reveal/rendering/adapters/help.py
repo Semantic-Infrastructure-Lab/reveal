@@ -773,9 +773,9 @@ def _render_schema_next(data: Dict[str, Any]) -> None:
 
     JSON output already carries this list (schema_data['next']); this is the
     text-format counterpart so the progressive-disclosure ladder is visible
-    in the default output format too (BACK-845).
+    in the default output format too (BACK-845). help://rules spells it 'next_steps' (BACK-3390).
     """
-    pointers = data.get('next')
+    pointers = data.get('next_steps') or data.get('next')
     if not pointers:
         return
     print("## Next")

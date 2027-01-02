@@ -219,8 +219,8 @@ class TestXlsxAdapterSheetExtraction:
         adapter = XlsxAdapter(uri)
         result = adapter.get_structure()
 
-        assert 'rows_count' in result
-        assert result['rows_count'] > 0
+        assert 'row_count' in result
+        assert result['row_count'] > 0
 
     def test_sheet_has_col_count(self):
         """Test that sheet result includes column count."""
@@ -228,8 +228,8 @@ class TestXlsxAdapterSheetExtraction:
         adapter = XlsxAdapter(uri)
         result = adapter.get_structure()
 
-        assert 'cols_count' in result
-        assert result['cols_count'] > 0
+        assert 'column_count' in result
+        assert result['column_count'] > 0
 
 
 @pytest.mark.skipif(not SAMPLE_XLSX.exists(), reason="Test file not available")
@@ -368,8 +368,8 @@ class TestXlsxRenderer:
             'type': 'xlsx_sheet',
             'sheet_name': 'Sales',
             'dimension': 'A1:C5',
-            'rows_count': 5,
-            'cols_count': 3,
+            'row_count': 5,
+            'column_count': 3,
             'rows': [
                 ['Name', 'Price', 'Qty'],
                 ['Item1', '10', '5'],
@@ -570,9 +570,9 @@ class TestXlsxAdapterCrossSheetSearch:
         result = adapter.get_structure()
         assert result['total_matches'] >= 1
         match = result['sheet_results'][0]['matches'][0]
-        assert 'row_num' in match
-        assert isinstance(match['row_num'], int)
-        assert match['row_num'] >= 1
+        assert 'row' in match
+        assert isinstance(match['row'], int)
+        assert match['row'] >= 1
 
     def test_search_includes_cells(self, multi_sheet_xlsx):
         """Each match includes the full row cells."""
@@ -623,8 +623,8 @@ class TestXlsxSearchRenderer:
                 {
                     'sheet_name': 'Sheet1',
                     'matches': [
-                        {'row_num': 3, 'cells': ['foo', 'test value', 'bar']},
-                        {'row_num': 7, 'cells': ['alpha', 'test again', 'beta']},
+                        {'row': 3, 'cells': ['foo', 'test value', 'bar']},
+                        {'row': 7, 'cells': ['alpha', 'test again', 'beta']},
                     ],
                 }
             ]

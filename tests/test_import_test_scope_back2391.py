@@ -166,7 +166,7 @@ def test_neutral_test_subtree_materialization_keeps_entrypoint_classification(tm
 
         monkeypatch.setattr(diff, 'materialize_ref', observed_alias)
     result = run_architecture_diff(root / 'tests', revision)
-    assert result['deltas']['entry_points'] == {'added': [], 'removed': []}
+    assert result['deltas']['entrypoints'] == {'added': [], 'removed': []}
 
 
 def test_one_context_keeps_project_scope_across_narrower_scans(tmp_path):

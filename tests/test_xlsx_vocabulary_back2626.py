@@ -47,7 +47,7 @@ def _json(*argv):
 
 
 def _rows(doc):
-    return [row_num for sheet in doc['sheet_results'] for row_num in (m['row_num'] for m in sheet['matches'])]
+    return [row_num for sheet in doc['sheet_results'] for row_num in (m['row'] for m in sheet['matches'])]
 
 
 # --- preservation pins -----------------------------------------------------------------------------------------------
@@ -65,7 +65,7 @@ def test_workbook_overview(book):
 def test_sheet_view_caps_at_the_disclosed_default(book):
     run, doc = _json('xlsx', book, '--sheet', 'Sales')
     assert run.returncode == 0
-    assert (doc['type'], doc['sheet_name'], len(doc['rows']), doc['rows_count']) == ('xlsx_sheet', 'Sales', 100, 151)
+    assert (doc['type'], doc['sheet_name'], len(doc['rows']), doc['row_count']) == ('xlsx_sheet', 'Sales', 100, 151)
     cut = [w for w in doc['meta']['warnings'] if w.get('type') == 'truncated']
     assert [(w['shown'], w['total'], w['cause']) for w in cut] == [(100, 151, 'auto_cap')]
     text = _run_reveal_direct('xlsx', book, '--sheet', 'Sales')
@@ -158,7 +158,7 @@ def test_subcommand_answers_as_the_resource_uri_with_flags(book, flags, query):
 def test_limit_zero_and_all_give_every_row(book, argv):
     run, doc = _json(*argv)
     assert run.returncode == 0
-    assert (len(doc['rows']), doc['rows_count']) == (151, 151)
+    assert (len(doc['rows']), doc['row_count']) == (151, 151)
     assert not [w for w in doc['meta']['warnings'] if w.get('type') in ('truncated', 'unused_flag')]
 
 

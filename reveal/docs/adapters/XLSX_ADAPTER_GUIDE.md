@@ -230,8 +230,8 @@ reveal xlsx file.xlsx --sheet Sales --format json
     ["2024-01-01", "Widget A", "150"]
   ],
   "dimension": "A1:H1234",
-  "rows_count": 1234,
-  "cols_count": 8,
+  "row_count": 1234,
+  "column_count": 8,
   "meta": {
     "warnings": [
       {"type": "truncated", "field": "rows", "shown": 100, "total": 1234,
@@ -244,7 +244,7 @@ reveal xlsx file.xlsx --sheet Sales --format json
 Cell values are strings as stored in the workbook (numbers unformatted, dates as
 Excel serial numbers); no column types are inferred.
 
-`rows_count` is the number of rows the view covers before `--limit`: every row from 1 to the
+`row_count` is the number of rows the view covers before `--limit`: every row from 1 to the
 sheet's last row (or every row of a `--cells`), blank rows included, so it is the total the
 `truncated` warning states and the `Rows:` line of the text view. A blank row is listed as an
 empty row so row numbers line up with Excel's. The workbook overview's per-sheet `rows` counts
@@ -641,8 +641,8 @@ reveal xlsx report.xlsx --sheet Data --format json | jq '{
   file: .source,
   sheet: .sheet_name,
   dimension,
-  rows: .rows_count,
-  columns: .cols_count,
+  rows: .row_count,
+  columns: .column_count,
   header: .rows[0],
   empty_cells: [.rows[][] | select(. == "")] | length
 }'

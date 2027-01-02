@@ -64,7 +64,7 @@ def _assert_navigation_answer(query, answer):
         delta = answer['deltas']
         assert delta['fan_in'] == delta['fan_out'] == delta['component_coupling'] == []
         assert delta['circular_groups'] == {'introduced': [], 'resolved': []}
-        assert delta['entry_points'] == {'added': [], 'removed': []}
+        assert delta['entrypoints'] == {'added': [], 'removed': []}
         assert delta['complexity_centroid']['change'] == 0
     elif query.startswith('reveal overview'):
         assert answer['type'] == 'overview' and answer['map_status'] == 'complete'

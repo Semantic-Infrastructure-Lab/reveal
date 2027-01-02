@@ -20,7 +20,7 @@ def _measured_empty_deltas():
         'circular_groups': {'introduced': [], 'resolved': []},
         'component_coupling': [],
         'complexity_centroid': {'base': 0.0, 'head': 0.0, 'change': 0.0, 'top_n': 20},
-        'entry_points': {'added': [], 'removed': []},
+        'entrypoints': {'added': [], 'removed': []},
     }
 
 
