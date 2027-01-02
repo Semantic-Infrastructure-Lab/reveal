@@ -5,7 +5,8 @@ from datetime import datetime
 from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from ...core import disk_cache
-from .commits import resolve_commit
+from .commits import history_sort, resolve_commit
+from .touches import TouchedPaths, file_changes
 
 # One entry per (repo, HEAD commit, since, no_merges) -- low cardinality like
 # I002's import-graph cache (one entry per scan root), not per-file like the
@@ -56,9 +57,11 @@ def get_churn_counts(
 ) -> Dict[str, int]:
     """Tally commit touches per file with a single repo-wide walk.
 
-    One walk over history, tallying which paths each commit's diff touches
-    (against its first parent), rather than one history walk per file —
-    O(total historical file-touches) instead of O(files x commits). (BACK-483).
+    One walk over history, tallying the paths each commit touched, rather than one
+    history walk per file — O(total historical file-touches) instead of
+    O(files x commits). (BACK-483). The rule is the history views' own (touches.py,
+    BACK-3343): a file's count is ``git log --full-history -- FILE``'s, as theirs is with
+    ``--merges on``, or ``git log --no-merges -- FILE``'s with ``no_merges``.
 
     The walk result is disk-cached (BACK-624) keyed on the resolved HEAD
     commit, since, and no_merges — repo-history walks on a real repo (one
@@ -78,7 +81,6 @@ def get_churn_counts(
         Dict mapping repo-relative path -> commit touch count (only paths
         with at least one touch; unlisted paths have zero touches)
     """
-    import pygit2
     from collections import defaultdict
 
     since_ts: Optional[float] = None
@@ -96,19 +98,15 @@ def get_churn_counts(
             return {p: c for p, c in cached.items() if p in scope_paths}
 
     counts: Dict[str, int] = defaultdict(int)
-    for commit in repo.walk(start.id, pygit2.GIT_SORT_TIME):  # type: ignore[arg-type]
+    touches = TouchedPaths(file_changes, full=not no_merges)
+    for commit in repo.walk(start.id, history_sort()):  # type: ignore[arg-type]
+        if since_ts is not None and commit.commit_time < since_ts:
+            touches.pass_over(commit)
+            continue
+        touched = touches(commit)
         if no_merges and len(commit.parents) > 1:
             continue
-        if since_ts is not None and commit.commit_time < since_ts:
-            continue
-
-        if commit.parents:
-            diff = commit.parents[0].tree.diff_to_tree(commit.tree)
-        else:
-            diff = commit.tree.diff_to_tree()
-
-        for delta in diff.deltas:
-            path = delta.new_file.path or delta.old_file.path
+        for path in touched:
             counts[path] += 1
 
     result = dict(counts)

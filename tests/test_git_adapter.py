@@ -1248,84 +1248,39 @@ class TestFilterIgnoredHunks(unittest.TestCase):
         assert ignored[0]['message'] == 'Normalize line endings'
 
 
-class TestCommitTouchesElement(unittest.TestCase):
-    """Unit tests for GIT-5: commit_touches_element using a real git_repo fixture."""
+class TestElementTouches(unittest.TestCase):
+    """GIT-5: a commit touches an element when the element's text differs from the parent's (touches.path_touches)."""
 
-    def test_touches_element_returns_false_when_file_unchanged(self, git_repo=None):
-        """If commit_touches_file is False, commit_touches_element must also be False."""
-        from unittest.mock import MagicMock, patch
-        from reveal.adapters.git.files import commit_touches_element
+    @staticmethod
+    def _touched(texts, blobs=('new', 'old')):
+        """Whether a commit whose file is ``blobs[0]`` (its parent's is ``blobs[1]``) touched the element whose text is
+        ``texts`` at the two; one blob is a root commit."""
+        from types import SimpleNamespace
+        from reveal.adapters.git.touches import path_touches
 
-        repo = MagicMock()
-        commit = MagicMock()
-        commit.parents = [MagicMock()]
+        commits = [SimpleNamespace(id=f'c{n}', parents=[], tree={'foo.py': SimpleNamespace(id=blob, filemode=0o100644)})
+                   for n, blob in enumerate(blobs)]
+        commits[0].parents = commits[1:]
+        text_of = {commit.id: text for commit, text in zip(commits, texts)}
+        return bool(path_touches('foo.py', lambda commit: text_of[commit.id])(commits[0]))
 
-        with patch('reveal.adapters.git.files.commit_touches_file', return_value=False):
-            result = commit_touches_element(repo, commit, 'foo.py', 'my_func')
+    def test_a_file_that_did_not_change_is_not_parsed(self):
+        assert self._touched((), blobs=('same', 'same')) is False  # a read of either text would be a KeyError
 
-        assert result is False
+    def test_touched_when_content_differs(self):
+        assert self._touched(('v1', 'v0')) is True
 
-    def test_touches_element_true_when_content_differs(self):
-        from unittest.mock import MagicMock, patch
-        from reveal.adapters.git.files import commit_touches_element
+    def test_not_touched_when_content_same(self):
+        assert self._touched(('same content', 'same content')) is False
 
-        repo = MagicMock()
-        commit = MagicMock()
-        parent = MagicMock()
-        commit.parents = [parent]
+    def test_touched_by_the_initial_commit(self):
+        assert self._touched(('def my_func(): pass',), blobs=('new',)) is True
 
-        with patch('reveal.adapters.git.files.commit_touches_file', return_value=True), \
-             patch('reveal.adapters.git.files._get_element_content_at_commit',
-                   side_effect=lambda repo, c, path, name: 'v1' if c is commit else 'v0'):
-            result = commit_touches_element(repo, commit, 'foo.py', 'my_func')
+    def test_not_touched_when_neither_side_has_it(self):
+        assert self._touched((None, None)) is False
 
-        assert result is True
-
-    def test_touches_element_false_when_content_same(self):
-        from unittest.mock import MagicMock, patch
-        from reveal.adapters.git.files import commit_touches_element
-
-        repo = MagicMock()
-        commit = MagicMock()
-        parent = MagicMock()
-        commit.parents = [parent]
-
-        with patch('reveal.adapters.git.files.commit_touches_file', return_value=True), \
-             patch('reveal.adapters.git.files._get_element_content_at_commit',
-                   return_value='same content'):
-            result = commit_touches_element(repo, commit, 'foo.py', 'my_func')
-
-        assert result is False
-
-    def test_touches_element_true_for_initial_commit(self):
-        from unittest.mock import MagicMock, patch
-        from reveal.adapters.git.files import commit_touches_element
-
-        repo = MagicMock()
-        commit = MagicMock()
-        commit.parents = []
-
-        with patch('reveal.adapters.git.files.commit_touches_file', return_value=True), \
-             patch('reveal.adapters.git.files._get_element_content_at_commit',
-                   return_value='def my_func(): pass'):
-            result = commit_touches_element(repo, commit, 'foo.py', 'my_func')
-
-        assert result is True
-
-    def test_touches_element_false_when_element_missing_at_commit(self):
-        from unittest.mock import MagicMock, patch
-        from reveal.adapters.git.files import commit_touches_element
-
-        repo = MagicMock()
-        commit = MagicMock()
-        commit.parents = [MagicMock()]
-
-        with patch('reveal.adapters.git.files.commit_touches_file', return_value=True), \
-             patch('reveal.adapters.git.files._get_element_content_at_commit',
-                   return_value=None):
-            result = commit_touches_element(repo, commit, 'foo.py', 'my_func')
-
-        assert result is False
+    def test_touched_by_the_commit_that_removed_it(self):
+        assert self._touched((None, 'v0')) is True
 
 
 class TestGitAdapterSchema(unittest.TestCase):

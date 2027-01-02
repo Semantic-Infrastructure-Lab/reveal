@@ -82,6 +82,12 @@ commits. Omission preserves each view's default (ownership excludes merges, ever
 commit list includes them). A numeric/string boolean (`merges=1`, `merges=0`) is the same
 switch on every view.
 
+For a file, a directory or an element, every view counts the commits `git log -- PATH`
+lists: one that changed, added or deleted it, and a merge only when it differs from
+every parent; `--merges on` counts what `git log --full-history -- PATH` lists, which adds
+each merge that differs from any parent and the side-branch commits a merge dropped.
+Renames are not followed: the old path ends, and the new one starts, at the rename.
+
 Each control is read by the answers that use it, and a control on another answer exits 2
 before the repository is read, naming where it is read and the controls the answer reads.
 Commit lists (repository overview, a ref's history, a file or directory history, a timeline)

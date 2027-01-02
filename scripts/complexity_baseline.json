@@ -55,7 +55,7 @@
   "reveal/adapters/cpanel/renderer.py::CpanelRenderer._render_acl": 16,
   "reveal/adapters/domain/dns.py::check_ns_authority": 19,
   "reveal/adapters/domain/renderer.py::DomainRenderer._render_domain_ns_audit": 16,
-  "reveal/adapters/git/churn.py::get_churn_counts": 19,
+  "reveal/adapters/git/churn.py::get_churn_counts": 17,
   "reveal/adapters/help.py::HelpAdapter._discover_and_merge_guides": 18,
   "reveal/adapters/help.py::HelpAdapter._summarize_schema": 17,
   "reveal/adapters/pack.py::_compute_graph_relevance": 18,

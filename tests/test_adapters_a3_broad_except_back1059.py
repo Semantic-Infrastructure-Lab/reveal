@@ -116,26 +116,25 @@ def test_history_of_a_healthy_repo_still_lists_every_commit(tmp_path):
     assert [c['message'] for c in result['commits']] == ['c2', 'c1', 'c0']
 
 
-def test_commit_touches_path_of_an_unreadable_tree_raises(tmp_path):
+@pytest.mark.parametrize('path', ['a.txt', None], ids=['file', 'repository'])
+def test_touches_of_an_unreadable_tree_raise(tmp_path, path):
     import pygit2
-    from reveal.adapters.git import files
-    path, trees, repo = _make_repo(tmp_path)
+    from reveal.adapters.git.touches import path_touches
+    where, trees, repo = _make_repo(tmp_path)
     _drop_object(repo, trees[0])
-    repo = _reopen(path)
+    repo = _reopen(where)
     second = repo[repo.head.target].parents[0]  # its parent is the commit whose tree is gone
     with pytest.raises(pygit2.GitError):
-        files.commit_touches_path(repo, second, 'a.txt')
-    with pytest.raises(pygit2.GitError):
-        files.commit_touches_file(repo, second, 'a.txt')
+        path_touches(path)(second)
 
 
-def test_commit_touches_file_of_a_path_absent_from_the_commit_is_false(tmp_path):
-    from reveal.adapters.git import files
+def test_a_path_absent_from_the_commit_and_its_parent_is_not_touched(tmp_path):
+    from reveal.adapters.git.touches import path_touches
     path, _trees, _repo = _make_repo(tmp_path)
     repo = _reopen(path)
     head = repo[repo.head.target]
-    assert files.commit_touches_file(repo, head, 'no-such-file.txt') is False
-    assert files.commit_touches_path(repo, head, 'no-such-file.txt') is False
+    assert not path_touches('no-such-file.txt')(head)
+    assert path_touches('a.txt')(head)
 
 
 def test_element_content_of_a_missing_blob_is_a_failure_not_an_absent_element(tmp_path):

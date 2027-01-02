@@ -177,7 +177,9 @@ def test_filters_read_the_same_commits(repo, path):
         assert _messages(answer) == repo.log(option, '--', path) != []
 
 
-@pytest.mark.parametrize('no_merges, options', [(False, []), (True, ['--no-merges'])], ids=['merges', 'no-merges'])
+# Metrics documents merges as counted unless --merges off: its default is the other views' --merges on.
+@pytest.mark.parametrize('no_merges, options', [(False, ['--full-history']), (True, ['--no-merges'])],
+                         ids=['merges', 'no-merges'])
 def test_churn_counts_the_commits_git_log_lists_for_every_file(repo, no_merges, options):
     paths = sorted(set(repo.git('log', '--format=', '--name-only', '--no-renames', '-m').split()))
     assert {'gone.py', 'old.py', 'dropped.py', 'pkg/back.py'} <= set(paths)
@@ -190,7 +192,7 @@ def test_churn_counts_the_commits_git_log_lists_for_every_file(repo, no_merges, 
 def test_churn_since_a_date_counts_what_git_log_since_counts(repo, day):
     since = f'2026-01-{day}T00:00:00'
     counts = get_churn_counts(pygit2.Repository(str(repo.path)), 'HEAD', None, since=since)
-    expected = {path: len(repo.log(f'--since={since}', '--', path)) for path in PRESENT if path != 'pkg'}
+    expected = {path: len(repo.log('--full-history', f'--since={since}', '--', path)) for path in PRESENT if path != 'pkg'}
     assert counts == {path: count for path, count in expected.items() if count}
 
 
@@ -212,8 +214,8 @@ def test_a_merge_older_than_the_date_still_decides_which_side_churn_reads(tmp_pa
     r.day = 20
     r.write('y.py', '2\n')
     r.commit('edit y')
-    assert (r.log('--', 'x.py'), r.log('--', 'y.py')) == (['add x'], ['edit y', 'add y'])
-    counts = get_churn_counts(pygit2.Repository(str(r.path)), 'HEAD', None, since='2026-01-10T00:00:00')
+    assert (r.log('--no-merges', '--', 'x.py'), r.log('--no-merges', '--', 'y.py')) == (['add x'], ['edit y', 'add y'])
+    counts = get_churn_counts(pygit2.Repository(str(r.path)), 'HEAD', None, since='2026-01-10T00:00:00', no_merges=True)
     assert counts == {'y.py': 1}
 
 

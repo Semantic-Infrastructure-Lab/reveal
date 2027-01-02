@@ -16,6 +16,7 @@ from .params import AGGREGATE_INPUT_HINT, LIMIT
 from .qualification import text_evidence
 from .commits import (commit_time_text, commit_filter, resolve_commit, disclose_timeline_cut, history_sort, timeline_fields,
                       walk_history)
+from .touches import path_touches
 from reveal.utils.lines import newline_line, normalize_newlines, split_lines
 
 logger = logging.getLogger(__name__)
@@ -319,13 +320,12 @@ def get_file_history(
     query_filters: list,
     format_commit_func,
     matches_all_filters_func,
-    commit_touches_file_func,
+    touches,
     is_dir: bool = False,
 ) -> Dict[str, Any]:
     """Get commit history for a specific file or directory (BACK-1225: is_dir
-    labels the result honestly -- the touch-detection function passed in
-    (commit_touches_file vs commit_touches_directory) is what actually
-    changes behavior; is_dir only affects result_type/source_type/error text."""
+    labels the result honestly: result_type, source_type and the error text).
+    ``touches`` says which commits are the path's (touches.path_touches)."""
     import pygit2
 
     try:
@@ -337,7 +337,7 @@ def get_file_history(
         content_pattern: Optional[str] = query.get('content~') or query.get('content') or None
         keep = commit_filter(repo, format_commit_func, matches_all_filters_func,
                              no_merges=query.get('no_merges') in ('1', 'true', 'yes'),
-                             touches=commit_touches_file_func, subpath=subpath,
+                             touches=touches, subpath=subpath,
                              content_pattern=content_pattern)
         walk = walk_history(repo, commit.id, keep, limit, result_control)
 
@@ -378,13 +378,13 @@ def get_file_timeline(
     query: Dict[str, str],
     format_commit_func,
     matches_all_filters_func,
-    commit_touches_file_func,
+    touches,
     is_dir: bool = False,
 ) -> Dict[str, Any]:
     """Bucket commit history for a file or directory by week/month.
 
     Same walk/filter semantics as get_file_history (works on files and
-    directories via the subtree-oid touch check), but returns aggregated
+    directories alike), but returns aggregated
     period counts instead of a flat commit list. Uses a much higher default
     limit than get_file_history since a meaningful timeline needs the full
     matching range, not a 50-commit page. ``is_dir`` only labels ``source_type``,
@@ -400,7 +400,7 @@ def get_file_timeline(
         commit = resolve_commit(repo, ref)
         keep = commit_filter(repo, format_commit_func, matches_all_filters_func,
                              no_merges=query.get('no_merges') in ('1', 'true', 'yes'),
-                             touches=commit_touches_file_func, subpath=subpath)
+                             touches=touches, subpath=subpath)
         walk = walk_history(repo, commit.id, keep, limit)
 
         result = ResultBuilder.create(
@@ -732,15 +732,17 @@ def _aggregate_commit_authors(
     walked = 0
     complete = True
 
+    touches = path_touches(git_subpath, full=include_merges)
     walker = repo.walk(start_commit.id, history_sort())  # type: ignore[arg-type]
     for c in walker:
+        touched = touches(c)
         if not include_merges and len(c.parents) > 1:
             continue
         if limit is not None and walked >= limit:
             complete = False  # a commit past the window proves older history exists
             break
         walked += 1
-        if not commit_touches_path(repo, c, git_subpath):
+        if not touched:
             continue
         total += 1
         key = (c.author.name, c.author.email)
@@ -872,20 +874,22 @@ def _element_source_at_commit(repo, commit, filepath):
 
 
 def require_history_target(repo, ref: str, subpath: str, element: Optional[str], result: Dict[str, Any],
-                           filters: tuple) -> None:
+                           filters: tuple, full: bool) -> None:
     """Plan rule 9 for a path's history (BACK-2616 Q8): an unfiltered history with no commit is an invalid request
     naming what was searched when its target is not at the ref either (a path never in history, an element the file
     never had). A deleted file or element keeps its history (the commits that added and removed it, BACK-2545), and a
-    filter that matches no commit is an empty answer, not an unknown target (*filters*: any filter the walk applied)."""
+    filter that matches no commit is an empty answer, not an unknown target (*filters*: any filter the walk applied).
+    Without *full* the walk left out what a merge dropped, so the message names the option that reads it."""
     if result.get('count') or result.get('total_matches') or any(filters):
         return
     commit = resolve_commit(repo, ref)
+    unread = '' if full else ' (--merges on also reads the side of a merge that was dropped)'
     if element:
         if _get_element_content_at_commit(repo, commit, subpath, element) is None:
             raise RequestValidationError(_element_not_found(element, f"{subpath} at {ref}, and no commit in its "
-                                                                     'history changed it'))
+                                                                     f'history changed it{unread}'))
     elif _tree_entry(commit, subpath) is None:
-        raise MissingResourceError(f'Path not found: {subpath} at {ref}, and no commit in its history touched it')
+        raise MissingResourceError(f'Path not found: {subpath} at {ref}, and no commit in its history touched it{unread}')
 
 
 def _element_not_found(element: str, searched: str) -> str:
@@ -913,66 +917,6 @@ def get_element_line_range_at_ref(repo, ref, subpath, element_name):
     return bounds and {end: newline_line(blob_text, line) for end, line in bounds.items()}
 
 
-def commit_touches_file(
-    repo: 'pygit2.Repository',
-    commit: 'pygit2.Commit',
-    filepath: str
-) -> bool:
-    """Check if a commit modified a specific file.
-
-    A repository that cannot be read (pygit2.GitError: a missing tree, a corrupt object)
-    raises: answering False would drop the commit from a history or ownership walk, which
-    then reads as complete (BACK-1059). The history walk turns the error into its
-    "history walk failed" ValueError.
-    """
-    # Get file at this commit
-    tree = commit.tree
-    try:
-        entry = tree[filepath]
-        current_oid = entry.id
-    except KeyError:
-        # File doesn't exist in this commit
-        return False
-
-    # Check parents
-    if not commit.parents:
-        # Initial commit - file exists, so it was added
-        return True
-
-    for parent in commit.parents:
-        if _parent_has_different_file(parent, filepath, current_oid):
-            return True
-    return False
-
-
-def _parent_has_different_file(parent, filepath: str, current_oid) -> bool:
-    """Return True if parent commit has a different (or missing) version of filepath."""
-    try:
-        parent_entry = parent.tree[filepath]
-        return current_oid != parent_entry.id
-    except KeyError:
-        return True
-
-
-def commit_touches_path(
-    repo: 'pygit2.Repository',
-    commit: 'pygit2.Commit',
-    path: Optional[str]
-) -> bool:
-    """Check if a commit changed the tree entry at `path` (file OR directory).
-
-    A directory path resolves to a tree entry whose id is the subtree oid, so
-    comparing it against the parent's subtree oid detects any change beneath it.
-    `path` of None/'' means the whole repository (any change vs parent).
-    """
-    if not path:
-        if not commit.parents:
-            return True
-        return any(commit.tree.id != p.tree.id for p in commit.parents)
-    return commit_touches_file(repo, commit, path)
-
-
-
 def _get_element_content_at_commit(
     repo: 'pygit2.Repository', commit: 'pygit2.Commit', filepath: str, element_name: str,
 ) -> Optional[str]:
@@ -985,32 +929,3 @@ def _get_element_content_at_commit(
     if bounds is None:
         return None
     return '\n'.join(split_lines(content)[bounds['line'] - 1:bounds['line_end']])
-
-
-def commit_touches_element(
-    repo: 'pygit2.Repository',
-    commit: 'pygit2.Commit',
-    filepath: str,
-    element_name: str,
-) -> bool:
-    """Check if a commit changed a specific named element within a file.
-
-    Uses commit_touches_file as a fast gate, then compares the element's text
-    at this commit vs each parent to detect actual content changes.
-    """
-    if not commit_touches_file(repo, commit, filepath):
-        return False
-
-    current = _get_element_content_at_commit(repo, commit, filepath, element_name)
-    if current is None:
-        return False
-
-    if not commit.parents:
-        return True
-
-    for parent in commit.parents:
-        parent_content = _get_element_content_at_commit(repo, parent, filepath, element_name)
-        if parent_content != current:
-            return True
-
-    return False

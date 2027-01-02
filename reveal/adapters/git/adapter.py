@@ -23,6 +23,7 @@ from ...utils.time_window import resolve_today
 from ...utils.path_utils import to_posix
 from .renderer import GitRenderer
 from . import refs, commits, files, queries
+from .touches import path_touches
 from .params import (COMMIT_FILTER_FIELDS, LIMIT, PARAM_SPECS, runtime_query, apply_aggregate_rows,
                      validate_resource_controls)
 from .qualification import execution_facts, answer_requirement_error, qualify_source_evidence, portable_repository_paths
@@ -625,26 +626,21 @@ class GitAdapter(ResourceAdapter):
         # caller's syntax instead of this adapter's own missing alias.
         if query_type in ('history', 'log'):
             element_name = self.query.get('element')
-            # subpath docstring promises "file or directory" -- only used
-            # to label the result honestly (result_type/source_type); the
-            # touch check itself (commit_touches_path) already handles
-            # both transparently (a directory's tree entry has a content-
-            # addressed oid too, same as a file's blob id -- already
-            # proven by get_ownership()'s directory-scoped queries).
+            # Only labels the result (result_type/source_type): a file's and a directory's commits are found alike.
             subpath_is_dir = not element_name and os.path.isdir(
                 os.path.join(self.path, self.subpath))
-            if element_name:
-                touch_func = lambda repo, commit, subpath, _en=element_name: \
-                    files.commit_touches_element(repo, commit, subpath, _en)
-            else:
-                touch_func = files.commit_touches_path
+            element_text = (lambda commit: files._get_element_content_at_commit(
+                repo, commit, git_subpath, element_name)) if element_name else None
+            # --merges on is git log --full-history; omitted, a merge counts where git log lists it (BACK-3343).
+            full = self.query.get('no_merges') in ('0', 'false', 'no')
+            touches = path_touches(git_subpath, element_text, full=full)
 
             if 'bucket' in self.query:
                 return files.get_file_timeline(
                     repo, self.ref, git_subpath, self.query,
                     commits.format_commit,
                     lambda cd: queries.matches_all_filters(cd, self.query_filters),
-                    touch_func,
+                    touches,
                     is_dir=subpath_is_dir,
                 )
 
@@ -653,11 +649,11 @@ class GitAdapter(ResourceAdapter):
                 self.result_control, self.query_filters,
                 commits.format_commit,
                 lambda cd: queries.matches_all_filters(cd, self.query_filters),
-                touch_func,
+                touches,
                 is_dir=subpath_is_dir,
             )
             files.require_history_target(repo, self.ref, git_subpath, element_name, result,
-                                         filters=(self.query_filters, content_pattern))
+                                         filters=(self.query_filters, content_pattern), full=full)
             return result
         elif query_type == 'blame':
             return files.get_file_blame(
@@ -857,7 +853,7 @@ class GitAdapter(ResourceAdapter):
             'query_parameters': {
                 'view': 'Operation: history, blame, diff or ownership (--view VIEW). blame needs a file and diff a file or directory: a repository has neither (exit 2). Omitted: the repository overview, a ref\'s history, or a file\'s structure at the ref.',
                 'bucket': 'With --view history: "week" or "month" — buckets commits into periods (commit_count + distinct author_count per period) instead of returning a flat list. Works on a file, directory, or the whole repo. Rendering (bars, charts) is consumer-side.',
-                'merges': 'on/off: include or exclude merge commits. Ownership excludes them by default (merges rarely represent authorship); every other commit list includes them.',
+                'merges': 'on/off: include or exclude merge commits. Ownership excludes them by default (merges rarely represent authorship); every other commit list includes them. For a path, a commit counts when git log -- PATH lists it, and on counts what git log --full-history lists: every side branch, and each merge that differs from a parent.',
                 'detail': 'For blame: full shows line-by-line (default normal). With no view on a file: raw returns its contents at the ref instead of its structure.',
                 'element': 'For blame/diff/history: function/class name to scope output to that element (blame also takes a line range, L10-L20). For --view history, runs the analyzer at each commit — use --limit N on files with deep history.',
                 'ignore-commits': 'For blame: commit hash prefixes to suppress, comma-separated or repeated (e.g. --ignore-commits 69b0093,f5fcac0). Any prefix length works — 4–7 chars is typical. Auto-ignore still applies unless --auto-ignore off.',

@@ -699,6 +699,11 @@ An operator means the same on `ast`, `git`, `json`, `markdown` and `metrics`. `r
   `commit`, so `.commit.full_hash` is now null without an error. The same holds for each hunk of `reveal git FILE --view blame`
   (`.hunks[].commit_info.author`). `commit` is a short id wherever an answer has it. For a file at a ref (`reveal git FILE@REF`)
   `commit_info.date` is the time with its offset, `2026-01-03 04:00:00 -0800`, as everywhere else; it was the day.
+- `reveal git PATH --view history`, its `--bucket` timeline and `--view ownership` count the commits `git log -- PATH` lists: the one
+  that deleted the path (or the element), renamed it away or changed only its mode is now there, and a merge is there only when it
+  differs from every parent. `--merges on` lists what `git log --full-history -- PATH` lists; on a path's history it was the same as
+  leaving the option out. `commit_count` in `reveal metrics DIR --view hotspots` is the `--merges on` count (with
+  `--merges off`, `git log --no-merges -- FILE`'s); a merge counted only when it differed from its first parent.
 - `reveal git FILE --element NAME --format json` repeats the name as `element` on every view. In a blame that was an object: its
   lines are `element_range.line_start` and `element_range.line_end`. In a diff the key was `element_filter`, null without the
   option; `element` is absent then. A blame's `detail` is `"normal"` or `"full"`, the option's word; it was `false` or `true`, and

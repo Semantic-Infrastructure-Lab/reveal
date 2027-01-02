@@ -135,22 +135,23 @@ def commit_filter(
     matches_all_filters_func,
     *,
     no_merges: bool = False,
-    touches: Optional[Callable[..., bool]] = None,
+    touches: Optional[Callable[['pygit2.Commit'], Any]] = None,
     subpath: str = '',
     content_pattern: Optional[str] = None,
 ) -> Callable[['pygit2.Commit'], Optional[Dict[str, Any]]]:
     """The ``keep`` for ``walk_history``: which commits a git:// view lists.
 
-    Cheapest test first: merges, then the path touch check, then the formatted commit's
-    filters, then the diff search (``?content~=``), which reads blobs.
+    The path's touches first, since they are asked of every commit (touches.TouchedPaths),
+    then merges, the formatted commit's filters, and last the diff search (``?content~=``),
+    which reads blobs.
     """
     from .files import _commit_diff_contains, _reset_content_search_error
     _reset_content_search_error()
 
     def keep(commit: 'pygit2.Commit') -> Optional[Dict[str, Any]]:
-        if no_merges and len(commit.parents) > 1:
+        if touches is not None and not touches(commit):
             return None
-        if touches is not None and not touches(repo, commit, subpath):
+        if no_merges and len(commit.parents) > 1:
             return None
         commit_dict: Dict[str, Any] = format_commit_func(commit)
         # Match the full id and the full source message; the returned record remains a short subject preview.
