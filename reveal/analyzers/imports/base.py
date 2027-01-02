@@ -329,6 +329,22 @@ class LanguageExtractor(ABC):
         # treating both as a clean/empty result (BACK-982).
         self.analysis = ImportExtraction()
 
+    def configuration_files(self, base_path: Path, search_paths: List[Path]) -> Iterable[Path]:
+        """The config files, there or not, that decide how an import in *base_path* resolves and that no cache key
+        holds (``outside_inputs``). Package manifests are in the key (``package_manifests``)."""
+        return ()
+
+    def named_places(self, statements: List[ImportStatement], base_path: Path, search_paths: List[Path],
+                     beyond: List[Path]) -> Iterable[Path]:
+        """The paths outside the walked folder that the statements of one file may name, there or not, extension omitted
+        as written. A name leaves its own folder only by ``..`` or a root; it also starts from *beyond*, the search
+        paths outside the walk."""
+        for name in (stmt.module_name for stmt in statements):
+            if '..' in name or name.startswith('/'):
+                yield base_path / name
+            for root in beyond:
+                yield root / name
+
     @property
     def parse_failed(self) -> bool:
         """Compatibility view of the diagnostic carried by the complete artifact."""

@@ -18,6 +18,7 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...analyzers.imports import ImportGraph
 from ...analyzers.imports import service as import_analysis
 from ...analyzers.imports.base import get_all_extensions
+from ...analyzers.imports.outside_inputs import unchanged
 from ...analyzers.imports.types import LAZY_EXCLUDE
 from ...utils.exclusions import suspended_exclusions
 from ...utils.query_control import ScanBudget
@@ -418,10 +419,12 @@ def _evict_incomplete_graphs() -> None:
     that was unreadable, lost to a dead worker or failed in reveal's machinery leaves the tree
     stamp unchanged when it recovers (BACK-2084, BACK-2136). Drop that memo before validation; the existing owner then
     removes its orphan stamp. A genuine parse failure of unchanged content is kept.
+    The tree stamp sees only the files under the root, so a graph whose build read a file above it that has changed
+    since (a shared tsconfig) goes the same way (BACK-3167).
     Private direct builders without host resets retain their invocation memo lifetime.
     """
     for root, graph in tuple(_graph_cache.items()):
-        if not graph.cacheable:
+        if not graph.cacheable or not unchanged(graph):
             _evict_root(root)
 
 

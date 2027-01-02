@@ -15,7 +15,7 @@ Uses tree-sitter for consistent parsing across all language analyzers.
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Set, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Set, Optional, Tuple
 
 from .types import ImportStatement
 from .javascript_tsconfig import (
@@ -754,6 +754,19 @@ class JavaScriptExtractor(LanguageExtractor):
             return [base_path / module_path]
         return _tsconfig_candidate_bases(module_path, self._tsconfig_aliases_for(base_path, None))
 
+    def configuration_files(self, base_path: Path, search_paths: List[Path]) -> Iterable[Path]:
+        return self._tsconfig_aliases_for(base_path, search_paths).read
+
+    def named_places(self, statements: List[ImportStatement], base_path: Path, search_paths: List[Path],
+                     beyond: List[Path]) -> Iterable[Path]:
+        """Beside the file, or where the tsconfig looks a bare specifier up (``@app/v`` may be ``../shared/v``)."""
+        beside = [stmt for stmt in statements if stmt.module_name.startswith('.')]
+        yield from super().named_places(beside, base_path, search_paths, [])
+        aliases = self._tsconfig_aliases_for(base_path, search_paths)
+        for stmt in statements:
+            if not stmt.module_name.startswith('.'):
+                yield from _tsconfig_candidate_bases(stmt.module_name, aliases)
+
     def _tsconfig_alias_matches(
         self, module_path: str, base_path: Path, search_paths: Optional[List[Path]],
     ) -> Optional[bool]:
@@ -779,7 +792,7 @@ class JavaScriptExtractor(LanguageExtractor):
         stop_at = search_paths[0] if search_paths else None
         tsconfig_path = _find_tsconfig(base_path, stop_at)
         if not tsconfig_path:
-            return TsconfigAliases(None, {}, None)
+            return TsconfigAliases(None, {}, None, ())
         return _get_tsconfig_aliases(tsconfig_path)
 
     # TS ESM idiom: source imports use the compiled-output extension

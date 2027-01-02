@@ -5,6 +5,7 @@ and extractor resolution dispatch, rather than loading a resource adapter in the
 analysis layer. The public analyze operation owns extraction/cache orchestration over that resolver.
 The project-wide fallback cascade depends:// answers from is ``resolution.py``.
 """
+import time
 from contextlib import contextmanager
 from copy import copy
 from contextvars import ContextVar
@@ -13,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
 from .base import get_extractor, get_all_extensions, scanned_rule_traits, has_type_only_imports
-from . import build_cache, extraction as file_extraction, resolution
+from . import build_cache, extraction as file_extraction, outside_inputs, resolution
 from .file_index import under_directory
 from ...core import disk_cache
 from ...utils.exclusions import scope_cache_key
@@ -132,6 +133,7 @@ def _extract_and_resolve(scope: ScanScope, files: ImportFileSet, candidates: Lis
                          structure_reader: Optional[file_extraction.StructureReader],
                          on_file_processed: Optional[Callable[[Path], None]]) -> ImportBuild:
     """The uncached build: project inputs, deterministic per-file extraction, then resolution."""
+    started_ns = time.time_ns()
     focus = scope.focus
     analysis = ImportAnalysis()
     structures: List[Dict[str, Any]] = []
@@ -148,6 +150,9 @@ def _extract_and_resolve(scope: ScanScope, files: ImportFileSet, candidates: Lis
                              scope.extensions, scope.lowercase_extensions, inputs, entries)
     resolved = resolver.resolve_entries(scope.resolution_root, [fp for fp in parse_corpus if fp in entries],
                                         index, entries, inputs, walked_root=scope.root)
+    if resolved.graph is not None:
+        resolved.graph.outside_inputs = outside_inputs.read_by(
+            resolved.graph, scope.root, scope.resolution_root, resolver.resolves, started_ns)
     analysis.graph = resolved.graph
     analysis.resolution = resolved
     analysis.resolved_at = focus if scope.focus_only else None

@@ -27,6 +27,9 @@ LAZY_MODES = (LAZY_INCLUDE, LAZY_EXCLUDE, LAZY_ONLY)
 # importer loads. An edge with any other tag behind it still counts.
 VIA_NOT_CYCLES = frozenset({'module', 'convention'})
 
+# A path's (mtime in ns, size); None for one that is not there.
+Stat = Optional[Tuple[int, int]]
+
 
 @dataclass
 class ImportStatement:
@@ -135,9 +138,11 @@ class ImportAnalysis:
 
     @property
     def cacheable(self) -> bool:
-        """Whether the build is the tree's answer: no file lost to a dead worker and none
-        that failed for an environmental reason (BACK-2083)."""
-        return not self.files_lost and all(e.cacheable for e in self.extractions.values())
+        """Whether the build is the tree's answer: no file lost to a dead worker, none
+        that failed for an environmental reason (BACK-2083), and nothing outside the walk
+        changed under it (BACK-3167)."""
+        settled = self.graph is None or self.graph.outside_inputs is not None
+        return settled and not self.files_lost and all(e.cacheable for e in self.extractions.values())
 
 
 def restamp_file_path(imports: List['ImportStatement'], file_path: Path) -> List['ImportStatement']:
@@ -220,14 +225,17 @@ class ImportGraph:
     # for a graph not resolved through the cascade. Edges tagged only VIA_NOT_CYCLES are left
     # out of the cycle search, kept everywhere else.
     edge_via: Dict[Tuple[Path, Path], Set[str]] = field(default_factory=dict)
+    # What the build read outside the folder it walked, each with its stat (``outside_inputs``): a stored
+    # graph answers only while they are unchanged. None: one changed during the build, so it is not stored.
+    outside_inputs: Optional[Dict[str, Stat]] = field(default_factory=dict)
 
     @property
     def cacheable(self) -> bool:
         """Whether the graph is the tree's answer for its stat key: no file lost to a dead
         worker, none unreadable or failed in the machinery, no directory left unlisted
-        (BACK-2084, BACK-2136)."""
-        return not (self.lost_files or self.unreadable_files or self.transient_files
-                    or self.traversal_failures)
+        (BACK-2084, BACK-2136), nothing outside the walk changed under the build (BACK-3167)."""
+        return self.outside_inputs is not None and not (
+            self.lost_files or self.unreadable_files or self.transient_files or self.traversal_failures)
 
     @classmethod
     def from_imports(cls, imports: List[ImportStatement]) -> 'ImportGraph':

@@ -647,7 +647,7 @@ class ProjectResolver:
         edges, one file at a time (only the focus's files in a focused build)."""
         for file_path, imports in self._graph.files.items():
             extractor = get_extractor(file_path)
-            if not extractor or not self._resolves(file_path):
+            if not extractor or not self.resolves(file_path):
                 continue
 
             base_path = file_path.parent
@@ -684,7 +684,7 @@ class ProjectResolver:
                     stmt, file_path, extractor, base_path, extra_paths,
                     file_index, indices)
 
-    def _resolves(self, file_path: Path) -> bool:
+    def resolves(self, file_path: Path) -> bool:
         """Whether this build resolves ``file_path``'s imports: every file, or in a focused build
         only a file at the focus."""
         return self._resolved_at is None or self._resolved_at(file_path)
@@ -931,7 +931,7 @@ class ProjectResolver:
             return
         for file_path in files:
             extractor: Any = get_extractor(file_path)
-            if extractor is None or not self._resolves(file_path):
+            if extractor is None or not self.resolves(file_path):
                 continue
             spec = getattr(extractor, 'spec', None)
             if not getattr(spec, 'zeitwerk_convention', False):

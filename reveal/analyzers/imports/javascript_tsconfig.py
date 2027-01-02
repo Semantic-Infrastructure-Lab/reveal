@@ -18,6 +18,7 @@ class TsconfigAliases(NamedTuple):
     paths_base: Optional[Path]      # the folder the `paths` targets start from
     paths: Dict[str, List[str]]
     base_url: Optional[Path]        # the `baseUrl` a config declares; None when none does, though `paths` has a base
+    read: Tuple[Path, ...]          # every config that was looked at for these, there or not
 
 
 _TSCONFIG_ALIAS_CACHE: Dict[str, TsconfigAliases] = {}
@@ -85,8 +86,8 @@ def _find_tsconfig(start_dir: Path, stop_at: Optional[Path]) -> Optional[Path]:
     return result
 
 
-def _next_extends_path(tsconfig_path: Path, data: dict) -> Optional[Path]:
-    """The next tsconfig in an `extends` chain, or None.
+def _extends_candidates(tsconfig_path: Path, data: dict) -> List[Path]:
+    """The configs `extends` may continue with, in order, there or not.
 
     Only relative/absolute-path `extends` entries are chased (`"./base"`,
     `"../shared/tsconfig.json"`) -- a package-name extends (e.g.
@@ -102,7 +103,8 @@ def _next_extends_path(tsconfig_path: Path, data: dict) -> Optional[Path]:
     """
     ext = data.get('extends')
     if ext is None:
-        return None
+        return []
+    found: List[Path] = []
     entries = ext if isinstance(ext, list) else [ext]
     for entry in entries:
         if not isinstance(entry, str) or not (entry.startswith('.') or entry.startswith('/')):
@@ -110,10 +112,13 @@ def _next_extends_path(tsconfig_path: Path, data: dict) -> Optional[Path]:
         cand_str = str(tsconfig_path.parent / entry)
         if not cand_str.endswith('.json'):
             cand_str += '.json'
-        cand = Path(cand_str)
-        if cand.is_file():
-            return cand.resolve()
-    return None
+        found.append(Path(cand_str))
+    return found
+
+
+def _next_extends_path(tsconfig_path: Path, data: dict) -> Optional[Path]:
+    """The next tsconfig in an `extends` chain (the first of ``_extends_candidates`` that exists), or None."""
+    return next((cand.resolve() for cand in _extends_candidates(tsconfig_path, data) if cand.is_file()), None)
 
 
 def _load_tsconfig_chain(tsconfig_path: Path) -> List[Tuple[Path, dict]]:
@@ -139,8 +144,8 @@ def _referenced_tsconfig_paths(tsconfig_path: Path, data: dict) -> List[Path]:
     exploit it to keep a dev-facing tsconfig.json (no `paths`) pointing at a
     build-scoped tsconfig.build.json that holds the real path map. Each
     `references[].path` entry may name a directory (implying its
-    tsconfig.json) or a file directly; entries that resolve to neither are
-    skipped rather than erroring, same tolerance as `extends`."""
+    tsconfig.json) or a file directly; one that is neither is returned as
+    the file it would be, for the caller to skip, same tolerance as `extends`."""
     refs = data.get('references')
     if not isinstance(refs, list):
         return []
@@ -159,9 +164,13 @@ def _referenced_tsconfig_paths(tsconfig_path: Path, data: dict) -> List[Path]:
             if not cand_str.endswith('.json'):
                 cand_str += '.json'
             cand = Path(cand_str)
-        if cand.is_file():
-            out.append(cand.resolve())
+        out.append(cand.resolve())
     return out
+
+
+def _looked_at(chain: List[Tuple[Path, dict]]) -> List[Path]:
+    """Every config an `extends` chain read or would have read had it been there."""
+    return [path for config, data in chain for path in (config, *_extends_candidates(config, data))]
 
 
 def _chain_aliases(
@@ -202,11 +211,17 @@ def _get_tsconfig_aliases(tsconfig_path: Path) -> TsconfigAliases:
         return _TSCONFIG_ALIAS_CACHE[key]
 
     chain = _load_tsconfig_chain(tsconfig_path)
+    read = _looked_at(chain)
     paths, paths_owner, base_url = _chain_aliases(chain)
     if not paths:
         references = (ref for cfg_path, data in chain for ref in _referenced_tsconfig_paths(cfg_path, data))
         for ref_path in references:
-            ref_paths, ref_owner, ref_base_url = _chain_aliases(_load_tsconfig_chain(ref_path))
+            read.append(ref_path)
+            if not ref_path.is_file():
+                continue
+            ref_chain = _load_tsconfig_chain(ref_path)
+            read += _looked_at(ref_chain)
+            ref_paths, ref_owner, ref_base_url = _chain_aliases(ref_chain)
             if ref_paths:
                 paths, paths_owner = ref_paths, ref_owner
                 base_url = ref_base_url  # theirs, not this config's (BACK-3091)
@@ -219,7 +234,7 @@ def _get_tsconfig_aliases(tsconfig_path: Path) -> TsconfigAliases:
         # (TS default), not necessarily the leaf config resolution started
         # from.
         paths_base = (paths_owner or tsconfig_path).parent.resolve()
-    result = TsconfigAliases(paths_base, paths, base_url)
+    result = TsconfigAliases(paths_base, paths, base_url, tuple(read))
     _TSCONFIG_ALIAS_CACHE[key] = result
     return result
 

@@ -564,7 +564,9 @@ the values, and `<namespace>` names the kind of artifact.
   size and language, so any edit misses. Project-wide artifacts such as the import graph are keyed
   on a fingerprint of every source file's path, mtime and size; the import graphs also key on the
   scan root they resolve imports against, so `reveal imports src` and `reveal imports src/pkg` never share an
-  entry. Churn counts are keyed on the commit being walked and the query options.
+  entry. What an import graph's build read outside that root (a `tsconfig.json` that `extends` reaches, the file
+  `../lib/x` names, there or not) is stored with the graph and compared before each reuse. Churn counts are keyed on
+  the commit being walked and the query options.
 - *Per build.* `<build>` is computed from the path, mtime and size of every file in the `reveal`
   package plus `tree_sitter` and `tree_sitter_language_pack`. Upgrading reveal, editing a
   development checkout or swapping the language pack therefore lands in a different directory, and

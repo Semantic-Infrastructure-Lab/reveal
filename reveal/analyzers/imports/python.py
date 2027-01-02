@@ -18,7 +18,7 @@ import re
 from functools import lru_cache
 from ...utils.request_cache import register_request_cache
 from pathlib import Path
-from typing import Callable, FrozenSet, List, Set, Optional, Tuple
+from typing import Callable, FrozenSet, Iterable, List, Set, Optional, Tuple
 from ...core import node_children as _children, node_prev_sibling as _prev_sibling
 from ...core.node_taxonomy import edge_scope
 
@@ -429,6 +429,21 @@ class PythonExtractor(LanguageExtractor):
         for child in _children(node):
             strings.extend(self._extract_string_literals(child, analyzer))
         return strings
+
+    def configuration_files(self, base_path: Path, search_paths: List[Path]) -> Iterable[Path]:
+        """What ``_python_project_inventory`` lists and reads: a module that appears in either folder is the project's."""
+        root = resolve_project_root(base_path, python_init_chain=True)
+        return () if root is None else (root, root / 'src', root / 'requirements.txt', root / 'pyproject.toml')
+
+    def named_places(self, statements: List[ImportStatement], base_path: Path, search_paths: List[Path],
+                     beyond: List[Path]) -> Iterable[Path]:
+        """``from ..a import x`` names ``a`` in the folder above; an absolute name starts from a search path."""
+        for stmt in statements:
+            parts = stmt.module_name.split('.') if stmt.module_name else []
+            if not stmt.is_relative:
+                yield from (root.joinpath(*parts) for root in beyond)
+            elif stmt.level > 1:
+                yield base_path.joinpath(*['..'] * (stmt.level - 1), *parts)
 
     def resolve_import(
         self,

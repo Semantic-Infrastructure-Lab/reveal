@@ -11,6 +11,7 @@ from ...utils.gitignore import gitignore_enabled
 from ...utils.request_cache import in_host_request, register_request_cache, register_validated_cache
 from .base import get_all_extensions, get_package_manifests, marker_ancestry
 from .file_index import resolution_fingerprint
+from .outside_inputs import unchanged
 from .types import ImportAnalysis
 
 # Disk-cache namespace for the resolved import graph of one scan root (BACK-834): the build
@@ -170,7 +171,7 @@ def _recall_by_scope(scope: Any) -> Optional[Tuple[ImportAnalysis, Any]]:
     if hit is None and scope.focus_only and scope.focus is not None:
         focused_key = _scope_memo_key(scope, focused=True)
         hit = _find_scope_entry(entries, focused_key) if focused_key is not None else None
-    if hit is None:
+    if hit is None or not unchanged(hit.analysis.graph):
         return None
     _GRAPH_MEMO.move_to_end(root_key)
     return hit.analysis, hit.files
@@ -203,13 +204,14 @@ def _remember_graph(root: Path, variant: Tuple[str, Any, bool], analysis: Import
 def _cached_graph(root: Path, key: Optional[str], variant: Tuple[str, Any, bool],
                   *, scope_key: Optional[Tuple[Any, ...]] = None, files: Any = None) -> Optional[ImportAnalysis]:
     """The stored build for *key*: the host-request memo first, then the disk layer (a disk hit
-    joins the memo). A record from before the cascade (no ``resolution``) is a miss."""
+    joins the memo). A record from before the cascade (no ``resolution``) is a miss, and so is one
+    whose build read something outside the root that has changed since (BACK-3167)."""
     if key is None:
         return None
     cached = _recall_graph(root, variant)
     if cached is None:
         cached = disk_cache.get(_ADAPTER_IMPORT_GRAPH_NAMESPACE, key)
-    if not isinstance(cached, ImportAnalysis) or cached.resolution is None:
+    if not isinstance(cached, ImportAnalysis) or cached.resolution is None or not unchanged(cached.graph):
         return None
     _remember_graph(root, variant, cached, scope_key=scope_key, files=files)
     return cached

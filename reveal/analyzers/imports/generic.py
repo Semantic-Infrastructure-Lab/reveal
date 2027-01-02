@@ -56,7 +56,7 @@ import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import Any, Callable, ClassVar, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
 from ...core import node_children as _children
 from ...core import iter_tree, tree_root
@@ -2930,6 +2930,11 @@ class RubyImportExtractor(_GenericTreeSitterImportExtractor):
         if stmt.is_relative and not stmt.module_name.startswith('.'):
             return self._resolve_path_target(stmt.module_name, base_path, None, self.spec.source_extensions)
         return super().resolve_import(stmt, base_path, *args, **kwargs)
+
+    def configuration_files(self, base_path: Path, search_paths: List[Path]) -> Iterable[Path]:
+        """What ``_ruby_inventory_facts`` reads of a project above the walk: its lockfile, its own gemspec, its ``lib/``."""
+        root = _find_ruby_project_root(base_path)
+        return () if root is None else (root, root / 'Gemfile.lock', root / 'lib')
 
     @staticmethod
     def _is_literal_loader(node, analyzer) -> bool:
