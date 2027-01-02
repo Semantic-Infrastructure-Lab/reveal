@@ -167,7 +167,8 @@ def test_overview_comparison_retains_actual_cycle_and_entrypoint_deltas(project)
     (project / 'helper.py').write_text('from app import choose\nVALUE = 1\n', encoding='utf-8')
     answer = canonical(invoke(project))
     assert answer['deltas']['circular_groups'] == {'introduced': [['app.py', 'helper.py']], 'resolved': []}
-    assert answer['deltas']['entry_points'] == {'added': [], 'removed': ['app.py']}
+    assert answer['deltas']['entrypoints'] == {'added': [], 'removed': ['app.py']}  # map.entrypoints' spelling (BACK-3390)
+    assert 'entry_points' not in answer['deltas']
     assert answer['edge_rule'] and answer['edge_rule_sections']
 
 
