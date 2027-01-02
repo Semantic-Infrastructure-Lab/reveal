@@ -111,18 +111,23 @@
    "owner": "request",
    "holds": "plain"
   },
-  "reveal/analyzers/imports/javascript.py::_TSCONFIG_ALIAS_CACHE": {
+  "reveal/analyzers/imports/javascript_tsconfig.py::_TSCONFIG_ALIAS_CACHE": {
    "owner": "request",
-   "holds": "plain"
+   "holds": "plain",
+   "registered_in": "reveal/analyzers/imports/javascript.py"
   },
-  "reveal/analyzers/imports/javascript.py::_TSCONFIG_FIND_CACHE": {
+  "reveal/analyzers/imports/javascript_tsconfig.py::_TSCONFIG_FIND_CACHE": {
    "owner": "request",
-   "holds": "plain"
+   "holds": "plain",
+   "registered_in": "reveal/analyzers/imports/javascript.py"
   },
   "reveal/analyzers/imports/javascript_workspaces.py::_WORKSPACE_PACKAGES_CACHE": {
    "owner": "request",
    "holds": "plain",
    "registered_in": "reveal/analyzers/imports/javascript.py"
+  },
+  "reveal/analyzers/imports/layers.py::_prefix": {
+   "owner": "pure"
   },
   "reveal/analyzers/imports/python.py::_python_project_inventory": {
    "owner": "request",

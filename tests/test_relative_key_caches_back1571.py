@@ -8,7 +8,7 @@ import json
 
 from pathlib import Path
 
-from reveal.analyzers.imports import javascript, javascript_workspaces
+from reveal.analyzers.imports import javascript_tsconfig, javascript_workspaces
 from reveal.schemas.frontmatter import SchemaLoader
 
 
@@ -27,10 +27,10 @@ def test_tsconfig_lookup_follows_the_cwd(tmp_path, monkeypatch):
         (root / 'src').mkdir()
         (root / 'tsconfig.json').write_text(json.dumps({'compilerOptions': {'baseUrl': name}}),
                                             encoding='utf-8')
-    monkeypatch.setattr(javascript, '_TSCONFIG_FIND_CACHE', {})
+    monkeypatch.setattr(javascript_tsconfig, '_TSCONFIG_FIND_CACHE', {})
     for root in _two_projects(tmp_path, write):
         monkeypatch.chdir(root)
-        assert javascript._find_tsconfig(javascript.Path('src'), None) == root / 'tsconfig.json'
+        assert javascript_tsconfig._find_tsconfig(Path('src'), None) == root / 'tsconfig.json'
 
 
 def test_workspace_packages_follow_the_cwd(tmp_path, monkeypatch):
